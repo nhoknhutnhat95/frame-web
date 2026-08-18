@@ -14,6 +14,7 @@ export async function GET(request: Request) {
       status: url.searchParams.get("status") ?? undefined,
       sort: url.searchParams.get("sort") ?? undefined,
       limit: url.searchParams.get("limit") ?? undefined,
+      cursor: url.searchParams.get("cursor") ?? undefined,
     });
 
     const { workspace } = await requireWorkspaceAction(query.workspaceId, "project.view");
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
       status: query.status,
       sort: query.sort,
       limit: query.limit,
+      cursor: query.cursor,
     });
 
     return jsonOk(page);

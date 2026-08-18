@@ -1,0 +1,16 @@
+node_modules
+.next
+.git
+.github
+storage
+storage-e2e
+storage-test
+coverage
+playwright-report
+test-results
+.scratch
+docs/screenshots
+*.log
+.env
+.env.*
+!.env.example

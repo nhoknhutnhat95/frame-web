@@ -24,7 +24,7 @@ export default async function WorkspacePage({
   const status = projectStatusSchema.catch("active").parse(query.status);
   const sort = projectSortSchema.catch("updated-desc").parse(query.sort);
 
-  const { items } = await listProjects({ workspaceId: workspace._id, status, sort });
+  const { items, nextCursor } = await listProjects({ workspaceId: workspace._id, status, sort });
 
   return (
     <>
@@ -32,6 +32,7 @@ export default async function WorkspacePage({
       <ProjectDashboard
         workspace={serializeWorkspace(workspace, role)}
         projects={items}
+        nextCursor={nextCursor}
         status={status}
         sort={sort}
         canCreate={roleCan(role, "project.create")}

@@ -48,7 +48,9 @@ export function DrawingToolbar({
     <div
       role="toolbar"
       aria-label="Drawing tools"
-      className="border-border bg-panel-elevated flex items-center gap-1 rounded-xl border px-2 py-1.5 shadow-lg"
+      // Wraps rather than clipping on a narrow viewport, so every tool stays
+      // reachable on a phone.
+      className="border-border bg-panel-elevated flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border px-2 py-1.5 shadow-lg"
     >
       <Tooltip>
         <TooltipTrigger asChild>

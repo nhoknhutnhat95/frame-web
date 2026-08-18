@@ -1,5 +1,5 @@
 import "server-only";
-import type { ObjectId } from "mongodb";
+import type { Filter, ObjectId } from "mongodb";
 import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -12,6 +12,7 @@ import {
   type AssetDocument,
 } from "@/server/db/collections";
 import { idToString, serializeAsset } from "@/server/db/serialize";
+import { cursorFilter, decodeCursor, encodeCursor, sortSpec, type CursorField } from "@/server/db/cursor";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import type { AssetSort } from "@/schemas/asset";
 import type { AssetDto, PaginatedDto } from "@/types/dto";
@@ -20,11 +21,11 @@ import type { AssetDto, PaginatedDto } from "@/types/dto";
  * Asset reads and writes. Authorization happens before these are called.
  */
 
-const SORT_SPECS: Record<AssetSort, Record<string, 1 | -1>> = {
-  "name-asc": { displayName: 1, _id: 1 },
-  "name-desc": { displayName: -1, _id: -1 },
-  "updated-desc": { updatedAt: -1, _id: -1 },
-  "updated-asc": { updatedAt: 1, _id: 1 },
+const SORT_FIELDS: Record<AssetSort, CursorField> = {
+  "name-asc": { field: "displayName", direction: 1 },
+  "name-desc": { field: "displayName", direction: -1 },
+  "updated-desc": { field: "updatedAt", direction: -1 },
+  "updated-asc": { field: "updatedAt", direction: 1 },
 };
 
 /** Resolves uploader display names in one query for a page of assets. */
@@ -36,27 +37,45 @@ export interface ListAssetsInput {
   projectId: ObjectId;
   sort?: AssetSort;
   limit?: number;
+  cursor?: string;
 }
 
 export async function listAssets(input: ListAssetsInput): Promise<PaginatedDto<AssetDto>> {
   const assets = await assetsCollection();
   const limit = Math.min(input.limit ?? LIST_PAGE_SIZE, 100);
 
+  const sortField = SORT_FIELDS[input.sort ?? "updated-desc"];
+  const cursor = decodeCursor(input.cursor);
+
+  const filter: Filter<AssetDocument> = {
+    projectId: input.projectId,
+    status: { $ne: "deleted" },
+    ...cursorFilter<AssetDocument>(cursor, sortField),
+  };
+
+  // Fetch one extra row to tell whether another page exists.
   const documents = await assets
-    .find({ projectId: input.projectId, status: { $ne: "deleted" } })
-    .sort(SORT_SPECS[input.sort ?? "updated-desc"])
+    .find(filter)
+    .sort(sortSpec(sortField))
     .limit(limit + 1)
     .toArray();
 
   const hasMore = documents.length > limit;
   const page = hasMore ? documents.slice(0, limit) : documents;
   const names = await uploaderNames(page);
+  const last = page[page.length - 1];
 
   return {
     items: page.map((asset) =>
       serializeAsset(asset, { uploadedByName: names.get(asset.uploadedBy) ?? null }),
     ),
-    nextCursor: hasMore ? idToString(page[page.length - 1]._id) : null,
+    nextCursor:
+      hasMore && last
+        ? encodeCursor(
+            sortField.field === "displayName" ? last.displayName : last.updatedAt,
+            last._id,
+          )
+        : null,
   };
 }
 

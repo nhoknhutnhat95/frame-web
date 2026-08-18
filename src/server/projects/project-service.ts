@@ -1,5 +1,5 @@
 import "server-only";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Filter } from "mongodb";
 import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { conflict, ERROR_CODES, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
@@ -12,6 +12,7 @@ import {
   type ProjectDocument,
 } from "@/server/db/collections";
 import { idToString, serializeProject } from "@/server/db/serialize";
+import { cursorFilter, decodeCursor, encodeCursor, sortSpec, type CursorField } from "@/server/db/cursor";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import type { ProjectSort, ProjectStatus } from "@/schemas/project";
 import type { PaginatedDto, ProjectDto } from "@/types/dto";
@@ -21,11 +22,11 @@ import type { PaginatedDto, ProjectDto } from "@/types/dto";
  * this layer trusts the ObjectIds it is handed.
  */
 
-const SORT_SPECS: Record<ProjectSort, Record<string, 1 | -1>> = {
-  "name-asc": { name: 1, _id: 1 },
-  "name-desc": { name: -1, _id: -1 },
-  "updated-desc": { updatedAt: -1, _id: -1 },
-  "updated-asc": { updatedAt: 1, _id: 1 },
+const SORT_FIELDS: Record<ProjectSort, CursorField> = {
+  "name-asc": { field: "name", direction: 1 },
+  "name-desc": { field: "name", direction: -1 },
+  "updated-desc": { field: "updatedAt", direction: -1 },
+  "updated-asc": { field: "updatedAt", direction: 1 },
 };
 
 export interface ListProjectsInput {
@@ -33,6 +34,7 @@ export interface ListProjectsInput {
   status?: ProjectStatus;
   sort?: ProjectSort;
   limit?: number;
+  cursor?: string;
 }
 
 /**
@@ -77,24 +79,35 @@ async function decorateProjects(projects: ProjectDocument[]): Promise<ProjectDto
 export async function listProjects(input: ListProjectsInput): Promise<PaginatedDto<ProjectDto>> {
   const projects = await projectsCollection();
   const limit = Math.min(input.limit ?? LIST_PAGE_SIZE, 100);
-  const sort = SORT_SPECS[input.sort ?? "updated-desc"];
+  const sortField = SORT_FIELDS[input.sort ?? "updated-desc"];
+  const cursor = decodeCursor(input.cursor);
 
-  const filter: Record<string, unknown> = { workspaceId: input.workspaceId };
-  if (input.status) filter.status = input.status;
+  const filter: Filter<ProjectDocument> = {
+    workspaceId: input.workspaceId,
+    ...(input.status ? { status: input.status } : {}),
+    ...cursorFilter<ProjectDocument>(cursor, sortField),
+  };
 
   // Fetch one extra row to tell whether another page exists.
   const documents = await projects
     .find(filter)
-    .sort(sort)
+    .sort(sortSpec(sortField))
     .limit(limit + 1)
     .toArray();
 
   const hasMore = documents.length > limit;
   const page = hasMore ? documents.slice(0, limit) : documents;
+  const last = page[page.length - 1];
 
   return {
     items: await decorateProjects(page),
-    nextCursor: hasMore ? idToString(page[page.length - 1]._id) : null,
+    nextCursor:
+      hasMore && last
+        ? encodeCursor(
+            sortField.field === "name" ? last.name : last.updatedAt,
+            last._id,
+          )
+        : null,
   };
 }
 

@@ -12,6 +12,7 @@ import { AssetCard } from "@/components/assets/asset-card";
 import { AssetListRow } from "@/components/assets/asset-list-row";
 import { RenameAssetDialog, DeleteAssetDialog } from "@/components/assets/asset-dialogs";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadMore } from "@/components/common/load-more";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { apiFetch, messageFor } from "@/lib/api-client";
@@ -28,6 +29,7 @@ interface ProjectWorkspaceProps {
   workspace: WorkspaceDto;
   project: ProjectDto;
   assets: AssetDto[];
+  nextCursor: string | null;
   canUpload: boolean;
   canEdit: boolean;
   canDelete: boolean;
@@ -36,7 +38,8 @@ interface ProjectWorkspaceProps {
 export function ProjectWorkspace({
   workspace,
   project,
-  assets,
+  assets: initialAssets,
+  nextCursor: initialCursor,
   canUpload,
   canEdit,
   canDelete,
@@ -44,6 +47,21 @@ export function ProjectWorkspace({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [view, setView] = useLocalStorage<ViewMode>(STORAGE_KEYS.projectView, "grid");
+
+  // Pages loaded on top of the server-rendered first page.
+  const [extraAssets, setExtraAssets] = useState<AssetDto[]>([]);
+  const [cursor, setCursor] = useState(initialCursor);
+  const [serverCursor, setServerCursor] = useState(initialCursor);
+
+  // A new first page from the server invalidates anything already paged in.
+  if (serverCursor !== initialCursor) {
+    setServerCursor(initialCursor);
+    setExtraAssets([]);
+    setCursor(initialCursor);
+  }
+
+  const assets = extraAssets.length > 0 ? [...initialAssets, ...extraAssets] : initialAssets;
+
   const [renaming, setRenaming] = useState<AssetDto | null>(null);
   const [deleting, setDeleting] = useState<AssetDto | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -241,6 +259,16 @@ export function ProjectWorkspace({
             ))}
           </div>
         )}
+
+        <LoadMore<AssetDto>
+          endpoint={`/api/projects/${project.id}/assets`}
+          cursor={cursor}
+          label="Load more videos"
+          onLoaded={(items, next) => {
+            setExtraAssets((current) => [...current, ...items]);
+            setCursor(next);
+          }}
+        />
       </div>
 
       {isDragActive && canUpload ? (

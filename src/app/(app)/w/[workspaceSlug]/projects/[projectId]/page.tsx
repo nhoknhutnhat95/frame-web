@@ -43,6 +43,7 @@ export default async function ProjectPage({
       workspace={serializeWorkspace(workspace, role)}
       project={projectDto}
       assets={assets.items}
+      nextCursor={assets.nextCursor}
       canUpload={roleCan(role, "asset.upload")}
       canEdit={roleCan(role, "asset.update")}
       canDelete={roleCan(role, "asset.delete")}

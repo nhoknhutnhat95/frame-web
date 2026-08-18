@@ -41,7 +41,7 @@ yarn-error.log*
 next-env.d.ts
 
 # Frame Review
-/storage
+/storage*
 /coverage
 /playwright-report
 /test-results
@@ -49,3 +49,4 @@ next-env.d.ts
 /docs/screenshots/*.png
 !/docs/screenshots/.gitkeep
 .scratch/
+.env.test

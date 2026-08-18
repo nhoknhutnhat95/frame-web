@@ -29,6 +29,7 @@ import { ProjectCard } from "@/components/projects/project-card";
 import { ProjectListRow } from "@/components/projects/project-list-row";
 import { DeleteProjectDialog, ProjectFormDialog } from "@/components/projects/project-dialogs";
 import { EmptyState } from "@/components/common/empty-state";
+import { LoadMore } from "@/components/common/load-more";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { STORAGE_KEYS, type ProjectAccent } from "@/lib/constants";
@@ -54,6 +55,7 @@ const FILTER_LABELS: Record<ProjectStatus, string> = {
 interface ProjectDashboardProps {
   workspace: WorkspaceDto;
   projects: ProjectDto[];
+  nextCursor: string | null;
   status: ProjectStatus;
   sort: ProjectSort;
   canCreate: boolean;
@@ -64,6 +66,7 @@ interface ProjectDashboardProps {
 export function ProjectDashboard({
   workspace,
   projects,
+  nextCursor,
   status,
   sort,
   canCreate,
@@ -75,6 +78,22 @@ export function ProjectDashboard({
   const [isNavigating, startNavigation] = useTransition();
 
   const [view, setView] = useLocalStorage<ViewMode>(STORAGE_KEYS.projectView, "grid");
+
+  // Pages loaded on top of the server-rendered first page.
+  const [extraProjects, setExtraProjects] = useState<ProjectDto[]>([]);
+  const [cursor, setCursor] = useState(nextCursor);
+  const [serverCursor, setServerCursor] = useState(nextCursor);
+
+  // A new first page from the server (filter, sort or a refresh after a
+  // mutation) invalidates anything already paged in.
+  if (serverCursor !== nextCursor) {
+    setServerCursor(nextCursor);
+    setExtraProjects([]);
+    setCursor(nextCursor);
+  }
+
+  const visibleProjects = extraProjects.length > 0 ? [...projects, ...extraProjects] : projects;
+
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<ProjectDto | null>(null);
   const [deleting, setDeleting] = useState<ProjectDto | null>(null);
@@ -293,7 +312,7 @@ export function ProjectDashboard({
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
-        {projects.length === 0 ? (
+        {visibleProjects.length === 0 ? (
           status === "archived" ? (
             <EmptyState
               title="No archived projects"
@@ -324,7 +343,7 @@ export function ProjectDashboard({
           )
         ) : view === "grid" ? (
           <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-5">
-            {projects.map((project) => (
+            {visibleProjects.map((project) => (
               <ProjectCard
                 key={project.id}
                 project={project}
@@ -349,7 +368,7 @@ export function ProjectDashboard({
           </div>
         ) : (
           <div className="border-border divide-border overflow-hidden rounded-xl border divide-y">
-            {projects.map((project) => (
+            {visibleProjects.map((project) => (
               <ProjectListRow
                 key={project.id}
                 project={project}
@@ -359,6 +378,16 @@ export function ProjectDashboard({
             ))}
           </div>
         )}
+
+        <LoadMore<ProjectDto>
+          endpoint={`/api/projects?workspaceId=${workspace.id}&status=${status}&sort=${sort}`}
+          cursor={cursor}
+          label="Load more projects"
+          onLoaded={(items, next) => {
+            setExtraProjects((current) => [...current, ...items]);
+            setCursor(next);
+          }}
+        />
       </div>
 
       <ProjectFormDialog

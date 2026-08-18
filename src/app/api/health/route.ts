@@ -1,8 +1,8 @@
 import { access, constants, mkdir } from "node:fs/promises";
-import { execa } from "execa";
 import { env } from "@/lib/env";
 import { pingDatabase } from "@/server/db/mongodb";
 import { storageRoot } from "@/server/storage/local-media-storage";
+import { runCommand } from "@/server/video/run-command";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ async function checkStorage(): Promise<CheckState> {
 
 async function checkFfprobe(): Promise<CheckState> {
   try {
-    await execa(env().FFPROBE_PATH, ["-version"], { timeout: 5_000 });
+    await runCommand(env().FFPROBE_PATH, ["-version"], { timeoutMs: 5_000 });
     return "ok";
   } catch {
     return "error";

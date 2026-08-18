@@ -1,0 +1,61 @@
+name: frame-review
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    # Not published to the host by default; only the app needs to reach it.
+    expose:
+      - "27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Frame Review}
+
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: ${MONGODB_DB:-frame_review}
+
+      # Required. Generate with: openssl rand -base64 32
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+
+      STORAGE_ROOT: /data/media
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-5368709120}
+      UPLOAD_CHUNK_BYTES: ${UPLOAD_CHUNK_BYTES:-8388608}
+      UPLOAD_SESSION_TTL_HOURS: ${UPLOAD_SESSION_TTL_HOURS:-24}
+
+      ALLOWED_VIDEO_MIME: video/mp4,video/webm
+      FFMPEG_PATH: ffmpeg
+      FFPROBE_PATH: ffprobe
+
+      COMMENT_POLL_INTERVAL_MS: ${COMMENT_POLL_INTERVAL_MS:-10000}
+
+      DEMO_EMAIL: ${DEMO_EMAIL:-demo@local.test}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo1234!}
+      DEMO_USER_NAME: ${DEMO_USER_NAME:-Demo User}
+    volumes:
+      # Media survives a container rebuild; this is the volume to back up.
+      - media_data:/data/media
+
+volumes:
+  mongo_data:
+  media_data:

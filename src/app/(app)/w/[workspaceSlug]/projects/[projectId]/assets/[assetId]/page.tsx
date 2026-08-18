@@ -38,7 +38,7 @@ export default async function AssetReviewPage({
   const [assetDto, comments, siblingIds] = await Promise.all([
     getAssetDto(asset),
     listComments({ assetId: asset._id, viewer: { userId: user.id, role } }),
-    listAssetIdsForProject(asset._id ? project._id : project._id),
+    listAssetIdsForProject(project._id),
   ]);
 
   const basePath = `/w/${workspace.slug}/projects/${projectId}/assets`;

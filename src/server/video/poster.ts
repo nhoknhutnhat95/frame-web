@@ -1,7 +1,7 @@
 import "server-only";
-import { execa } from "execa";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { runCommand } from "@/server/video/run-command";
 
 /**
  * Poster generation with ffmpeg. Best-effort: a failure leaves the asset
@@ -37,7 +37,7 @@ export async function generatePoster(input: GeneratePosterInput): Promise<boolea
 
   for (const seek of attempts) {
     try {
-      await execa(
+      await runCommand(
         env().FFMPEG_PATH,
         [
           "-y",
@@ -57,7 +57,7 @@ export async function generatePoster(input: GeneratePosterInput): Promise<boolea
           "image2",
           input.outputPath,
         ],
-        { timeout: POSTER_TIMEOUT_MS },
+        { timeoutMs: POSTER_TIMEOUT_MS },
       );
       return true;
     } catch {

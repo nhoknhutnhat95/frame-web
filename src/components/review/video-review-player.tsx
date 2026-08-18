@@ -590,8 +590,8 @@ export function VideoReviewPlayer({
           />
 
           {isDrawing ? (
-            <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-4">
-              <div className="pointer-events-auto">
+            <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-3">
+              <div className="pointer-events-auto max-w-full">
                 <DrawingToolbar
                   tool={drawing.tool}
                   color={drawing.color}

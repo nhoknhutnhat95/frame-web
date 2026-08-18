@@ -1,13 +1,13 @@
 import "server-only";
-import { execa } from "execa";
 import { env } from "@/lib/env";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { parseFrameRate } from "@/lib/timecode";
+import { runCommand } from "@/server/video/run-command";
 
 /**
  * ffprobe metadata extraction.
  *
- * Arguments are always passed as an array to `execa`, never interpolated into
+ * Arguments are always passed as an array to execFile, never interpolated into
  * a shell string, so a filename can never become a command.
  */
 
@@ -49,18 +49,10 @@ function toMs(seconds: string | undefined): number | null {
 export async function probeVideo(absolutePath: string): Promise<VideoMetadata> {
   let stdout: string;
   try {
-    const result = await execa(
+    const result = await runCommand(
       env().FFPROBE_PATH,
-      [
-        "-v",
-        "error",
-        "-print_format",
-        "json",
-        "-show_format",
-        "-show_streams",
-        absolutePath,
-      ],
-      { timeout: PROBE_TIMEOUT_MS },
+      ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", absolutePath],
+      { timeoutMs: PROBE_TIMEOUT_MS },
     );
     stdout = result.stdout;
   } catch {

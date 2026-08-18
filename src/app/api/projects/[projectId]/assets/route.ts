@@ -16,10 +16,16 @@ export async function GET(
     const query = listAssetsQuerySchema.parse({
       sort: url.searchParams.get("sort") ?? undefined,
       limit: url.searchParams.get("limit") ?? undefined,
+      cursor: url.searchParams.get("cursor") ?? undefined,
     });
 
     const { project } = await requireProjectAccess(projectId, "asset.view");
-    return jsonOk(await listAssets({ projectId: project._id, sort: query.sort, limit: query.limit }));
+    return jsonOk(await listAssets({
+      projectId: project._id,
+      sort: query.sort,
+      limit: query.limit,
+      cursor: query.cursor,
+    }));
   } catch (error) {
     return handleRouteError(error, { action: "asset.list" });
   }

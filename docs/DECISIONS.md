@@ -100,3 +100,62 @@ in the faster Node environment.
 warns about ESM syntax. Renaming to `vitest.config.mts` resolves it without
 switching the whole package to `"type": "module"`, which would affect the Next
 build.
+
+---
+
+## D008 — `execFile` instead of `execa`
+
+**Context.** The spec suggests `execa` for invoking ffmpeg. Running the seed
+script under Node's `react-server` resolution condition (needed so `server-only`
+does not throw in a plain script) broke on a transitive dependency of `execa`
+that has no CommonJS entry point.
+
+**Decision.** Replaced it with a thin `runCommand` wrapper over Node's built-in
+`child_process.execFile`, in `src/server/video/run-command.ts`.
+
+**Trade-off.** None worth noting, and two small wins: one fewer dependency, and
+one fewer package needing `serverExternalPackages`. The security property the
+spec actually cares about is unchanged — `execFile` never spawns a shell, so
+arguments are passed verbatim and a filename can never become a command.
+
+---
+
+## D009 — Keyset pagination rather than a fixed cap
+
+**Context.** The spec allows "pagination or a reasonable limit, roughly 24–40
+items". The first implementation returned a `nextCursor` that no caller ever
+used, which is worse than either option: a half-built feature that silently
+truncates.
+
+**Decision.** Implemented real keyset pagination in `src/server/db/cursor.ts`.
+The cursor carries the last row's sort value plus its `_id` as a tie-break, and
+`_id` is always part of the sort so the ordering is total. Both list endpoints
+accept it, and the project and asset lists render a "Load more" control.
+
+**Trade-off.** Slightly more code than a hard cap, but skip/limit would drift
+whenever a row was inserted between pages, and an unusable cursor field in the
+API response would be a trap for the next person.
+
+---
+
+## D010 — Standalone output is opt-in
+
+`output: "standalone"` makes `next start` warn, which affects the E2E suite. It
+is now gated behind `BUILD_STANDALONE=1`, which only the Dockerfile sets. Local
+development and E2E use the normal server; Docker gets the self-contained
+bundle it needs.
+
+---
+
+## D011 — Two environment fixes needed to drive the app from a browser
+
+Both were found by actually running the flows, and both are development-only:
+
+1. **`allowedDevOrigins`.** Next 16's dev server returned 403 for every static
+   chunk when the page was loaded from `127.0.0.1`, which silently prevented
+   hydration — forms fell back to native GET submissions. `next.config.ts` now
+   lists both `localhost` and `127.0.0.1`.
+2. **Auth trusted origins.** Better Auth rejected sign-up from `127.0.0.1` while
+   configured for `localhost`. Outside production, the localhost/127.0.0.1 twin
+   of each configured URL is now trusted as well; production trusts only what is
+   configured.
