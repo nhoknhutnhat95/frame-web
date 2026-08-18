@@ -1,0 +1,74 @@
+/** Shared, client-safe constants. Must not import server-only modules. */
+
+export const APP_NAME = "Frame Review";
+
+/** Project cover accents. Validated server-side; maps to `.accent-*` utilities. */
+export const PROJECT_ACCENTS = [
+  "violet",
+  "blue",
+  "emerald",
+  "amber",
+  "rose",
+  "cyan",
+  "slate",
+] as const;
+export type ProjectAccent = (typeof PROJECT_ACCENTS)[number];
+export const DEFAULT_PROJECT_ACCENT: ProjectAccent = "violet";
+
+/** Annotation stroke colours. Server rejects anything outside this palette. */
+export const ANNOTATION_COLORS = [
+  { name: "magenta", value: "#ff3ea5" },
+  { name: "yellow", value: "#ffd23f" },
+  { name: "green", value: "#34d399" },
+  { name: "orange", value: "#ff7a1a" },
+  { name: "white", value: "#ffffff" },
+] as const;
+export const ANNOTATION_COLOR_VALUES = ANNOTATION_COLORS.map((color) => color.value);
+export const DEFAULT_ANNOTATION_COLOR = "#ff3ea5";
+
+export const ANNOTATION_LIMITS = {
+  maxShapes: 200,
+  maxTotalPoints: 5000,
+  minStrokeWidth: 1,
+  maxStrokeWidth: 20,
+  defaultStrokeWidth: 3,
+} as const;
+
+export const COMMENT_MAX_LENGTH = 5000;
+export const PROJECT_NAME_MAX_LENGTH = 80;
+export const PROJECT_DESCRIPTION_MAX_LENGTH = 500;
+export const GUEST_NAME_MAX_LENGTH = 60;
+
+export const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
+export type PlaybackRate = (typeof PLAYBACK_RATES)[number];
+
+export const TIME_FORMATS = ["frames", "standard", "timecode"] as const;
+export type TimeFormat = (typeof TIME_FORMATS)[number];
+
+/** Fallback when ffprobe could not determine a frame rate. */
+export const FALLBACK_FPS = 30;
+
+export const ALLOWED_EXTENSIONS = ["mp4", "webm"] as const;
+export type AllowedExtension = (typeof ALLOWED_EXTENSIONS)[number];
+
+export const MIME_TO_EXTENSION: Record<string, AllowedExtension> = {
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+};
+
+/** Browser-playable codecs for the MVP (no transcoding). */
+export const SUPPORTED_VIDEO_CODECS = ["h264", "avc1", "vp8", "vp9"] as const;
+export const SUPPORTED_AUDIO_CODECS = ["aac", "opus", "vorbis", "mp3"] as const;
+
+export const UPLOAD_MAX_CONCURRENT_CHUNKS = 3;
+export const UPLOAD_MAX_RETRIES = 3;
+
+export const LIST_PAGE_SIZE = 32;
+export const SEARCH_GROUP_LIMIT = 10;
+
+export const STORAGE_KEYS = {
+  projectView: "frame-review:project-view",
+  timeFormat: "frame-review:time-format",
+  guestName: "frame-review:guest-name",
+  volume: "frame-review:volume",
+} as const;

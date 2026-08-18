@@ -1,0 +1,74 @@
+import { z } from "zod";
+
+/**
+ * Server-side environment. Parsed once, fails fast on boot when a required
+ * variable is missing or malformed. Never import this from a Client Component.
+ */
+const serverEnvSchema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+
+  MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+  MONGODB_DB: z.string().min(1).default("frame_review"),
+
+  BETTER_AUTH_SECRET: z.string().min(16, "BETTER_AUTH_SECRET must be at least 16 characters"),
+  BETTER_AUTH_URL: z.url(),
+
+  STORAGE_ROOT: z.string().min(1).default("./storage"),
+  MAX_UPLOAD_BYTES: z.coerce.number().int().positive().default(5_368_709_120),
+  UPLOAD_CHUNK_BYTES: z.coerce
+    .number()
+    .int()
+    .min(256 * 1024)
+    .max(64 * 1024 * 1024)
+    .default(8_388_608),
+  UPLOAD_SESSION_TTL_HOURS: z.coerce.number().int().positive().max(24 * 30).default(24),
+
+  ALLOWED_VIDEO_MIME: z
+    .string()
+    .default("video/mp4,video/webm")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
+  FFPROBE_PATH: z.string().min(1).default("ffprobe"),
+
+  PUBLIC_APP_URL: z.url(),
+  COMMENT_POLL_INTERVAL_MS: z.coerce.number().int().min(2000).max(120_000).default(10_000),
+
+  DEMO_EMAIL: z.email().default("demo@local.test"),
+  DEMO_PASSWORD: z.string().min(8).default("Demo1234!"),
+  DEMO_USER_NAME: z.string().min(1).default("Demo User"),
+});
+
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
+
+function parseServerEnv(): ServerEnv {
+  const parsed = serverEnvSchema.safeParse(process.env);
+  if (!parsed.success) {
+    const issues = parsed.error.issues
+      .map((issue) => `  - ${issue.path.join(".") || "(root)"}: ${issue.message}`)
+      .join("\n");
+    throw new Error(
+      `Invalid environment configuration. Copy .env.example to .env.local and fill it in.\n${issues}`,
+    );
+  }
+  return parsed.data;
+}
+
+let cached: ServerEnv | null = null;
+
+/** Lazily parsed so importing this module never throws at build-analysis time. */
+export function env(): ServerEnv {
+  cached ??= parseServerEnv();
+  return cached;
+}
+
+/** Public, client-safe values. Inlined by Next at build time. */
+export const publicEnv = {
+  appName: process.env.NEXT_PUBLIC_APP_NAME ?? "Frame Review",
+} as const;
+
+export const isProduction = () => env().NODE_ENV === "production";

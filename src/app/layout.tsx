@@ -1,0 +1,32 @@
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { publicEnv } from "@/lib/env";
+import { cn } from "@/lib/utils";
+import "./globals.css";
+
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+
+export const metadata: Metadata = {
+  title: { default: publicEnv.appName, template: `%s · ${publicEnv.appName}` },
+  description: "Upload, review and comment on video with frame-accurate feedback.",
+  applicationName: publicEnv.appName,
+  robots: { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0d1018",
+  colorScheme: "dark",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en" className={cn("dark", geist.variable)} suppressHydrationWarning>
+      <body className="bg-background text-foreground min-h-svh font-sans">
+        <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+        <Toaster theme="dark" position="bottom-right" richColors closeButton />
+      </body>
+    </html>
+  );
+}
