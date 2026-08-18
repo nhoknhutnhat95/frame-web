@@ -7,7 +7,9 @@ const nextConfig: NextConfig = {
   // Media is streamed through authenticated route handlers, never from /public,
   // so next/image optimisation is not involved in serving assets.
   images: { unoptimized: true },
-  serverExternalPackages: ["mongodb"],
+  // Loaded by Node at runtime rather than bundled: these reach for dynamic
+  // requires and native bindings that a bundler cannot statically resolve.
+  serverExternalPackages: ["mongodb", "file-type", "execa"],
   // Next 16 blocks dev asset requests from origins it does not recognise.
   // Playwright drives the app on 127.0.0.1, so both spellings are listed.
   allowedDevOrigins: ["localhost", "127.0.0.1"],

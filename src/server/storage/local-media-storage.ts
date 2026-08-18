@@ -191,26 +191,20 @@ export class LocalMediaStorage implements MediaStorage {
     const hash = createHash("sha256");
     let byteSize = 0;
 
+    // Writing through the FileHandle (rather than a write stream, which takes
+    // ownership and closes it) keeps the handle open for the fsync below.
     const handle = await open(assemblingPath, "w");
     try {
-      const output = handle.createWriteStream();
       for (let index = 0; index < totalChunks; index += 1) {
         const chunkPath = this.resolvePath(chunkKey(uploadId, index));
-        await new Promise<void>((resolve, reject) => {
-          const source = createReadStream(chunkPath);
-          source.on("data", (piece) => {
-            hash.update(piece);
-            byteSize += piece.length;
-          });
-          source.on("error", reject);
-          source.on("end", resolve);
-          source.pipe(output, { end: false });
-        });
+        const source = createReadStream(chunkPath, { highWaterMark: 1024 * 1024 });
+        for await (const piece of source) {
+          const buffer = piece as Buffer;
+          hash.update(buffer);
+          byteSize += buffer.length;
+          await handle.write(buffer);
+        }
       }
-
-      await new Promise<void>((resolve, reject) => {
-        output.end((error?: Error | null) => (error ? reject(error) : resolve()));
-      });
 
       // Durability before the rename makes the file visible under its real name.
       await handle.sync();

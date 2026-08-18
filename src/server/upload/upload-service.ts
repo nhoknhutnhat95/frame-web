@@ -1,0 +1,485 @@
+import "server-only";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { ObjectId } from "mongodb";
+import { fileTypeFromFile } from "file-type";
+import { env } from "@/lib/env";
+import { AppError, conflict, ERROR_CODES, notFound, payloadTooLarge } from "@/lib/errors";
+import { logger } from "@/lib/logger";
+import {
+  assetsCollection,
+  uploadSessionsCollection,
+  type AssetDocument,
+  type UploadSessionDocument,
+} from "@/server/db/collections";
+import { idToString, serializeAsset } from "@/server/db/serialize";
+import { getMediaStorage } from "@/server/storage/local-media-storage";
+import { posterKey as buildPosterKey } from "@/server/storage/paths";
+import { resolveExtension, sanitizeDisplayName } from "@/server/storage/sanitize";
+import { checkCompatibility } from "@/server/video/compatibility";
+import { probeVideo } from "@/server/video/metadata";
+import { generatePoster } from "@/server/video/poster";
+import type { UploadSessionResponse } from "@/schemas/upload";
+import type { AssetDto } from "@/types/dto";
+
+/**
+ * Chunked upload lifecycle.
+ *
+ * The video never passes through memory as a whole: chunks stream to disk, and
+ * assembly concatenates them with a streaming SHA-256.
+ */
+
+export interface CreateSessionInput {
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  userId: string;
+  fileName: string;
+  mimeType: string;
+  byteSize: number;
+}
+
+function serializeSession(session: UploadSessionDocument): UploadSessionResponse {
+  return {
+    uploadId: idToString(session._id),
+    assetId: idToString(session.assetId),
+    chunkSize: session.chunkSize,
+    totalChunks: session.totalChunks,
+    receivedChunks: [...session.receivedChunks].sort((a, b) => a - b),
+    receivedBytes: session.receivedBytes,
+    status: session.status,
+    expiresAt: session.expiresAt.toISOString(),
+  };
+}
+
+export async function createUploadSession(
+  input: CreateSessionInput,
+): Promise<UploadSessionResponse> {
+  const config = env();
+
+  if (input.byteSize > config.MAX_UPLOAD_BYTES) {
+    throw payloadTooLarge(
+      `This file is larger than the ${Math.floor(config.MAX_UPLOAD_BYTES / 1024 ** 3)} GB limit`,
+    );
+  }
+
+  // The declared MIME is only a hint; the assembled file is re-checked with
+  // magic bytes and ffprobe before the asset is marked ready.
+  const extension = resolveExtension(input.mimeType, input.fileName);
+  if (!extension || !config.ALLOWED_VIDEO_MIME.includes(input.mimeType)) {
+    throw new AppError(
+      ERROR_CODES.UNSUPPORTED_MIME,
+      "Only MP4 and WebM video files can be uploaded",
+      422,
+    );
+  }
+
+  const displayName = sanitizeDisplayName(input.fileName);
+  const now = new Date();
+  const chunkSize = config.UPLOAD_CHUNK_BYTES;
+  const totalChunks = Math.max(1, Math.ceil(input.byteSize / chunkSize));
+
+  const assets = await assetsCollection();
+  const asset: AssetDocument = {
+    _id: new ObjectId(),
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+    uploadedBy: input.userId,
+    displayName,
+    originalName: displayName,
+    safeExtension: extension,
+    mimeType: input.mimeType,
+    byteSize: input.byteSize,
+    sha256: null,
+    storageKey: null,
+    posterKey: null,
+    status: "uploading",
+    errorCode: null,
+    errorMessage: null,
+    durationMs: null,
+    width: null,
+    height: null,
+    fps: null,
+    isVariableFrameRate: null,
+    videoCodec: null,
+    audioCodec: null,
+    hasAudio: null,
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  };
+  await assets.insertOne(asset);
+
+  const sessions = await uploadSessionsCollection();
+  const session: UploadSessionDocument = {
+    _id: new ObjectId(),
+    assetId: asset._id,
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+    userId: input.userId,
+    fileName: displayName,
+    mimeType: input.mimeType,
+    byteSize: input.byteSize,
+    chunkSize,
+    totalChunks,
+    receivedChunks: [],
+    receivedBytes: 0,
+    status: "created",
+    createdAt: now,
+    updatedAt: now,
+    expiresAt: new Date(now.getTime() + config.UPLOAD_SESSION_TTL_HOURS * 60 * 60 * 1000),
+  };
+  await sessions.insertOne(session);
+
+  await getMediaStorage().ensureUploadSession(idToString(session._id));
+
+  logger.info({
+    action: "upload.session.create",
+    resourceId: idToString(session._id),
+    userId: input.userId,
+    totalChunks,
+    byteSize: input.byteSize,
+  });
+
+  return serializeSession(session);
+}
+
+/** Loads a session and rejects expired or foreign ones. */
+export async function loadSession(
+  uploadId: string,
+  userId: string,
+): Promise<UploadSessionDocument> {
+  if (!ObjectId.isValid(uploadId)) {
+    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Upload session not found");
+  }
+
+  const sessions = await uploadSessionsCollection();
+  const session = await sessions.findOne({ _id: new ObjectId(uploadId) });
+  if (!session) {
+    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Upload session not found");
+  }
+  if (session.userId !== userId) {
+    // Hide the existence of another user's session behind a 404.
+    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Upload session not found");
+  }
+  if (session.expiresAt.getTime() <= Date.now()) {
+    throw new AppError(
+      ERROR_CODES.UPLOAD_SESSION_EXPIRED,
+      "This upload session has expired. Start the upload again.",
+      409,
+    );
+  }
+  return session;
+}
+
+export async function getSessionStatus(
+  uploadId: string,
+  userId: string,
+): Promise<UploadSessionResponse> {
+  return serializeSession(await loadSession(uploadId, userId));
+}
+
+export interface ReceiveChunkInput {
+  session: UploadSessionDocument;
+  index: number;
+  body: ReadableStream<Uint8Array>;
+  declaredBytes: number | null;
+}
+
+/** Expected size of a given chunk; the final chunk is usually shorter. */
+export function expectedChunkBytes(session: UploadSessionDocument, index: number): number {
+  const isLast = index === session.totalChunks - 1;
+  if (!isLast) return session.chunkSize;
+  const remainder = session.byteSize % session.chunkSize;
+  return remainder === 0 ? session.chunkSize : remainder;
+}
+
+export async function receiveChunk(input: ReceiveChunkInput): Promise<UploadSessionResponse> {
+  const { session, index, body, declaredBytes } = input;
+
+  if (index < 0 || index >= session.totalChunks) {
+    throw new AppError(ERROR_CODES.BAD_REQUEST, "Chunk index is out of range", 400);
+  }
+  if (session.status === "completed") {
+    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "This upload has already been completed");
+  }
+  if (session.status === "cancelled") {
+    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "This upload was cancelled");
+  }
+
+  const expected = expectedChunkBytes(session, index);
+  if (declaredBytes != null && declaredBytes !== expected) {
+    throw conflict(
+      ERROR_CODES.CHUNK_SIZE_MISMATCH,
+      `Chunk ${index} should be ${expected} bytes`,
+    );
+  }
+
+  const uploadId = idToString(session._id);
+  const result = await getMediaStorage().writeChunk({
+    uploadId,
+    index,
+    body,
+    expectedBytes: expected,
+    // A little slack over the nominal size guards against a lying header
+    // without rejecting a legitimate final chunk.
+    maxBytes: session.chunkSize + 1024,
+  });
+
+  const sessions = await uploadSessionsCollection();
+  // $addToSet keeps a retried PUT from double-counting the chunk.
+  const updated = await sessions.findOneAndUpdate(
+    { _id: session._id },
+    {
+      $addToSet: { receivedChunks: index },
+      $set: { status: "uploading", updatedAt: new Date() },
+    },
+    { returnDocument: "after" },
+  );
+  if (!updated) {
+    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Upload session not found");
+  }
+
+  // Recompute from what is actually on disk rather than accumulating, so a
+  // retry or a partial failure cannot drift the progress total.
+  const chunks = await getMediaStorage().listChunks(uploadId);
+  const receivedBytes = chunks.reduce((total, chunk) => total + chunk.byteSize, 0);
+  await sessions.updateOne({ _id: session._id }, { $set: { receivedBytes } });
+
+  logger.debug({
+    action: "upload.chunk.write",
+    resourceId: uploadId,
+    userId: session.userId,
+    chunkIndex: index,
+    alreadyPresent: result.alreadyPresent,
+  });
+
+  return serializeSession({ ...updated, receivedBytes });
+}
+
+/**
+ * Assembles, verifies and processes the upload.
+ *
+ * The `uploading -> assembling` transition is a conditional update, so two
+ * concurrent complete requests cannot both run the assembly.
+ */
+export async function completeUpload(
+  uploadId: string,
+  userId: string,
+): Promise<AssetDto> {
+  const session = await loadSession(uploadId, userId);
+  const sessions = await uploadSessionsCollection();
+  const assets = await assetsCollection();
+  const storage = getMediaStorage();
+
+  if (session.status === "completed") {
+    const existing = await assets.findOne({ _id: session.assetId });
+    if (existing) return serializeAsset(existing);
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+  }
+
+  const claimed = await sessions.findOneAndUpdate(
+    { _id: session._id, status: { $in: ["created", "uploading"] } },
+    { $set: { status: "assembling", updatedAt: new Date() } },
+    { returnDocument: "after" },
+  );
+  if (!claimed) {
+    throw conflict(
+      ERROR_CODES.UPLOAD_SESSION_STATE,
+      "This upload is already being finalised",
+    );
+  }
+
+  const workspaceId = idToString(session.workspaceId);
+  const projectId = idToString(session.projectId);
+  const assetId = idToString(session.assetId);
+
+  const failSession = async (code: string, message: string, status = 409) => {
+    await sessions.updateOne({ _id: session._id }, { $set: { status: "error", updatedAt: new Date() } });
+    await assets.updateOne(
+      { _id: session.assetId },
+      { $set: { status: "error", errorCode: code, errorMessage: message, updatedAt: new Date() } },
+    );
+    return new AppError(code as never, message, status);
+  };
+
+  // Every chunk must be present and the byte total must match exactly.
+  const chunks = await storage.listChunks(uploadId);
+  const presentIndexes = new Set(chunks.map((chunk) => chunk.index));
+  const missing: number[] = [];
+  for (let index = 0; index < session.totalChunks; index += 1) {
+    if (!presentIndexes.has(index)) missing.push(index);
+  }
+  if (missing.length > 0) {
+    await sessions.updateOne(
+      { _id: session._id },
+      { $set: { status: "uploading", updatedAt: new Date() } },
+    );
+    throw new AppError(
+      ERROR_CODES.UPLOAD_INCOMPLETE,
+      `${missing.length} chunk(s) are still missing`,
+      409,
+      { missing: missing.slice(0, 50) },
+    );
+  }
+
+  const totalBytes = chunks.reduce((total, chunk) => total + chunk.byteSize, 0);
+  if (totalBytes !== session.byteSize) {
+    throw await failSession(
+      ERROR_CODES.UPLOAD_INCOMPLETE,
+      "The uploaded data does not match the declared file size",
+    );
+  }
+
+  await assets.updateOne(
+    { _id: session.assetId },
+    { $set: { status: "assembling", updatedAt: new Date() } },
+  );
+
+  const assembled = await storage.finalizeUpload({
+    uploadId,
+    workspaceId,
+    projectId,
+    assetId,
+    extension: session.fileName.endsWith(".webm") ? "webm" : "mp4",
+    totalChunks: session.totalChunks,
+    expectedBytes: session.byteSize,
+  });
+
+  await assets.updateOne(
+    { _id: session.assetId },
+    {
+      $set: {
+        status: "processing",
+        storageKey: assembled.storageKey,
+        sha256: assembled.sha256,
+        byteSize: assembled.byteSize,
+        updatedAt: new Date(),
+      },
+    },
+  );
+
+  const absolutePath = storage.resolvePath(assembled.storageKey);
+
+  // Magic bytes, not the client's Content-Type, decide what this file is.
+  const detected = await fileTypeFromFile(absolutePath);
+  if (!detected || !["video/mp4", "video/webm", "video/x-matroska"].includes(detected.mime)) {
+    throw await failSession(
+      ERROR_CODES.UNSUPPORTED_MIME,
+      "This file is not an MP4 or WebM video",
+      422,
+    );
+  }
+
+  let metadata;
+  try {
+    metadata = await probeVideo(absolutePath);
+  } catch (error) {
+    const message =
+      error instanceof AppError ? error.message : "Could not read this file as a video";
+    throw await failSession(ERROR_CODES.MEDIA_PROBE_FAILED, message, 422);
+  }
+
+  const compatibility = checkCompatibility(metadata);
+
+  const metadataFields = {
+    durationMs: metadata.durationMs,
+    width: metadata.width,
+    height: metadata.height,
+    fps: metadata.fps,
+    isVariableFrameRate: metadata.isVariableFrameRate,
+    videoCodec: metadata.videoCodec,
+    audioCodec: metadata.audioCodec,
+    hasAudio: metadata.hasAudio,
+  };
+
+  if (!compatibility.playable) {
+    // The file is kept so the owner can download or delete it deliberately.
+    await sessions.updateOne(
+      { _id: session._id },
+      { $set: { status: "completed", updatedAt: new Date() } },
+    );
+    await storage.deleteUploadSession(uploadId);
+
+    const errored = await assets.findOneAndUpdate(
+      { _id: session.assetId },
+      {
+        $set: {
+          ...metadataFields,
+          status: "error",
+          errorCode: ERROR_CODES.UNSUPPORTED_CODEC,
+          errorMessage: compatibility.reason,
+          updatedAt: new Date(),
+        },
+      },
+      { returnDocument: "after" },
+    );
+    if (!errored) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+    return serializeAsset(errored);
+  }
+
+  const posterStorageKey = buildPosterKey(workspaceId, projectId, assetId);
+  const posterPath = storage.resolvePath(posterStorageKey);
+  await mkdir(path.dirname(posterPath), { recursive: true });
+  const posterCreated = await generatePoster({
+    sourcePath: absolutePath,
+    outputPath: posterPath,
+    durationMs: metadata.durationMs,
+  });
+
+  const ready = await assets.findOneAndUpdate(
+    { _id: session.assetId },
+    {
+      $set: {
+        ...metadataFields,
+        posterKey: posterCreated ? posterStorageKey : null,
+        status: "ready",
+        errorCode: null,
+        errorMessage: null,
+        updatedAt: new Date(),
+      },
+    },
+    { returnDocument: "after" },
+  );
+  if (!ready) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+
+  await sessions.updateOne(
+    { _id: session._id },
+    { $set: { status: "completed", updatedAt: new Date() } },
+  );
+  await storage.deleteUploadSession(uploadId);
+
+  logger.info({
+    action: "upload.complete",
+    resourceId: assetId,
+    userId,
+    byteSize: assembled.byteSize,
+    durationMs: metadata.durationMs ?? undefined,
+  });
+
+  return serializeAsset(ready);
+}
+
+export async function cancelUpload(uploadId: string, userId: string): Promise<void> {
+  const session = await loadSession(uploadId, userId);
+  const sessions = await uploadSessionsCollection();
+  const assets = await assetsCollection();
+
+  if (session.status === "completed") {
+    throw conflict(
+      ERROR_CODES.UPLOAD_SESSION_STATE,
+      "This upload already finished and cannot be cancelled",
+    );
+  }
+
+  await sessions.updateOne(
+    { _id: session._id },
+    { $set: { status: "cancelled", updatedAt: new Date() } },
+  );
+  await assets.updateOne(
+    { _id: session.assetId },
+    { $set: { status: "deleted", deletedAt: new Date(), updatedAt: new Date() } },
+  );
+  await getMediaStorage().deleteUploadSession(uploadId);
+
+  logger.info({ action: "upload.cancel", resourceId: uploadId, userId });
+}
