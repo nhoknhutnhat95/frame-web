@@ -1,0 +1,670 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+import { MessageSquare, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { VideoStage } from "@/components/review/video-stage";
+import { VideoControls } from "@/components/review/video-controls";
+import { FieldsPanel } from "@/components/review/fields-panel";
+import { CommentsPanel } from "@/components/comments/comments-panel";
+import { CommentComposer, type ComposerHandle } from "@/components/comments/comment-composer";
+import { DrawingToolbar } from "@/components/annotations/drawing-toolbar";
+import { useDrawing } from "@/hooks/use-drawing";
+import { useVideoClock } from "@/hooks/use-video-clock";
+import { useLocalStorage } from "@/hooks/use-local-storage";
+import { apiFetch, messageFor } from "@/lib/api-client";
+import { STORAGE_KEYS, type TimeFormat } from "@/lib/constants";
+import { msAtFrame, normalizeFps } from "@/lib/timecode";
+import { cn } from "@/lib/utils";
+import type { CommentFilter, CommentSort, CommentVisibility } from "@/schemas/comment";
+import type { AssetDto, CommentDto } from "@/types/dto";
+
+/**
+ * The review screen: video stage, custom controls, comments and drawing.
+ *
+ * Playback state is read from the video element through `useVideoClock` at
+ * ~10Hz, so scrubbing does not re-render the comment list on every frame.
+ */
+
+export interface ReviewApi {
+  /** Endpoints differ between the authenticated app and a public share link. */
+  listComments: string;
+  createComment: string;
+  streamUrl: string;
+  posterUrl: string | null;
+}
+
+interface VideoReviewPlayerProps {
+  asset: AssetDto;
+  initialComments: CommentDto[];
+  api: ReviewApi;
+  pollIntervalMs: number;
+  canComment: boolean;
+  /** Public guests choose a display name; team members are already known. */
+  guestMode?: boolean;
+  showVisibilitySelector?: boolean;
+  header: React.ReactNode;
+  onPreviousAsset?: () => void;
+  onNextAsset?: () => void;
+}
+
+export function VideoReviewPlayer({
+  asset,
+  initialComments,
+  api,
+  pollIntervalMs,
+  canComment,
+  guestMode = false,
+  showVisibilitySelector = true,
+  header,
+  onPreviousAsset,
+  onNextAsset,
+}: VideoReviewPlayerProps) {
+
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const composerRef = useRef<ComposerHandle>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+
+  const clock = useVideoClock(videoRef);
+  const drawing = useDrawing();
+
+  const [comments, setComments] = useState(initialComments);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sort, setSort] = useState<CommentSort>("timeline");
+  const [filter, setFilter] = useState<CommentFilter>("all");
+  const [tab, setTab] = useState<"comments" | "fields">("comments");
+
+  const [timeFormat, setTimeFormat] = useLocalStorage<TimeFormat>(
+    STORAGE_KEYS.timeFormat,
+    "standard",
+  );
+  const [storedVolume, setStoredVolume] = useLocalStorage<number>(STORAGE_KEYS.volume, 1);
+  const [guestName, setGuestName] = useLocalStorage<string>(STORAGE_KEYS.guestName, "");
+
+  const [volume, setVolume] = useState(storedVolume);
+  const [isMuted, setIsMuted] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [isLooping, setIsLooping] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [lockedTimeMs, setLockedTimeMs] = useState(0);
+  const [isTimeLocked, setIsTimeLocked] = useState(false);
+  const [visibility, setVisibility] = useState<CommentVisibility>("project");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasVideoError, setHasVideoError] = useState(false);
+  const [isPanelOpen, setIsPanelOpen] = useState(true);
+  const [isSheetOpen, setIsSheetOpen] = useState(false);
+
+  const fps = normalizeFps(asset.fps);
+  const durationMs = clock.durationMs > 0 ? clock.durationMs : (asset.durationMs ?? 0);
+
+  // --- Playback controls -------------------------------------------------
+
+  const seekTo = useCallback((timeMs: number) => {
+    const video = videoRef.current;
+    if (!video) return;
+    const clamped = Math.max(0, timeMs / 1000);
+    video.currentTime = Number.isFinite(video.duration)
+      ? Math.min(clamped, video.duration)
+      : clamped;
+  }, []);
+
+  const togglePlay = useCallback(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) void video.play().catch(() => setHasVideoError(true));
+    else video.pause();
+  }, []);
+
+  const pause = useCallback(() => videoRef.current?.pause(), []);
+
+  const stepFrames = useCallback(
+    (frames: number) => {
+      const video = videoRef.current;
+      if (!video) return;
+      video.pause();
+      const nextMs = video.currentTime * 1000 + msAtFrame(Math.abs(frames), fps) * Math.sign(frames);
+      seekTo(Math.max(0, nextMs));
+    },
+    [fps, seekTo],
+  );
+
+  const skipSeconds = useCallback(
+    (seconds: number) => seekTo(Math.max(0, clock.currentTimeMs + seconds * 1000)),
+    [clock.currentTimeMs, seekTo],
+  );
+
+  const changeVolume = useCallback(
+    (next: number) => {
+      const video = videoRef.current;
+      setVolume(next);
+      setStoredVolume(next);
+      if (next > 0) setIsMuted(false);
+      if (video) {
+        video.volume = next;
+        video.muted = next === 0;
+      }
+    },
+    [setStoredVolume],
+  );
+
+  const toggleMute = useCallback(() => {
+    const video = videoRef.current;
+    setIsMuted((current) => {
+      const next = !current;
+      if (video) video.muted = next;
+      return next;
+    });
+  }, []);
+
+  const changeRate = useCallback((rate: number) => {
+    setPlaybackRate(rate);
+    if (videoRef.current) videoRef.current.playbackRate = rate;
+  }, []);
+
+  const toggleLoop = useCallback(() => {
+    setIsLooping((current) => {
+      const next = !current;
+      if (videoRef.current) videoRef.current.loop = next;
+      return next;
+    });
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void shell.requestFullscreen().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
+
+  // Apply stored preferences once the element exists.
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.volume = storedVolume;
+    video.playbackRate = playbackRate;
+    video.loop = isLooping;
+    // Only on mount: later changes flow through the handlers above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // --- Comments ----------------------------------------------------------
+
+  const fetchComments = useCallback(
+    async (order: CommentSort) => {
+      try {
+        const data = await apiFetch<{ items: CommentDto[] }>(`${api.listComments}?sort=${order}`);
+        // Replace wholesale: the server response is the source of truth, which
+        // also means an optimistic entry can never be duplicated by a poll.
+        setComments(data.items);
+      } catch {
+        // A failed poll is not worth interrupting the reviewer for.
+      }
+    },
+    [api.listComments],
+  );
+
+  const refreshComments = useCallback(() => fetchComments(sort), [fetchComments, sort]);
+
+  // The server already rendered the first page, so no fetch on mount: only a
+  // sort change needs fresh data in a different order.
+  const changeSort = useCallback(
+    (next: CommentSort) => {
+      setSort(next);
+      void fetchComments(next);
+    },
+    [fetchComments],
+  );
+
+  // Poll only while the tab is visible.
+  useEffect(() => {
+    if (pollIntervalMs <= 0) return;
+
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      timer ??= setInterval(() => void refreshComments(), pollIntervalMs);
+    };
+    const stop = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+
+    const onVisibility = () => (document.hidden ? stop() : start());
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [pollIntervalMs, refreshComments]);
+
+  const visibleComments = useMemo(
+    () => (filter === "open" ? comments.filter((c) => c.status === "open") : comments),
+    [comments, filter],
+  );
+
+  const selectedComment = useMemo(
+    () => comments.find((comment) => comment.id === selectedId) ?? null,
+    [comments, selectedId],
+  );
+
+  const selectComment = useCallback(
+    (comment: CommentDto) => {
+      setSelectedId(comment.id);
+      seekTo(comment.timeMs);
+      pause();
+      if (window.innerWidth < 1024) setIsSheetOpen(true);
+    },
+    [seekTo, pause],
+  );
+
+  // A saved annotation stays visible until playback moves well past it.
+  const selectedShapes = useMemo(() => {
+    if (!selectedComment?.annotation) return [];
+    if (clock.isPlaying && clock.currentTimeMs > selectedComment.timeMs + 1500) return [];
+    return selectedComment.annotation.shapes;
+  }, [selectedComment, clock.isPlaying, clock.currentTimeMs]);
+
+  // --- Drawing -----------------------------------------------------------
+
+  const startDrawing = useCallback(() => {
+    pause();
+    const video = videoRef.current;
+    const now = video ? video.currentTime * 1000 : clock.currentTimeMs;
+    setLockedTimeMs(now);
+    setIsTimeLocked(true);
+    setSelectedId(null);
+    setIsDrawing(true);
+  }, [pause, clock.currentTimeMs]);
+
+  const exitDrawing = useCallback(() => {
+    if (!drawing.isEmpty) {
+      const confirmed = window.confirm("Discard this drawing?");
+      if (!confirmed) return;
+    }
+    drawing.reset();
+    setIsDrawing(false);
+    setIsTimeLocked(false);
+  }, [drawing]);
+
+  const toggleDrawing = useCallback(() => {
+    if (isDrawing) exitDrawing();
+    else startDrawing();
+  }, [isDrawing, exitDrawing, startDrawing]);
+
+  // Until the timestamp is locked by the composer or drawing, it tracks playback.
+  const composerTimeMs = isTimeLocked ? lockedTimeMs : clock.currentTimeMs;
+
+  const handleComposerFocus = useCallback(() => {
+    if (isTimeLocked) return;
+    const video = videoRef.current;
+    video?.pause();
+    setLockedTimeMs(video ? video.currentTime * 1000 : clock.currentTimeMs);
+    setIsTimeLocked(true);
+  }, [isTimeLocked, clock.currentTimeMs]);
+
+  async function submitComment(body: string) {
+    if (isSubmitting) return;
+    setIsSubmitting(true);
+
+    const annotation = drawing.isEmpty ? null : { version: 1 as const, shapes: drawing.shapes };
+    const payload = guestMode
+      ? {
+          guestName: guestName.trim(),
+          body,
+          timeMs: Math.round(composerTimeMs),
+          annotation,
+        }
+      : {
+          body,
+          timeMs: Math.round(composerTimeMs),
+          visibility,
+          annotation,
+        };
+
+    try {
+      const created = await apiFetch<CommentDto>(api.createComment, {
+        method: "POST",
+        body: payload,
+      });
+
+      setComments((current) =>
+        current.some((comment) => comment.id === created.id) ? current : [...current, created],
+      );
+      setSelectedId(created.id);
+      drawing.reset();
+      setIsDrawing(false);
+      setIsTimeLocked(false);
+      void refreshComments();
+    } catch (error) {
+      toast.error(messageFor(error, "Could not post the comment"));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function editComment(comment: CommentDto, body: string) {
+    try {
+      const updated = await apiFetch<CommentDto>(`/api/comments/${comment.id}`, {
+        method: "PATCH",
+        body: { body },
+      });
+      setComments((current) =>
+        current.map((entry) => (entry.id === updated.id ? updated : entry)),
+      );
+    } catch (error) {
+      toast.error(messageFor(error, "Could not save the comment"));
+    }
+  }
+
+  async function deleteComment(comment: CommentDto) {
+    const previous = comments;
+    setComments((current) => current.filter((entry) => entry.id !== comment.id));
+    if (selectedId === comment.id) setSelectedId(null);
+    try {
+      await apiFetch<void>(`/api/comments/${comment.id}`, { method: "DELETE" });
+    } catch (error) {
+      setComments(previous);
+      toast.error(messageFor(error, "Could not delete the comment"));
+    }
+  }
+
+  async function toggleResolve(comment: CommentDto) {
+    try {
+      const updated = await apiFetch<CommentDto>(`/api/comments/${comment.id}/resolve`, {
+        method: "POST",
+      });
+      setComments((current) =>
+        current.map((entry) => (entry.id === updated.id ? updated : entry)),
+      );
+    } catch (error) {
+      toast.error(messageFor(error, "Could not update the comment"));
+    }
+  }
+
+  // --- Keyboard shortcuts ------------------------------------------------
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      const isTextEntry =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target?.isContentEditable === true;
+
+      // Esc must work from anywhere, including while typing.
+      if (event.key === "Escape") {
+        if (isDrawing) {
+          event.preventDefault();
+          exitDrawing();
+        } else if (selectedId) {
+          setSelectedId(null);
+        }
+        return;
+      }
+
+      if (isTextEntry || event.metaKey || event.ctrlKey || event.altKey) return;
+
+      switch (event.key) {
+        case " ":
+          event.preventDefault();
+          togglePlay();
+          break;
+        case "ArrowLeft":
+          event.preventDefault();
+          if (event.shiftKey) stepFrames(-1);
+          else skipSeconds(-5);
+          break;
+        case "ArrowRight":
+          event.preventDefault();
+          if (event.shiftKey) stepFrames(1);
+          else skipSeconds(5);
+          break;
+        case "m":
+        case "M":
+          event.preventDefault();
+          toggleMute();
+          break;
+        case "f":
+        case "F":
+          event.preventDefault();
+          toggleFullscreen();
+          break;
+        case "c":
+        case "C":
+          if (!canComment) break;
+          event.preventDefault();
+          setTab("comments");
+          setIsSheetOpen(window.innerWidth < 1024);
+          composerRef.current?.focus();
+          break;
+        case "d":
+        case "D":
+          if (!canComment) break;
+          event.preventDefault();
+          toggleDrawing();
+          break;
+        case "[":
+          event.preventDefault();
+          onPreviousAsset?.();
+          break;
+        case "]":
+          event.preventDefault();
+          onNextAsset?.();
+          break;
+        default:
+          break;
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [
+    isDrawing,
+    selectedId,
+    canComment,
+    togglePlay,
+    stepFrames,
+    skipSeconds,
+    toggleMute,
+    toggleFullscreen,
+    toggleDrawing,
+    exitDrawing,
+    onPreviousAsset,
+    onNextAsset,
+  ]);
+
+  // --- Render ------------------------------------------------------------
+
+  const panel = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as "comments" | "fields")}
+        className="flex min-h-0 flex-1 flex-col gap-0"
+      >
+        <div className="border-border shrink-0 border-b p-2">
+          <TabsList className="w-full">
+            <TabsTrigger value="comments" className="flex-1">
+              Comments
+            </TabsTrigger>
+            <TabsTrigger value="fields" className="flex-1">
+              Fields
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {tab === "comments" ? (
+          <CommentsPanel
+            asset={asset}
+            comments={visibleComments}
+            timeFormat={timeFormat}
+            selectedCommentId={selectedId}
+            sort={sort}
+            filter={filter}
+            isReadOnly={!canComment}
+            onSortChange={changeSort}
+            onFilterChange={setFilter}
+            onSelect={selectComment}
+            onEdit={editComment}
+            onDelete={deleteComment}
+            onToggleResolve={toggleResolve}
+          />
+        ) : (
+          <FieldsPanel asset={asset} />
+        )}
+      </Tabs>
+
+      {canComment && tab === "comments" ? (
+        <CommentComposer
+          ref={composerRef}
+          asset={asset}
+          timeFormat={timeFormat}
+          lockedTimeMs={composerTimeMs}
+          isDrawing={isDrawing}
+          hasDrawing={!drawing.isEmpty}
+          isSubmitting={isSubmitting}
+          visibility={visibility}
+          showVisibility={showVisibilitySelector}
+          onVisibilityChange={setVisibility}
+          guestName={guestMode ? guestName : undefined}
+          onGuestNameChange={guestMode ? setGuestName : undefined}
+          onToggleDrawing={toggleDrawing}
+          onSubmit={submitComment}
+          onFocus={handleComposerFocus}
+        />
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div ref={shellRef} className="bg-background flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center">
+        <div className="min-w-0 flex-1">{header}</div>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => setIsPanelOpen((open) => !open)}
+              aria-label={isPanelOpen ? "Hide comments panel" : "Show comments panel"}
+              aria-expanded={isPanelOpen}
+              className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring mr-2 hidden size-8 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none lg:flex"
+            >
+              {isPanelOpen ? (
+                <PanelRightClose className="size-4" aria-hidden />
+              ) : (
+                <PanelRightOpen className="size-4" aria-hidden />
+              )}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{isPanelOpen ? "Hide panel" : "Show panel"}</TooltipContent>
+        </Tooltip>
+      </div>
+
+      <div className="flex min-h-0 flex-1">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <VideoStage
+            asset={asset}
+            streamUrl={api.streamUrl}
+            posterUrl={api.posterUrl}
+            videoRef={videoRef}
+            isPlaying={clock.isPlaying}
+            isDrawing={isDrawing}
+            drawing={drawing}
+            selectedShapes={selectedShapes}
+            onTogglePlay={togglePlay}
+            onVideoError={() => setHasVideoError(true)}
+            hasError={hasVideoError}
+          />
+
+          {isDrawing ? (
+            <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-4">
+              <div className="pointer-events-auto">
+                <DrawingToolbar
+                  tool={drawing.tool}
+                  color={drawing.color}
+                  canUndo={drawing.canUndo}
+                  canRedo={drawing.canRedo}
+                  isEmpty={drawing.isEmpty}
+                  onToolChange={drawing.setTool}
+                  onColorChange={drawing.setColor}
+                  onUndo={drawing.undo}
+                  onRedo={drawing.redo}
+                  onClear={drawing.clear}
+                  onExit={exitDrawing}
+                />
+              </div>
+            </div>
+          ) : null}
+
+          <VideoControls
+            asset={asset}
+            currentTimeMs={clock.currentTimeMs}
+            durationMs={durationMs}
+            bufferedEndMs={clock.bufferedEndMs}
+            isPlaying={clock.isPlaying}
+            volume={volume}
+            isMuted={isMuted}
+            playbackRate={playbackRate}
+            isLooping={isLooping}
+            isFullscreen={isFullscreen}
+            timeFormat={timeFormat}
+            comments={visibleComments}
+            selectedCommentId={selectedId}
+            onTogglePlay={togglePlay}
+            onSeek={seekTo}
+            onVolumeChange={changeVolume}
+            onToggleMute={toggleMute}
+            onRateChange={changeRate}
+            onToggleLoop={toggleLoop}
+            onToggleFullscreen={toggleFullscreen}
+            onTimeFormatChange={setTimeFormat}
+            onSelectComment={selectComment}
+          />
+        </div>
+
+        <aside
+          className={cn(
+            "border-border bg-panel hidden w-[360px] shrink-0 border-l lg:flex lg:flex-col",
+            !isPanelOpen && "lg:hidden",
+          )}
+          aria-label="Comments and fields"
+        >
+          {panel}
+        </aside>
+      </div>
+
+      {/* Below the desktop breakpoint the panel becomes a drawer. */}
+      <Button
+        onClick={() => setIsSheetOpen(true)}
+        size="sm"
+        className="fixed right-4 bottom-4 z-30 shadow-lg lg:hidden"
+      >
+        <MessageSquare aria-hidden />
+        {comments.length > 0 ? comments.length : "Comments"}
+      </Button>
+
+      <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
+        <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+          <SheetTitle className="sr-only">Comments and fields</SheetTitle>
+          <SheetDescription className="sr-only">
+            Review comments and video metadata
+          </SheetDescription>
+          {panel}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

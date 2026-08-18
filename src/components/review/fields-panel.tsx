@@ -1,0 +1,115 @@
+"use client";
+
+import { useState } from "react";
+import { Check, Copy } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatAbsoluteDate, formatBytes, formatDuration, formatResolution, shortHash } from "@/lib/format";
+import { formatFps } from "@/lib/timecode";
+import type { AssetDto } from "@/types/dto";
+
+const STATUS_LABEL: Record<AssetDto["status"], string> = {
+  uploading: "Uploading",
+  assembling: "Assembling",
+  processing: "Processing",
+  ready: "Ready",
+  error: "Error",
+  deleted: "Deleted",
+};
+
+interface FieldsPanelProps {
+  asset: AssetDto;
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="border-border flex items-start justify-between gap-3 border-b px-3 py-2.5 last:border-b-0">
+      <dt className="text-muted-foreground shrink-0 text-xs">{label}</dt>
+      <dd className="min-w-0 text-right text-xs break-words">{children}</dd>
+    </div>
+  );
+}
+
+/** Real metadata from ffprobe and storage -- nothing here is placeholder text. */
+export function FieldsPanel({ asset }: FieldsPanelProps) {
+  const [copied, setCopied] = useState(false);
+
+  async function copyHash() {
+    if (!asset.sha256) return;
+    try {
+      await navigator.clipboard.writeText(asset.sha256);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard access can be denied; the full value is visible in the popover.
+    }
+  }
+
+  return (
+    <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+      <dl>
+        <Field label="Filename">{asset.originalName}</Field>
+        <Field label="File type">{asset.mimeType}</Field>
+        <Field label="File size">{formatBytes(asset.byteSize)}</Field>
+        <Field label="Duration">{formatDuration(asset.durationMs)}</Field>
+        <Field label="Resolution">{formatResolution(asset.width, asset.height)}</Field>
+        <Field label="Frame rate">
+          {formatFps(asset.fps)}
+          {asset.fps ? " fps" : ""}
+          {asset.isVariableFrameRate ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="text-warning ml-1 cursor-help">(variable)</span>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-56">
+                The frame rate changes during this video, so frame numbers and timecode are
+                approximate.
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
+        </Field>
+        <Field label="Video codec">{asset.videoCodec ?? "Unknown"}</Field>
+        <Field label="Audio codec">
+          {asset.hasAudio === false ? "No audio" : (asset.audioCodec ?? "Unknown")}
+        </Field>
+        <Field label="Uploaded by">{asset.uploadedByName ?? "Unknown"}</Field>
+        <Field label="Uploaded at">{formatAbsoluteDate(asset.createdAt)}</Field>
+        <Field label="Status">
+          {STATUS_LABEL[asset.status]}
+          {asset.status === "error" && asset.errorCode ? (
+            <span className="text-destructive block">{asset.errorCode}</span>
+          ) : null}
+        </Field>
+        <Field label="SHA-256">
+          {asset.sha256 ? (
+            <Popover>
+              <PopoverTrigger className="hover:text-foreground focus-visible:ring-ring rounded font-mono focus-visible:ring-2 focus-visible:outline-none">
+                {shortHash(asset.sha256)}
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80">
+                <p className="mb-2 text-xs font-medium">Full checksum</p>
+                <p className="text-muted-foreground font-mono text-[11px] break-all">
+                  {asset.sha256}
+                </p>
+                <button
+                  type="button"
+                  onClick={copyHash}
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring mt-2 flex items-center gap-1.5 text-xs focus-visible:ring-2 focus-visible:outline-none"
+                >
+                  {copied ? (
+                    <Check className="text-success size-3.5" aria-hidden />
+                  ) : (
+                    <Copy className="size-3.5" aria-hidden />
+                  )}
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </PopoverContent>
+            </Popover>
+          ) : (
+            "Not computed"
+          )}
+        </Field>
+      </dl>
+    </div>
+  );
+}

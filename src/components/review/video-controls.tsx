@@ -1,0 +1,282 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Check,
+  ChevronUp,
+  Maximize,
+  Minimize,
+  Pause,
+  Play,
+  Repeat,
+  Volume1,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Timeline } from "@/components/review/timeline";
+import { PLAYBACK_RATES, TIME_FORMATS, type TimeFormat } from "@/lib/constants";
+import { formatTimeByFormat, normalizeFps } from "@/lib/timecode";
+import { cn } from "@/lib/utils";
+import type { AssetDto, CommentDto } from "@/types/dto";
+
+const CONTROL_BUTTON =
+  "flex size-8 items-center justify-center rounded-md text-white/70 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+
+const TIME_FORMAT_LABEL: Record<TimeFormat, string> = {
+  frames: "Frames",
+  standard: "Standard",
+  timecode: "Timecode",
+};
+
+interface VideoControlsProps {
+  asset: AssetDto;
+  currentTimeMs: number;
+  durationMs: number;
+  bufferedEndMs: number;
+  isPlaying: boolean;
+  volume: number;
+  isMuted: boolean;
+  playbackRate: number;
+  isLooping: boolean;
+  isFullscreen: boolean;
+  timeFormat: TimeFormat;
+  comments: CommentDto[];
+  selectedCommentId: string | null;
+  onTogglePlay: () => void;
+  onSeek: (timeMs: number) => void;
+  onVolumeChange: (volume: number) => void;
+  onToggleMute: () => void;
+  onRateChange: (rate: number) => void;
+  onToggleLoop: () => void;
+  onToggleFullscreen: () => void;
+  onTimeFormatChange: (format: TimeFormat) => void;
+  onSelectComment: (comment: CommentDto) => void;
+}
+
+export function VideoControls({
+  asset,
+  currentTimeMs,
+  durationMs,
+  bufferedEndMs,
+  isPlaying,
+  volume,
+  isMuted,
+  playbackRate,
+  isLooping,
+  isFullscreen,
+  timeFormat,
+  comments,
+  selectedCommentId,
+  onTogglePlay,
+  onSeek,
+  onVolumeChange,
+  onToggleMute,
+  onRateChange,
+  onToggleLoop,
+  onToggleFullscreen,
+  onTimeFormatChange,
+  onSelectComment,
+}: VideoControlsProps) {
+  const [volumeOpen, setVolumeOpen] = useState(false);
+  const fps = normalizeFps(asset.fps);
+  const effectiveDuration = durationMs > 0 ? durationMs : (asset.durationMs ?? 0);
+
+  const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
+  const isHd = (asset.width ?? 0) >= 1280;
+
+  return (
+    <div className="bg-stage flex shrink-0 flex-col gap-1 px-3 pt-1 pb-2">
+      <Timeline
+        currentTimeMs={currentTimeMs}
+        durationMs={effectiveDuration}
+        bufferedEndMs={bufferedEndMs}
+        comments={comments}
+        selectedCommentId={selectedCommentId}
+        onSeek={onSeek}
+        onSelectComment={onSelectComment}
+      />
+
+      <div className="flex items-center gap-1">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              className={CONTROL_BUTTON}
+              aria-label={isPlaying ? "Pause" : "Play"}
+            >
+              {isPlaying ? (
+                <Pause className="size-4 fill-current" aria-hidden />
+              ) : (
+                <Play className="size-4 fill-current" aria-hidden />
+              )}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>{isPlaying ? "Pause" : "Play"} (Space)</TooltipContent>
+        </Tooltip>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onToggleLoop}
+              aria-pressed={isLooping}
+              className={cn(CONTROL_BUTTON, isLooping && "text-primary hover:text-primary")}
+              aria-label="Loop playback"
+            >
+              <Repeat className="size-4" aria-hidden />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Loop</TooltipContent>
+        </Tooltip>
+
+        <DropdownMenu>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <DropdownMenuTrigger
+                className={cn(CONTROL_BUTTON, "w-auto px-2 font-mono text-xs")}
+                aria-label={`Playback speed ${playbackRate}x`}
+              >
+                {playbackRate}x
+              </DropdownMenuTrigger>
+            </TooltipTrigger>
+            <TooltipContent>Playback speed</TooltipContent>
+          </Tooltip>
+          <DropdownMenuContent align="start" side="top">
+            <DropdownMenuLabel>Playback Speed</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {PLAYBACK_RATES.map((rate) => (
+              <DropdownMenuItem key={rate} onSelect={() => onRateChange(rate)}>
+                <Check
+                  className={cn("size-4", playbackRate === rate ? "opacity-100" : "opacity-0")}
+                  aria-hidden
+                />
+                {rate}x
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        <Popover open={volumeOpen} onOpenChange={setVolumeOpen}>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <PopoverTrigger
+                className={CONTROL_BUTTON}
+                aria-label={isMuted ? "Unmute" : "Mute or change volume"}
+              >
+                <VolumeIcon className="size-4" aria-hidden />
+              </PopoverTrigger>
+            </TooltipTrigger>
+            <TooltipContent>Volume (M to mute)</TooltipContent>
+          </Tooltip>
+          <PopoverContent side="top" className="w-44">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={onToggleMute}
+                aria-label={isMuted ? "Unmute" : "Mute"}
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <VolumeIcon className="size-4" aria-hidden />
+              </button>
+              <Slider
+                value={[isMuted ? 0 : Math.round(volume * 100)]}
+                max={100}
+                step={1}
+                aria-label="Volume"
+                onValueChange={([next]) => onVolumeChange(next / 100)}
+                className="flex-1"
+              />
+              <span className="text-muted-foreground w-8 text-right font-mono text-xs">
+                {isMuted ? 0 : Math.round(volume * 100)}
+              </span>
+            </div>
+          </PopoverContent>
+        </Popover>
+
+        <div className="flex flex-1 items-center justify-center">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="focus-visible:ring-ring flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-xs text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:outline-none"
+              aria-label={`Time format: ${TIME_FORMAT_LABEL[timeFormat]}. Change format`}
+            >
+              <span>
+                {formatTimeByFormat(timeFormat, currentTimeMs, fps, effectiveDuration)}
+              </span>
+              <ChevronUp className="size-3 opacity-60" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" side="top">
+              <DropdownMenuLabel>Time Format</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {TIME_FORMATS.map((format) => (
+                <DropdownMenuItem key={format} onSelect={() => onTimeFormatChange(format)}>
+                  <Check
+                    className={cn("size-4", timeFormat === format ? "opacity-100" : "opacity-0")}
+                    aria-hidden
+                  />
+                  {TIME_FORMAT_LABEL[format]}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {asset.isVariableFrameRate ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="ml-2 cursor-help rounded bg-white/10 px-1 py-0.5 text-[10px] text-white/70">
+                  VFR
+                </span>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">
+                This video has a variable frame rate. Frame and timecode values are approximate,
+                based on an average of {fps.toFixed(3)} fps.
+              </TooltipContent>
+            </Tooltip>
+          ) : null}
+        </div>
+
+        {isHd ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="bg-primary rounded px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                HD
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              Streaming the original file. This MVP does not transcode alternative qualities.
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              className={CONTROL_BUTTON}
+              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+            >
+              {isFullscreen ? (
+                <Minimize className="size-4" aria-hidden />
+              ) : (
+                <Maximize className="size-4" aria-hidden />
+              )}
+            </button>
+          </TooltipTrigger>
+          <TooltipContent>Fullscreen (F)</TooltipContent>
+        </Tooltip>
+      </div>
+    </div>
+  );
+}

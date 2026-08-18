@@ -3,9 +3,9 @@ import type { ObjectId } from "mongodb";
 import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { resolveUserNames } from "@/server/db/users";
 import {
   assetsCollection,
-  authUsersCollection,
   commentsCollection,
   shareLinksCollection,
   uploadSessionsCollection,
@@ -28,22 +28,8 @@ const SORT_SPECS: Record<AssetSort, Record<string, 1 | -1>> = {
 };
 
 /** Resolves uploader display names in one query for a page of assets. */
-async function uploaderNames(assets: AssetDocument[]): Promise<Map<string, string>> {
-  const ids = [...new Set(assets.map((asset) => asset.uploadedBy))];
-  if (ids.length === 0) return new Map();
-
-  const users = await authUsersCollection();
-  const documents = await users
-    .find({ $or: [{ id: { $in: ids } }, { _id: { $in: ids as never } }] })
-    .toArray();
-
-  const names = new Map<string, string>();
-  for (const user of documents) {
-    const key = user.id ?? String(user._id);
-    if (user.name) names.set(key, user.name);
-    else if (user.email) names.set(key, user.email);
-  }
-  return names;
+function uploaderNames(assets: AssetDocument[]): Promise<Map<string, string>> {
+  return resolveUserNames(assets.map((asset) => asset.uploadedBy));
 }
 
 export interface ListAssetsInput {
