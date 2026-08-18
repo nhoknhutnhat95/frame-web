@@ -72,3 +72,24 @@ export const STORAGE_KEYS = {
   guestName: "frame-review:guest-name",
   volume: "frame-review:volume",
 } as const;
+
+/** Static accent -> utility class map so Tailwind never sees a computed name. */
+export const ACCENT_CLASS: Record<ProjectAccent, string> = {
+  violet: "accent-violet",
+  blue: "accent-blue",
+  emerald: "accent-emerald",
+  amber: "accent-amber",
+  rose: "accent-rose",
+  cyan: "accent-cyan",
+  slate: "accent-slate",
+};
+
+export const ACCENT_LABEL: Record<ProjectAccent, string> = {
+  violet: "Violet",
+  blue: "Blue",
+  emerald: "Emerald",
+  amber: "Amber",
+  rose: "Rose",
+  cyan: "Cyan",
+  slate: "Slate",
+};

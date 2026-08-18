@@ -1,0 +1,242 @@
+import "server-only";
+import { ObjectId } from "mongodb";
+import { LIST_PAGE_SIZE } from "@/lib/constants";
+import { conflict, ERROR_CODES, notFound } from "@/lib/errors";
+import { logger } from "@/lib/logger";
+import {
+  assetsCollection,
+  commentsCollection,
+  projectsCollection,
+  shareLinksCollection,
+  uploadSessionsCollection,
+  type ProjectDocument,
+} from "@/server/db/collections";
+import { idToString, serializeProject } from "@/server/db/serialize";
+import { getMediaStorage } from "@/server/storage/local-media-storage";
+import type { ProjectSort, ProjectStatus } from "@/schemas/project";
+import type { PaginatedDto, ProjectDto } from "@/types/dto";
+
+/**
+ * Project reads and writes. Callers must already have authorised the action --
+ * this layer trusts the ObjectIds it is handed.
+ */
+
+const SORT_SPECS: Record<ProjectSort, Record<string, 1 | -1>> = {
+  "name-asc": { name: 1, _id: 1 },
+  "name-desc": { name: -1, _id: -1 },
+  "updated-desc": { updatedAt: -1, _id: -1 },
+  "updated-asc": { updatedAt: 1, _id: 1 },
+};
+
+export interface ListProjectsInput {
+  workspaceId: ObjectId;
+  status?: ProjectStatus;
+  sort?: ProjectSort;
+  limit?: number;
+}
+
+/**
+ * Counts assets per project in one aggregation rather than N queries, and
+ * picks the most recent ready asset as the cover when none is pinned.
+ */
+async function decorateProjects(projects: ProjectDocument[]): Promise<ProjectDto[]> {
+  if (projects.length === 0) return [];
+
+  const assets = await assetsCollection();
+  const projectIds = projects.map((project) => project._id);
+
+  const stats = await assets
+    .aggregate<{ _id: ObjectId; count: number; coverId: ObjectId | null }>([
+      { $match: { projectId: { $in: projectIds }, status: { $ne: "deleted" } } },
+      { $sort: { updatedAt: -1 } },
+      {
+        $group: {
+          _id: "$projectId",
+          count: { $sum: 1 },
+          coverId: {
+            $first: {
+              $cond: [{ $ne: ["$posterKey", null] }, "$_id", null],
+            },
+          },
+        },
+      },
+    ])
+    .toArray();
+
+  const statById = new Map(stats.map((stat) => [stat._id.toHexString(), stat]));
+
+  return projects.map((project) => {
+    const stat = statById.get(project._id.toHexString());
+    return serializeProject(project, {
+      assetCount: stat?.count ?? 0,
+      coverAssetId: project.coverAssetId ?? stat?.coverId ?? null,
+    });
+  });
+}
+
+export async function listProjects(input: ListProjectsInput): Promise<PaginatedDto<ProjectDto>> {
+  const projects = await projectsCollection();
+  const limit = Math.min(input.limit ?? LIST_PAGE_SIZE, 100);
+  const sort = SORT_SPECS[input.sort ?? "updated-desc"];
+
+  const filter: Record<string, unknown> = { workspaceId: input.workspaceId };
+  if (input.status) filter.status = input.status;
+
+  // Fetch one extra row to tell whether another page exists.
+  const documents = await projects
+    .find(filter)
+    .sort(sort)
+    .limit(limit + 1)
+    .toArray();
+
+  const hasMore = documents.length > limit;
+  const page = hasMore ? documents.slice(0, limit) : documents;
+
+  return {
+    items: await decorateProjects(page),
+    nextCursor: hasMore ? idToString(page[page.length - 1]._id) : null,
+  };
+}
+
+export async function getProjectDto(project: ProjectDocument): Promise<ProjectDto> {
+  const [dto] = await decorateProjects([project]);
+  return dto;
+}
+
+export interface CreateProjectInput {
+  workspaceId: ObjectId;
+  name: string;
+  description: string;
+  accent: ProjectDocument["accent"];
+  createdBy: string;
+}
+
+export async function createProject(input: CreateProjectInput): Promise<ProjectDto> {
+  const projects = await projectsCollection();
+  const now = new Date();
+
+  const document: ProjectDocument = {
+    _id: new ObjectId(),
+    workspaceId: input.workspaceId,
+    name: input.name,
+    description: input.description,
+    status: "active",
+    accent: input.accent,
+    coverAssetId: null,
+    createdBy: input.createdBy,
+    createdAt: now,
+    updatedAt: now,
+    archivedAt: null,
+  };
+
+  await projects.insertOne(document);
+  logger.info({
+    action: "project.create",
+    resourceId: idToString(document._id),
+    userId: input.createdBy,
+  });
+
+  return serializeProject(document, { assetCount: 0 });
+}
+
+export interface UpdateProjectInput {
+  name?: string;
+  description?: string;
+  accent?: ProjectDocument["accent"];
+  status?: ProjectStatus;
+}
+
+export async function updateProject(
+  projectId: ObjectId,
+  changes: UpdateProjectInput,
+  actorId: string,
+): Promise<ProjectDto> {
+  const projects = await projectsCollection();
+  const now = new Date();
+
+  const update: Record<string, unknown> = { updatedAt: now };
+  if (changes.name !== undefined) update.name = changes.name;
+  if (changes.description !== undefined) update.description = changes.description;
+  if (changes.accent !== undefined) update.accent = changes.accent;
+  if (changes.status !== undefined) {
+    update.status = changes.status;
+    update.archivedAt = changes.status === "archived" ? now : null;
+  }
+
+  const result = await projects.findOneAndUpdate(
+    { _id: projectId },
+    { $set: update },
+    { returnDocument: "after" },
+  );
+  if (!result) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found");
+
+  logger.info({
+    action: "project.update",
+    resourceId: idToString(projectId),
+    userId: actorId,
+    fields: Object.keys(changes).join(","),
+  });
+
+  return getProjectDto(result);
+}
+
+/**
+ * Hard delete. Removes every dependent record and the media directory of each
+ * asset. A filesystem failure is logged rather than thrown -- the database is
+ * already consistent, and `reconcile:storage` sweeps up orphaned directories.
+ */
+export async function deleteProjectCascade(
+  project: ProjectDocument,
+  actorId: string,
+): Promise<void> {
+  const [assets, comments, shareLinks, uploads, projects] = await Promise.all([
+    assetsCollection(),
+    commentsCollection(),
+    shareLinksCollection(),
+    uploadSessionsCollection(),
+    projectsCollection(),
+  ]);
+
+  const projectAssets = await assets
+    .find({ projectId: project._id }, { projection: { _id: 1 } })
+    .toArray();
+
+  await Promise.all([
+    comments.deleteMany({ projectId: project._id }),
+    shareLinks.deleteMany({ projectId: project._id }),
+    uploads.deleteMany({ projectId: project._id }),
+  ]);
+  await assets.deleteMany({ projectId: project._id });
+  await projects.deleteOne({ _id: project._id });
+
+  const storage = getMediaStorage();
+  for (const asset of projectAssets) {
+    try {
+      await storage.deleteAssetDirectory({
+        workspaceId: idToString(project.workspaceId),
+        projectId: idToString(project._id),
+        assetId: idToString(asset._id),
+      });
+    } catch (error) {
+      logger.warn({
+        action: "project.delete.storage",
+        resourceId: idToString(asset._id),
+        resultCode: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
+
+  logger.info({
+    action: "project.delete",
+    resourceId: idToString(project._id),
+    userId: actorId,
+    assetCount: projectAssets.length,
+  });
+}
+
+/** Guards the archive toggle so an already-archived project is not re-stamped. */
+export function assertStatusTransition(current: ProjectStatus, next: ProjectStatus): void {
+  if (current === next) {
+    throw conflict(ERROR_CODES.CONFLICT, `Project is already ${next}`);
+  }
+}

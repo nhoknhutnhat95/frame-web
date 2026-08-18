@@ -48,3 +48,4 @@ next-env.d.ts
 /.vitest
 /docs/screenshots/*.png
 !/docs/screenshots/.gitkeep
+.scratch/

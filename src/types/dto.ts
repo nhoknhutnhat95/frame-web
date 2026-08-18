@@ -1,0 +1,149 @@
+import type { Annotation } from "@/schemas/annotation";
+import type { ProjectAccent, TimeFormat } from "@/lib/constants";
+
+/**
+ * Wire types shared by the server and the browser.
+ *
+ * Only serialisable data appears here: ObjectIds become strings, Dates become
+ * ISO 8601 strings, and internal fields (storageKey, tokenHash, filesystem
+ * paths) are deliberately absent.
+ */
+
+export type WorkspaceRoleDto = "owner" | "editor" | "commenter" | "viewer";
+
+export interface WorkspaceDto {
+  id: string;
+  name: string;
+  slug: string;
+  role: WorkspaceRoleDto;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectDto {
+  id: string;
+  workspaceId: string;
+  name: string;
+  description: string;
+  status: "active" | "archived";
+  accent: ProjectAccent;
+  assetCount: number;
+  coverPosterUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+}
+
+export type AssetStatusDto =
+  | "uploading"
+  | "assembling"
+  | "processing"
+  | "ready"
+  | "error"
+  | "deleted";
+
+export interface AssetDto {
+  id: string;
+  projectId: string;
+  workspaceId: string;
+  displayName: string;
+  originalName: string;
+  extension: "mp4" | "webm";
+  mimeType: string;
+  byteSize: number;
+  sha256: string | null;
+
+  status: AssetStatusDto;
+  errorCode: string | null;
+  errorMessage: string | null;
+
+  durationMs: number | null;
+  width: number | null;
+  height: number | null;
+  fps: number | null;
+  isVariableFrameRate: boolean | null;
+  videoCodec: string | null;
+  audioCodec: string | null;
+  hasAudio: boolean | null;
+
+  posterUrl: string | null;
+  streamUrl: string | null;
+
+  uploadedBy: string;
+  uploadedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommentAuthorDto {
+  type: "user" | "guest";
+  id: string | null;
+  name: string;
+}
+
+export interface CommentDto {
+  id: string;
+  assetId: string;
+  author: CommentAuthorDto;
+  body: string;
+  timeMs: number;
+  visibility: "project" | "public";
+  status: "open" | "resolved";
+  annotation: Annotation | null;
+  createdAt: string;
+  updatedAt: string;
+  editedAt: string | null;
+  resolvedAt: string | null;
+  canEdit: boolean;
+  canDelete: boolean;
+  canResolve: boolean;
+}
+
+export interface ShareLinkDto {
+  id: string;
+  assetId: string;
+  permission: "view" | "comment";
+  expiresAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+  isActive: boolean;
+}
+
+/** The raw token and its URL are returned exactly once, at creation time. */
+export interface CreatedShareLinkDto extends ShareLinkDto {
+  token: string;
+  url: string;
+}
+
+export interface SearchResultsDto {
+  projects: Array<{
+    id: string;
+    name: string;
+    description: string;
+    accent: ProjectAccent;
+    workspaceSlug: string;
+  }>;
+  assets: Array<{
+    id: string;
+    projectId: string;
+    displayName: string;
+    posterUrl: string | null;
+    durationMs: number | null;
+    workspaceSlug: string;
+  }>;
+}
+
+export interface PaginatedDto<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+export interface ViewerPreferences {
+  timeFormat: TimeFormat;
+}
+
+/** Minimal asset shape used by the review page prev/next navigation. */
+export interface AssetNavigationItem {
+  id: string;
+  displayName: string;
+}

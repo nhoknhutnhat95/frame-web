@@ -1,0 +1,153 @@
+import "server-only";
+import type { ObjectId } from "mongodb";
+import type {
+  AssetDocument,
+  CommentDocument,
+  ProjectDocument,
+  ShareLinkDocument,
+  WorkspaceDocument,
+  WorkspaceRole,
+} from "@/server/db/collections";
+import type { AssetDto, CommentDto, ProjectDto, ShareLinkDto, WorkspaceDto } from "@/types/dto";
+import { roleCanActOn } from "@/server/permissions/roles";
+
+/**
+ * Document to DTO conversion.
+ *
+ * This is the boundary that keeps storageKey, tokenHash and raw ObjectIds from
+ * reaching the browser.
+ */
+
+export const idToString = (id: ObjectId): string => id.toHexString();
+export const dateToIso = (date: Date): string => date.toISOString();
+export const nullableDate = (date: Date | null): string | null =>
+  date ? date.toISOString() : null;
+
+export function serializeWorkspace(
+  workspace: WorkspaceDocument,
+  role: WorkspaceRole,
+): WorkspaceDto {
+  return {
+    id: idToString(workspace._id),
+    name: workspace.name,
+    slug: workspace.slug,
+    role,
+    createdAt: dateToIso(workspace.createdAt),
+    updatedAt: dateToIso(workspace.updatedAt),
+  };
+}
+
+export function serializeProject(
+  project: ProjectDocument,
+  extra: { assetCount?: number; coverAssetId?: ObjectId | null } = {},
+): ProjectDto {
+  const coverId = extra.coverAssetId ?? project.coverAssetId;
+  return {
+    id: idToString(project._id),
+    workspaceId: idToString(project.workspaceId),
+    name: project.name,
+    description: project.description,
+    status: project.status,
+    accent: project.accent,
+    assetCount: extra.assetCount ?? 0,
+    coverPosterUrl: coverId ? `/api/assets/${idToString(coverId)}/poster` : null,
+    createdAt: dateToIso(project.createdAt),
+    updatedAt: dateToIso(project.updatedAt),
+    archivedAt: nullableDate(project.archivedAt),
+  };
+}
+
+export function serializeAsset(
+  asset: AssetDocument,
+  extra: { uploadedByName?: string | null } = {},
+): AssetDto {
+  const id = idToString(asset._id);
+  return {
+    id,
+    projectId: idToString(asset.projectId),
+    workspaceId: idToString(asset.workspaceId),
+    displayName: asset.displayName,
+    originalName: asset.originalName,
+    extension: asset.safeExtension,
+    mimeType: asset.mimeType,
+    byteSize: asset.byteSize,
+    sha256: asset.sha256,
+
+    status: asset.status,
+    errorCode: asset.errorCode,
+    errorMessage: asset.errorMessage,
+
+    durationMs: asset.durationMs,
+    width: asset.width,
+    height: asset.height,
+    fps: asset.fps,
+    isVariableFrameRate: asset.isVariableFrameRate,
+    videoCodec: asset.videoCodec,
+    audioCodec: asset.audioCodec,
+    hasAudio: asset.hasAudio,
+
+    posterUrl: asset.posterKey ? `/api/assets/${id}/poster` : null,
+    streamUrl: asset.status === "ready" ? `/api/assets/${id}/stream` : null,
+
+    uploadedBy: asset.uploadedBy,
+    uploadedByName: extra.uploadedByName ?? null,
+    createdAt: dateToIso(asset.createdAt),
+    updatedAt: dateToIso(asset.updatedAt),
+  };
+}
+
+export interface CommentViewer {
+  userId: string | null;
+  role: WorkspaceRole;
+}
+
+export function serializeComment(
+  comment: CommentDocument,
+  viewer: CommentViewer,
+  authorNames: Map<string, string> = new Map(),
+): CommentDto {
+  const isOwn =
+    comment.author.type === "user" &&
+    viewer.userId != null &&
+    comment.author.userId === viewer.userId;
+
+  const authorName =
+    comment.author.type === "guest"
+      ? comment.author.name
+      : (authorNames.get(comment.author.userId) ?? "Unknown user");
+
+  return {
+    id: idToString(comment._id),
+    assetId: idToString(comment.assetId),
+    author: {
+      type: comment.author.type,
+      id: comment.author.type === "user" ? comment.author.userId : null,
+      name: authorName,
+    },
+    body: comment.body,
+    timeMs: comment.timeMs,
+    visibility: comment.visibility,
+    status: comment.status,
+    annotation: comment.annotation,
+    createdAt: dateToIso(comment.createdAt),
+    updatedAt: dateToIso(comment.updatedAt),
+    editedAt: nullableDate(comment.editedAt),
+    resolvedAt: nullableDate(comment.resolvedAt),
+    canEdit: roleCanActOn(viewer.role, "comment.updateOwn", "comment.updateAny", isOwn),
+    canDelete: roleCanActOn(viewer.role, "comment.deleteOwn", "comment.deleteAny", isOwn),
+    canResolve: roleCanActOn(viewer.role, "comment.resolveOwn", "comment.resolveAny", isOwn),
+  };
+}
+
+export function serializeShareLink(link: ShareLinkDocument, now = new Date()): ShareLinkDto {
+  const expired = link.expiresAt != null && link.expiresAt.getTime() <= now.getTime();
+  return {
+    id: idToString(link._id),
+    assetId: idToString(link.assetId),
+    permission: link.permission,
+    expiresAt: nullableDate(link.expiresAt),
+    revokedAt: nullableDate(link.revokedAt),
+    createdAt: dateToIso(link.createdAt),
+    isActive: link.revokedAt == null && !expired,
+  };
+}

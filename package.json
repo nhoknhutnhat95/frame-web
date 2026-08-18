@@ -13,10 +13,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "db:indexes": "tsx scripts/create-indexes.ts",
-    "seed": "tsx scripts/seed.ts",
-    "cleanup:uploads": "tsx scripts/cleanup-uploads.ts",
-    "reconcile:storage": "tsx scripts/reconcile-storage.ts",
+    "db:indexes": "tsx --conditions react-server scripts/create-indexes.ts",
+    "seed": "tsx --conditions react-server scripts/seed.ts",
+    "cleanup:uploads": "tsx --conditions react-server scripts/cleanup-uploads.ts",
+    "reconcile:storage": "tsx --conditions react-server scripts/reconcile-storage.ts",
     "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
@@ -36,6 +36,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "react-dropzone": "^20.1.0",
+    "server-only": "^0.0.1",
     "sonner": "^2.0.7",
     "tailwind-merge": "^3.3.1",
     "zod": "^4.4.3"

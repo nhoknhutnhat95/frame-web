@@ -1,0 +1,50 @@
+import { createProjectSchema, listProjectsQuerySchema } from "@/schemas/project";
+import { requireWorkspaceAction } from "@/server/permissions/access";
+import { createProject, listProjects } from "@/server/projects/project-service";
+import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  try {
+    const url = new URL(request.url);
+    const query = listProjectsQuerySchema.parse({
+      workspaceId: url.searchParams.get("workspaceId") ?? "",
+      status: url.searchParams.get("status") ?? undefined,
+      sort: url.searchParams.get("sort") ?? undefined,
+      limit: url.searchParams.get("limit") ?? undefined,
+    });
+
+    const { workspace } = await requireWorkspaceAction(query.workspaceId, "project.view");
+    const page = await listProjects({
+      workspaceId: workspace._id,
+      status: query.status,
+      sort: query.sort,
+      limit: query.limit,
+    });
+
+    return jsonOk(page);
+  } catch (error) {
+    return handleRouteError(error, { action: "project.list" });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const input = createProjectSchema.parse(await readJsonBody(request));
+    const { workspace, user } = await requireWorkspaceAction(input.workspaceId, "project.create");
+
+    const project = await createProject({
+      workspaceId: workspace._id,
+      name: input.name,
+      description: input.description,
+      accent: input.accent,
+      createdBy: user.id,
+    });
+
+    return jsonCreated(project);
+  } catch (error) {
+    return handleRouteError(error, { action: "project.create" });
+  }
+}

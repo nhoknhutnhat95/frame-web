@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
+import { getSessionUser } from "@/server/auth/session";
 
-/** The dashboard lives under /w/[workspaceSlug]; this resolves the default one. */
-export default function RootPage() {
-  redirect("/home");
+export default async function RootPage() {
+  const user = await getSessionUser();
+  redirect(user ? "/home" : "/sign-in");
 }
