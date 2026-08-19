@@ -172,17 +172,42 @@ interleave.
       nothing, and the screen says Auto-approved rather than Approved. Repeated
       with a client comment before the deadline, which must prevent it.
 
-## Visual checks (spec §29.4)
+## Visual checks (spec §29.4, §52)
 
-Captured by `pnpm exec tsx scripts/screenshots.ts` into `docs/screenshots/`:
+Captured by `pnpm exec tsx scripts/screenshots.ts` into `docs/screenshots/`
+(gitignored — regenerate rather than commit them).
 
-- `sign-in-1440x900.png`
-- `dashboard-1440x900.png`
-- `project-1440x900.png`
-- `review-1440x900.png`
-- `review-drawing-1440x900.png`
-- `review-fields-1440x900.png`
-- `review-mobile-390x844.png`
+The script signs up three accounts and drives a real two-stage review, because
+several of these states cannot exist for one person: nobody may approve their
+own upload, and the client's view is defined by what it does _not_ contain.
+
+Run it against a production build rather than `next dev` — the dev overlay sits
+on top of the page and intercepts clicks:
+
+```bash
+pnpm exec next start --port 3210
+```
+
+| Screenshot                          | Shows                                                                                |
+| ----------------------------------- | ------------------------------------------------------------------------------------ |
+| `sign-in-1440x900`                  | Signed-out entry                                                                     |
+| `dashboard-1440x900`                | Admin workspace overview, with live counts                                           |
+| `dashboard-reviewer-1440x900`       | "My work" for someone with a review waiting                                          |
+| `project-1440x900`                  | Videos tab: cards, tags, status, filters, grouping                                   |
+| `project-queue-1440x900`            | Review queue by workflow status                                                      |
+| `project-activity-1440x900`         | Activity feed with actor and action                                                  |
+| `project-members-1440x900`          | Members and their roles                                                              |
+| `project-settings-1440x900`         | Tags and default reviewers                                                           |
+| `video-details-dialog-1440x900`     | Title, description, tag toggles, reviewer pickers                                    |
+| `review-1440x900`                   | Player with a timestamped comment                                                    |
+| `review-drawing-1440x900`           | Drawing toolbar and a live rectangle                                                 |
+| `review-fields-1440x900`            | Fields panel with real ffprobe metadata                                              |
+| `review-versions-1440x900`          | Version selector open                                                                |
+| `workflow-submit-dialog-1440x900`   | Submitting, with the review-type choice                                              |
+| `workflow-internal-review-1440x900` | Internal reviewer's decision actions                                                 |
+| `workflow-client-review-1440x900`   | Client's view: deadline, countdown, auto-approval warning — and no internal comments |
+| `notifications-1440x900`            | Notification popover with an unread item                                             |
+| `review-mobile-390x844`             | Review layout at mobile width                                                        |
 
 ## Migration rehearsal
 
