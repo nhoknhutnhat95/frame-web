@@ -209,6 +209,29 @@ pnpm exec next start --port 3210
 | `notifications-1440x900`            | Notification popover with an unread item                                             |
 | `review-mobile-390x844`             | Review layout at mobile width                                                        |
 
+## Accessibility sweep
+
+`pnpm a11y` walks the real screens in a browser and fails on the things a
+keyboard or screen-reader user hits first: an interactive element with no
+accessible name, a form control with no label, an image with no `alt`, or a
+heading level that skips. It signs up, uploads the fixture and drives a
+submission, so it checks what renders rather than what the source suggests.
+
+Run it against a production build — the dev overlay adds its own DOM:
+
+```bash
+pnpm exec next start --port 3210
+pnpm a11y
+```
+
+Last run: **14/14 screens clean** — sign-in, projects, the new-project dialog,
+all five project tabs, the video details dialog, the review screen in draft and
+in internal review, the submit dialog, the dashboard, and the review screen at
+390 px.
+
+The check was verified to actually catch things: planting an unnamed button, an
+unlabelled input and an `alt`-less image made it report exactly those three.
+
 ## Migration rehearsal
 
 Beyond the integration tests, the migration was rehearsed against a separate

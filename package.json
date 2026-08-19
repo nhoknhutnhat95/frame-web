@@ -20,7 +20,8 @@
     "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "migrate:phase2": "tsx --conditions react-server scripts/migrate-phase2.ts",
     "worker:review-deadlines": "tsx --conditions react-server scripts/process-review-deadlines.ts --watch",
-    "review-deadlines:once": "tsx --conditions react-server scripts/process-review-deadlines.ts --once"
+    "review-deadlines:once": "tsx --conditions react-server scripts/process-review-deadlines.ts --once",
+    "a11y": "tsx scripts/a11y-sweep.ts"
   },
   "dependencies": {
     "better-auth": "1.6.29",

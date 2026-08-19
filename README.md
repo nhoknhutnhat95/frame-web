@@ -417,6 +417,7 @@ before `--apply` if you need the original shape back.
 ```bash
 pnpm test        # unit + integration (Vitest)
 pnpm test:e2e    # end-to-end (Playwright)
+pnpm a11y        # accessibility sweep (needs a server on :3210)
 pnpm validate    # lint + typecheck + test + build
 ```
 
@@ -566,6 +567,7 @@ docs/                  DECISIONS, IMPLEMENTATION_STATUS, TEST_PLAN, screenshots
 Maintenance scripts:
 
 ```bash
+pnpm a11y                         # accessibility sweep over the real screens
 pnpm cleanup:uploads              # expire abandoned uploads, remove orphan chunks
 pnpm reconcile:storage            # dry run: DB vs disk drift
 pnpm reconcile:storage -- --apply # actually fix it
