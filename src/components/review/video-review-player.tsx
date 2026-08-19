@@ -48,7 +48,10 @@ interface VideoReviewPlayerProps {
   /** Public guests choose a display name; team members are already known. */
   guestMode?: boolean;
   showVisibilitySelector?: boolean;
-  header: React.ReactNode;
+  /** Audience new comments are created with. */
+  defaultAudience?: CommentAudience;
+  /** Optional: the Phase 2 screen supplies its own header above the player. */
+  header?: React.ReactNode;
   onPreviousAsset?: () => void;
   onNextAsset?: () => void;
 }
@@ -61,6 +64,7 @@ export function VideoReviewPlayer({
   canComment,
   guestMode = false,
   showVisibilitySelector = true,
+  defaultAudience = "internal",
   header,
   onPreviousAsset,
   onNextAsset,
@@ -94,7 +98,7 @@ export function VideoReviewPlayer({
   const [isDrawing, setIsDrawing] = useState(false);
   const [lockedTimeMs, setLockedTimeMs] = useState(0);
   const [isTimeLocked, setIsTimeLocked] = useState(false);
-  const [audience, setAudience] = useState<CommentAudience>("internal");
+  const [audience, setAudience] = useState<CommentAudience>(defaultAudience);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasVideoError, setHasVideoError] = useState(false);
   const [isPanelOpen, setIsPanelOpen] = useState(true);
@@ -551,6 +555,7 @@ export function VideoReviewPlayer({
 
   return (
     <div ref={shellRef} className="bg-background flex min-h-0 flex-1 flex-col">
+      {header ? (
       <div className="flex shrink-0 items-center">
         <div className="min-w-0 flex-1">{header}</div>
         <Tooltip>
@@ -572,6 +577,7 @@ export function VideoReviewPlayer({
           <TooltipContent>{isPanelOpen ? "Hide panel" : "Show panel"}</TooltipContent>
         </Tooltip>
       </div>
+      ) : null}
 
       <div className="flex min-h-0 flex-1">
         <div className="relative flex min-w-0 flex-1 flex-col">

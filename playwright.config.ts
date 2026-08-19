@@ -32,6 +32,9 @@ export default defineConfig({
       BETTER_AUTH_URL: baseURL,
       PUBLIC_APP_URL: baseURL,
       STORAGE_ROOT: "./storage-e2e",
+      // The suite creates several accounts in quick succession.
+      AUTH_SIGNIN_MAX: "200",
+      AUTH_SIGNUP_MAX: "200",
     },
   },
 });

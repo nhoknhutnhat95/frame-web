@@ -106,9 +106,23 @@ export async function recordDecision(
   }
 }
 
-export async function listDecisions(assetId: ObjectId): Promise<ReviewDecisionDocument[]> {
+/**
+ * Decisions on a version.
+ *
+ * A client-only viewer sees the client stage only: an internal decision carries
+ * the internal reviewer name and note, which is internal detail they are not
+ * entitled to. Filtered in the query rather than after.
+ */
+export async function listDecisions(
+  assetId: ObjectId,
+  options: { stages?: ReviewStage[] } = {},
+): Promise<ReviewDecisionDocument[]> {
   const decisions = await reviewDecisionsCollection();
-  return decisions.find({ assetId }).sort({ createdAt: 1 }).limit(200).toArray();
+  return decisions
+    .find({ assetId, ...(options.stages ? { stage: { $in: options.stages } } : {}) })
+    .sort({ createdAt: 1 })
+    .limit(200)
+    .toArray();
 }
 
 /** True when this version already carries a valid internal approval. */

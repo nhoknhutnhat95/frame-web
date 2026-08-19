@@ -1,0 +1,76 @@
+import "server-only";
+import type { ObjectId } from "mongodb";
+import { logger } from "@/lib/logger";
+import { videosCollection } from "@/server/db/collections";
+import { idToString } from "@/server/db/serialize";
+import { recordActivity } from "@/server/activity/activity-service";
+import { notify } from "@/server/notifications/notification-service";
+import {
+  getActiveRequest,
+  markClientResponded,
+} from "@/server/workflow/review-request-service";
+
+/**
+ * Records that the client engaged with a review, which stops auto-approval.
+ *
+ * The state change is a conditional update on the request, so if the deadline
+ * worker has already claimed it this is a no-op and the auto-approval stands —
+ * exactly one of the two wins, and it is whichever landed first.
+ *
+ * A failure here must not roll back the comment the client just wrote, so
+ * everything is best-effort and logged.
+ */
+export async function recordClientResponse(
+  assetId: ObjectId,
+  clientUserId: string,
+): Promise<boolean> {
+  try {
+    const request = await getActiveRequest(assetId);
+    if (!request || request.status !== "pending") return false;
+
+    const responded = await markClientResponded(request._id, new Date());
+    if (!responded) return false;
+
+    const videos = await videosCollection();
+    const video = await videos.findOne({ _id: request.videoId });
+    if (!video) return true;
+
+    await recordActivity({
+      workspaceId: request.workspaceId,
+      projectId: request.projectId,
+      videoId: request.videoId,
+      assetId: request.assetId,
+      actor: { type: "user", userId: clientUserId },
+      action: "review.client_first_response",
+      entityType: "review",
+      entityId: idToString(request._id),
+      summary: `Client responded on "${video.title}", so automatic approval is paused`,
+      metadata: { requestType: request.requestType },
+      dedupeKey: `client-response:${idToString(request._id)}`,
+      clientVisible: true,
+    });
+
+    await notify({
+      recipientIds: [...video.internalReviewerIds, video.createdBy],
+      workspaceId: request.workspaceId,
+      projectId: request.projectId,
+      videoId: request.videoId,
+      assetId: request.assetId,
+      actorId: clientUserId,
+      type: "review.client_comment",
+      title: "Client left feedback",
+      body: `The client commented on "${video.title}". Automatic approval is paused until they decide.`,
+      href: `/videos/${idToString(video._id)}?version=${idToString(request.assetId)}`,
+      dedupeKey: `client-response:${idToString(request._id)}`,
+    });
+
+    return true;
+  } catch (error) {
+    logger.error({
+      action: "review.client_response_failed",
+      resourceId: idToString(assetId),
+      resultCode: error instanceof Error ? error.name : "unknown",
+    });
+    return false;
+  }
+}

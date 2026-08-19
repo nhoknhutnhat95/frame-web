@@ -425,6 +425,8 @@ export interface VersionDto extends AssetDto {
   isApproved: boolean;
   internalApprovedAt: string | null;
   clientSubmittedAt: string | null;
+  /** Chosen at submit time; the approver sees it and may change it. */
+  requestedClientReviewType: "standard" | "urgent" | null;
 }
 
 export function serializeVersion(
@@ -444,5 +446,6 @@ export function serializeVersion(
     isApproved: video.approvedAssetId?.equals(version._id) ?? false,
     internalApprovedAt: version.internalApprovedAt?.toISOString() ?? null,
     clientSubmittedAt: version.clientSubmittedAt?.toISOString() ?? null,
+    requestedClientReviewType: version.requestedClientReviewType ?? null,
   };
 }

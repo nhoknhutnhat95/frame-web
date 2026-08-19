@@ -1,0 +1,145 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CloudUpload } from "lucide-react";
+import { useDropzone } from "react-dropzone";
+import { toast } from "sonner";
+import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
+import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
+import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
+import type {
+  ActivitySummaryDto,
+  InvitationSummaryDto,
+  ProjectMemberSummaryDto,
+  TagSummaryDto,
+  VideoSummaryDto,
+} from "@/types/workflow-dto";
+
+/**
+ * The project screen: drag-and-drop upload wrapped around the tabbed overview.
+ *
+ * Dropping a file starts a *new* video. Adding a version to an existing video
+ * goes through the dialog, because it needs a change summary and has to be
+ * validated against the current workflow state first.
+ */
+
+const ACCEPT = { "video/mp4": [".mp4"], "video/webm": [".webm"] };
+
+interface ProjectScreenProps {
+  workspaceId: string;
+  workspaceSlug: string;
+  workspaceName: string;
+  projectId: string;
+  projectName: string;
+  activeTab: ProjectTabKey;
+  videos: VideoSummaryDto[];
+  tags: TagSummaryDto[];
+  members: ProjectMemberSummaryDto[];
+  invitations: InvitationSummaryDto[];
+  activity: ActivitySummaryDto[];
+  activityCursor: string | null;
+  canUpload: boolean;
+  canManageMembers: boolean;
+  canManageTags: boolean;
+}
+
+export function ProjectScreen(props: ProjectScreenProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const queue = useUploadQueue({ projectId: props.projectId });
+
+  const onDrop = useCallback(
+    (accepted: File[], rejected: readonly { file: File }[]) => {
+      if (rejected.length > 0) {
+        toast.error(
+          `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. Only MP4 and WebM video can be uploaded.`,
+        );
+      }
+      // A dropped file becomes a new video titled after the filename.
+      if (accepted.length > 0) queue.enqueue(accepted);
+    },
+    [queue],
+  );
+
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+    onDrop,
+    accept: ACCEPT,
+    noClick: true,
+    noKeyboard: true,
+    disabled: !props.canUpload,
+  });
+
+  // The rail upload action routes here with ?upload=1.
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenedRef.current) return;
+    if (searchParams.get("upload") !== "1" || !props.canUpload) return;
+    autoOpenedRef.current = true;
+    open();
+    router.replace(`/w/${props.workspaceSlug}/projects/${props.projectId}`, { scroll: false });
+  }, [searchParams, props.canUpload, props.workspaceSlug, props.projectId, open, router]);
+
+  // Refresh while anything is still processing so cards flip to ready.
+  const hasPending = queue.items.some((item) =>
+    ["queued", "preparing", "uploading", "finalizing"].includes(item.phase),
+  );
+  useEffect(() => {
+    if (!hasPending) return;
+    const timer = setInterval(() => router.refresh(), 4000);
+    return () => clearInterval(timer);
+  }, [hasPending, router]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" {...getRootProps()}>
+      <input {...getInputProps()} data-testid="upload-input" />
+
+      <ProjectTabs
+        workspaceId={props.workspaceId}
+        workspaceSlug={props.workspaceSlug}
+        workspaceName={props.workspaceName}
+        projectId={props.projectId}
+        projectName={props.projectName}
+        activeTab={props.activeTab}
+        videos={props.videos}
+        tags={props.tags}
+        members={props.members}
+        invitations={props.invitations}
+        activity={props.activity}
+        activityCursor={props.activityCursor}
+        canManageMembers={props.canManageMembers}
+        canManageTags={props.canManageTags}
+        canCreateVideo={props.canUpload}
+        onCreateVideo={() => setDialogOpen(true)}
+      />
+
+      {isDragActive && props.canUpload ? (
+        <div className="bg-background/80 pointer-events-none fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm">
+          <div className="border-primary bg-panel flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-16 py-12">
+            <CloudUpload className="text-primary size-8" aria-hidden />
+            <p className="text-lg font-medium">Drop to create a new video</p>
+            <p className="text-muted-foreground text-sm">MP4 and WebM</p>
+          </div>
+        </div>
+      ) : null}
+
+      <UploadQueuePanel
+        items={queue.items}
+        onCancel={queue.cancel}
+        onRetry={queue.retry}
+        onDismiss={queue.dismiss}
+        onClearFinished={queue.clearFinished}
+      />
+
+      <NewVersionDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        projectId={props.projectId}
+        videos={props.videos}
+        onEnqueue={(files, options) => queue.enqueue(files, options)}
+      />
+    </div>
+  );
+}

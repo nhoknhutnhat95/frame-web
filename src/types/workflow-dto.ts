@@ -1,0 +1,168 @@
+import type { AssetDto } from "@/types/dto";
+
+/** Wire types for the Phase 2 workflow, shared by the server and the browser. */
+
+export type WorkflowStatusDto =
+  | "draft"
+  | "pending_internal_review"
+  | "internal_changes_requested"
+  | "pending_client_review"
+  | "client_changes_requested"
+  | "approved"
+  | "superseded"
+  | "archived";
+
+export type ClientReviewTypeDto = "standard" | "urgent";
+
+export type ProjectRoleDto =
+  | "project_admin"
+  | "content_creator"
+  | "internal_reviewer"
+  | "client_reviewer"
+  | "viewer";
+
+export interface VersionSummaryDto extends AssetDto {
+  videoId: string;
+  versionNumber: number;
+  changeSummary: string;
+  workflowStatus: WorkflowStatusDto;
+  workflowRevision: number;
+  basedOnVersionId: string | null;
+  isCurrent: boolean;
+  isApproved: boolean;
+  internalApprovedAt: string | null;
+  clientSubmittedAt: string | null;
+  requestedClientReviewType: ClientReviewTypeDto | null;
+}
+
+export interface ClientReviewRequestSummaryDto {
+  id: string;
+  requestNumber: number;
+  requestType: ClientReviewTypeDto;
+  timeoutHours: number;
+  status:
+    | "pending"
+    | "responded"
+    | "approved"
+    | "changes_requested"
+    | "auto_approved"
+    | "cancelled";
+  submittedAt: string;
+  dueAt: string;
+  firstClientResponseAt: string | null;
+  autoApprovedAt: string | null;
+  /** Computed on the server; the client countdown is display only. */
+  isOverdue: boolean;
+  msRemaining: number;
+}
+
+export interface DecisionSummaryDto {
+  id: string;
+  stage: "internal" | "client";
+  decision: "approved" | "auto_approved" | "changes_requested" | "admin_override";
+  note: string | null;
+  decidedByName: string | null;
+  decisionSource: "user" | "system";
+  versionNumber: number;
+  createdAt: string;
+  autoApprovalDelayMs: number | null;
+}
+
+export interface FeedbackResolutionDto {
+  sourceCommentId: string;
+  sourceAssetId: string;
+  resolution: "addressed" | "not_addressed" | "not_applicable";
+  note: string | null;
+}
+
+/** What the signed-in viewer may do with the version they are looking at. */
+export interface WorkflowCapabilitiesDto {
+  canSubmitInternal: boolean;
+  canDecideInternal: boolean;
+  canDecideClient: boolean;
+  canUploadVersion: boolean;
+  canOverride: boolean;
+  canManageMembers: boolean;
+  canManageTags: boolean;
+  isClientReviewer: boolean;
+  /** True when viewing anything other than the newest version. */
+  isViewingOldVersion: boolean;
+}
+
+export interface VideoSummaryDto {
+  id: string;
+  projectId: string;
+  title: string;
+  description: string;
+  lifecycleStatus: "active" | "archived" | "deleted";
+  tagIds: string[];
+  currentVersionId: string | null;
+  currentVersionNumber: number;
+  approvedVersionId: string | null;
+  approvedVersionNumber: number | null;
+  workflowStatus: WorkflowStatusDto | null;
+  posterUrl: string | null;
+  durationMs: number | null;
+  createdByName: string | null;
+  internalReviewerIds: string[];
+  clientReviewerIds: string[];
+  unresolvedFeedbackCount: number;
+  updatedAt: string;
+  createdAt: string;
+}
+
+export interface TagSummaryDto {
+  id: string;
+  name: string;
+  color: string;
+  videoCount: number;
+  createdAt: string;
+}
+
+export interface ProjectMemberSummaryDto {
+  id: string;
+  userId: string;
+  name: string;
+  email: string | null;
+  roles: ProjectRoleDto[];
+  status: "active" | "suspended";
+  isWorkspaceAdmin: boolean;
+  createdAt: string;
+}
+
+export interface InvitationSummaryDto {
+  id: string;
+  email: string;
+  roles: ProjectRoleDto[];
+  status: "invited" | "expired" | "accepted" | "revoked";
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface ActivitySummaryDto {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+  actorName: string;
+  actorType: "user" | "guest" | "system";
+  projectId: string | null;
+  videoId: string | null;
+  assetId: string | null;
+  metadata: Record<string, string | number | boolean | null>;
+  createdAt: string;
+}
+
+export interface NotificationSummaryDto {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  href: string;
+  actorName: string | null;
+  projectId: string | null;
+  videoId: string | null;
+  isRead: boolean;
+  createdAt: string;
+}

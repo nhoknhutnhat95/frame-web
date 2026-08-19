@@ -1,8 +1,15 @@
+import { forbidden } from "@/lib/errors";
 import { createCommentSchema, listCommentsQuerySchema } from "@/schemas/comment";
 import { requireAssetAccess } from "@/server/permissions/access";
 import { createComment, listComments } from "@/server/comments/comment-service";
-import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
+import {
+  isClientResponse,
+  readableAudiences,
+  resolveWriteAudience,
+} from "@/server/comments/comment-audience";
 import { commentViewerFor } from "@/server/db/serialize";
+import { recordClientResponse } from "@/server/workflow/client-response";
+import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,10 +24,13 @@ export async function GET(request: Request, ctx: RouteContext<"/api/assets/[asse
     });
 
     const access = await requireAssetAccess(assetId, "video.view");
-    const { asset } = access;
+
     const comments = await listComments({
-      assetId: asset._id,
+      assetId: access.asset._id,
       viewer: commentViewerFor(access),
+      // Filtered in the query, not after: the player polls this endpoint, so a
+      // render-time filter would still hand internal notes to a client.
+      audiences: readableAudiences(access),
       sort: query.sort,
       status: query.status,
     });
@@ -35,18 +45,33 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
   try {
     const { assetId } = await ctx.params;
     const input = createCommentSchema.parse(await readJsonBody(request));
-    const access = await requireAssetAccess(assetId, "comment.internal");
-    const { asset, user } = access;
+
+    const access = await requireAssetAccess(assetId, "video.view");
+
+    if (
+      !access.capabilities.has("comment.internal") &&
+      !access.capabilities.has("comment.client")
+    ) {
+      throw forbidden("You cannot comment on this video");
+    }
+
+    // The stored audience is decided here, never taken from the request body.
+    const audience = resolveWriteAudience(access, input.audience);
 
     const comment = await createComment({
-      asset,
-      author: { type: "user", userId: user.id },
+      asset: access.asset,
+      author: { type: "user", userId: access.user.id },
       body: input.body,
       timeMs: input.timeMs,
-      audience: input.audience,
+      audience,
       annotation: input.annotation ?? null,
       viewer: commentViewerFor(access),
     });
+
+    // A client reviewer's first comment stops the auto-approval clock.
+    if (isClientResponse(access, audience)) {
+      await recordClientResponse(access.asset._id, access.user.id);
+    }
 
     return jsonCreated(comment);
   } catch (error) {

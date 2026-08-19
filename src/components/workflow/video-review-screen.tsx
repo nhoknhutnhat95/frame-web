@@ -1,0 +1,160 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
+import { VideoReviewPlayer } from "@/components/review/video-review-player";
+import { WorkflowBar } from "@/components/workflow/workflow-bar";
+import { VersionSelector } from "@/components/workflow/version-selector";
+import { ChangesPanel } from "@/components/workflow/changes-panel";
+import { ShareDialog } from "@/components/share/share-dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { CommentDto } from "@/types/dto";
+import type {
+  ClientReviewRequestSummaryDto,
+  DecisionSummaryDto,
+  FeedbackResolutionDto,
+  VersionSummaryDto,
+  WorkflowCapabilitiesDto,
+} from "@/types/workflow-dto";
+import type { CommentAudience } from "@/schemas/comment";
+
+/**
+ * The Phase 2 review screen: the MVP player, wrapped in the workflow.
+ *
+ * The player is reused unchanged. What Phase 2 adds around it is the version
+ * selector, the status and decision bar, and the changes panel — all keyed to
+ * the version currently being viewed.
+ */
+
+interface VideoReviewScreenProps {
+  workspaceSlug: string;
+  projectId: string;
+  projectName: string;
+  video: { id: string; title: string; currentVersionId: string | null };
+  versions: VersionSummaryDto[];
+  selectedVersion: VersionSummaryDto;
+  comments: CommentDto[];
+  sourceComments: CommentDto[];
+  decisions: DecisionSummaryDto[];
+  resolutions: FeedbackResolutionDto[];
+  request: ClientReviewRequestSummaryDto | null;
+  pollIntervalMs: number;
+  capabilities: WorkflowCapabilitiesDto;
+  canComment: boolean;
+  canShare: boolean;
+  defaultAudience: CommentAudience;
+}
+
+export function VideoReviewScreen({
+  workspaceSlug,
+  projectId,
+  projectName,
+  video,
+  versions,
+  selectedVersion,
+  comments,
+  sourceComments,
+  decisions,
+  resolutions,
+  request,
+  pollIntervalMs,
+  capabilities,
+  canComment,
+  canShare,
+  defaultAudience,
+}: VideoReviewScreenProps) {
+  const [showChanges, setShowChanges] = useState(false);
+  const projectHref = `/w/${workspaceSlug}/projects/${projectId}`;
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <header className="border-border flex h-12 shrink-0 items-center gap-3 border-b px-3">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Link
+              href={projectHref}
+              className="text-muted-foreground hover:bg-panel-elevated hover:text-foreground focus-visible:ring-ring flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+              aria-label="Back to project"
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+            </Link>
+          </TooltipTrigger>
+          <TooltipContent>Back to {projectName}</TooltipContent>
+        </Tooltip>
+
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+          <Link
+            href={projectHref}
+            className="text-muted-foreground hover:text-foreground shrink-0 transition-colors duration-150"
+          >
+            {projectName}
+          </Link>
+          <span className="text-muted-foreground shrink-0">/</span>
+          <span className="truncate font-medium" aria-current="page" title={video.title}>
+            {video.title}
+          </span>
+        </nav>
+
+        <VersionSelector versions={versions} selectedId={selectedVersion.id} />
+
+        <div className="flex-1" />
+
+        <button
+          type="button"
+          onClick={() => setShowChanges((open) => !open)}
+          aria-pressed={showChanges}
+          className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring rounded-md px-2 py-1 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {showChanges ? "Hide changes" : "Changes & decisions"}
+        </button>
+
+        {canShare ? <ShareDialog assetId={selectedVersion.id} /> : null}
+      </header>
+
+      <WorkflowBar
+        version={selectedVersion}
+        request={request}
+        capabilities={capabilities}
+        videoTitle={video.title}
+      />
+
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <VideoReviewPlayer
+            // Remounting on version change resets playback, comments and the
+            // annotation overlay together, so nothing leaks between versions.
+            key={selectedVersion.id}
+            asset={selectedVersion}
+            initialComments={comments}
+            pollIntervalMs={pollIntervalMs}
+            canComment={canComment && !capabilities.isViewingOldVersion}
+            showVisibilitySelector={!capabilities.isClientReviewer}
+            defaultAudience={defaultAudience}
+            api={{
+              listComments: `/api/assets/${selectedVersion.id}/comments`,
+              createComment: `/api/assets/${selectedVersion.id}/comments`,
+              streamUrl: `/api/assets/${selectedVersion.id}/stream`,
+              posterUrl: selectedVersion.posterUrl,
+            }}
+            header={null}
+          />
+        </div>
+
+        {showChanges ? (
+          <aside
+            className="border-border bg-panel hidden w-[340px] shrink-0 flex-col border-l lg:flex"
+            aria-label="Changes and decisions"
+          >
+            <ChangesPanel
+              version={selectedVersion}
+              resolutions={resolutions}
+              sourceComments={sourceComments}
+              decisions={decisions}
+            />
+          </aside>
+        ) : null}
+      </div>
+    </div>
+  );
+}

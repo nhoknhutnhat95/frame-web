@@ -45,6 +45,15 @@ interface TransitionRule {
   to: VideoVersionWorkflowStatus;
   /** Roles that may attempt this action, before state-aware guards apply. */
   actorRoles: readonly (ProjectRole | "system")[];
+  /**
+   * Whether a workspace admin without the role must state a reason.
+   *
+   * True for the four review decisions: an admin stepping into a reviewer's
+   * place is an exception worth recording. False for the ordinary actions an
+   * admin performs as part of running the workspace — submitting their own
+   * content is not an override of anything.
+   */
+  adminNeedsOverride: boolean;
 }
 
 const TRANSITIONS: Record<WorkflowAction, TransitionRule> = {
@@ -52,36 +61,44 @@ const TRANSITIONS: Record<WorkflowAction, TransitionRule> = {
     from: ["draft", "internal_changes_requested", "client_changes_requested"],
     to: "pending_internal_review",
     actorRoles: ["content_creator", "project_admin"],
+    adminNeedsOverride: false,
   },
   internal_approve: {
     from: ["pending_internal_review"],
     to: "pending_client_review",
     actorRoles: ["internal_reviewer", "project_admin"],
+    adminNeedsOverride: true,
   },
   internal_request_changes: {
     from: ["pending_internal_review"],
     to: "internal_changes_requested",
     actorRoles: ["internal_reviewer", "project_admin"],
+    adminNeedsOverride: true,
   },
   client_approve: {
     from: ["pending_client_review"],
     to: "approved",
     actorRoles: ["client_reviewer"],
+    adminNeedsOverride: true,
   },
   client_request_changes: {
     from: ["pending_client_review"],
     to: "client_changes_requested",
     actorRoles: ["client_reviewer"],
+    adminNeedsOverride: true,
   },
   auto_approve: {
     from: ["pending_client_review"],
     to: "approved",
     actorRoles: ["system"],
+    adminNeedsOverride: false,
   },
   reopen: {
     from: ["approved", "client_changes_requested", "internal_changes_requested"],
     to: "draft",
     actorRoles: ["project_admin"],
+    // Reopen already demands a reason at the route, and only admins can do it.
+    adminNeedsOverride: false,
   },
 };
 
@@ -172,7 +189,9 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
   }
 
   const hasRole = check.actorRoles.some((role) => rule.actorRoles.includes(role));
-  const isOverride = !hasRole && check.isWorkspaceAdmin;
+  // An admin performing an ordinary action acts natively; only a review
+  // decision made without the role counts as an override.
+  const isOverride = !hasRole && check.isWorkspaceAdmin && rule.adminNeedsOverride;
 
   if (!hasRole && !check.isWorkspaceAdmin) {
     return {

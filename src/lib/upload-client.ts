@@ -32,9 +32,18 @@ export interface UploadHandle {
   promise: Promise<AssetDto | null>;
 }
 
+/** Which video this upload belongs to, and how it should be reviewed. */
+export interface UploadOptions {
+  videoId?: string;
+  videoTitle?: string;
+  changeSummary?: string;
+  clientReviewType?: "standard" | "urgent";
+}
+
 interface StartUploadOptions {
   file: File;
   projectId: string;
+  options?: UploadOptions;
   onProgress: (progress: UploadProgress) => void;
 }
 
@@ -99,7 +108,12 @@ async function putChunk(
   throw lastError instanceof Error ? lastError : new Error(`Chunk ${index} failed`);
 }
 
-export function startUpload({ file, projectId, onProgress }: StartUploadOptions): UploadHandle {
+export function startUpload({
+  file,
+  projectId,
+  options,
+  onProgress,
+}: StartUploadOptions): UploadHandle {
   const controller = new AbortController();
   const totalBytes = file.size;
 
@@ -124,6 +138,10 @@ export function startUpload({ file, projectId, onProgress }: StartUploadOptions)
           mimeType: file.type || "video/mp4",
           byteSize: file.size,
           lastModified: file.lastModified,
+          videoId: options?.videoId,
+          videoTitle: options?.videoTitle,
+          changeSummary: options?.changeSummary ?? "",
+          clientReviewType: options?.clientReviewType ?? "standard",
         },
         signal: controller.signal,
       });

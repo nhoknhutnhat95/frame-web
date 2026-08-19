@@ -50,6 +50,11 @@ export interface ProjectDocument {
   name: string;
   description: string;
   status: ProjectStatus;
+  /** Phase 2 additions; optional until the migration backfills them. */
+  clientName?: string | null;
+  dueAt?: Date | null;
+  defaultInternalReviewerIds?: string[];
+  defaultClientReviewerIds?: string[];
   accent: ProjectAccent;
   coverAssetId: ObjectId | null;
   createdBy: string;

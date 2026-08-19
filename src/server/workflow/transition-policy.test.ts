@@ -232,6 +232,42 @@ describe("evaluateTransition — admin override", () => {
     const verdict = evaluateTransition(check({ isWorkspaceAdmin: true }));
     expect(verdict).toEqual({ allowed: true, isOverride: false });
   });
+
+  it("lets an admin submit their own content without calling it an override", () => {
+    // Running the workspace is not overriding it: only stepping into a
+    // reviewer's place is. An owner submitting their own draft is ordinary.
+    const verdict = evaluateTransition(
+      check({
+        action: "submit_internal",
+        currentStatus: "draft",
+        actorRoles: [],
+        isWorkspaceAdmin: true,
+        actorUserId: CREATOR,
+        versionUploadedBy: CREATOR,
+      }),
+    );
+    expect(verdict).toEqual({ allowed: true, isOverride: false });
+  });
+
+  it("still treats an admin review decision as an override", () => {
+    const verdict = evaluateTransition(
+      check({ actorRoles: [], isWorkspaceAdmin: true, actorUserId: "admin" }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "OVERRIDE_REASON_REQUIRED" });
+  });
+
+  it("lets an admin reopen without a policy-level override", () => {
+    const verdict = evaluateTransition(
+      check({
+        action: "reopen",
+        currentStatus: "approved",
+        actorRoles: [],
+        isWorkspaceAdmin: true,
+        actorUserId: "admin",
+      }),
+    );
+    expect(verdict).toEqual({ allowed: true, isOverride: false });
+  });
 });
 
 describe("evaluateTransition — system actor", () => {

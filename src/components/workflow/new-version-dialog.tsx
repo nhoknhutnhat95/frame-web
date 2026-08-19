@@ -1,0 +1,238 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { FileVideo, Upload } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
+import type { UploadOptions } from "@/lib/upload-client";
+import type { ClientReviewTypeDto, VideoSummaryDto } from "@/types/workflow-dto";
+
+/**
+ * Starts an upload: either a brand new video, or a new version of an existing
+ * one.
+ *
+ * A new version requires a change summary, because that is what the internal
+ * reviewer reads first when deciding whether the feedback was addressed.
+ */
+
+interface NewVersionDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  projectId: string;
+  videos: VideoSummaryDto[];
+  onEnqueue: (files: File[], options: UploadOptions) => void;
+}
+
+export function NewVersionDialog({
+  open,
+  onOpenChange,
+  videos,
+  onEnqueue,
+}: NewVersionDialogProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [mode, setMode] = useState<"new" | "existing">("new");
+  const [videoId, setVideoId] = useState<string>("");
+  const [title, setTitle] = useState("");
+  const [changeSummary, setChangeSummary] = useState("");
+  const [reviewType, setReviewType] = useState<ClientReviewTypeDto>("standard");
+  const [error, setError] = useState<string | null>(null);
+
+  // Only videos that can currently take a new version are offered.
+  const revisable = videos.filter(
+    (video) =>
+      video.workflowStatus == null ||
+      ["draft", "internal_changes_requested", "client_changes_requested", "approved"].includes(
+        video.workflowStatus,
+      ),
+  );
+
+  function reset() {
+    setFile(null);
+    setTitle("");
+    setChangeSummary("");
+    setVideoId("");
+    setMode("new");
+    setError(null);
+  }
+
+  function submit() {
+    if (!file) {
+      setError("Choose a video file");
+      return;
+    }
+    if (mode === "existing" && !videoId) {
+      setError("Choose which video this is a version of");
+      return;
+    }
+    if (mode === "existing" && changeSummary.trim().length === 0) {
+      setError("Describe what changed in this version");
+      return;
+    }
+
+    onEnqueue([file], {
+      videoId: mode === "existing" ? videoId : undefined,
+      videoTitle: mode === "new" ? title.trim() || file.name : undefined,
+      changeSummary: changeSummary.trim(),
+      clientReviewType: reviewType,
+    });
+
+    reset();
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        onOpenChange(next);
+        if (!next) reset();
+      }}
+    >
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Upload a video</DialogTitle>
+          <DialogDescription>
+            Start a new piece of content, or add a version to something already in the project.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="version-file">Video file</Label>
+            <input
+              ref={inputRef}
+              id="version-file"
+              type="file"
+              accept="video/mp4,video/webm"
+              className="sr-only"
+              onChange={(event) => {
+                const chosen = event.target.files?.[0] ?? null;
+                setFile(chosen);
+                if (chosen && !title) setTitle(chosen.name.replace(/\.[^.]+$/, ""));
+              }}
+            />
+            <Button variant="outline" onClick={() => inputRef.current?.click()} className="justify-start">
+              <FileVideo aria-hidden />
+              {file ? file.name : "Choose a file…"}
+            </Button>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="version-mode">This upload is</Label>
+            <Select
+              value={mode}
+              onValueChange={(value) => setMode(value as "new" | "existing")}
+            >
+              <SelectTrigger id="version-mode">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="new">A new video</SelectItem>
+                <SelectItem value="existing" disabled={revisable.length === 0}>
+                  A new version of an existing video
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {mode === "new" ? (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="version-title">Title</Label>
+              <Input
+                id="version-title"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={200}
+                placeholder="TVC Summer Campaign 30s"
+              />
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="version-video">Video</Label>
+              <Select value={videoId} onValueChange={setVideoId}>
+                <SelectTrigger id="version-video">
+                  <SelectValue placeholder="Choose a video" />
+                </SelectTrigger>
+                <SelectContent>
+                  {revisable.map((video) => (
+                    <SelectItem key={video.id} value={video.id}>
+                      {video.title} (v{video.currentVersionNumber})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="version-summary">
+              {mode === "existing" ? "What changed" : "Notes (optional)"}
+            </Label>
+            <Textarea
+              id="version-summary"
+              value={changeSummary}
+              onChange={(event) => setChangeSummary(event.target.value)}
+              rows={3}
+              maxLength={1000}
+              placeholder={
+                mode === "existing"
+                  ? "Trimmed the intro, moved the logo to 00:03"
+                  : "Anything the reviewers should know"
+              }
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="version-review-type">Client review deadline</Label>
+            <Select
+              value={reviewType}
+              onValueChange={(value) => setReviewType(value as ClientReviewTypeDto)}
+            >
+              <SelectTrigger id="version-review-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="standard">{REQUEST_TYPE_LABEL.standard}</SelectItem>
+                <SelectItem value="urgent">{REQUEST_TYPE_LABEL.urgent}</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-muted-foreground text-xs">
+              Applied when internal review approves and the version reaches the client.
+            </p>
+          </div>
+
+          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button onClick={submit}>
+            <Upload aria-hidden />
+            Upload
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

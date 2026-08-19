@@ -64,7 +64,9 @@ export function AppShell({ user, workspace, uploadTargets, children }: AppShellP
       <div className="flex h-svh overflow-hidden">
         <IconRail
           user={user}
+          workspaceId={workspace.id}
           homeHref={`/w/${workspace.slug}`}
+          dashboardHref={`/w/${workspace.slug}/dashboard`}
           onOpenSearch={openSearch}
           onOpenUpload={canUpload ? openUpload : undefined}
         />

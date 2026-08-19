@@ -1,0 +1,143 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ObjectId } from "mongodb";
+import { VideoReviewScreen } from "@/components/workflow/video-review-screen";
+import { env } from "@/lib/env";
+import { requireWorkspaceContextBySlug } from "@/server/permissions/permission-service";
+import { requireVideoContext } from "@/server/permissions/permission-service";
+import { commentViewerFor } from "@/server/db/serialize";
+import { listComments } from "@/server/comments/comment-service";
+import { readableAudiences } from "@/server/comments/comment-audience";
+import { listVersions, listFeedbackResolutions } from "@/server/videos/version-service";
+import { serializeVersion } from "@/server/videos/video-service";
+import { listDecisions, serializeDecisions } from "@/server/workflow/decision-service";
+import {
+  getActiveRequest,
+  serializeReviewRequest,
+} from "@/server/workflow/review-request-service";
+import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { resolveUserNames } from "@/server/db/users";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/w/[workspaceSlug]/projects/[projectId]/videos/[videoId]">): Promise<Metadata> {
+  try {
+    const { videoId } = await params;
+    const context = await requireVideoContext(videoId, "video.view");
+    return { title: context.video.title };
+  } catch {
+    return { title: "Review" };
+  }
+}
+
+export default async function VideoReviewPage({
+  params,
+  searchParams,
+}: PageProps<"/w/[workspaceSlug]/projects/[projectId]/videos/[videoId]">) {
+  const { workspaceSlug, projectId, videoId } = await params;
+  const query = await searchParams;
+
+  const { workspace } = await requireWorkspaceContextBySlug(workspaceSlug);
+  const context = await requireVideoContext(videoId, "video.view");
+
+  // The URL must describe the real hierarchy.
+  if (
+    !context.video.workspaceId.equals(workspace._id) ||
+    context.video.projectId.toHexString() !== projectId
+  ) {
+    notFound();
+  }
+
+  const allVersions = await listVersions(context.video._id);
+
+  // A client reviewer only ever sees versions that reached the client stage.
+  const versions = context.isClientReviewerOnly
+    ? allVersions.filter((version) => isClientVisibleStatus(version.workflowStatus))
+    : allVersions;
+
+  if (versions.length === 0) notFound();
+
+  const requestedVersionId = typeof query.version === "string" ? query.version : null;
+  const selected =
+    (requestedVersionId && ObjectId.isValid(requestedVersionId)
+      ? versions.find((version) => version._id.toHexString() === requestedVersionId)
+      : undefined) ??
+    versions.find((version) => context.video.currentAssetId?.equals(version._id)) ??
+    versions[0];
+
+  // Comments belong to the version the reviewer is looking at, never merged.
+  const viewer = commentViewerFor(context);
+  const audiences = readableAudiences(context);
+
+  const [comments, decisions, request, resolutions, names] = await Promise.all([
+    listComments({ assetId: selected._id, viewer, audiences }),
+    listDecisions(selected._id, {
+      stages: context.isClientReviewerOnly ? ["client"] : undefined,
+    }).then(serializeDecisions),
+    getActiveRequest(selected._id),
+    listFeedbackResolutions(selected._id),
+    resolveUserNames(versions.map((version) => version.uploadedBy)),
+  ]);
+
+  const sourceComments = selected.basedOnAssetId
+    ? await listComments({
+        assetId: selected.basedOnAssetId,
+        viewer,
+        audiences,
+      })
+    : [];
+
+  const isCurrent = context.video.currentAssetId?.equals(selected._id) ?? false;
+
+  return (
+    <VideoReviewScreen
+      workspaceSlug={workspace.slug}
+      projectId={projectId}
+      projectName={context.project.name}
+      video={{
+        id: context.video._id.toHexString(),
+        title: context.video.title,
+        currentVersionId: context.video.currentAssetId?.toHexString() ?? null,
+      }}
+      versions={versions.map((version) =>
+        serializeVersion(version, context.video, {
+          uploadedByName: names.get(version.uploadedBy) ?? null,
+        }),
+      )}
+      selectedVersion={serializeVersion(selected, context.video, {
+        uploadedByName: names.get(selected.uploadedBy) ?? null,
+      })}
+      comments={comments}
+      sourceComments={sourceComments}
+      decisions={decisions}
+      resolutions={resolutions}
+      request={request ? serializeReviewRequest(request) : null}
+      pollIntervalMs={env().COMMENT_POLL_INTERVAL_MS}
+      capabilities={{
+        canSubmitInternal: context.capabilities.has("review.submitInternal"),
+        canDecideInternal:
+          context.capabilities.has("review.internalDecision") &&
+          (context.isWorkspaceAdmin ||
+            context.video.internalReviewerIds.includes(context.user.id)) &&
+          // The person who uploaded it can never be its internal reviewer.
+          selected.uploadedBy !== context.user.id,
+        canDecideClient:
+          context.capabilities.has("review.clientDecision") &&
+          (context.isWorkspaceAdmin || context.video.clientReviewerIds.includes(context.user.id)),
+        canUploadVersion: context.capabilities.has("version.upload"),
+        canOverride: context.capabilities.has("review.override"),
+        canManageMembers: context.capabilities.has("project.members.manage"),
+        canManageTags: context.capabilities.has("tag.manage"),
+        isClientReviewer: context.isClientReviewerOnly,
+        isViewingOldVersion: !isCurrent,
+      }}
+      canComment={
+        context.capabilities.has("comment.internal") || context.capabilities.has("comment.client")
+      }
+      canShare={context.capabilities.has("share.manage")}
+      defaultAudience={context.isClientReviewerOnly ? "client" : "internal"}
+    />
+  );
+}

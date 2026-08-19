@@ -82,8 +82,8 @@ async function createAuth() {
       window: 60,
       max: 30,
       customRules: {
-        "/sign-in/email": { window: 60, max: 8 },
-        "/sign-up/email": { window: 300, max: 5 },
+        "/sign-in/email": { window: 60, max: config.AUTH_SIGNIN_MAX },
+        "/sign-up/email": { window: 300, max: config.AUTH_SIGNUP_MAX },
       },
     },
 

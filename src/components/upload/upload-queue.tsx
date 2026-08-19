@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { newClientId } from "@/lib/ids";
 import { formatBytes } from "@/lib/format";
-import { startUpload, type UploadHandle, type UploadProgress } from "@/lib/upload-client";
+import {
+  startUpload,
+  type UploadHandle,
+  type UploadOptions,
+  type UploadProgress,
+} from "@/lib/upload-client";
 import { cn } from "@/lib/utils";
 import type { AssetDto } from "@/types/dto";
 
@@ -15,6 +20,7 @@ export interface QueueItem extends UploadProgress {
   id: string;
   fileName: string;
   file: File;
+  options?: UploadOptions;
 }
 
 interface UseUploadQueueOptions {
@@ -38,10 +44,11 @@ export function useUploadQueue({ projectId, onCompleted }: UseUploadQueueOptions
   }, []);
 
   const run = useCallback(
-    (id: string, file: File) => {
+    (id: string, file: File, options?: UploadOptions) => {
       const handle = startUpload({
         file,
         projectId,
+        options,
         onProgress: (progress) => patch(id, progress),
       });
       handles.current.set(id, handle);
@@ -58,11 +65,12 @@ export function useUploadQueue({ projectId, onCompleted }: UseUploadQueueOptions
   );
 
   const enqueue = useCallback(
-    (files: File[]) => {
+    (files: File[], options?: UploadOptions) => {
       const created = files.map<QueueItem>((file) => ({
         id: newClientId(),
         fileName: file.name,
         file,
+        options,
         phase: "queued",
         uploadedBytes: 0,
         totalBytes: file.size,
@@ -71,7 +79,7 @@ export function useUploadQueue({ projectId, onCompleted }: UseUploadQueueOptions
       }));
 
       setItems((current) => [...current, ...created]);
-      for (const item of created) run(item.id, item.file);
+      for (const item of created) run(item.id, item.file, options);
     },
     [run],
   );
@@ -91,7 +99,7 @@ export function useUploadQueue({ projectId, onCompleted }: UseUploadQueueOptions
         ),
       );
       const item = items.find((entry) => entry.id === id);
-      if (item) run(id, item.file);
+      if (item) run(id, item.file, item.options);
     },
     [items, run],
   );

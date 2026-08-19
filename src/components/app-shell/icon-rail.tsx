@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CloudUpload, Home, type LucideIcon, Search } from "lucide-react";
+import { CloudUpload, Home, LayoutDashboard, type LucideIcon, Search } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AccountMenu } from "@/components/app-shell/account-menu";
 import { HelpDialog } from "@/components/app-shell/help-dialog";
+import { NotificationBell } from "@/components/app-shell/notification-bell";
 import { cn } from "@/lib/utils";
 
 /**
@@ -57,21 +58,38 @@ function RailItem({ label, icon: Icon, onClick, href, isActive }: RailItemProps)
 
 interface IconRailProps {
   user: { name: string; email: string };
+  workspaceId: string;
   homeHref: string;
+  dashboardHref: string;
   onOpenSearch?: () => void;
   onOpenUpload?: () => void;
 }
 
-export function IconRail({ user, homeHref, onOpenSearch, onOpenUpload }: IconRailProps) {
+export function IconRail({
+  user,
+  workspaceId,
+  homeHref,
+  dashboardHref,
+  onOpenSearch,
+  onOpenUpload,
+}: IconRailProps) {
   const pathname = usePathname();
   const isHome = pathname === homeHref;
+  const isDashboard = pathname === dashboardHref;
 
   return (
     <nav
       aria-label="Primary"
       className="bg-rail border-border flex w-14 shrink-0 flex-col items-center gap-1 border-r py-3"
     >
+      <RailItem
+        label="Dashboard"
+        icon={LayoutDashboard}
+        href={dashboardHref}
+        isActive={isDashboard}
+      />
       <RailItem label="Projects" icon={Home} href={homeHref} isActive={isHome} />
+      <NotificationBell workspaceId={workspaceId} />
       {onOpenSearch ? <RailItem label="Search" icon={Search} onClick={onOpenSearch} /> : null}
       {onOpenUpload ? (
         <RailItem label="Upload video" icon={CloudUpload} onClick={onOpenUpload} />

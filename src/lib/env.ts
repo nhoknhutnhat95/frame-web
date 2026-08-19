@@ -38,6 +38,13 @@ const serverEnvSchema = z.object({
   PUBLIC_APP_URL: z.url(),
   COMMENT_POLL_INTERVAL_MS: z.coerce.number().int().min(2000).max(120_000).default(10_000),
 
+  /**
+   * Sign-in and sign-up attempts allowed per window. Kept low in production;
+   * test and E2E runs raise it because they create several accounts in a row.
+   */
+  AUTH_SIGNIN_MAX: z.coerce.number().int().min(1).max(1000).default(8),
+  AUTH_SIGNUP_MAX: z.coerce.number().int().min(1).max(1000).default(5),
+
   DEMO_EMAIL: z.email().default("demo@local.test"),
   DEMO_PASSWORD: z.string().min(8).default("Demo1234!"),
   DEMO_USER_NAME: z.string().min(1).default("Demo User"),
