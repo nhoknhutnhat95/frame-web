@@ -217,6 +217,8 @@ function AdminOverview({ overview }: { overview: AdminOverviewData }) {
         {stats.map((stat) => (
           <div
             key={stat.label}
+            data-testid="overview-stat"
+            data-label={stat.label}
             className={cn(
               "border-border bg-panel rounded-lg border px-3 py-2.5",
               stat.tone === "danger" && "border-destructive/40",

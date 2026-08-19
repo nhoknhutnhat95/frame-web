@@ -4,6 +4,10 @@ A self-hosted video review tool. Upload video into projects, watch it in a
 frame-accurate player, and leave time-stamped comments and drawings that anyone
 on the team — or anyone holding a share link — can act on.
 
+Content moves through a two-stage approval: the team reviews internally, then
+the client decides. A client who does not answer inside the agreed window has
+the version approved automatically, by a worker, on the record.
+
 Built as a working application, not a mockup: every feature listed below reads
 and writes real data in MongoDB and on disk.
 
@@ -26,31 +30,54 @@ and writes real data in MongoDB and on disk.
 - **Drawing annotations** — freehand, line, arrow and rectangle with a colour
   palette, undo, redo and clear. Drawings are stored as vectors and stay pinned
   to the picture across window resize and fullscreen.
-- **Search** — a workspace-wide command palette over projects and videos.
+- **Search** — a workspace-wide command palette over projects and videos,
+  scoped to what the viewer may actually open.
 - **Share links** — public review links with view or comment permission, an
   optional expiry, and revocation.
+
+Added in Phase 2:
+
+- **Videos and versions** — a video is one piece of content; each upload is a
+  numbered version of it. History, the change summary, and which version was
+  approved all stay attached to the video, not scattered across files.
+- **Two-stage approval** — draft → internal review → client review → approved,
+  with change requests at either stage. Nobody signs off their own upload, and a
+  client decision is impossible before internal review has passed.
+- **Seven roles** — workspace owner and admin, project admin, content creator,
+  internal reviewer, client reviewer, viewer. A client reviewer is a first-class
+  role, not a restricted viewer: they never receive internal versions, internal
+  comments or internal activity.
+- **Deadlines and automatic approval** — a client review is Standard (24 hours)
+  or Urgent (5 hours). If the client neither comments nor decides in time, a
+  worker approves the version and records that the system did it.
+- **Tags, filter, group and sort** — all held in the URL, so a filtered view is
+  a link you can send.
+- **Dashboards, activity and notifications** — role-aware queues, an append-only
+  activity log per project, and in-app notifications with an unread count.
+- **Invitations and membership** — invite by email, assign several roles, and
+  suspend or remove a member.
 
 ### Not in this version
 
 No transcoding (upload browser-playable files), no object storage, no realtime
-multi-user cursors, no version stacks, no nested folders, no SSO. See
-[Known limitations](#12-known-limitations).
+multi-user cursors, no nested folders, no SSO, no email delivery. See
+[Known limitations](#15-known-limitations).
 
 ---
 
 ## 2. Tech stack
 
-| Layer | Choice |
-| --- | --- |
-| Framework | Next.js 16.3 (App Router), React 19.2 |
-| Language | TypeScript 5.9, strict |
-| Styling | Tailwind CSS v4, shadcn/ui, dark-first tokens |
-| Database | MongoDB 7.x driver, official `mongodb` package |
-| Auth | Better Auth, email + password, MongoDB adapter |
-| Validation | Zod 4 at every boundary |
-| Media | ffmpeg / ffprobe, invoked with argument arrays |
-| Tests | Vitest (unit + integration), Playwright (E2E) |
-| Deployment | Docker Compose, Node 24 |
+| Layer      | Choice                                         |
+| ---------- | ---------------------------------------------- |
+| Framework  | Next.js 16.3 (App Router), React 19.2          |
+| Language   | TypeScript 5.9, strict                         |
+| Styling    | Tailwind CSS v4, shadcn/ui, dark-first tokens  |
+| Database   | MongoDB 7.x driver, official `mongodb` package |
+| Auth       | Better Auth, email + password, MongoDB adapter |
+| Validation | Zod 4 at every boundary                        |
+| Media      | ffmpeg / ffprobe, invoked with argument arrays |
+| Tests      | Vitest (unit + integration), Playwright (E2E)  |
+| Deployment | Docker Compose, Node 24                        |
 
 ---
 
@@ -62,7 +89,7 @@ multi-user cursors, no version stacks, no nested folders, no SSO. See
 - **ffmpeg and ffprobe** on `PATH`, or absolute paths in `.env.local`
 
 Docker alone is enough if you would rather not install MongoDB and ffmpeg
-locally — jump to [Docker deployment](#11-docker-deployment).
+locally — jump to [Docker deployment](#14-docker-deployment).
 
 ---
 
@@ -100,32 +127,43 @@ Start the dev server:
 pnpm dev
 ```
 
+And, in a second terminal, the review deadline worker — client reviews never
+auto-approve without it:
+
+```bash
+pnpm worker:review-deadlines
+```
+
 Open <http://localhost:3000>. Sign up, or sign in with the seeded account
-(`demo@local.test` / `Demo1234!` by default). The whole path from a clean clone
-to a running app is four commands.
+(`demo@local.test` / `Demo1234!` by default).
+
+Upgrading a database created by the MVP? See
+[Migrating an MVP database](#12-migrating-an-mvp-database) before signing in.
 
 ---
 
 ## 5. Environment variables
 
-| Variable | Required | Default | Purpose |
-| --- | --- | --- | --- |
-| `NODE_ENV` | no | `development` | Standard Node environment |
-| `NEXT_PUBLIC_APP_NAME` | no | `Frame Review` | Product name in the UI |
-| `MONGODB_URI` | **yes** | — | MongoDB connection string |
-| `MONGODB_DB` | no | `frame_review` | Database name |
-| `BETTER_AUTH_SECRET` | **yes** | — | Session signing key, 16+ characters |
-| `BETTER_AUTH_URL` | **yes** | — | Origin the auth endpoints are served from |
-| `PUBLIC_APP_URL` | **yes** | — | Origin used to build share links |
-| `STORAGE_ROOT` | no | `./storage` | Media root; must be outside `public/` |
-| `MAX_UPLOAD_BYTES` | no | `5368709120` | Per-file upload limit (5 GB) |
-| `UPLOAD_CHUNK_BYTES` | no | `8388608` | Chunk size (8 MiB) |
-| `UPLOAD_SESSION_TTL_HOURS` | no | `24` | How long a resumable upload lives |
-| `ALLOWED_VIDEO_MIME` | no | `video/mp4,video/webm` | Accepted upload types |
-| `FFMPEG_PATH` | no | `ffmpeg` | ffmpeg binary |
-| `FFPROBE_PATH` | no | `ffprobe` | ffprobe binary |
-| `COMMENT_POLL_INTERVAL_MS` | no | `10000` | Comment refresh interval |
-| `DEMO_EMAIL` / `DEMO_PASSWORD` / `DEMO_USER_NAME` | no | see `.env.example` | Seed account |
+| Variable                                          | Required | Default                | Purpose                                                                                 |
+| ------------------------------------------------- | -------- | ---------------------- | --------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                        | no       | `development`          | Standard Node environment                                                               |
+| `NEXT_PUBLIC_APP_NAME`                            | no       | `Frame Review`         | Product name in the UI                                                                  |
+| `MONGODB_URI`                                     | **yes**  | —                      | MongoDB connection string                                                               |
+| `MONGODB_DB`                                      | no       | `frame_review`         | Database name                                                                           |
+| `BETTER_AUTH_SECRET`                              | **yes**  | —                      | Session signing key, 16+ characters                                                     |
+| `BETTER_AUTH_URL`                                 | **yes**  | —                      | Origin the auth endpoints are served from                                               |
+| `PUBLIC_APP_URL`                                  | **yes**  | —                      | Origin used to build share links                                                        |
+| `STORAGE_ROOT`                                    | no       | `./storage`            | Media root; must be outside `public/`                                                   |
+| `MAX_UPLOAD_BYTES`                                | no       | `5368709120`           | Per-file upload limit (5 GB)                                                            |
+| `UPLOAD_CHUNK_BYTES`                              | no       | `8388608`              | Chunk size (8 MiB)                                                                      |
+| `UPLOAD_SESSION_TTL_HOURS`                        | no       | `24`                   | How long a resumable upload lives                                                       |
+| `ALLOWED_VIDEO_MIME`                              | no       | `video/mp4,video/webm` | Accepted upload types                                                                   |
+| `FFMPEG_PATH`                                     | no       | `ffmpeg`               | ffmpeg binary                                                                           |
+| `FFPROBE_PATH`                                    | no       | `ffprobe`              | ffprobe binary                                                                          |
+| `COMMENT_POLL_INTERVAL_MS`                        | no       | `10000`                | Comment refresh interval                                                                |
+| `REVIEW_DEADLINE_INTERVAL_SECONDS`                | no       | `45`                   | How often the worker sweeps. Operational only — it does not change the 24h/5h deadlines |
+| `AUTH_SIGNIN_MAX` / `AUTH_SIGNUP_MAX`             | no       | `8` / `5`              | Auth attempts per window. Raise only for automated test runs                            |
+| `DEMO_EMAIL` / `DEMO_PASSWORD` / `DEMO_USER_NAME` | no       | see `.env.example`     | Seed account                                                                            |
 
 `src/lib/env.ts` parses these with Zod and fails fast on boot when a required
 value is missing or malformed. Never commit `.env`, secrets or media.
@@ -222,26 +260,46 @@ malformed input.
 Better Auth handles email/password sign-up, sign-in and sessions, with
 `HttpOnly` cookies, `SameSite=Lax`, `Secure` in production, and rate limiting on
 the sign-in and sign-up endpoints. The first sign-up creates a personal
-workspace and an `owner` membership.
+workspace and a `workspace_owner` membership.
 
-Roles and what they may do:
+**Two levels.** A workspace role says what you are in the organisation; a
+project role says what you may do in one project. A plain `workspace_member`
+can see nothing until they appear in `project_members`. Workspace owners and
+admins reach every project without being listed in one.
 
-| | viewer | commenter | editor | owner |
-| --- | :-: | :-: | :-: | :-: |
-| View projects, videos, comments | ✅ | ✅ | ✅ | ✅ |
-| Comment, edit/delete/resolve **own** | — | ✅ | ✅ | ✅ |
-| Create/rename/archive projects | — | — | ✅ | ✅ |
-| Upload, rename, delete videos | — | — | ✅ | ✅ |
-| Edit/delete/resolve **any** comment | — | — | ✅ | ✅ |
-| Create and revoke share links | — | — | ✅ | ✅ |
-| Hard-delete a project | — | — | — | ✅ |
+Project roles:
+
+|                                    | viewer | client reviewer | internal reviewer | content creator | project admin |
+| ---------------------------------- | :----: | :-------------: | :---------------: | :-------------: | :-----------: |
+| View internal versions             |   ✅   |        —        |        ✅         |       ✅        |      ✅       |
+| View client-visible versions       |   ✅   |       ✅        |        ✅         |       ✅        |      ✅       |
+| Internal comments                  |   —    |        —        |        ✅         |       ✅        |      ✅       |
+| Client comments                    |   —    |       ✅        |         —         |        —        |      ✅       |
+| Upload a version                   |   —    |        —        |         —         |       ✅        |      ✅       |
+| Submit for internal review         |   —    |        —        |         —         |       ✅        |      ✅       |
+| Internal approve / request changes |   —    |        —        |        ✅         |        —        |      ✅       |
+| Client approve / request changes   |   —    |       ✅        |         —         |        —        |      ✅       |
+| Assign existing tags               |   —    |        —        |         —         |       ✅        |      ✅       |
+| Manage tags, members, settings     |   —    |        —        |         —         |        —        |      ✅       |
+| Reopen, reissue, override          |   —    |        —        |         —         |        —        |      ✅       |
+
+The matrix lives in `src/server/permissions/role-definitions.ts` as data, and
+every check goes through `permission-service.ts`. There is one permission model
+in the codebase, not one per feature.
+
+**A client reviewer is not a viewer with things removed.** Their capability set
+is built separately and deliberately excludes `version.viewInternal`,
+`comment.internal` and `activity.viewInternal`. A draft or internally reviewed
+version answers `404` for them — on the page, on the versions API, on the
+comments API, and on the stream and poster routes, because all of them go
+through the same `requireAssetAccess` door.
 
 Authorization lives in the data layer, not in the UI or a proxy. Helpers
-(`requireWorkspaceMember`, `requireProjectAccess`, `requireAssetAccess`,
-`resolvePublicReviewAccess`) re-derive the workspace from the stored document
-rather than trusting an id from the request, which is what prevents reading
-another tenant's project by guessing an id. A non-member gets `404`, not `403`,
-so ids stay unguessable.
+(`requireWorkspaceContext`, `requireProjectContext`, `requireVideoContext`,
+`requireAssetAccess`, `requireVersionAccess`, `resolvePublicReviewAccess`)
+re-derive the workspace from the stored document rather than trusting an id from
+the request, which is what prevents reading another tenant's project by guessing
+an id. A non-member gets `404`, not `403`, so ids stay unguessable.
 
 Share tokens are 32 random bytes, base64url encoded. MongoDB stores only their
 SHA-256, compared in constant time, and the raw token is never logged. Revoked
@@ -250,7 +308,111 @@ and expired links answer `410` with an explanation; an unknown token answers
 
 ---
 
-## 10. Tests
+## 10. The review workflow
+
+A **video** is a piece of content. A **version** is one upload of it. Decisions,
+comments and deadlines attach to a version; the title, tags and reviewers belong
+to the video.
+
+```text
+                 submit                internal approve            client approve
+  draft ─────────────────▶ pending ──────────────────▶ pending ──────────────────▶ approved
+    ▲                      internal                    client        ▲
+    │                       review                     review        │  auto-approve
+    │                          │                          │          │  (deadline passed)
+    │      request changes     │       request changes    │          │
+    │◀── internal_changes ◀────┘       client_changes ◀───┘          │
+    │        requested                    requested                  │
+    └──────────────── new version, or admin reopen ──────────────────┘
+```
+
+Rules the state machine enforces, in
+`src/server/workflow/transition-policy.ts`:
+
+- **No self-approval.** Whoever uploaded a version cannot approve it or request
+  changes on it, even holding the reviewer role. An admin override does not lift
+  this — it is the entire point of a two-person check.
+- **No skipping internal review.** A client decision on a version with no
+  recorded internal approval is refused.
+- **Assignment narrows, it does not grant.** When a video names reviewers for a
+  stage, only they decide. When it names nobody, anyone with the role may. An
+  admin can step in either way, with a written reason that is stored on the
+  decision.
+- **First valid decision wins.** Transitions are a conditional update on
+  `{_id, workflowStatus, workflowRevision}`, so two reviewers clicking at once
+  produce one transition and one `409`, never two.
+- **Decisions are immutable.** Each is an append-only record with a derived
+  idempotency key, so a retried request records nothing new.
+
+The bar above the player shows the current status, the deadline, and only the
+actions the viewer may actually take. There are no disabled buttons standing in
+for permissions the viewer does not have.
+
+---
+
+## 11. Deadlines and the worker
+
+When internal review passes, a client review request opens with a type chosen at
+submission:
+
+| Type     | Window   | Reminder                    |
+| -------- | -------- | --------------------------- |
+| Standard | 24 hours | 4 hours before the deadline |
+| Urgent   | 5 hours  | 1 hour before the deadline  |
+
+The client is considered to have responded when an **assigned** client reviewer
+comments in the client thread, approves, or requests changes — before the
+deadline. Opening the link, watching, or a comment from anyone else does not
+count. The first such action atomically flips the request to `responded` and
+cancels automatic approval; the version stays in client review until they decide.
+
+If the deadline passes with no response, the worker approves the version and
+records the decision with `source: "system"`. The screen says **Auto-approved**,
+not "Approved" — an approval nobody looked at is not the same event.
+
+```bash
+pnpm worker:review-deadlines     # long-running, sweeps every 45s
+pnpm review-deadlines:once       # a single pass, for cron
+```
+
+The worker claims each due request atomically before acting, so running two
+copies, or restarting mid-pass, still produces exactly one approval and one
+notification. A pass also sends due reminders, reconciles versions left in
+`pending_client_review` with no live request, and writes a heartbeat that
+`/api/health` reports as `ok`, `stale` or `unknown`.
+
+**This service is required, not optional.** The 24h/5h windows are a product
+rule. Without the worker running, an unanswered request simply never resolves.
+
+---
+
+## 12. Migrating an MVP database
+
+Phase 2 adds videos, versions, project members, tags, activity and
+notifications. A database from the MVP is migrated in place:
+
+```bash
+pnpm migrate:phase2             # dry run: reports what would change
+pnpm migrate:phase2 -- --apply  # perform it
+pnpm migrate:phase2 -- --verify # check the result
+```
+
+It is idempotent — running it twice changes nothing the second time — and it
+wraps each asset in a video of its own, maps legacy workspace roles onto their
+Phase 2 equivalents, and backfills the fields the workflow needs.
+
+**It never assigns `client_reviewer`.** No MVP role means "outside the company",
+so inferring one would be guessing about who may see internal work. The report
+lists every member and their new roles so an owner can assign client reviewers
+deliberately.
+
+Rolling back: the migration only adds documents and fields, so the MVP code
+still reads a migrated database. Restore from a `mongodump` snapshot taken
+before `--apply` if you need the original shape back.
+
+---
+
+## 13. Tests
 
 ```bash
 pnpm test        # unit + integration (Vitest)
@@ -260,13 +422,20 @@ pnpm validate    # lint + typecheck + test + build
 
 - **Unit** — time formatting, FPS fraction parsing, HTTP Range parsing, path
   containment and filename sanitisation, annotation coordinate mapping, Zod
-  limits, the permission matrix, share token hashing and expiry.
+  limits, the capability matrix, the transition policy (every allowed and
+  refused transition, self-approval, stage order, assignment, override reasons,
+  deadline arithmetic), share token hashing and expiry.
 - **Integration** — run against a real MongoDB (`frame_review_test`) and a real
-  filesystem, including a full chunked upload of the checked-in fixture through
-  assembly, ffprobe and poster generation.
-- **E2E** — the three journeys from the spec: upload → comment → reload → seek;
+  filesystem: a full chunked upload of the checked-in fixture through assembly,
+  ffprobe and poster generation; the workflow including concurrent decisions and
+  idempotency; the deadline worker including exactly-once auto-approval; reviewer
+  assignment; and search visibility.
+- **E2E** — the five journeys from the spec: upload → comment → reload → seek;
   draw → resize → verify the annotation is still on the same part of the
-  picture; and share → guest comment → revoke.
+  picture; share → guest comment → revoke; internal review → client review →
+  versioning across four signed-in browsers; RBAC and privacy, checking the raw
+  payloads rather than the rendered page; and Standard/Urgent auto-approval,
+  which runs the real worker script as a subprocess against the same database.
 
 Integration tests read `.env.test` if present. The E2E suite builds and starts
 the app on port 3100 against `frame_review_e2e` and `./storage-e2e`, so it never
@@ -275,14 +444,26 @@ touches development data.
 The Playwright fixture is a 5-second test pattern generated with ffmpeg. No
 copyrighted media is used anywhere in this repository.
 
+Last full run: **299 unit and integration tests**, **8 E2E specs**, all passing,
+with `pnpm lint` and `pnpm typecheck` clean and a successful production build.
+
 ---
 
-## 11. Docker deployment
+## 14. Docker deployment
 
 ```bash
 export BETTER_AUTH_SECRET=$(openssl rand -base64 32)
 docker compose up -d --build
 ```
+
+Three services come up: `mongo`, `app`, and `worker` — the review deadline
+sweeper, built from the same repository as a second target in the Dockerfile. It
+runs the TypeScript sources through `tsx`, so there is one copy of the worker
+logic and it is the one the tests exercise. Without it, automatic approval never
+happens; see [Deadlines and the worker](#11-deadlines-and-the-worker).
+
+Tune the sweep with `REVIEW_DEADLINE_INTERVAL_SECONDS` (default 45). It does not
+change the 24h/5h deadlines, only how late an approval may land.
 
 The app is on <http://localhost:3000>. Two named volumes hold the state:
 
@@ -294,8 +475,10 @@ Both survive `docker compose down` and a rebuild; back up `media_data` and take
 them.
 
 The app waits for Mongo's healthcheck before starting and has its own
-healthcheck against `/api/health`, which reports the state of MongoDB, storage
-and ffprobe without revealing connection strings or paths.
+healthcheck against `/api/health`, which reports the state of MongoDB, storage,
+ffprobe and the deadline worker without revealing connection strings or paths. A
+stale worker degrades the report but does not fail the probe — restarting the
+app container would not fix the worker.
 
 To create indexes and seed inside the running container:
 
@@ -306,13 +489,14 @@ docker compose exec app node -e "require('./server.js')"
 For a fresh database, `pnpm db:indexes` from the host against the same
 `MONGODB_URI` is usually simpler.
 
-> **Note.** The Compose stack is written to spec but was not executed on the
-> development machine, which had no Docker daemon. Everything else in this
-> README was run and verified.
+> **Note.** The Compose file is validated by `docker compose config`, and the
+> worker's entrypoint was run directly against a real database on the
+> development machine. The images themselves were not built: the Docker daemon
+> was not running there. Everything else in this README was run and verified.
 
 ---
 
-## 12. Known limitations
+## 15. Known limitations
 
 - **Single instance.** Local filesystem storage assumes one app container with a
   persistent volume. Running several replicas needs shared storage and
@@ -325,12 +509,20 @@ For a fresh database, `pnpm db:indexes` from the host against the same
   memory, so it is per-instance. A multi-instance deployment needs Redis.
 - **Variable frame rate videos** show approximate frame numbers and timecode,
   derived from the average rate. The player labels these `VFR`.
-- **One workspace per user.** There are no invitations yet; the role system is
-  in place and tested, but has no UI to assign roles.
+- **No email.** Invitations produce a link to copy and send by hand, and every
+  notification is in-app only. Nothing leaves the server.
+- **One decision completes a stage.** A single valid decision from an assigned
+  reviewer finishes that stage. Quorum, multi-reviewer voting and parallel
+  approval are out of scope.
+- **Deadlines ignore the calendar.** Evenings, weekends and holidays all count
+  toward the 24h and 5h windows, as specified. There is no business-hours mode.
+- **The worker is a single sweeper.** It is safe to run several copies — claims
+  are atomic — but there is no queue, so a very large backlog is processed in
+  interval-sized batches.
 
 ---
 
-## 13. Upgrading to object storage and transcoding
+## 16. Upgrading to object storage and transcoding
 
 Both are contained changes, by design.
 
@@ -351,20 +543,22 @@ key alongside `storageKey` and pointing the player at it when present.
 
 ---
 
-## 14. Project layout
+## 17. Project layout
 
 ```text
 src/
   app/                 routes: (auth), (app)/w/[workspaceSlug], review/[token], api/
-  components/          app-shell, projects, assets, upload, review, comments,
+  components/          app-shell, projects, workflow, upload, review, comments,
                        annotations, share, common, ui
-  server/              auth, db, permissions, storage, upload, video, comments,
-                       share, search, http
+  server/              auth, db, permissions, workflow, videos, projects, tags,
+                       activity, notifications, workers, storage, upload, video,
+                       comments, share, search, migrations, http
   lib/                 env, errors, logger, formatting, timecode, annotation math
   schemas/             Zod schemas for every API boundary
   hooks/               video clock, drawing state, element size, local storage
   test/                fixtures and integration helpers
-scripts/               create-indexes, seed, cleanup-uploads, reconcile-storage
+scripts/               create-indexes, seed, cleanup-uploads, reconcile-storage,
+                       migrate-phase2, process-review-deadlines
 e2e/                   Playwright journeys
 docs/                  DECISIONS, IMPLEMENTATION_STATUS, TEST_PLAN, screenshots
 ```
@@ -375,4 +569,6 @@ Maintenance scripts:
 pnpm cleanup:uploads              # expire abandoned uploads, remove orphan chunks
 pnpm reconcile:storage            # dry run: DB vs disk drift
 pnpm reconcile:storage -- --apply # actually fix it
+pnpm migrate:phase2               # dry run: MVP → Phase 2 data migration
+pnpm review-deadlines:once        # one deadline sweep, for cron
 ```

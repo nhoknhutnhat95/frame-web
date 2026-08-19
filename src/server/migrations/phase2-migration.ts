@@ -30,7 +30,12 @@ export interface MigrationReport {
   workspaceMembers: { scanned: number; remapped: number; byRole: Record<string, number> };
   projectMembers: { created: number; skipped: number };
   videos: { created: number; assetsLinked: number; alreadyLinked: number };
-  comments: { scanned: number; backfilled: number };
+  comments: {
+    scanned: number;
+    backfilled: number;
+    /** Had no usable MVP visibility flag; resolved from the author instead. */
+    withoutVisibility: number;
+  };
   projects: { backfilled: number };
   warnings: string[];
 }
@@ -65,7 +70,7 @@ function emptyReport(dryRun: boolean): MigrationReport {
     workspaceMembers: { scanned: 0, remapped: 0, byRole: {} },
     projectMembers: { created: 0, skipped: 0 },
     videos: { created: 0, assetsLinked: 0, alreadyLinked: 0 },
-    comments: { scanned: 0, backfilled: 0 },
+    comments: { scanned: 0, backfilled: 0, withoutVisibility: 0 },
     projects: { backfilled: 0 },
     warnings: [],
   };
@@ -246,19 +251,44 @@ export async function runPhase2Migration(options: MigrationOptions): Promise<Mig
   say("Backfilling comment audience...");
   const commentsMissingAudience = await comments.countDocuments({ audience: { $exists: false } });
   report.comments.scanned = commentsMissingAudience;
-  report.comments.backfilled = commentsMissingAudience;
 
-  if (!dryRun && commentsMissingAudience > 0) {
+  if (dryRun) {
+    report.comments.backfilled = commentsMissingAudience;
+  } else if (commentsMissingAudience > 0) {
     // project -> internal, public -> public. Author, timestamp, annotation and
     // asset reference are untouched.
-    await comments.updateMany(
-      { audience: { $exists: false }, visibility: "project" },
-      { $set: { audience: "internal" } },
-    );
-    await comments.updateMany(
-      { audience: { $exists: false }, visibility: "public" },
-      { $set: { audience: "public" } },
-    );
+    const mapped = await Promise.all([
+      comments.updateMany(
+        { audience: { $exists: false }, visibility: "project" },
+        { $set: { audience: "internal" } },
+      ),
+      comments.updateMany(
+        { audience: { $exists: false }, visibility: "public" },
+        { $set: { audience: "public" } },
+      ),
+    ]);
+
+    // Anything still unmapped had no usable visibility flag. A guest could only
+    // ever have arrived through a public share link, so that one is not a
+    // guess. Everything else becomes internal rather than public: erring the
+    // other way would publish a note that was never meant to leave the team.
+    const [guests, rest] = await Promise.all([
+      comments.updateMany(
+        { audience: { $exists: false }, "author.type": "guest" },
+        { $set: { audience: "public", visibility: "public" } },
+      ),
+      comments.updateMany(
+        { audience: { $exists: false }, "author.type": { $ne: "guest" } },
+        { $set: { audience: "internal", visibility: "project" } },
+      ),
+    ]);
+
+    report.comments.backfilled =
+      mapped[0].modifiedCount +
+      mapped[1].modifiedCount +
+      guests.modifiedCount +
+      rest.modifiedCount;
+    report.comments.withoutVisibility = guests.modifiedCount + rest.modifiedCount;
   }
 
   /* --- 6. Indexes --------------------------------------------------------- */

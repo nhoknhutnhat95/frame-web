@@ -73,3 +73,31 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 CMD ["node", "server.js"]
+
+# --- Review deadline worker -------------------------------------------------
+#
+# A second image rather than a second process in the app container: the worker
+# has to keep running whether or not anyone is serving traffic, and a crash in
+# one must not take the other down. It shares the build's node_modules but runs
+# the TypeScript sources directly through tsx, so there is exactly one copy of
+# the worker logic and it is the one the tests exercise.
+FROM node:${NODE_VERSION} AS worker
+WORKDIR /app
+
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    STORAGE_ROOT=/data/media
+
+RUN mkdir -p /data/media && chown -R node:node /data
+
+COPY --from=deps --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node package.json tsconfig.json ./
+COPY --chown=node:node scripts ./scripts
+COPY --chown=node:node src ./src
+
+USER node
+
+# `--conditions react-server` satisfies the `server-only` marker the services
+# import; without it the first import throws.
+CMD ["./node_modules/.bin/tsx", "--conditions", "react-server", \
+     "scripts/process-review-deadlines.ts", "--watch"]

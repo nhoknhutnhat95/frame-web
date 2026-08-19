@@ -56,6 +56,39 @@ services:
       # Media survives a container rebuild; this is the volume to back up.
       - media_data:/data/media
 
+  # Client review deadlines. Without this running, an unanswered Standard or
+  # Urgent request never auto-approves — the timeouts are a product rule, not a
+  # UI countdown, so this service is required, not optional.
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: ${MONGODB_DB:-frame_review}
+
+      # The worker never issues links, but the services it calls validate these
+      # at import time.
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+
+      STORAGE_ROOT: /data/media
+
+      # How often to sweep. Operational tuning only: shortening it does not
+      # change the 24h/5h deadlines, it only narrows how late an approval lands.
+      REVIEW_DEADLINE_INTERVAL_SECONDS: ${REVIEW_DEADLINE_INTERVAL_SECONDS:-45}
+    volumes:
+      # Read-only: the worker decides, it does not touch media.
+      - media_data:/data/media:ro
+
 volumes:
   mongo_data:
   media_data:

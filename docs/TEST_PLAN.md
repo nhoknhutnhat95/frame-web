@@ -2,11 +2,14 @@
 
 ## Layers
 
-| Layer | Runner | Location | Covers |
-| --- | --- | --- | --- |
-| Unit | Vitest (node) | `src/**/*.test.ts` | Pure logic: time formatting, range parsing, path safety, annotation geometry, Zod limits, permission matrix, share tokens |
-| Integration | Vitest (node) | `src/**/*.int.test.ts` | Services against a real MongoDB and a real filesystem |
-| E2E | Playwright | `e2e/*.spec.ts` | The three core journeys against a production build |
+| Layer       | Runner        | Location               | Covers                                                                                                                                               |
+| ----------- | ------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | Vitest (node) | `src/**/*.test.ts`     | Pure logic: time formatting, range parsing, path safety, annotation geometry, Zod limits, the capability matrix, the transition policy, share tokens |
+| Integration | Vitest (node) | `src/**/*.int.test.ts` | Services against a real MongoDB and a real filesystem                                                                                                |
+| E2E         | Playwright    | `e2e/*.spec.ts`        | The five core journeys against a production build                                                                                                    |
+
+Current totals: **310 unit and integration tests across 17 files**, **9 E2E
+specs**. All green.
 
 ## Commands
 
@@ -41,6 +44,24 @@ interleave.
 - [x] Share token hash and expiry — length, uniqueness, constant-time compare,
       revoked and expired states
 
+### Phase 2 additions
+
+- [x] Capability matrix per project and workspace role, including that a client
+      reviewer is not built on viewer and holds no internal capability
+- [x] Transition policy — every allowed and refused status transition
+- [x] No self-approval, including when the uploader also holds the reviewer role
+      and when they are a workspace admin
+- [x] A client decision is refused without a recorded internal approval
+- [x] Assignment: assigned decides, unassigned refused, empty list allows anyone
+      with the role, admin may step in with a reason
+- [x] Override reason length bounds, and which actions need one at all
+- [x] Deadline arithmetic — Standard 24h, Urgent 5h, reminder lead times,
+      overdue comparison
+- [x] Client-visible statuses, version locking, and which statuses a new version
+      may be built from
+- [x] Comment audience resolution — what each viewer may read, what a client's
+      write is forced to, and what counts as a client response
+
 ## Required integration coverage (spec §29.2)
 
 - [x] Project create / list / update / archive / restore
@@ -58,6 +79,62 @@ interleave.
 - [x] Public listing hides team-only comments
 - [x] Another user's upload session is hidden behind a 404
 
+### Phase 2 additions
+
+**Workflow** (`workflow-service.int.test.ts`, 25 tests)
+
+- [x] Draft → internal review → client review → approved, end to end
+- [x] Self-approval refused, for a creator and for a workspace admin
+- [x] A client decision before internal approval is refused
+- [x] A client review request is created with the right type and deadline
+- [x] An unassigned reviewer is refused; an unassigned admin needs a reason
+- [x] A video naming no reviewer still lets anyone with the role decide
+- [x] A stale `workflowRevision` produces a 409, not a second transition
+- [x] Decisions are immutable and idempotent under a retried request
+- [x] Admin override records `admin_override` with the stated reason
+
+**Deadline worker** (`review-deadline-worker.int.test.ts`, 11 tests)
+
+- [x] An overdue request auto-approves exactly once, with `source: "system"`
+- [x] A second pass over the same request changes nothing
+- [x] A request that is not yet due is untouched
+- [x] A client response before the deadline stops auto-approval
+- [x] A client reviewer the video is not assigned to does not stop the clock
+- [x] Reminders are sent once, at the right lead time
+- [x] Catch-up after downtime: a request overdue by days is still processed
+- [x] Versions left in `pending_client_review` with no live request are
+      reconciled
+- [x] The heartbeat reports `ok`, `stale` and `unknown`
+
+**Reviewer assignment** (`reviewer-assignment.int.test.ts`, 14 tests)
+
+- [x] Only an active member holding the matching role may be named
+- [x] A suspended member, a wrong-role member, and a member of another project
+      are all refused
+- [x] One invalid name rejects the whole list rather than being dropped
+- [x] The pickable list excludes non-reviewers and suspended members
+- [x] Project defaults validate the same way and de-duplicate
+
+**Search** (`search-service.int.test.ts`, 13 tests)
+
+- [x] Regex metacharacters in a query are literal text
+- [x] One row per video, not one per version
+- [x] A project the viewer is not a member of is invisible
+- [x] A client-only member sees no draft or internally reviewed title
+- [x] The client rule applies per project, not workspace-wide
+
+**Migration** (`phase2-migration.int.test.ts`, 11 tests)
+
+- [x] A dry run writes nothing
+- [x] Each MVP asset becomes a video of its own, at v1
+- [x] Storage keys, poster keys, comment bodies and share tokens are untouched
+- [x] Comment visibility maps to an audience; unknown visibility resolves from
+      the author and never becomes public for a signed-in one
+- [x] Legacy workspace roles map, and project membership is derived
+- [x] Nobody is made a client reviewer
+- [x] A second run changes nothing
+- [x] The reconciliation check finds a half-finished run
+
 ## Required E2E flows (spec §29.3)
 
 - [x] **Flow 1** — sign up, create project, upload, open review, seek, comment,
@@ -67,6 +144,33 @@ interleave.
 - [x] **Flow 3** — create a "Can comment" share link, open it signed out, verify
       team-only comments are absent, post a guest comment, see it in the app,
       revoke, and verify the link stops resolving
+
+### Phase 2 flows (spec §52)
+
+- [x] **Flow 1/2 — internal and client review, and versioning**
+      (`workflow-flow.spec.ts`). Four signed-in browsers: creator uploads v1 and
+      submits; the client cannot see it, by URL either; the internal reviewer
+      requests changes; the creator sees it on their dashboard and uploads v2
+      with a change summary and an Urgent deadline; internal approval sends it
+      to the client; the client approves; history shows both versions.
+- [x] **Flow 3 — RBAC and privacy** (`rbac-privacy-flow.spec.ts`). A client
+      reviewer is checked against the raw payloads, not the rendered page: the
+      HTML including the RSC stream, the comments API the player polls, the
+      stream and poster routes, the versions list, the members roster, and an
+      attempt to post into the internal thread. An outsider gets 404.
+- [x] **Flow 4 — tags, dashboard, activity, notifications**
+      (`organization-flow.spec.ts`). Two tags created through the UI and
+      assigned to videos; filtering and grouping by tag return the right
+      videos and survive a reload of the URL; a workflow action moves the
+      dashboard figure by exactly one; the activity feed names the actor and
+      the action; the reviewer's unread badge clears on mark-all-read and stays
+      cleared after a reload.
+- [x] **Flow 5 — Standard/Urgent and auto-approval**
+      (`auto-approval-flow.spec.ts`). The deadline is forced past, then the
+      **real worker script** runs as a subprocess against the same database:
+      the version becomes auto-approved exactly once, a second pass changes
+      nothing, and the screen says Auto-approved rather than Approved. Repeated
+      with a client comment before the deadline, which must prevent it.
 
 ## Visual checks (spec §29.4)
 
@@ -80,10 +184,28 @@ Captured by `pnpm exec tsx scripts/screenshots.ts` into `docs/screenshots/`:
 - `review-fields-1440x900.png`
 - `review-mobile-390x844.png`
 
+## Migration rehearsal
+
+Beyond the integration tests, the migration was rehearsed against a separate
+database seeded in the MVP shape (legacy role names, assets with no `videoId`,
+comments with no audience, a live share link):
+
+1. Dry run — reported 3 videos and 2 project memberships, wrote nothing.
+2. `--apply` — created them; `--verify` reported one inconsistency.
+3. That inconsistency was a real bug: comments with no usable `visibility` flag
+   were counted as backfilled but left without an audience. Fixed, and covered
+   by `phase2-migration.int.test.ts`.
+4. Re-run from a fresh seed — clean, and `--verify` reported no issues.
+5. Applied a second time — 0 videos created, 3 assets already linked, database
+   unchanged.
+
 ## Not covered by automated tests
 
-- Docker Compose persistence across restart — no Docker daemon was available on
-  the development machine.
+- Docker Compose persistence across restart, and the worker image itself. The
+  Compose file passes `docker compose config` and the worker's exact entrypoint
+  (`tsx --conditions react-server scripts/process-review-deadlines.ts`) was run
+  against a real database, but no Docker daemon was reachable on the development
+  machine, so the images were never built.
 - Resume after a browser reload. The server side is covered (session status
   returns the received chunks, and re-sending a chunk is idempotent), but the
   browser half needs the user to re-select the file, which Playwright cannot

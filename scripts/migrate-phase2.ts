@@ -69,6 +69,11 @@ async function main() {
   console.log(`  Videos created:              ${report.videos.created}`);
   console.log(`  Assets already linked:       ${report.videos.alreadyLinked}`);
   console.log(`  Comments backfilled:         ${report.comments.backfilled}`);
+  if (report.comments.withoutVisibility > 0) {
+    console.log(
+      `    of which had no visibility flag and became internal: ${report.comments.withoutVisibility}`,
+    );
+  }
 
   if (report.warnings.length > 0) {
     console.log("");

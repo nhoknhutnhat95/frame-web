@@ -9,7 +9,7 @@ trade-off accepted.
 ## D001 — Application lives at the repository root
 
 **Context.** The spec's scaffold snippet creates a `frame-review/` directory, but
-the working directory handed over already *was* the project directory (it held
+the working directory handed over already _was_ the project directory (it held
 `plan.md` and the reference screenshots).
 
 **Decision.** Scaffold into a temporary `frame-review/` folder and hoist its
@@ -40,17 +40,17 @@ when package names have moved.
 
 Resolved at implementation time, all stable (no canary/beta):
 
-| Package | Version |
-| --- | --- |
-| Next.js | 16.3.1 |
-| React | 19.2.8 |
-| Tailwind CSS | 4.3.3 |
-| TypeScript | 5.9.3 |
-| MongoDB driver | 7.5.0 |
-| better-auth | 1.6.29 |
-| Zod | 4.4.3 |
-| Vitest | 4.1.10 |
-| Playwright | 1.62.1 |
+| Package        | Version |
+| -------------- | ------- |
+| Next.js        | 16.3.1  |
+| React          | 19.2.8  |
+| Tailwind CSS   | 4.3.3   |
+| TypeScript     | 5.9.3   |
+| MongoDB driver | 7.5.0   |
+| better-auth    | 1.6.29  |
+| Zod            | 4.4.3   |
+| Vitest         | 4.1.10  |
+| Playwright     | 1.62.1  |
 
 Node.js 24.18.0 and pnpm 11.22.0 were used for development.
 
@@ -159,3 +159,218 @@ Both were found by actually running the flows, and both are development-only:
    configured for `localhost`. Outside production, the localhost/127.0.0.1 twin
    of each configured URL is now trusted as well; production trusts only what is
    configured.
+
+---
+
+# Phase 2 — content workflow and collaboration
+
+---
+
+## D012 — One permission system, not an MVP one and a Phase 2 one
+
+**Context.** The MVP had a four-role matrix in `permissions/roles.ts`. Phase 2
+specifies seven roles across two levels. Keeping both would have meant two
+answers to "may this person do this".
+
+**Decision.** Delete the MVP matrix. `role-definitions.ts` holds the capability
+sets as plain data and `permission-service.ts` is the only thing that reads
+them. The MVP's resource-shaped helpers (`requireProjectAccess`,
+`requireAssetAccess`) still exist with their old signatures, but they now
+delegate. Legacy role names map onto their Phase 2 equivalents, so an
+unmigrated database still behaves sensibly.
+
+**Trade-off.** A larger diff than adding a second layer, in exchange for there
+being exactly one place a permission question is answered.
+
+---
+
+## D013 — A client reviewer is not a viewer with capabilities removed
+
+**Context.** The obvious implementation is `CLIENT_REVIEWER = [...VIEWER, ...]`
+minus a few entries. Every other role in the matrix is built that way.
+
+**Decision.** Build it separately, from the base set up. `VIEWER` includes
+`version.viewInternal` and `activity.viewInternal`; a client reviewer must never
+hold either. Deriving from `VIEWER` means a capability added to viewers later
+silently reaches clients too.
+
+**Trade-off.** Some duplication in the matrix, in exchange for a privacy
+boundary that cannot be widened by an unrelated edit.
+
+---
+
+## D014 — Assignment narrows who decides; it does not grant permission
+
+**Context.** The spec says a stage completes on one valid decision from "a
+reviewer assigned to the video", and that reviewers come from the form or from
+the project defaults. It does not say what happens when a video names nobody —
+which is every video in a project that has never set defaults.
+
+**Decision.** Role grants the permission; assignment narrows it. When a video
+names reviewers for a stage, only they may decide. When it names nobody, anyone
+holding the role may. A workspace admin can always step in, but that is an
+override and needs a written reason stored on the decision.
+
+**Trade-off.** A project that never configures reviewers is slightly more
+permissive than a strict reading of the spec. The alternative — refusing every
+decision until someone is assigned — would deadlock existing projects and every
+migrated one, with no UI affordance explaining why.
+
+---
+
+## D015 — Reviewer assignment is an admin action; creators inherit the defaults
+
+**Context.** A creator needs their video to reach a reviewer, but listing
+project members is an admin-only capability, so a creator cannot see who to
+pick.
+
+**Decision.** Project settings gained a "Default reviewers" section, and a new
+video inherits it. The per-video reviewer pickers appear only for someone who
+can manage members. `GET /api/projects/[id]/reviewers` returns ids and display
+names only — no email, no role list, no invitations — gated on
+`video.updateMetadata`, which excludes client reviewers and plain viewers.
+
+**Trade-off.** A creator cannot redirect one video to a different reviewer
+without an admin. In exchange, the member roster stays admin-only and there is
+no second, weaker door onto it.
+
+---
+
+## D016 — Only an assigned client reviewer stops the auto-approval clock
+
+**Context.** The first implementation treated any comment from someone whose
+only role is `client_reviewer` as the client's response.
+
+**Decision.** Check the video's `clientReviewerIds`. Someone holding the client
+role on the project but not named on this video is a bystander.
+
+**Trade-off.** None worth naming. The alternative lets any client-side account
+in the project stall every review in it, indefinitely, by commenting once.
+
+---
+
+## D017 — An admin acting within their role is not an override
+
+**Context.** The first version treated "workspace admin without the project
+role" as an override for every transition. A workspace owner submitting their
+own draft for review got a 403 demanding an override reason.
+
+**Decision.** Each transition declares whether an admin acting without the role
+needs one. True for the four review decisions — stepping into a reviewer's place
+is an exception worth recording. False for submitting and reopening, which are
+ordinary parts of running a workspace.
+
+**Trade-off.** One more field on each rule, in exchange for an override log that
+only contains real overrides.
+
+---
+
+## D018 — Comment audience is decided in one place, and filtered in the query
+
+**Context.** The review page filtered comments by audience while the API the
+player polls did not. Verified by fetching it as a client reviewer: internal
+notes arrived within one poll interval.
+
+**Decision.** `comments/comment-audience.ts` answers three questions — which
+audiences a viewer may read, which audience a write is stored with, and whether
+a comment counts as a client response — and both the page and the API call it.
+The read filter is part of the Mongo query, not a `.filter()` after it: anything
+filtered at render time still ships in the RSC stream.
+
+**Trade-off.** None. This was a bug, and the module exists so it cannot recur in
+one path but not the other.
+
+---
+
+## D019 — The client-visibility rule lives in `requireAssetAccess`
+
+**Context.** `requireVersionAccess` enforced it for `/api/versions/*`, but
+`/api/assets/*` — stream, poster, comments, metadata — used `requireAssetAccess`,
+which only checked project membership. A client reviewer who knew a draft's id
+could watch it.
+
+**Decision.** Apply the rule inside `requireAssetAccess`, which every one of
+those routes already goes through. A version with no workflow status predates
+the migration and is treated as not client-visible.
+
+**Trade-off.** One extra field read per asset request, in exchange for the rule
+holding on every door rather than on the ones someone remembered.
+
+---
+
+## D020 — Search is a listing, and obeys listing visibility
+
+**Context.** Search ran on workspace membership alone and returned every asset
+name in the workspace, including drafts, to anyone signed in — and returned one
+row per version, linking to a route Phase 2 had removed.
+
+**Decision.** Scope results to the projects the viewer can open, hide
+non-client-visible videos from client-only members per project, return one row
+per video, and link to the review screen.
+
+**Trade-off.** An over-fetch of three pages before the visibility filter, so a
+viewer who can see everything still gets a full page of results.
+
+---
+
+## D021 — A card links out only once the file is playable
+
+**Context.** Phase 2's video cards linked to the review screen immediately after
+upload, before ffprobe had run, so the player opened on a version that could not
+start.
+
+**Decision.** The card carries the current version's processing state, shows
+"Processing…" or "Processing failed", and only becomes a link at `ready`. The
+project screen keeps polling while any card is unready, not only while the
+browser-side upload queue is busy.
+
+**Trade-off.** One more field on the video summary DTO.
+
+---
+
+## D022 — Auto-approved is a different word from approved
+
+**Context.** Auto-approval leaves the version in `approved`, the same status a
+client approval produces. The screen read "Approved" either way, because the
+request that carried the distinction was no longer _active_ and the page only
+loaded active requests.
+
+**Decision.** The page loads the latest request for the version, whatever its
+outcome, and the badge reads "Auto-approved" with its own icon. The decision
+record stores `source: "system"`.
+
+**Trade-off.** One more query on the review page, in exchange for never
+presenting "nobody looked at this" as "the client approved this".
+
+---
+
+## D023 — The worker is a second image, not a second process
+
+**Context.** The runtime image contains only the standalone Next server, which
+has no `tsx` and no `scripts/`, so the deadline worker could not run in it.
+
+**Decision.** A `worker` target in the same Dockerfile, sharing the build's
+`node_modules` and running the TypeScript sources through `tsx`. Compose runs it
+as its own service with `restart: unless-stopped`.
+
+**Trade-off.** A larger image than a compiled bundle, and `tsx` in production. In
+exchange there is one copy of the worker logic, and it is the one the tests
+exercise — a separately compiled worker could drift from what was tested.
+
+---
+
+## D024 — Migration defaults an unclassifiable comment to internal
+
+**Context.** Found during the migration rehearsal: the audience backfill only
+handled comments with a `visibility` of `project` or `public`. Anything else was
+counted as backfilled and left with no audience at all — which then reads as
+"not visible to anyone" in every query.
+
+**Decision.** Map what can be mapped, then resolve the rest from the author. A
+guest could only ever have arrived through a public share link, so that one is
+not a guess. Everything else becomes `internal`. The report now counts what was
+actually written, and names how many fell through to the fallback.
+
+**Trade-off.** A signed-in author's comment with corrupt data becomes internal
+rather than public. That is the direction to err: the other one publishes
+something that was never meant to leave the team.
