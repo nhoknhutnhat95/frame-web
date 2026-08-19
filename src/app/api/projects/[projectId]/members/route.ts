@@ -1,0 +1,72 @@
+import { addMemberSchema } from "@/schemas/workflow";
+import { assertCan, requireProjectContext } from "@/server/permissions/permission-service";
+import { addProjectMember, listProjectMembers } from "@/server/projects/project-member-service";
+import { recordActivity } from "@/server/activity/activity-service";
+import { notify } from "@/server/notifications/notification-service";
+import { idToString } from "@/server/db/serialize";
+import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(
+  _request: Request,
+  ctx: RouteContext<"/api/projects/[projectId]/members">,
+) {
+  try {
+    const { projectId } = await ctx.params;
+    const context = await requireProjectContext(projectId);
+    // A client reviewer must not be handed the internal team roster.
+    assertCan(context, "project.members.manage");
+    return jsonOk({ items: await listProjectMembers(context.project) });
+  } catch (error) {
+    return handleRouteError(error, { action: "project.member.list" });
+  }
+}
+
+export async function POST(
+  request: Request,
+  ctx: RouteContext<"/api/projects/[projectId]/members">,
+) {
+  try {
+    const { projectId } = await ctx.params;
+    const input = addMemberSchema.parse(await readJsonBody(request));
+
+    const context = await requireProjectContext(projectId);
+    assertCan(context, "project.members.manage");
+
+    const member = await addProjectMember({
+      project: context.project,
+      userId: input.userId,
+      roles: input.roles,
+      invitedBy: context.user.id,
+    });
+
+    await recordActivity({
+      workspaceId: context.workspace._id,
+      projectId: context.project._id,
+      actor: { type: "user", userId: context.user.id },
+      action: "member.joined",
+      entityType: "member",
+      entityId: idToString(member._id),
+      summary: `Added a member to "${context.project.name}" as ${input.roles.join(", ")}`,
+      metadata: { roles: input.roles.join(",") },
+    });
+
+    await notify({
+      recipientIds: [input.userId],
+      workspaceId: context.workspace._id,
+      projectId: context.project._id,
+      actorId: context.user.id,
+      type: "member.added",
+      title: "You were added to a project",
+      body: `You now have access to "${context.project.name}".`,
+      href: `/w/${context.workspace.slug}/projects/${idToString(context.project._id)}`,
+      dedupeKey: `member-added:${idToString(context.project._id)}:${input.userId}`,
+    });
+
+    return jsonCreated({ id: idToString(member._id), roles: member.roles });
+  } catch (error) {
+    return handleRouteError(error, { action: "project.member.add" });
+  }
+}

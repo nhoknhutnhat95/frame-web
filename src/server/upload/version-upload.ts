@@ -1,0 +1,140 @@
+import "server-only";
+import { ObjectId } from "mongodb";
+import { ERROR_CODES, notFound } from "@/lib/errors";
+import {
+  assetsCollection,
+  videosCollection,
+  type AssetVersionDocument,
+  type ClientReviewRequestType,
+  type ProjectDocument,
+  type VideoDocument,
+} from "@/server/db/collections";
+import { idToString } from "@/server/db/serialize";
+import { recordActivity } from "@/server/activity/activity-service";
+import { createVideo } from "@/server/videos/video-service";
+import {
+  allocateVersionNumber,
+  assertCanCreateVersionFrom,
+  attachVersionFields,
+  getVersion,
+  promoteToCurrentVersion,
+} from "@/server/videos/version-service";
+
+/**
+ * Bridges the MVP upload pipeline to the Phase 2 video model.
+ *
+ * The chunked upload itself is unchanged: it still produces one asset. What is
+ * new is that the asset is claimed as version N of a video, either an existing
+ * one being revised or a new one created for this upload.
+ */
+
+export interface ResolveTargetInput {
+  project: ProjectDocument;
+  videoId?: string;
+  videoTitle?: string;
+  displayName: string;
+  userId: string;
+  defaultInternalReviewerIds?: string[];
+  defaultClientReviewerIds?: string[];
+}
+
+export interface UploadTarget {
+  video: VideoDocument;
+  basedOn: AssetVersionDocument | null;
+}
+
+/**
+ * Decides which video an upload belongs to, and validates that a new version is
+ * permitted, *before* any bytes are accepted. Discovering the version is not
+ * allowed after a 5 GB transfer would be a poor trade.
+ */
+export async function resolveUploadTarget(input: ResolveTargetInput): Promise<UploadTarget> {
+  if (input.videoId) {
+    if (!ObjectId.isValid(input.videoId)) {
+      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+    }
+
+    const videos = await videosCollection();
+    const video = await videos.findOne({
+      _id: new ObjectId(input.videoId),
+      projectId: input.project._id,
+      lifecycleStatus: "active",
+    });
+    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+
+    const basedOn = video.currentAssetId ? await getVersion(video.currentAssetId) : null;
+    if (basedOn) await assertCanCreateVersionFrom(video, basedOn);
+
+    return { video, basedOn };
+  }
+
+  // No video id: this upload starts a new piece of content.
+  const video = await createVideo({
+    project: input.project,
+    title: (input.videoTitle ?? input.displayName).trim(),
+    description: "",
+    tagIds: [],
+    internalReviewerIds: input.defaultInternalReviewerIds ?? [],
+    clientReviewerIds: input.defaultClientReviewerIds ?? [],
+    createdBy: input.userId,
+  });
+
+  return { video, basedOn: null };
+}
+
+export interface ClaimVersionInput {
+  assetId: ObjectId;
+  video: VideoDocument;
+  basedOnAssetId: ObjectId | null;
+  changeSummary: string;
+  clientReviewType: ClientReviewRequestType;
+  userId: string;
+}
+
+/**
+ * Turns a completed asset into the newest version of its video.
+ *
+ * The version number comes from an atomic counter, so two uploads finishing at
+ * the same moment get distinct numbers.
+ */
+export async function claimAssetAsVersion(input: ClaimVersionInput): Promise<void> {
+  const versionNumber = await allocateVersionNumber(input.video._id);
+
+  await attachVersionFields({
+    assetId: input.assetId,
+    video: input.video,
+    versionNumber,
+    basedOnAssetId: input.basedOnAssetId,
+    changeSummary:
+      input.changeSummary.trim() ||
+      (versionNumber === 1 ? "First version" : `Version ${versionNumber}`),
+    clientReviewType: input.clientReviewType,
+  });
+
+  await promoteToCurrentVersion(input.video, input.assetId, input.video.currentAssetId);
+
+  await recordActivity({
+    workspaceId: input.video.workspaceId,
+    projectId: input.video.projectId,
+    videoId: input.video._id,
+    assetId: input.assetId,
+    actor: { type: "user", userId: input.userId },
+    action: "version.uploaded",
+    entityType: "version",
+    entityId: idToString(input.assetId),
+    summary: `Uploaded v${versionNumber} of "${input.video.title}"`,
+    metadata: { versionNumber },
+    dedupeKey: `version-uploaded:${idToString(input.assetId)}`,
+  });
+}
+
+/** Removes a video that never received its first version. */
+export async function discardEmptyVideo(videoId: ObjectId): Promise<void> {
+  const videos = await videosCollection();
+  const assets = await assetsCollection();
+
+  const remaining = await assets.countDocuments({ videoId, status: { $ne: "deleted" } });
+  if (remaining > 0) return;
+
+  await videos.deleteOne({ _id: videoId, currentAssetId: null });
+}

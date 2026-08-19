@@ -128,6 +128,16 @@ export interface UploadSessionDocument {
   createdAt: Date;
   updatedAt: Date;
   expiresAt: Date;
+
+  /**
+   * Phase 2: which video this upload becomes a version of. Resolved and
+   * validated when the session is created, so `complete` does not have to
+   * re-derive it after the bytes have already been transferred.
+   */
+  videoId?: ObjectId | null;
+  basedOnAssetId?: ObjectId | null;
+  changeSummary?: string;
+  clientReviewType?: ClientReviewRequestType;
 }
 
 export type CommentVisibility = "project" | "public";

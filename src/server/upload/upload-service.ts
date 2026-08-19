@@ -9,6 +9,7 @@ import { logger } from "@/lib/logger";
 import {
   assetsCollection,
   uploadSessionsCollection,
+  videosCollection,
   type AssetDocument,
   type UploadSessionDocument,
 } from "@/server/db/collections";
@@ -19,6 +20,7 @@ import { resolveExtension, sanitizeDisplayName } from "@/server/storage/sanitize
 import { checkCompatibility } from "@/server/video/compatibility";
 import { probeVideo } from "@/server/video/metadata";
 import { generatePoster } from "@/server/video/poster";
+import { claimAssetAsVersion } from "@/server/upload/version-upload";
 import type { UploadSessionResponse } from "@/schemas/upload";
 import type { AssetDto } from "@/types/dto";
 
@@ -36,6 +38,11 @@ export interface CreateSessionInput {
   fileName: string;
   mimeType: string;
   byteSize: number;
+  /** Video this upload becomes a version of, resolved before any bytes arrive. */
+  videoId?: ObjectId;
+  basedOnAssetId?: ObjectId | null;
+  changeSummary?: string;
+  clientReviewType?: "standard" | "urgent";
 }
 
 function serializeSession(session: UploadSessionDocument): UploadSessionResponse {
@@ -127,6 +134,11 @@ export async function createUploadSession(
     createdAt: now,
     updatedAt: now,
     expiresAt: new Date(now.getTime() + config.UPLOAD_SESSION_TTL_HOURS * 60 * 60 * 1000),
+
+    videoId: input.videoId ?? null,
+    basedOnAssetId: input.basedOnAssetId ?? null,
+    changeSummary: input.changeSummary ?? "",
+    clientReviewType: input.clientReviewType ?? "standard",
   };
   await sessions.insertOne(session);
 
@@ -448,6 +460,9 @@ export async function completeUpload(
   );
   await storage.deleteUploadSession(uploadId);
 
+  // The file is ready; claim it as the newest version of its video.
+  await linkVersion(session, ready._id);
+
   logger.info({
     action: "upload.complete",
     resourceId: assetId,
@@ -457,6 +472,38 @@ export async function completeUpload(
   });
 
   return serializeAsset(ready);
+}
+
+/**
+ * Attaches a finished asset to its video as the newest version.
+ *
+ * Failure is logged rather than thrown: the file is already stored and probed,
+ * so the upload itself succeeded. `reconcile:storage` reports any asset left
+ * without a parent video.
+ */
+async function linkVersion(session: UploadSessionDocument, assetId: ObjectId): Promise<void> {
+  if (!session.videoId) return;
+
+  try {
+    const videos = await videosCollection();
+    const video = await videos.findOne({ _id: session.videoId });
+    if (!video) return;
+
+    await claimAssetAsVersion({
+      assetId,
+      video,
+      basedOnAssetId: session.basedOnAssetId ?? null,
+      changeSummary: session.changeSummary ?? "",
+      clientReviewType: session.clientReviewType ?? "standard",
+      userId: session.userId,
+    });
+  } catch (error) {
+    logger.error({
+      action: "upload.version_link_failed",
+      resourceId: idToString(assetId),
+      resultCode: error instanceof Error ? error.name : "unknown",
+    });
+  }
 }
 
 export async function cancelUpload(uploadId: string, userId: string): Promise<void> {

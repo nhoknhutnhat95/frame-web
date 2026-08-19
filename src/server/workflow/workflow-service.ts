@@ -119,7 +119,7 @@ async function applyStatusChange(
 }
 
 export async function performTransition(input: TransitionInput): Promise<TransitionResult> {
-  const { video, version, action, actor } = input;
+  const { version, action, actor } = input;
 
   if (input.expectedRevision != null && input.expectedRevision !== version.workflowRevision) {
     throw conflict(

@@ -14,6 +14,14 @@ export const uploadSessionStatusSchema = z.enum([
 export const createUploadSessionSchema = z
   .object({
     projectId: objectIdSchema,
+    /** Existing video to add a version to; omit to create a new video. */
+    videoId: objectIdSchema.optional(),
+    /** Title for the new video when videoId is omitted. */
+    videoTitle: z.string().trim().min(1).max(200).optional(),
+    /** Required when adding a version to an existing video. */
+    changeSummary: z.string().trim().max(1000).default(""),
+    basedOnAssetId: objectIdSchema.optional(),
+    clientReviewType: z.enum(["standard", "urgent"]).default("standard"),
     fileName: z.string().trim().min(1).max(255),
     mimeType: z.string().trim().min(1).max(120).toLowerCase(),
     byteSize: z.number().int().positive(),
