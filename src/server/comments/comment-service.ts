@@ -7,13 +7,13 @@ import {
   commentsCollection,
   type AssetDocument,
   type CommentAuthor,
+  type CommentAudience,
   type CommentDocument,
-  type WorkspaceRole,
+  type CommentVisibility,
 } from "@/server/db/collections";
 import { idToString, serializeComment, type CommentViewer } from "@/server/db/serialize";
-import { roleCanActOn } from "@/server/permissions/roles";
 import { normalizeAnnotationInput, type Annotation } from "@/schemas/annotation";
-import type { CommentFilter, CommentSort, CommentVisibility } from "@/schemas/comment";
+import type { CommentFilter, CommentSort } from "@/schemas/comment";
 import type { CommentDto } from "@/types/dto";
 
 /**
@@ -24,6 +24,11 @@ import type { CommentDto } from "@/types/dto";
 const MAX_COMMENTS_PER_ASSET = 2000;
 
 /** Comment timestamps must land inside the video, with a small tolerance. */
+/** Keeps the legacy visibility field consistent with the audience. */
+export function visibilityForAudience(audience: CommentAudience): CommentVisibility {
+  return audience === "public" ? "public" : "project";
+}
+
 export function assertTimeWithinAsset(timeMs: number, asset: AssetDocument): void {
   if (asset.durationMs == null || asset.durationMs <= 0) return;
   // A comment captured on the last frame can round just past the duration.
@@ -50,6 +55,8 @@ export interface ListCommentsInput {
   status?: CommentFilter;
   /** Public review pages see only comments marked public. */
   publicOnly?: boolean;
+  /** Restricts the feed to specific audiences; the server never trusts the client to filter. */
+  audiences?: CommentAudience[];
 }
 
 export async function listComments(input: ListCommentsInput): Promise<CommentDto[]> {
@@ -57,7 +64,8 @@ export async function listComments(input: ListCommentsInput): Promise<CommentDto
 
   const filter: Record<string, unknown> = { assetId: input.assetId };
   if (input.status === "open") filter.status = "open";
-  if (input.publicOnly) filter.visibility = "public";
+  if (input.publicOnly) filter.audience = "public";
+  else if (input.audiences) filter.audience = { $in: input.audiences };
 
   const sort: Sort =
     input.sort === "newest" ? { createdAt: -1, _id: -1 } : { timeMs: 1, createdAt: 1 };
@@ -73,7 +81,7 @@ export interface CreateCommentInput {
   author: CommentAuthor;
   body: string;
   timeMs: number;
-  visibility: CommentVisibility;
+  audience: CommentAudience;
   annotation: Annotation | null;
   viewer: CommentViewer;
 }
@@ -93,7 +101,9 @@ export async function createComment(input: CreateCommentInput): Promise<CommentD
     // Stored and rendered as plain text; nothing here is ever parsed as HTML.
     body: input.body,
     timeMs: Math.max(0, Math.round(input.timeMs)),
-    visibility: input.visibility,
+    audience: input.audience,
+    // Kept in step for any reader still on the MVP field.
+    visibility: visibilityForAudience(input.audience),
     status: "open",
     annotation: normalizeAnnotationInput(input.annotation),
     createdAt: now,
@@ -131,17 +141,20 @@ function isOwnComment(comment: CommentDocument, userId: string): boolean {
 export interface MutateCommentContext {
   commentId: ObjectId;
   userId: string;
-  role: WorkspaceRole;
+  /** May act on any comment in the project. */
+  canModerate: boolean;
+  /** May write comments at all, and so may act on their own. */
+  canComment: boolean;
 }
 
 export async function updateComment(
   ctx: MutateCommentContext,
-  changes: { body?: string; visibility?: CommentVisibility },
+  changes: { body?: string; audience?: CommentAudience },
 ): Promise<CommentDto> {
   const comment = await loadComment(ctx.commentId);
   const own = isOwnComment(comment, ctx.userId);
 
-  if (!roleCanActOn(ctx.role, "comment.updateOwn", "comment.updateAny", own)) {
+  if (!ctx.canModerate && !(own && ctx.canComment)) {
     throw forbidden("You cannot edit this comment");
   }
 
@@ -157,7 +170,9 @@ export async function updateComment(
     {
       $set: {
         ...(changes.body !== undefined ? { body: changes.body } : {}),
-        ...(changes.visibility !== undefined ? { visibility: changes.visibility } : {}),
+        ...(changes.audience !== undefined
+          ? { audience: changes.audience, visibility: visibilityForAudience(changes.audience) }
+          : {}),
         editedAt: now,
         updatedAt: now,
       },
@@ -169,14 +184,18 @@ export async function updateComment(
   logger.info({ action: "comment.update", resourceId: idToString(ctx.commentId), userId: ctx.userId });
 
   const names = await resolveAuthorNames([updated]);
-  return serializeComment(updated, { userId: ctx.userId, role: ctx.role }, names);
+  return serializeComment(
+    updated,
+    { userId: ctx.userId, canModerate: ctx.canModerate, canComment: ctx.canComment },
+    names,
+  );
 }
 
 export async function deleteComment(ctx: MutateCommentContext): Promise<void> {
   const comment = await loadComment(ctx.commentId);
   const own = isOwnComment(comment, ctx.userId);
 
-  if (!roleCanActOn(ctx.role, "comment.deleteOwn", "comment.deleteAny", own)) {
+  if (!ctx.canModerate && !(own && ctx.canComment)) {
     throw forbidden("You cannot delete this comment");
   }
 
@@ -191,7 +210,7 @@ export async function toggleResolveComment(ctx: MutateCommentContext): Promise<C
   const comment = await loadComment(ctx.commentId);
   const own = isOwnComment(comment, ctx.userId);
 
-  if (!roleCanActOn(ctx.role, "comment.resolveOwn", "comment.resolveAny", own)) {
+  if (!ctx.canModerate && !(own && ctx.canComment)) {
     throw forbidden("You cannot resolve this comment");
   }
 
@@ -221,7 +240,11 @@ export async function toggleResolveComment(ctx: MutateCommentContext): Promise<C
   });
 
   const names = await resolveAuthorNames([updated]);
-  return serializeComment(updated, { userId: ctx.userId, role: ctx.role }, names);
+  return serializeComment(
+    updated,
+    { userId: ctx.userId, canModerate: ctx.canModerate, canComment: ctx.canComment },
+    names,
+  );
 }
 
 /** Loads a comment along with the asset it belongs to, for permission checks. */

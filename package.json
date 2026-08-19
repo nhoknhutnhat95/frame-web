@@ -17,7 +17,10 @@
     "seed": "tsx --conditions react-server scripts/seed.ts",
     "cleanup:uploads": "tsx --conditions react-server scripts/cleanup-uploads.ts",
     "reconcile:storage": "tsx --conditions react-server scripts/reconcile-storage.ts",
-    "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "migrate:phase2": "tsx --conditions react-server scripts/migrate-phase2.ts",
+    "worker:review-deadlines": "tsx --conditions react-server scripts/process-review-deadlines.ts --watch",
+    "review-deadlines:once": "tsx --conditions react-server scripts/process-review-deadlines.ts --once"
   },
   "dependencies": {
     "better-auth": "1.6.29",

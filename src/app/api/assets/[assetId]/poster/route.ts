@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request, ctx: RouteContext<"/api/assets/[assetId]/poster">) {
   try {
     const { assetId } = await ctx.params;
-    const { asset } = await requireAssetAccess(assetId, "asset.view");
+    const { asset } = await requireAssetAccess(assetId, "video.view");
 
     if (!asset.posterKey) {
       throw notFound(ERROR_CODES.NOT_FOUND, "This video has no poster image");

@@ -1,0 +1,283 @@
+import type {
+  ClientReviewRequestType,
+  ProjectRole,
+  VideoVersionWorkflowStatus,
+} from "@/server/db/collections";
+
+/**
+ * The approval state machine, as pure functions.
+ *
+ * No database access here, so every rule below is asserted directly in unit
+ * tests: which transitions exist, who may attempt them, and the two guards that
+ * depend on record state rather than on role — a person cannot approve their
+ * own upload, and a client cannot decide before internal review has passed.
+ */
+
+export type WorkflowAction =
+  | "submit_internal"
+  | "internal_approve"
+  | "internal_request_changes"
+  | "client_approve"
+  | "client_request_changes"
+  | "auto_approve"
+  | "reopen";
+
+export const CLIENT_REVIEW_TIMEOUT_HOURS: Record<ClientReviewRequestType, number> = {
+  standard: 24,
+  urgent: 5,
+};
+
+export const CLIENT_REVIEW_TYPE_LABELS: Record<ClientReviewRequestType, string> = {
+  standard: "Standard · 24h",
+  urgent: "Urgent · 5h",
+};
+
+/** Hours before the deadline at which the reminder is sent. */
+export const CLIENT_REVIEW_REMINDER_HOURS: Record<ClientReviewRequestType, number> = {
+  standard: 4,
+  urgent: 1,
+};
+
+export const DEFAULT_CLIENT_REVIEW_TYPE: ClientReviewRequestType = "standard";
+
+interface TransitionRule {
+  from: readonly VideoVersionWorkflowStatus[];
+  to: VideoVersionWorkflowStatus;
+  /** Roles that may attempt this action, before state-aware guards apply. */
+  actorRoles: readonly (ProjectRole | "system")[];
+}
+
+const TRANSITIONS: Record<WorkflowAction, TransitionRule> = {
+  submit_internal: {
+    from: ["draft", "internal_changes_requested", "client_changes_requested"],
+    to: "pending_internal_review",
+    actorRoles: ["content_creator", "project_admin"],
+  },
+  internal_approve: {
+    from: ["pending_internal_review"],
+    to: "pending_client_review",
+    actorRoles: ["internal_reviewer", "project_admin"],
+  },
+  internal_request_changes: {
+    from: ["pending_internal_review"],
+    to: "internal_changes_requested",
+    actorRoles: ["internal_reviewer", "project_admin"],
+  },
+  client_approve: {
+    from: ["pending_client_review"],
+    to: "approved",
+    actorRoles: ["client_reviewer"],
+  },
+  client_request_changes: {
+    from: ["pending_client_review"],
+    to: "client_changes_requested",
+    actorRoles: ["client_reviewer"],
+  },
+  auto_approve: {
+    from: ["pending_client_review"],
+    to: "approved",
+    actorRoles: ["system"],
+  },
+  reopen: {
+    from: ["approved", "client_changes_requested", "internal_changes_requested"],
+    to: "draft",
+    actorRoles: ["project_admin"],
+  },
+};
+
+export function transitionTarget(action: WorkflowAction): VideoVersionWorkflowStatus {
+  return TRANSITIONS[action].to;
+}
+
+export function allowedFromStatuses(
+  action: WorkflowAction,
+): readonly VideoVersionWorkflowStatus[] {
+  return TRANSITIONS[action].from;
+}
+
+export function isStatusTransitionAllowed(
+  action: WorkflowAction,
+  from: VideoVersionWorkflowStatus,
+): boolean {
+  return TRANSITIONS[action].from.includes(from);
+}
+
+export interface TransitionCheck {
+  action: WorkflowAction;
+  currentStatus: VideoVersionWorkflowStatus;
+  /** Roles the actor holds in the project. */
+  actorRoles: readonly ProjectRole[];
+  /** Workspace owner/admin, who may override with a reason. */
+  isWorkspaceAdmin: boolean;
+  actorUserId: string | null;
+  /** Who uploaded the version under review. */
+  versionUploadedBy: string;
+  /** Whether this version already carries a valid internal approval. */
+  hasInternalApproval: boolean;
+  /** Present when the actor is deliberately overriding, with a stated reason. */
+  overrideReason?: string | null;
+  /** Only the deadline worker sets this. */
+  isSystemActor?: boolean;
+}
+
+export type TransitionVerdict =
+  | { allowed: true; isOverride: boolean }
+  | { allowed: false; code: TransitionDenialCode; message: string };
+
+export type TransitionDenialCode =
+  | "INVALID_STATUS"
+  | "ROLE_NOT_PERMITTED"
+  | "SELF_APPROVAL"
+  | "INTERNAL_APPROVAL_REQUIRED"
+  | "OVERRIDE_REASON_REQUIRED";
+
+export const OVERRIDE_REASON_MIN = 10;
+export const OVERRIDE_REASON_MAX = 500;
+
+/**
+ * The single place that answers "may this actor make this transition now".
+ *
+ * Order matters: status is checked first so a stale request fails the same way
+ * for everyone, then role, then the two state-aware guards.
+ */
+export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
+  const rule = TRANSITIONS[check.action];
+
+  if (!rule.from.includes(check.currentStatus)) {
+    return {
+      allowed: false,
+      code: "INVALID_STATUS",
+      message: `This version is ${check.currentStatus.replace(/_/g, " ")} and cannot accept that action`,
+    };
+  }
+
+  if (check.isSystemActor) {
+    // Only the worker may auto-approve, and it may do nothing else.
+    if (check.action !== "auto_approve") {
+      return {
+        allowed: false,
+        code: "ROLE_NOT_PERMITTED",
+        message: "The system may only auto-approve",
+      };
+    }
+    return { allowed: true, isOverride: false };
+  }
+
+  if (check.action === "auto_approve") {
+    return {
+      allowed: false,
+      code: "ROLE_NOT_PERMITTED",
+      message: "Auto-approval is performed by the system, not by a user",
+    };
+  }
+
+  const hasRole = check.actorRoles.some((role) => rule.actorRoles.includes(role));
+  const isOverride = !hasRole && check.isWorkspaceAdmin;
+
+  if (!hasRole && !check.isWorkspaceAdmin) {
+    return {
+      allowed: false,
+      code: "ROLE_NOT_PERMITTED",
+      message: "Your role in this project does not allow that action",
+    };
+  }
+
+  // A person may not sign off their own upload, even when they also hold the
+  // reviewer role. An admin override cannot lift this either: it is the whole
+  // point of a two-person check.
+  const isSelfApproval =
+    (check.action === "internal_approve" || check.action === "internal_request_changes") &&
+    check.actorUserId != null &&
+    check.actorUserId === check.versionUploadedBy;
+
+  if (isSelfApproval) {
+    return {
+      allowed: false,
+      code: "SELF_APPROVAL",
+      message: "You cannot review a version you uploaded yourself",
+    };
+  }
+
+  // A client decision is only meaningful once internal review has passed.
+  if (
+    (check.action === "client_approve" || check.action === "client_request_changes") &&
+    !check.hasInternalApproval
+  ) {
+    return {
+      allowed: false,
+      code: "INTERNAL_APPROVAL_REQUIRED",
+      message: "This version has not completed internal review",
+    };
+  }
+
+  if (isOverride) {
+    const reason = check.overrideReason?.trim() ?? "";
+    if (reason.length < OVERRIDE_REASON_MIN || reason.length > OVERRIDE_REASON_MAX) {
+      return {
+        allowed: false,
+        code: "OVERRIDE_REASON_REQUIRED",
+        message: `An override needs a reason between ${OVERRIDE_REASON_MIN} and ${OVERRIDE_REASON_MAX} characters`,
+      };
+    }
+  }
+
+  return { allowed: true, isOverride };
+}
+
+/**
+ * Deadline arithmetic, in elapsed UTC hours.
+ *
+ * Deliberately naive about calendars: evenings, weekends and holidays all
+ * count, which is what the product rule says. A business-hours calendar is
+ * explicitly out of scope.
+ */
+export function computeDueAt(submittedAt: Date, requestType: ClientReviewRequestType): Date {
+  const hours = CLIENT_REVIEW_TIMEOUT_HOURS[requestType];
+  return new Date(submittedAt.getTime() + hours * 60 * 60 * 1000);
+}
+
+export function computeReminderAt(submittedAt: Date, requestType: ClientReviewRequestType): Date {
+  const dueAt = computeDueAt(submittedAt, requestType);
+  const lead = CLIENT_REVIEW_REMINDER_HOURS[requestType] * 60 * 60 * 1000;
+  return new Date(dueAt.getTime() - lead);
+}
+
+export function isOverdue(dueAt: Date, now: Date): boolean {
+  return dueAt.getTime() <= now.getTime();
+}
+
+/** Statuses a creator may build a new version from. */
+export function canCreateNewVersionFrom(status: VideoVersionWorkflowStatus): boolean {
+  return (
+    status === "internal_changes_requested" ||
+    status === "client_changes_requested" ||
+    status === "approved" ||
+    status === "draft"
+  );
+}
+
+/** Versions a client reviewer is permitted to see at all. */
+export function isClientVisibleStatus(status: VideoVersionWorkflowStatus): boolean {
+  return (
+    status === "pending_client_review" ||
+    status === "client_changes_requested" ||
+    status === "approved" ||
+    status === "superseded"
+  );
+}
+
+/** A version under review is read-only for its file and content metadata. */
+export function isVersionLocked(status: VideoVersionWorkflowStatus): boolean {
+  return status === "pending_internal_review" || status === "pending_client_review";
+}
+
+export const WORKFLOW_STATUS_LABELS: Record<VideoVersionWorkflowStatus, string> = {
+  draft: "Draft",
+  pending_internal_review: "Internal review",
+  internal_changes_requested: "Internal changes requested",
+  pending_client_review: "Client review",
+  client_changes_requested: "Client changes requested",
+  approved: "Approved",
+  superseded: "Superseded",
+  archived: "Archived",
+};

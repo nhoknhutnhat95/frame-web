@@ -41,7 +41,7 @@ async function resolve(rawToken: string): Promise<Resolution> {
     const { asset, project, permission } = await resolvePublicReviewAccess(parsed.data);
     const comments = await listComments({
       assetId: asset._id,
-      viewer: { userId: null, role: permission === "comment" ? "commenter" : "viewer" },
+      viewer: { userId: null, canModerate: false, canComment: false },
       publicOnly: true,
     });
     return {

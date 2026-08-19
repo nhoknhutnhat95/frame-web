@@ -5,7 +5,6 @@ import { requireProjectAccess, requireWorkspaceBySlug } from "@/server/permissio
 import { serializeWorkspace } from "@/server/db/serialize";
 import { getProjectDto } from "@/server/projects/project-service";
 import { listAssets } from "@/server/assets/asset-service";
-import { roleCan } from "@/server/permissions/roles";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +13,8 @@ export async function generateMetadata({
 }: PageProps<"/w/[workspaceSlug]/projects/[projectId]">): Promise<Metadata> {
   try {
     const { projectId } = await params;
-    const { project } = await requireProjectAccess(projectId, "project.view");
+    const projectAccess = await requireProjectAccess(projectId, "project.view");
+  const { project, capabilities } = projectAccess;
     return { title: project.name };
   } catch {
     return { title: "Project" };
@@ -27,7 +27,8 @@ export default async function ProjectPage({
   const { workspaceSlug, projectId } = await params;
 
   const { workspace, role } = await requireWorkspaceBySlug(workspaceSlug);
-  const { project } = await requireProjectAccess(projectId, "project.view");
+  const projectAccess = await requireProjectAccess(projectId, "project.view");
+  const { project, capabilities } = projectAccess;
 
   // Guards against a project id from another workspace being pasted into a URL
   // that names this one.
@@ -44,9 +45,9 @@ export default async function ProjectPage({
       project={projectDto}
       assets={assets.items}
       nextCursor={assets.nextCursor}
-      canUpload={roleCan(role, "asset.upload")}
-      canEdit={roleCan(role, "asset.update")}
-      canDelete={roleCan(role, "asset.delete")}
+      canUpload={capabilities.has("version.upload")}
+      canEdit={capabilities.has("video.updateMetadata")}
+      canDelete={capabilities.has("video.archive")}
     />
   );
 }

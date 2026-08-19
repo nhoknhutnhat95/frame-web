@@ -4,7 +4,6 @@ import { ProjectDashboard } from "@/components/projects/project-dashboard";
 import { requireWorkspaceBySlug } from "@/server/permissions/access";
 import { serializeWorkspace } from "@/server/db/serialize";
 import { listProjects } from "@/server/projects/project-service";
-import { roleCan } from "@/server/permissions/roles";
 import { projectSortSchema, projectStatusSchema } from "@/schemas/project";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -19,7 +18,7 @@ export default async function WorkspacePage({
   const { workspaceSlug } = await params;
   const query = await searchParams;
 
-  const { workspace, role } = await requireWorkspaceBySlug(workspaceSlug);
+  const { workspace, role, capabilities } = await requireWorkspaceBySlug(workspaceSlug);
 
   const status = projectStatusSchema.catch("active").parse(query.status);
   const sort = projectSortSchema.catch("updated-desc").parse(query.sort);
@@ -35,9 +34,9 @@ export default async function WorkspacePage({
         nextCursor={nextCursor}
         status={status}
         sort={sort}
-        canCreate={roleCan(role, "project.create")}
-        canEdit={roleCan(role, "project.update")}
-        canDelete={roleCan(role, "project.delete")}
+        canCreate={capabilities.has("project.create")}
+        canEdit={capabilities.has("project.update")}
+        canDelete={capabilities.has("project.delete")}
       />
     </>
   );

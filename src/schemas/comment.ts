@@ -3,6 +3,8 @@ import { COMMENT_MAX_LENGTH, GUEST_NAME_MAX_LENGTH } from "@/lib/constants";
 import { annotationSchema } from "@/schemas/annotation";
 
 export const commentVisibilitySchema = z.enum(["project", "public"]);
+/** Who the comment is addressed to. Replaces the MVP visibility flag. */
+export const commentAudienceSchema = z.enum(["internal", "client", "public"]);
 export const commentStatusSchema = z.enum(["open", "resolved"]);
 export const commentSortSchema = z.enum(["timeline", "newest"]).default("timeline");
 export const commentFilterSchema = z.enum(["open", "all"]).default("all");
@@ -24,7 +26,7 @@ const requireContent = <T extends { body: string; annotation?: unknown }>(value:
 export const createCommentSchema = z
   .object({
     ...commentBodyBase,
-    visibility: commentVisibilitySchema.default("project"),
+    audience: commentAudienceSchema.default("internal"),
   })
   .strict()
   .refine(requireContent, {
@@ -46,7 +48,7 @@ export const createGuestCommentSchema = z
 export const updateCommentSchema = z
   .object({
     body: z.string().trim().max(COMMENT_MAX_LENGTH).optional(),
-    visibility: commentVisibilitySchema.optional(),
+    audience: commentAudienceSchema.optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
@@ -57,6 +59,7 @@ export const listCommentsQuerySchema = z.object({
 });
 
 export type CommentVisibility = z.infer<typeof commentVisibilitySchema>;
+export type CommentAudience = z.infer<typeof commentAudienceSchema>;
 export type CommentStatus = z.infer<typeof commentStatusSchema>;
 export type CommentSort = z.infer<typeof commentSortSchema>;
 export type CommentFilter = z.infer<typeof commentFilterSchema>;

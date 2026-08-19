@@ -6,7 +6,23 @@ import type { ProjectAccent } from "@/lib/constants";
 
 /** Document shapes as stored. All timestamps are UTC `Date` values. */
 
-export type WorkspaceRole = "owner" | "editor" | "commenter" | "viewer";
+/**
+ * Workspace roles.
+ *
+ * Phase 2 narrows workspace scope to administration: `workspace_member` simply
+ * means "belongs here", and everything a person may actually do inside a
+ * project comes from `project_members`. The MVP names remain in the union so
+ * un-migrated rows still resolve; the migration rewrites them.
+ */
+export type WorkspaceRole =
+  | "workspace_owner"
+  | "workspace_admin"
+  | "workspace_member"
+  // Legacy MVP roles, retained so a pre-migration database still reads.
+  | "owner"
+  | "editor"
+  | "commenter"
+  | "viewer";
 
 export interface WorkspaceDocument {
   _id: ObjectId;
@@ -115,6 +131,13 @@ export interface UploadSessionDocument {
 }
 
 export type CommentVisibility = "project" | "public";
+
+/**
+ * Who a comment is addressed to. Replaces the MVP visibility flag:
+ * project -> internal, public -> public. A client reviewer never sees
+ * internal, and internal roles never see a client comment as public.
+ */
+export type CommentAudience = "internal" | "client" | "public";
 export type CommentStatus = "open" | "resolved";
 
 export type CommentAuthor =
@@ -131,6 +154,7 @@ export interface CommentDocument {
   body: string;
   timeMs: number;
   visibility: CommentVisibility;
+  audience: CommentAudience;
   status: CommentStatus;
   annotation: Annotation | null;
 
@@ -213,4 +237,362 @@ export async function shareLinksCollection(): Promise<Collection<ShareLinkDocume
 
 export async function authUsersCollection(): Promise<Collection<AuthUserDocument>> {
   return (await getDb()).collection<AuthUserDocument>(COLLECTION_NAMES.authUsers);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Phase 2: content workflow and collaboration                               */
+/* ------------------------------------------------------------------------ */
+
+export type ProjectRole =
+  | "project_admin"
+  | "content_creator"
+  | "internal_reviewer"
+  | "client_reviewer"
+  | "viewer";
+
+export interface ProjectMemberDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  userId: string;
+  roles: ProjectRole[];
+  status: "active" | "suspended";
+  invitedBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ProjectInvitationDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  emailNormalized: string;
+  roles: ProjectRole[];
+  /** Only the SHA-256 of the invite token is stored, never the token itself. */
+  tokenHash: string;
+  invitedBy: string;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  revokedAt: Date | null;
+  createdAt: Date;
+}
+
+export type VideoLifecycleStatus = "active" | "archived" | "deleted";
+
+/**
+ * A logical piece of content. The file itself lives in `assets`, which Phase 2
+ * reuses as the version record.
+ */
+export interface VideoDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+
+  title: string;
+  description: string;
+  lifecycleStatus: VideoLifecycleStatus;
+  tagIds: ObjectId[];
+
+  internalReviewerIds: string[];
+  clientReviewerIds: string[];
+
+  currentAssetId: ObjectId | null;
+  approvedAssetId: ObjectId | null;
+  latestVersionNumber: number;
+
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+  archivedAt: Date | null;
+  deletedAt: Date | null;
+}
+
+export type VideoVersionWorkflowStatus =
+  | "draft"
+  | "pending_internal_review"
+  | "internal_changes_requested"
+  | "pending_client_review"
+  | "client_changes_requested"
+  | "approved"
+  | "superseded"
+  | "archived";
+
+/**
+ * Fields that turn an asset into a video version. Declared separately because
+ * a pre-migration asset does not carry them yet.
+ */
+export interface VideoVersionFields {
+  videoId: ObjectId;
+  versionNumber: number;
+  basedOnAssetId: ObjectId | null;
+  changeSummary: string;
+  workflowStatus: VideoVersionWorkflowStatus;
+  /** Bumped on every transition; the basis for conditional updates. */
+  workflowRevision: number;
+
+  internalSubmittedAt: Date | null;
+  internalApprovedAt: Date | null;
+  internalApprovedBy: string | null;
+  clientSubmittedAt: Date | null;
+  clientApprovedAt: Date | null;
+  clientApprovedBy: string | null;
+  activeClientReviewRequestId: ObjectId | null;
+  /** Request type chosen at submit time, applied when internal approval sends it on. */
+  requestedClientReviewType: ClientReviewRequestType | null;
+}
+
+export type AssetVersionDocument = AssetDocument & VideoVersionFields;
+
+export type ClientReviewRequestType = "standard" | "urgent";
+
+export type ClientReviewRequestStatus =
+  | "pending"
+  | "responded"
+  | "approved"
+  | "changes_requested"
+  | "auto_approved"
+  | "cancelled";
+
+export interface ClientReviewRequestDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  videoId: ObjectId;
+  assetId: ObjectId;
+  requestNumber: number;
+
+  requestType: ClientReviewRequestType;
+  /** Snapshot of the rule at submit time, so history survives a policy change. */
+  timeoutHours: number;
+  status: ClientReviewRequestStatus;
+
+  requestedBy: string;
+  submittedAt: Date;
+  dueAt: Date;
+  firstClientResponseAt: Date | null;
+  completedAt: Date | null;
+  autoApprovedAt: Date | null;
+
+  cancelledBy: string | null;
+  cancelledAt: Date | null;
+  cancellationReason: string | null;
+
+  workflowRevisionAtSubmit: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export type ReviewStage = "internal" | "client";
+
+export type ReviewDecisionType =
+  | "approved"
+  | "auto_approved"
+  | "changes_requested"
+  | "admin_override";
+
+/** Immutable. A correction is a new record referencing the old one. */
+export interface ReviewDecisionDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  videoId: ObjectId;
+  assetId: ObjectId;
+  versionNumber: number;
+  stage: ReviewStage;
+  decision: ReviewDecisionType;
+  note: string | null;
+  decisionSource: "user" | "system";
+  decidedBy: string | null;
+  idempotencyKey: string;
+  /** Set on auto-approval, to measure worker lag against the original deadline. */
+  scheduledDueAt: Date | null;
+  createdAt: Date;
+}
+
+export type FeedbackResolutionValue = "addressed" | "not_addressed" | "not_applicable";
+
+export interface FeedbackResolutionDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  videoId: ObjectId;
+  sourceAssetId: ObjectId;
+  targetAssetId: ObjectId;
+  sourceCommentId: ObjectId;
+  resolution: FeedbackResolutionValue;
+  note: string | null;
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface TagDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  name: string;
+  nameNormalized: string;
+  color: string;
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+  archivedAt: Date | null;
+}
+
+export type ActivityActor =
+  | { type: "user"; userId: string }
+  | { type: "guest"; name: string }
+  | { type: "system" };
+
+export type ActivityEntityType =
+  | "workspace"
+  | "project"
+  | "member"
+  | "video"
+  | "version"
+  | "comment"
+  | "review"
+  | "tag";
+
+export interface ActivityLogDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId | null;
+  videoId: ObjectId | null;
+  assetId: ObjectId | null;
+
+  actor: ActivityActor;
+  action: string;
+  entityType: ActivityEntityType;
+  entityId: string;
+  /** Composed on the server; never accepts markup from a client. */
+  summary: string;
+  metadata: Record<string, string | number | boolean | null>;
+  /** Present when the event must not be written twice on retry. */
+  dedupeKey: string | null;
+  /** Events a client reviewer is allowed to see. */
+  clientVisible: boolean;
+  createdAt: Date;
+}
+
+export interface NotificationDocument {
+  _id: ObjectId;
+  recipientId: string;
+  workspaceId: ObjectId;
+  projectId: ObjectId | null;
+  videoId: ObjectId | null;
+  assetId: ObjectId | null;
+  actorId: string | null;
+
+  type: string;
+  title: string;
+  body: string;
+  href: string;
+  dedupeKey: string | null;
+
+  readAt: Date | null;
+  archivedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface NotificationPreferenceDocument {
+  _id: ObjectId;
+  userId: string;
+  workspaceId: ObjectId;
+  mutedProjectIds: ObjectId[];
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** Heartbeat written by the deadline worker so /api/health can report on it. */
+export interface WorkerHeartbeatDocument {
+  _id: string;
+  lastRunAt: Date;
+  lastResult: string;
+  scanned: number;
+  autoApproved: number;
+  failed: number;
+}
+
+export const PHASE2_COLLECTION_NAMES = {
+  projectMembers: "project_members",
+  projectInvitations: "project_invitations",
+  videos: "videos",
+  reviewRequests: "review_requests",
+  reviewDecisions: "review_decisions",
+  feedbackResolutions: "feedback_resolutions",
+  tags: "tags",
+  activityLogs: "activity_logs",
+  notifications: "notifications",
+  notificationPreferences: "notification_preferences",
+  workerHeartbeats: "worker_heartbeats",
+} as const;
+
+export async function projectMembersCollection(): Promise<Collection<ProjectMemberDocument>> {
+  return (await getDb()).collection<ProjectMemberDocument>(PHASE2_COLLECTION_NAMES.projectMembers);
+}
+
+export async function projectInvitationsCollection(): Promise<
+  Collection<ProjectInvitationDocument>
+> {
+  return (await getDb()).collection<ProjectInvitationDocument>(
+    PHASE2_COLLECTION_NAMES.projectInvitations,
+  );
+}
+
+export async function videosCollection(): Promise<Collection<VideoDocument>> {
+  return (await getDb()).collection<VideoDocument>(PHASE2_COLLECTION_NAMES.videos);
+}
+
+export async function reviewRequestsCollection(): Promise<
+  Collection<ClientReviewRequestDocument>
+> {
+  return (await getDb()).collection<ClientReviewRequestDocument>(
+    PHASE2_COLLECTION_NAMES.reviewRequests,
+  );
+}
+
+export async function reviewDecisionsCollection(): Promise<Collection<ReviewDecisionDocument>> {
+  return (await getDb()).collection<ReviewDecisionDocument>(
+    PHASE2_COLLECTION_NAMES.reviewDecisions,
+  );
+}
+
+export async function feedbackResolutionsCollection(): Promise<
+  Collection<FeedbackResolutionDocument>
+> {
+  return (await getDb()).collection<FeedbackResolutionDocument>(
+    PHASE2_COLLECTION_NAMES.feedbackResolutions,
+  );
+}
+
+export async function tagsCollection(): Promise<Collection<TagDocument>> {
+  return (await getDb()).collection<TagDocument>(PHASE2_COLLECTION_NAMES.tags);
+}
+
+export async function activityLogsCollection(): Promise<Collection<ActivityLogDocument>> {
+  return (await getDb()).collection<ActivityLogDocument>(PHASE2_COLLECTION_NAMES.activityLogs);
+}
+
+export async function notificationsCollection(): Promise<Collection<NotificationDocument>> {
+  return (await getDb()).collection<NotificationDocument>(PHASE2_COLLECTION_NAMES.notifications);
+}
+
+export async function notificationPreferencesCollection(): Promise<
+  Collection<NotificationPreferenceDocument>
+> {
+  return (await getDb()).collection<NotificationPreferenceDocument>(
+    PHASE2_COLLECTION_NAMES.notificationPreferences,
+  );
+}
+
+export async function workerHeartbeatsCollection(): Promise<Collection<WorkerHeartbeatDocument>> {
+  return (await getDb()).collection<WorkerHeartbeatDocument>(
+    PHASE2_COLLECTION_NAMES.workerHeartbeats,
+  );
+}
+
+/** True once the migration has attached version fields to an asset. */
+export function isVersionAsset(asset: AssetDocument): asset is AssetVersionDocument {
+  return (asset as Partial<VideoVersionFields>).videoId != null;
 }

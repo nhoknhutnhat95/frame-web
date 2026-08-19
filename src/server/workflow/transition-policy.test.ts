@@ -1,0 +1,346 @@
+import { describe, expect, it } from "vitest";
+import {
+  canCreateNewVersionFrom,
+  CLIENT_REVIEW_TIMEOUT_HOURS,
+  computeDueAt,
+  computeReminderAt,
+  evaluateTransition,
+  isClientVisibleStatus,
+  isStatusTransitionAllowed,
+  isVersionLocked,
+  isOverdue,
+  transitionTarget,
+  type TransitionCheck,
+} from "@/server/workflow/transition-policy";
+import type { ProjectRole, VideoVersionWorkflowStatus } from "@/server/db/collections";
+
+const CREATOR = "user-creator";
+const REVIEWER = "user-reviewer";
+const CLIENT = "user-client";
+
+function check(overrides: Partial<TransitionCheck> = {}): TransitionCheck {
+  return {
+    action: "internal_approve",
+    currentStatus: "pending_internal_review",
+    actorRoles: ["internal_reviewer"],
+    isWorkspaceAdmin: false,
+    actorUserId: REVIEWER,
+    versionUploadedBy: CREATOR,
+    hasInternalApproval: false,
+    ...overrides,
+  };
+}
+
+describe("transition targets", () => {
+  it("routes each action to the documented status", () => {
+    expect(transitionTarget("submit_internal")).toBe("pending_internal_review");
+    expect(transitionTarget("internal_approve")).toBe("pending_client_review");
+    expect(transitionTarget("internal_request_changes")).toBe("internal_changes_requested");
+    expect(transitionTarget("client_approve")).toBe("approved");
+    expect(transitionTarget("client_request_changes")).toBe("client_changes_requested");
+    expect(transitionTarget("auto_approve")).toBe("approved");
+    expect(transitionTarget("reopen")).toBe("draft");
+  });
+
+  it("never lets internal approval jump straight to approved", () => {
+    // The whole point of two stages: internal approval hands off to the client.
+    expect(transitionTarget("internal_approve")).not.toBe("approved");
+  });
+
+  it("only allows a client decision from client review", () => {
+    const others: VideoVersionWorkflowStatus[] = [
+      "draft",
+      "pending_internal_review",
+      "internal_changes_requested",
+      "approved",
+    ];
+    for (const status of others) {
+      expect(isStatusTransitionAllowed("client_approve", status), status).toBe(false);
+      expect(isStatusTransitionAllowed("client_request_changes", status), status).toBe(false);
+    }
+    expect(isStatusTransitionAllowed("client_approve", "pending_client_review")).toBe(true);
+  });
+
+  it("requires a new version to pass internal review again", () => {
+    // A version reworked after client feedback re-enters at internal review.
+    expect(isStatusTransitionAllowed("submit_internal", "client_changes_requested")).toBe(true);
+    // ...and cannot be pushed straight back to the client.
+    expect(isStatusTransitionAllowed("internal_approve", "client_changes_requested")).toBe(false);
+  });
+});
+
+describe("evaluateTransition — status guard", () => {
+  it("rejects an action from the wrong status", () => {
+    const verdict = evaluateTransition(check({ currentStatus: "draft" }));
+    expect(verdict).toMatchObject({ allowed: false, code: "INVALID_STATUS" });
+  });
+
+  it("accepts an action from a valid status", () => {
+    expect(evaluateTransition(check())).toMatchObject({ allowed: true, isOverride: false });
+  });
+});
+
+describe("evaluateTransition — role guard", () => {
+  it("rejects a role that cannot perform the action", () => {
+    const verdict = evaluateTransition(check({ actorRoles: ["viewer"] }));
+    expect(verdict).toMatchObject({ allowed: false, code: "ROLE_NOT_PERMITTED" });
+  });
+
+  it("rejects a client reviewer attempting an internal decision", () => {
+    const verdict = evaluateTransition(check({ actorRoles: ["client_reviewer"] }));
+    expect(verdict).toMatchObject({ allowed: false, code: "ROLE_NOT_PERMITTED" });
+  });
+
+  it("rejects a creator attempting a client decision", () => {
+    const verdict = evaluateTransition(
+      check({
+        action: "client_approve",
+        currentStatus: "pending_client_review",
+        actorRoles: ["content_creator"],
+        actorUserId: CREATOR,
+        hasInternalApproval: true,
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "ROLE_NOT_PERMITTED" });
+  });
+});
+
+describe("evaluateTransition — self-approval guard", () => {
+  it("stops the uploader approving their own version", () => {
+    const verdict = evaluateTransition(
+      check({ actorUserId: CREATOR, actorRoles: ["internal_reviewer"] }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+  });
+
+  it("stops the uploader requesting changes on their own version", () => {
+    const verdict = evaluateTransition(
+      check({
+        action: "internal_request_changes",
+        actorUserId: CREATOR,
+        actorRoles: ["internal_reviewer"],
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+  });
+
+  it("stops it even when the uploader also holds every other role", () => {
+    const everyRole: ProjectRole[] = [
+      "project_admin",
+      "content_creator",
+      "internal_reviewer",
+      "client_reviewer",
+      "viewer",
+    ];
+    const verdict = evaluateTransition(
+      check({ actorUserId: CREATOR, actorRoles: everyRole, isWorkspaceAdmin: true }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+  });
+
+  it("cannot be lifted by an admin override", () => {
+    const verdict = evaluateTransition(
+      check({
+        actorUserId: CREATOR,
+        actorRoles: [],
+        isWorkspaceAdmin: true,
+        overrideReason: "Restoring operations after an incident",
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+  });
+
+  it("allows a different internal reviewer", () => {
+    expect(evaluateTransition(check({ actorUserId: REVIEWER }))).toMatchObject({ allowed: true });
+  });
+
+  it("does not apply the guard to client decisions", () => {
+    // A client reviewer who somehow uploaded is still a distinct stage.
+    const verdict = evaluateTransition(
+      check({
+        action: "client_approve",
+        currentStatus: "pending_client_review",
+        actorRoles: ["client_reviewer"],
+        actorUserId: CREATOR,
+        versionUploadedBy: CREATOR,
+        hasInternalApproval: true,
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: true });
+  });
+});
+
+describe("evaluateTransition — internal approval guard", () => {
+  it("blocks a client decision when internal review has not passed", () => {
+    const verdict = evaluateTransition(
+      check({
+        action: "client_approve",
+        currentStatus: "pending_client_review",
+        actorRoles: ["client_reviewer"],
+        actorUserId: CLIENT,
+        hasInternalApproval: false,
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "INTERNAL_APPROVAL_REQUIRED" });
+  });
+
+  it("allows it once internal approval exists", () => {
+    const verdict = evaluateTransition(
+      check({
+        action: "client_approve",
+        currentStatus: "pending_client_review",
+        actorRoles: ["client_reviewer"],
+        actorUserId: CLIENT,
+        hasInternalApproval: true,
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: true });
+  });
+});
+
+describe("evaluateTransition — admin override", () => {
+  it("requires a reason of a sensible length", () => {
+    const base = check({ actorRoles: [], isWorkspaceAdmin: true, actorUserId: "admin" });
+
+    expect(evaluateTransition({ ...base, overrideReason: "too short" })).toMatchObject({
+      allowed: false,
+      code: "OVERRIDE_REASON_REQUIRED",
+    });
+    expect(evaluateTransition({ ...base, overrideReason: null })).toMatchObject({
+      allowed: false,
+      code: "OVERRIDE_REASON_REQUIRED",
+    });
+    expect(evaluateTransition({ ...base, overrideReason: "x".repeat(501) })).toMatchObject({
+      allowed: false,
+      code: "OVERRIDE_REASON_REQUIRED",
+    });
+  });
+
+  it("marks a valid override as such", () => {
+    const verdict = evaluateTransition(
+      check({
+        actorRoles: [],
+        isWorkspaceAdmin: true,
+        actorUserId: "admin",
+        overrideReason: "Reviewer is unavailable and the deadline is today",
+      }),
+    );
+    expect(verdict).toEqual({ allowed: true, isOverride: true });
+  });
+
+  it("does not mark an in-role action as an override", () => {
+    const verdict = evaluateTransition(check({ isWorkspaceAdmin: true }));
+    expect(verdict).toEqual({ allowed: true, isOverride: false });
+  });
+});
+
+describe("evaluateTransition — system actor", () => {
+  it("lets the worker auto-approve", () => {
+    const verdict = evaluateTransition(
+      check({
+        action: "auto_approve",
+        currentStatus: "pending_client_review",
+        actorRoles: [],
+        actorUserId: null,
+        isSystemActor: true,
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: true });
+  });
+
+  it("does not let the worker do anything else", () => {
+    const verdict = evaluateTransition(
+      check({ action: "internal_approve", actorUserId: null, isSystemActor: true }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "ROLE_NOT_PERMITTED" });
+  });
+
+  it("does not let a user trigger auto-approval", () => {
+    const verdict = evaluateTransition(
+      check({
+        action: "auto_approve",
+        currentStatus: "pending_client_review",
+        actorRoles: ["project_admin"],
+        isWorkspaceAdmin: true,
+        overrideReason: "Trying to force the automatic path",
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "ROLE_NOT_PERMITTED" });
+  });
+
+  it("still respects the status guard for the worker", () => {
+    const verdict = evaluateTransition(
+      check({ action: "auto_approve", currentStatus: "approved", isSystemActor: true }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "INVALID_STATUS" });
+  });
+});
+
+describe("deadline arithmetic", () => {
+  const submittedAt = new Date("2026-03-10T09:00:00.000Z");
+
+  it("uses 24 hours for a standard request", () => {
+    expect(CLIENT_REVIEW_TIMEOUT_HOURS.standard).toBe(24);
+    expect(computeDueAt(submittedAt, "standard").toISOString()).toBe("2026-03-11T09:00:00.000Z");
+  });
+
+  it("uses 5 hours for an urgent request", () => {
+    expect(CLIENT_REVIEW_TIMEOUT_HOURS.urgent).toBe(5);
+    expect(computeDueAt(submittedAt, "urgent").toISOString()).toBe("2026-03-10T14:00:00.000Z");
+  });
+
+  it("counts elapsed time across a weekend", () => {
+    // Friday evening plus 24 hours is Saturday evening, not Monday morning.
+    const friday = new Date("2026-03-13T18:00:00.000Z");
+    expect(computeDueAt(friday, "standard").toISOString()).toBe("2026-03-14T18:00:00.000Z");
+  });
+
+  it("is unaffected by a DST boundary, because it is pure elapsed UTC", () => {
+    // 29 March 2026 is a European DST change; elapsed hours must not shift.
+    const beforeDst = new Date("2026-03-29T00:30:00.000Z");
+    const due = computeDueAt(beforeDst, "standard");
+    expect(due.getTime() - beforeDst.getTime()).toBe(24 * 60 * 60 * 1000);
+  });
+
+  it("computes the reminder lead time per request type", () => {
+    expect(computeReminderAt(submittedAt, "standard").toISOString()).toBe(
+      "2026-03-11T05:00:00.000Z",
+    );
+    expect(computeReminderAt(submittedAt, "urgent").toISOString()).toBe(
+      "2026-03-10T13:00:00.000Z",
+    );
+  });
+
+  it("treats the exact deadline as due", () => {
+    const dueAt = computeDueAt(submittedAt, "urgent");
+    expect(isOverdue(dueAt, dueAt)).toBe(true);
+    expect(isOverdue(dueAt, new Date(dueAt.getTime() - 1))).toBe(false);
+    expect(isOverdue(dueAt, new Date(dueAt.getTime() + 1))).toBe(true);
+  });
+});
+
+describe("status predicates", () => {
+  it("hides internal statuses from a client reviewer", () => {
+    expect(isClientVisibleStatus("draft")).toBe(false);
+    expect(isClientVisibleStatus("pending_internal_review")).toBe(false);
+    expect(isClientVisibleStatus("internal_changes_requested")).toBe(false);
+    expect(isClientVisibleStatus("pending_client_review")).toBe(true);
+    expect(isClientVisibleStatus("client_changes_requested")).toBe(true);
+    expect(isClientVisibleStatus("approved")).toBe(true);
+  });
+
+  it("locks a version while it is under review", () => {
+    expect(isVersionLocked("pending_internal_review")).toBe(true);
+    expect(isVersionLocked("pending_client_review")).toBe(true);
+    expect(isVersionLocked("draft")).toBe(false);
+    expect(isVersionLocked("internal_changes_requested")).toBe(false);
+  });
+
+  it("allows a new version from the states that call for rework", () => {
+    expect(canCreateNewVersionFrom("internal_changes_requested")).toBe(true);
+    expect(canCreateNewVersionFrom("client_changes_requested")).toBe(true);
+    expect(canCreateNewVersionFrom("approved")).toBe(true);
+    expect(canCreateNewVersionFrom("pending_internal_review")).toBe(false);
+    expect(canCreateNewVersionFrom("pending_client_review")).toBe(false);
+  });
+});

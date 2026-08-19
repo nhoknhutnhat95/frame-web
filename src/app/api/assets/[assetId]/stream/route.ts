@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** Authenticated video stream with HTTP Range support. */
 async function handle(request: Request, assetId: string) {
-  const { asset } = await requireAssetAccess(assetId, "asset.view");
+  const { asset } = await requireAssetAccess(assetId, "video.view");
 
   if (!asset.storageKey || asset.status !== "ready") {
     throw new AppError(ERROR_CODES.ASSET_NOT_READY, "This video is not ready to play yet", 409);

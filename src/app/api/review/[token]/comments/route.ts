@@ -60,8 +60,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/review/[toke
 
     const comments = await listComments({
       assetId: asset._id,
-      // Guests are anonymous, so no comment is ever "their own" to edit.
-      viewer: { userId: null, role: permission === "comment" ? "commenter" : "viewer" },
+      // Guests are anonymous, so no comment is ever theirs to edit.
+      viewer: { userId: null, canModerate: false, canComment: false },
       sort: query.sort,
       status: query.status,
       publicOnly: true,
@@ -93,9 +93,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/review/[tok
       body: input.body,
       timeMs: input.timeMs,
       // A guest comment is public by definition.
-      visibility: "public",
+      audience: "public",
       annotation: input.annotation ?? null,
-      viewer: { userId: null, role: "commenter" },
+      viewer: { userId: null, canModerate: false, canComment: false },
     });
 
     return jsonCreated(comment);

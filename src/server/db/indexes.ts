@@ -1,6 +1,6 @@
 import "server-only";
 import type { Db } from "mongodb";
-import { COLLECTION_NAMES } from "@/server/db/collections";
+import { COLLECTION_NAMES, PHASE2_COLLECTION_NAMES } from "@/server/db/collections";
 import { getDb } from "@/server/db/mongodb";
 
 /**
@@ -78,6 +78,138 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   );
   await record("share_links.byAsset", () =>
     shareLinks.createIndex({ assetId: 1, revokedAt: 1, updatedAt: -1 }),
+  );
+
+  /* --- Phase 2 ---------------------------------------------------------- */
+
+  const projectMembers = db.collection(PHASE2_COLLECTION_NAMES.projectMembers);
+  await record("project_members.unique", () =>
+    projectMembers.createIndex({ projectId: 1, userId: 1 }, { unique: true }),
+  );
+  await record("project_members.byUser", () =>
+    projectMembers.createIndex({ userId: 1, status: 1, updatedAt: -1 }),
+  );
+  await record("project_members.byRole", () => projectMembers.createIndex({ projectId: 1, roles: 1 }));
+
+  const invitations = db.collection(PHASE2_COLLECTION_NAMES.projectInvitations);
+  await record("project_invitations.tokenHash", () =>
+    invitations.createIndex({ tokenHash: 1 }, { unique: true }),
+  );
+  await record("project_invitations.byProject", () =>
+    invitations.createIndex({ projectId: 1, createdAt: -1 }),
+  );
+  await record("project_invitations.byEmail", () =>
+    invitations.createIndex({ emailNormalized: 1, projectId: 1 }),
+  );
+
+  const videos = db.collection(PHASE2_COLLECTION_NAMES.videos);
+  await record("videos.listing", () =>
+    videos.createIndex({ projectId: 1, lifecycleStatus: 1, updatedAt: -1 }),
+  );
+  await record("videos.byTag", () => videos.createIndex({ projectId: 1, tagIds: 1, updatedAt: -1 }));
+  await record("videos.byInternalReviewer", () =>
+    videos.createIndex({ projectId: 1, internalReviewerIds: 1, updatedAt: -1 }),
+  );
+  await record("videos.byClientReviewer", () =>
+    videos.createIndex({ projectId: 1, clientReviewerIds: 1, updatedAt: -1 }),
+  );
+  await record("videos.text", () =>
+    videos.createIndex(
+      { title: "text", description: "text" },
+      { name: "videos_text", weights: { title: 10, description: 3 } },
+    ),
+  );
+
+  // Assets double as video versions from Phase 2 onwards. The unique index is
+  // partial so pre-migration assets, which have no videoId, do not collide.
+  await record("assets.versionUnique", () =>
+    assets.createIndex(
+      { videoId: 1, versionNumber: 1 },
+      { unique: true, partialFilterExpression: { videoId: { $exists: true } } },
+    ),
+  );
+  await record("assets.byWorkflow", () =>
+    assets.createIndex({ projectId: 1, workflowStatus: 1, updatedAt: -1 }),
+  );
+  await record("assets.byVideo", () => assets.createIndex({ videoId: 1, createdAt: -1 }));
+
+  const reviewRequests = db.collection(PHASE2_COLLECTION_NAMES.reviewRequests);
+  await record("review_requests.unique", () =>
+    reviewRequests.createIndex({ assetId: 1, requestNumber: 1 }, { unique: true }),
+  );
+  // The worker scans on this one; keep it first in the compound.
+  await record("review_requests.due", () => reviewRequests.createIndex({ status: 1, dueAt: 1 }));
+  await record("review_requests.queue", () =>
+    reviewRequests.createIndex({ projectId: 1, status: 1, dueAt: 1 }),
+  );
+  await record("review_requests.history", () =>
+    reviewRequests.createIndex({ videoId: 1, createdAt: -1 }),
+  );
+
+  const decisions = db.collection(PHASE2_COLLECTION_NAMES.reviewDecisions);
+  await record("review_decisions.idempotency", () =>
+    decisions.createIndex({ idempotencyKey: 1 }, { unique: true }),
+  );
+  await record("review_decisions.byAsset", () =>
+    decisions.createIndex({ assetId: 1, stage: 1, createdAt: -1 }),
+  );
+  await record("review_decisions.byProject", () =>
+    decisions.createIndex({ projectId: 1, createdAt: -1 }),
+  );
+
+  const resolutions = db.collection(PHASE2_COLLECTION_NAMES.feedbackResolutions);
+  await record("feedback_resolutions.unique", () =>
+    resolutions.createIndex({ targetAssetId: 1, sourceCommentId: 1 }, { unique: true }),
+  );
+  await record("feedback_resolutions.byTarget", () =>
+    resolutions.createIndex({ targetAssetId: 1, createdAt: 1 }),
+  );
+
+  const tags = db.collection(PHASE2_COLLECTION_NAMES.tags);
+  // Partial: an archived tag frees its name for reuse.
+  await record("tags.uniqueName", () =>
+    tags.createIndex(
+      { projectId: 1, nameNormalized: 1 },
+      { unique: true, partialFilterExpression: { archivedAt: null } },
+    ),
+  );
+  await record("tags.byProject", () => tags.createIndex({ projectId: 1, updatedAt: -1 }));
+
+  const activity = db.collection(PHASE2_COLLECTION_NAMES.activityLogs);
+  await record("activity_logs.byWorkspace", () =>
+    activity.createIndex({ workspaceId: 1, createdAt: -1 }),
+  );
+  await record("activity_logs.byProject", () =>
+    activity.createIndex({ projectId: 1, createdAt: -1 }),
+  );
+  await record("activity_logs.byVideo", () => activity.createIndex({ videoId: 1, createdAt: -1 }));
+  await record("activity_logs.byActor", () =>
+    activity.createIndex({ "actor.userId": 1, createdAt: -1 }),
+  );
+  await record("activity_logs.dedupe", () =>
+    activity.createIndex(
+      { dedupeKey: 1 },
+      { unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } },
+    ),
+  );
+
+  const notifications = db.collection(PHASE2_COLLECTION_NAMES.notifications);
+  await record("notifications.unread", () =>
+    notifications.createIndex({ recipientId: 1, readAt: 1, createdAt: -1 }),
+  );
+  await record("notifications.byRecipient", () =>
+    notifications.createIndex({ recipientId: 1, createdAt: -1 }),
+  );
+  await record("notifications.dedupe", () =>
+    notifications.createIndex(
+      { recipientId: 1, dedupeKey: 1 },
+      { unique: true, partialFilterExpression: { dedupeKey: { $type: "string" } } },
+    ),
+  );
+
+  const preferences = db.collection(PHASE2_COLLECTION_NAMES.notificationPreferences);
+  await record("notification_preferences.unique", () =>
+    preferences.createIndex({ userId: 1, workspaceId: 1 }, { unique: true }),
   );
 
   return created;

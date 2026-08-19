@@ -21,7 +21,7 @@ import { apiFetch, messageFor } from "@/lib/api-client";
 import { STORAGE_KEYS, type TimeFormat } from "@/lib/constants";
 import { msAtFrame, normalizeFps } from "@/lib/timecode";
 import { cn } from "@/lib/utils";
-import type { CommentFilter, CommentSort, CommentVisibility } from "@/schemas/comment";
+import type { CommentAudience, CommentFilter, CommentSort } from "@/schemas/comment";
 import type { AssetDto, CommentDto } from "@/types/dto";
 
 /**
@@ -94,7 +94,7 @@ export function VideoReviewPlayer({
   const [isDrawing, setIsDrawing] = useState(false);
   const [lockedTimeMs, setLockedTimeMs] = useState(0);
   const [isTimeLocked, setIsTimeLocked] = useState(false);
-  const [visibility, setVisibility] = useState<CommentVisibility>("project");
+  const [audience, setAudience] = useState<CommentAudience>("internal");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasVideoError, setHasVideoError] = useState(false);
   const [isPanelOpen, setIsPanelOpen] = useState(true);
@@ -330,7 +330,7 @@ export function VideoReviewPlayer({
       : {
           body,
           timeMs: Math.round(composerTimeMs),
-          visibility,
+          audience,
           annotation,
         };
 
@@ -536,9 +536,9 @@ export function VideoReviewPlayer({
           isDrawing={isDrawing}
           hasDrawing={!drawing.isEmpty}
           isSubmitting={isSubmitting}
-          visibility={visibility}
+          audience={audience}
           showVisibility={showVisibilitySelector}
-          onVisibilityChange={setVisibility}
+          onAudienceChange={setAudience}
           guestName={guestMode ? guestName : undefined}
           onGuestNameChange={guestMode ? setGuestName : undefined}
           onToggleDrawing={toggleDrawing}

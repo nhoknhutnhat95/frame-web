@@ -1,6 +1,7 @@
 import { requireAssetAccess, toObjectId } from "@/server/permissions/access";
 import { getCommentWithAsset, toggleResolveComment } from "@/server/comments/comment-service";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
+import { commentViewerFor } from "@/server/db/serialize";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,13 +14,15 @@ export async function POST(
   try {
     const { commentId } = await ctx.params;
     const { assetId } = await getCommentWithAsset(commentId);
-    const { user, role } = await requireAssetAccess(assetId, "comment.view");
+    const access = await requireAssetAccess(assetId, "video.view");
+    const viewer = commentViewerFor(access);
 
     return jsonOk(
       await toggleResolveComment({
         commentId: toObjectId(commentId, "comment id"),
-        userId: user.id,
-        role,
+        userId: access.user.id,
+        canModerate: viewer.canModerate,
+        canComment: viewer.canComment,
       }),
     );
   } catch (error) {

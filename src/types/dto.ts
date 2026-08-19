@@ -9,7 +9,15 @@ import type { ProjectAccent, TimeFormat } from "@/lib/constants";
  * paths) are deliberately absent.
  */
 
-export type WorkspaceRoleDto = "owner" | "editor" | "commenter" | "viewer";
+export type WorkspaceRoleDto =
+  | "workspace_owner"
+  | "workspace_admin"
+  | "workspace_member"
+  // Legacy MVP values, still present until the Phase 2 migration runs.
+  | "owner"
+  | "editor"
+  | "commenter"
+  | "viewer";
 
 export interface WorkspaceDto {
   id: string;
@@ -87,7 +95,7 @@ export interface CommentDto {
   author: CommentAuthorDto;
   body: string;
   timeMs: number;
-  visibility: "project" | "public";
+  audience: "internal" | "client" | "public";
   status: "open" | "resolved";
   annotation: Annotation | null;
   createdAt: string;

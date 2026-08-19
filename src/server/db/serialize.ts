@@ -9,7 +9,6 @@ import type {
   WorkspaceRole,
 } from "@/server/db/collections";
 import type { AssetDto, CommentDto, ProjectDto, ShareLinkDto, WorkspaceDto } from "@/types/dto";
-import { roleCanActOn } from "@/server/permissions/roles";
 
 /**
  * Document to DTO conversion.
@@ -96,9 +95,17 @@ export function serializeAsset(
   };
 }
 
+/**
+ * What the viewer may do with a comment, resolved from capabilities before
+ * serialisation. Expressed as plain booleans so this layer stays independent of
+ * the role model.
+ */
 export interface CommentViewer {
   userId: string | null;
-  role: WorkspaceRole;
+  /** May act on any comment in the project (project or workspace admin). */
+  canModerate: boolean;
+  /** May write comments at all, and so may act on their own. */
+  canComment: boolean;
 }
 
 export function serializeComment(
@@ -126,16 +133,31 @@ export function serializeComment(
     },
     body: comment.body,
     timeMs: comment.timeMs,
-    visibility: comment.visibility,
+    audience: comment.audience,
     status: comment.status,
     annotation: comment.annotation,
     createdAt: dateToIso(comment.createdAt),
     updatedAt: dateToIso(comment.updatedAt),
     editedAt: nullableDate(comment.editedAt),
     resolvedAt: nullableDate(comment.resolvedAt),
-    canEdit: roleCanActOn(viewer.role, "comment.updateOwn", "comment.updateAny", isOwn),
-    canDelete: roleCanActOn(viewer.role, "comment.deleteOwn", "comment.deleteAny", isOwn),
-    canResolve: roleCanActOn(viewer.role, "comment.resolveOwn", "comment.resolveAny", isOwn),
+    // Moderators act on anything; everyone else only on their own comment, and
+    // only if they may comment at all.
+    canEdit: viewer.canModerate || (isOwn && viewer.canComment),
+    canDelete: viewer.canModerate || (isOwn && viewer.canComment),
+    canResolve: viewer.canModerate || (isOwn && viewer.canComment),
+  };
+}
+
+/** Builds a comment viewer from a resolved permission context. */
+export function commentViewerFor(context: {
+  user?: { id: string };
+  capabilities: Set<import("@/server/permissions/role-definitions").Capability>;
+}): CommentViewer {
+  return {
+    userId: context.user?.id ?? null,
+    canModerate: context.capabilities.has("comment.moderateAny"),
+    canComment:
+      context.capabilities.has("comment.internal") || context.capabilities.has("comment.client"),
   };
 }
 

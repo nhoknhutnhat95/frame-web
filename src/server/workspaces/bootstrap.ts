@@ -66,7 +66,7 @@ export async function ensureWorkspaceForUser(user: BootstrapUser): Promise<Works
         $setOnInsert: {
           workspaceId: existing._id,
           userId: user.id,
-          role: "owner" as const,
+          role: "workspace_owner" as const,
           createdAt: new Date(),
         },
         $set: { updatedAt: new Date() },
@@ -92,7 +92,7 @@ export async function ensureWorkspaceForUser(user: BootstrapUser): Promise<Works
     _id: new ObjectId(),
     workspaceId: workspace._id,
     userId: user.id,
-    role: "owner",
+    role: "workspace_owner",
     createdAt: now,
     updatedAt: now,
   });

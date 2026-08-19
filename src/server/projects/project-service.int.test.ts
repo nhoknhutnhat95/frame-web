@@ -171,6 +171,7 @@ describe("project service", () => {
       body: "Nice",
       timeMs: 1000,
       visibility: "project",
+      audience: "internal",
       status: "open",
       annotation: null,
       createdAt: new Date(),

@@ -19,7 +19,7 @@ export async function GET(
       cursor: url.searchParams.get("cursor") ?? undefined,
     });
 
-    const { project } = await requireProjectAccess(projectId, "asset.view");
+    const { project } = await requireProjectAccess(projectId, "video.view");
     return jsonOk(await listAssets({
       projectId: project._id,
       sort: query.sort,

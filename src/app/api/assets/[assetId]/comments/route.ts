@@ -2,6 +2,7 @@ import { createCommentSchema, listCommentsQuerySchema } from "@/schemas/comment"
 import { requireAssetAccess } from "@/server/permissions/access";
 import { createComment, listComments } from "@/server/comments/comment-service";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
+import { commentViewerFor } from "@/server/db/serialize";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,10 +16,11 @@ export async function GET(request: Request, ctx: RouteContext<"/api/assets/[asse
       status: url.searchParams.get("status") ?? undefined,
     });
 
-    const { asset, user, role } = await requireAssetAccess(assetId, "comment.view");
+    const access = await requireAssetAccess(assetId, "video.view");
+    const { asset } = access;
     const comments = await listComments({
       assetId: asset._id,
-      viewer: { userId: user.id, role },
+      viewer: commentViewerFor(access),
       sort: query.sort,
       status: query.status,
     });
@@ -33,16 +35,17 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
   try {
     const { assetId } = await ctx.params;
     const input = createCommentSchema.parse(await readJsonBody(request));
-    const { asset, user, role } = await requireAssetAccess(assetId, "comment.create");
+    const access = await requireAssetAccess(assetId, "comment.internal");
+    const { asset, user } = access;
 
     const comment = await createComment({
       asset,
       author: { type: "user", userId: user.id },
       body: input.body,
       timeMs: input.timeMs,
-      visibility: input.visibility,
+      audience: input.audience,
       annotation: input.annotation ?? null,
-      viewer: { userId: user.id, role },
+      viewer: commentViewerFor(access),
     });
 
     return jsonCreated(comment);

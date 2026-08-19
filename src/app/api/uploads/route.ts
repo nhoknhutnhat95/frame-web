@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     const input = createUploadSessionSchema.parse(await readJsonBody(request));
     const { project, user, workspace } = await requireProjectAccess(
       input.projectId,
-      "asset.upload",
+      "version.upload",
     );
 
     const session = await createUploadSession({

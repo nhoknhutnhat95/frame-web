@@ -16,7 +16,7 @@ import { COMMENT_MAX_LENGTH, GUEST_NAME_MAX_LENGTH, type TimeFormat } from "@/li
 import { formatTimeByFormat, normalizeFps } from "@/lib/timecode";
 import { cn } from "@/lib/utils";
 import type { AssetDto } from "@/types/dto";
-import type { CommentVisibility } from "@/schemas/comment";
+import type { CommentAudience } from "@/schemas/comment";
 
 export interface ComposerHandle {
   focus: () => void;
@@ -30,12 +30,12 @@ interface CommentComposerProps {
   isDrawing: boolean;
   hasDrawing: boolean;
   isSubmitting: boolean;
-  visibility: CommentVisibility;
+  audience: CommentAudience;
   /** Public review guests must name themselves before their first comment. */
   guestName?: string;
   onGuestNameChange?: (name: string) => void;
   showVisibility: boolean;
-  onVisibilityChange: (visibility: CommentVisibility) => void;
+  onAudienceChange: (audience: CommentAudience) => void;
   onToggleDrawing: () => void;
   onSubmit: (body: string) => void;
   onFocus: () => void;
@@ -50,11 +50,11 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
       isDrawing,
       hasDrawing,
       isSubmitting,
-      visibility,
+      audience,
       guestName,
       onGuestNameChange,
       showVisibility,
-      onVisibilityChange,
+      onAudienceChange,
       onToggleDrawing,
       onSubmit,
       onFocus,
@@ -154,29 +154,29 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
             {showVisibility ? (
               <DropdownMenu>
                 <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
-                  {visibility === "public" ? (
+                  {audience === "public" ? (
                     <Globe className="size-3.5" aria-hidden />
                   ) : (
                     <Lock className="size-3.5" aria-hidden />
                   )}
-                  {visibility === "public" ? "Public" : "Team only"}
+                  {audience === "public" ? "Public" : "Team only"}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-56">
-                  <DropdownMenuItem onSelect={() => onVisibilityChange("project")}>
+                  <DropdownMenuItem onSelect={() => onAudienceChange("internal")}>
                     <Lock aria-hidden />
                     <div className="flex flex-col">
                       <span>Team only</span>
                       <span className="text-muted-foreground text-xs">
-                        Hidden from share links
+                        Visible only to the internal team
                       </span>
                     </div>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onVisibilityChange("public")}>
+                  <DropdownMenuItem onSelect={() => onAudienceChange("public")}>
                     <Globe aria-hidden />
                     <div className="flex flex-col">
                       <span>Public</span>
                       <span className="text-muted-foreground text-xs">
-                        Visible on share links
+                        Visible on public share links
                       </span>
                     </div>
                   </DropdownMenuItem>
