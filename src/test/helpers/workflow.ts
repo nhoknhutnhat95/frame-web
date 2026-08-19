@@ -1,6 +1,7 @@
 import { ObjectId } from "mongodb";
 import {
   assetsCollection,
+  authUsersCollection,
   projectMembersCollection,
   videosCollection,
   workspaceMembersCollection,
@@ -152,4 +153,23 @@ export async function reloadVideo(videoId: ObjectId): Promise<VideoDocument> {
   const video = await videos.findOne({ _id: videoId });
   if (!video) throw new Error("Video disappeared");
   return video;
+}
+
+/**
+ * Gives a test actor a display name.
+ *
+ * Better Auth stores the user `_id` as an ObjectId while our own documents
+ * reference the hex string, so the fixture has to insert it the same way the
+ * real sign-up does or name lookups quietly return "Unknown user".
+ */
+export async function nameUser(userId: string, name: string): Promise<void> {
+  const users = await authUsersCollection();
+  await users.updateOne(
+    { _id: ObjectId.createFromHexString(userId) } as never,
+    {
+      $set: { name, email: `${name.toLowerCase()}@example.test`, emailVerified: true },
+      $setOnInsert: { createdAt: new Date() },
+    },
+    { upsert: true },
+  );
 }

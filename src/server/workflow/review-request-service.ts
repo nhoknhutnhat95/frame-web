@@ -100,6 +100,21 @@ export async function getActiveRequest(
   );
 }
 
+/**
+ * The most recent request for a version, whatever its outcome.
+ *
+ * Distinct from {@link getActiveRequest}: once a request completes it stops
+ * being active, but the screen still has to say *how* it completed — an
+ * auto-approval and a client approval both leave the version `approved`, and
+ * conflating them would hide that nobody actually looked at it.
+ */
+export async function getLatestRequest(
+  assetId: ObjectId,
+): Promise<ClientReviewRequestDocument | null> {
+  const requests = await reviewRequestsCollection();
+  return requests.findOne({ assetId }, { sort: { requestNumber: -1 } });
+}
+
 export async function getRequest(requestId: ObjectId): Promise<ClientReviewRequestDocument> {
   const requests = await reviewRequestsCollection();
   const request = await requests.findOne({ _id: requestId });

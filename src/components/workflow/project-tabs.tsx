@@ -43,6 +43,10 @@ interface ProjectTabsProps {
   canManageMembers: boolean;
   canManageTags: boolean;
   canCreateVideo: boolean;
+  canEditVideos: boolean;
+  canAdministerVideos: boolean;
+  defaultInternalReviewerIds: string[];
+  defaultClientReviewerIds: string[];
   onCreateVideo?: () => void;
 }
 
@@ -105,6 +109,8 @@ export function ProjectTabs(props: ProjectTabsProps) {
           videos={props.videos}
           tags={props.tags}
           canCreate={props.canCreateVideo}
+          canEditVideos={props.canEditVideos}
+          canAdministerVideos={props.canAdministerVideos}
           onCreate={props.onCreateVideo}
         />
       ) : null}
@@ -135,7 +141,12 @@ export function ProjectTabs(props: ProjectTabsProps) {
       ) : null}
 
       {props.activeTab === "settings" && props.canManageTags ? (
-        <ProjectSettingsTab projectId={props.projectId} tags={props.tags} />
+        <ProjectSettingsTab
+          projectId={props.projectId}
+          tags={props.tags}
+          defaultInternalReviewerIds={props.defaultInternalReviewerIds}
+          defaultClientReviewerIds={props.defaultClientReviewerIds}
+        />
       ) : null}
     </div>
   );

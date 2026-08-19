@@ -1,0 +1,119 @@
+import { expect, test } from "@playwright/test";
+import {
+  assignReviewers,
+  createActor,
+  createProject,
+  grantRoles,
+  reviewUrl,
+  uploadVideo,
+  waitForUploadsToSettle,
+  waitForVersionCount,
+  workspaceSlugOf,
+} from "./phase2-helpers";
+
+/**
+ * Flows 1 and 2 from the spec: internal review, then client review and
+ * versioning.
+ */
+
+test.describe.configure({ mode: "serial" });
+
+test("internal review, client review and version history", async ({ browser }) => {
+  const admin = await createActor(browser, "wfadmin");
+  const creator = await createActor(browser, "wfcreator");
+  const reviewer = await createActor(browser, "wfreviewer");
+  const client = await createActor(browser, "wfclient");
+
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Workflow Flow");
+
+  await grantRoles(projectId, creator.userId, ["content_creator"]);
+  await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
+  await grantRoles(projectId, client.userId, ["client_reviewer"]);
+
+  // --- Creator uploads v1 and submits -------------------------------------
+  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  const videoId = await uploadVideo(creator.page);
+  await assignReviewers(videoId, [reviewer.userId], [client.userId]);
+
+  await creator.page.goto(reviewUrl(slug, projectId, videoId));
+  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "draft", { timeout: 20_000 });
+
+  await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
+  let dialog = creator.page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Submit" }).click();
+  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_internal_review", { timeout: 20_000 });
+
+  // The uploader may not review their own work, even on their own screen.
+  await expect(creator.page.getByRole("button", { name: "Approve internal" })).toHaveCount(0);
+
+  // --- Client must not see it yet -----------------------------------------
+  await client.page.goto(`/w/${slug}/projects/${projectId}`);
+  await expect(client.page.getByText("sample-5s")).toHaveCount(0);
+
+  // The internally reviewed version is not reachable by URL either.
+  await client.page.goto(reviewUrl(slug, projectId, videoId));
+  await expect(client.page.getByRole("button", { name: "Approve version" })).toHaveCount(0);
+
+  // --- Internal reviewer requests changes ---------------------------------
+  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.getByRole("button", { name: "Request changes" }).click();
+  dialog = reviewer.page.getByRole("dialog");
+  await dialog.getByLabel("What needs to change").fill("Trim the opening two seconds");
+  await dialog.getByRole("button", { name: "Request changes" }).click();
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "internal_changes_requested", { timeout: 20_000 });
+
+  // --- Creator sees it on the dashboard and uploads v2 ---------------------
+  await creator.page.goto(`/w/${slug}/dashboard`);
+  await expect(creator.page.getByText("Changes requested")).toBeVisible({ timeout: 20_000 });
+
+  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.getByRole("button", { name: "New video" }).first().click();
+  const uploadDialog = creator.page.getByRole("dialog");
+  await uploadDialog.getByLabel("Video file").setInputFiles("src/test/fixtures/sample-5s.mp4");
+  await uploadDialog.getByLabel("This upload is").click();
+  await creator.page.getByRole("option", { name: /new version of an existing/ }).click();
+  await uploadDialog.getByLabel("Video", { exact: true }).click();
+  await creator.page.getByRole("option").first().click();
+  await uploadDialog.getByLabel("What changed").fill("Trimmed the opening as requested");
+  await uploadDialog.getByLabel("Client review deadline").click();
+  await creator.page.getByRole("option", { name: /Urgent/ }).click();
+  await uploadDialog.getByRole("button", { name: "Upload" }).click();
+
+  // Navigating away mid-upload would abort it, and the review screen renders on
+  // the server, so both halves have to finish before the page is fetched.
+  await waitForUploadsToSettle(creator.page);
+  await waitForVersionCount(videoId, 2);
+
+  await creator.page.goto(reviewUrl(slug, projectId, videoId));
+  await expect(creator.page.getByText("v2").first()).toBeVisible({ timeout: 120_000 });
+
+  await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
+  dialog = creator.page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Submit" }).click();
+  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_internal_review", { timeout: 20_000 });
+
+  // --- Internal approve sends it to the client ----------------------------
+  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
+  dialog = reviewer.page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Approve and send" }).click();
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_client_review", { timeout: 20_000 });
+
+  // --- Client approves v2 --------------------------------------------------
+  await client.page.goto(reviewUrl(slug, projectId, videoId));
+  await expect(client.page.getByText("automatically approved")).toBeVisible({ timeout: 20_000 });
+
+  await client.page.getByRole("button", { name: "Approve version" }).first().click();
+  dialog = client.page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Approve version" }).click();
+  await expect(client.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "approved", { timeout: 20_000 });
+
+  // --- History shows both versions, with v2 marked approved ---------------
+  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.getByRole("button", { name: /v2/ }).first().click();
+  await expect(reviewer.page.getByRole("menuitem", { name: /v1/ })).toBeVisible();
+  await expect(reviewer.page.getByRole("menuitem", { name: /v2/ })).toBeVisible();
+
+  await Promise.all([admin.close(), creator.close(), reviewer.close(), client.close()]);
+});

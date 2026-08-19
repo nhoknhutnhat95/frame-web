@@ -24,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { invalidateReviewerCache } from "@/components/workflow/reviewer-picker";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatAbsoluteDate, initialsOf } from "@/lib/format";
 import type {
@@ -73,6 +74,8 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
     try {
       await apiFetch(`/api/projects/${projectId}/members/${member.id}`, { method: "DELETE" });
       toast.success(`${member.name} was removed`);
+      // Membership decides who can be named as a reviewer.
+      invalidateReviewerCache(projectId);
       router.refresh();
     } catch (error) {
       toast.error(messageFor(error, "Could not remove that member"));
@@ -375,6 +378,7 @@ function RolesDialog({
         body: { roles: [...current] },
       });
       toast.success("Roles updated");
+      invalidateReviewerCache(projectId);
       setRoles(new Set());
       onDone();
     } catch (error) {

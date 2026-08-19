@@ -28,6 +28,9 @@ export const updateProjectSchema = z
     description: z.string().trim().max(PROJECT_DESCRIPTION_MAX_LENGTH).optional(),
     accent: projectAccentSchema.optional(),
     status: projectStatusSchema.optional(),
+    // Reviewers a new video inherits when the upload form leaves them blank.
+    defaultInternalReviewerIds: z.array(z.string().trim().min(1)).max(20).optional(),
+    defaultClientReviewerIds: z.array(z.string().trim().min(1)).max(20).optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });

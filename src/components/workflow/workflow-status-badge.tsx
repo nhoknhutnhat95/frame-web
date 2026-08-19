@@ -74,6 +74,8 @@ export function WorkflowStatusBadge({
 
   return (
     <span
+      data-testid="workflow-status"
+      data-status={isAutoApproved ? "auto_approved" : status}
       className={cn(
         "inline-flex items-center gap-1 rounded-md font-medium whitespace-nowrap",
         size === "sm" ? "px-1.5 py-0.5 text-[11px]" : "px-2 py-1 text-xs",

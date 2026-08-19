@@ -50,6 +50,8 @@ export function serializeProject(
     accent: project.accent,
     assetCount: extra.assetCount ?? 0,
     coverPosterUrl: coverId ? `/api/assets/${idToString(coverId)}/poster` : null,
+    defaultInternalReviewerIds: project.defaultInternalReviewerIds ?? [],
+    defaultClientReviewerIds: project.defaultClientReviewerIds ?? [],
     createdAt: dateToIso(project.createdAt),
     updatedAt: dateToIso(project.updatedAt),
     archivedAt: nullableDate(project.archivedAt),

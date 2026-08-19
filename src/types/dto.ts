@@ -37,6 +37,9 @@ export interface ProjectDto {
   accent: ProjectAccent;
   assetCount: number;
   coverPosterUrl: string | null;
+  /** Reviewers a new video inherits when the upload form leaves them blank. */
+  defaultInternalReviewerIds: string[];
+  defaultClientReviewerIds: string[];
   createdAt: string;
   updatedAt: string;
   archivedAt: string | null;

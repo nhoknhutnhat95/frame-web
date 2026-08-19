@@ -22,9 +22,12 @@ test("public share link accepts a guest comment and stops working once revoked",
   await page.waitForURL(/\/projects\//);
 
   await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE);
-  await page.waitForSelector('a[href*="/assets/"]', { timeout: 90_000 });
-  await page.locator('a[href*="/assets/"]').first().click();
-  await page.waitForURL(/\/assets\//);
+  // The card only links out once ffprobe and the poster job have finished.
+  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
+    timeout: 120_000,
+  });
+  await page.locator('a[href*="/videos/"]').first().click();
+  await page.waitForURL(/\/videos\//);
 
   // A public comment from the owner, so the guest has something to read.
   await page.getByLabel("Comment", { exact: true }).click();

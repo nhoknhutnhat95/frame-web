@@ -380,3 +380,91 @@ describe("status predicates", () => {
     expect(canCreateNewVersionFrom("pending_client_review")).toBe(false);
   });
 });
+
+describe("reviewer assignment", () => {
+  it("lets anyone with the role decide when the video names nobody", () => {
+    const verdict = evaluateTransition(check({ assignedReviewerIds: [] }));
+    expect(verdict).toEqual({ allowed: true, isOverride: false });
+  });
+
+  it("lets the assigned reviewer decide", () => {
+    const verdict = evaluateTransition(check({ assignedReviewerIds: [REVIEWER] }));
+    expect(verdict).toEqual({ allowed: true, isOverride: false });
+  });
+
+  it("turns away a reviewer the video is not assigned to", () => {
+    const verdict = evaluateTransition(
+      check({ actorUserId: "user-other", assignedReviewerIds: [REVIEWER] }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "NOT_ASSIGNED_REVIEWER" });
+  });
+
+  it("checks the client list for a client decision, not the internal one", () => {
+    const base: Partial<TransitionCheck> = {
+      action: "client_approve",
+      currentStatus: "pending_client_review",
+      actorRoles: ["client_reviewer"],
+      actorUserId: CLIENT,
+      hasInternalApproval: true,
+    };
+
+    expect(evaluateTransition(check({ ...base, assignedReviewerIds: [CLIENT] }))).toEqual({
+      allowed: true,
+      isOverride: false,
+    });
+    expect(
+      evaluateTransition(check({ ...base, assignedReviewerIds: ["another-client"] })),
+    ).toMatchObject({ allowed: false, code: "NOT_ASSIGNED_REVIEWER" });
+  });
+
+  it("lets an admin step in, but only with a reason", () => {
+    const admin: Partial<TransitionCheck> = {
+      actorUserId: "user-admin",
+      actorRoles: ["internal_reviewer"],
+      isWorkspaceAdmin: true,
+      assignedReviewerIds: [REVIEWER],
+    };
+
+    expect(evaluateTransition(check(admin))).toMatchObject({
+      allowed: false,
+      code: "OVERRIDE_REASON_REQUIRED",
+    });
+    expect(
+      evaluateTransition(check({ ...admin, overrideReason: "Reviewer is on leave this week" })),
+    ).toEqual({ allowed: true, isOverride: true });
+  });
+
+  it("still refuses self-approval by the assigned reviewer", () => {
+    // Assignment does not lift the two-person check.
+    const verdict = evaluateTransition(
+      check({ actorUserId: CREATOR, assignedReviewerIds: [CREATOR] }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+  });
+
+  it("does not gate submission or reopening on assignment", () => {
+    expect(
+      evaluateTransition(
+        check({
+          action: "submit_internal",
+          currentStatus: "draft",
+          actorRoles: ["content_creator"],
+          actorUserId: CREATOR,
+          assignedReviewerIds: [REVIEWER],
+        }),
+      ),
+    ).toEqual({ allowed: true, isOverride: false });
+
+    expect(
+      evaluateTransition(
+        check({
+          action: "reopen",
+          currentStatus: "approved",
+          actorRoles: ["project_admin"],
+          actorUserId: "user-admin",
+          assignedReviewerIds: [REVIEWER],
+        }),
+      ),
+    ).toEqual({ allowed: true, isOverride: false });
+  });
+});

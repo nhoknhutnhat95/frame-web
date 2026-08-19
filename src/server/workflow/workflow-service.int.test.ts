@@ -509,4 +509,91 @@ describe("approval workflow", () => {
     const decision = await decisions.findOne({ assetId: version._id, stage: "internal" });
     expect(decision?.decision).toBe("admin_override");
   });
+/* --- Reviewer assignment ---------------------------------------------- */
+
+  it("turns away an internal reviewer the video is not assigned to", async () => {
+    const version = await submitted();
+    const bystander = await addProjectMember(project, ["internal_reviewer"]);
+
+    await expect(
+      performTransition({
+        video,
+        version,
+        action: "internal_approve",
+        actor: actorOf(bystander),
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    expect((await reloadVersion(version._id)).workflowStatus).toBe("pending_internal_review");
+  });
+
+  it("turns away a client reviewer the video is not assigned to", async () => {
+    const version = await inClientReview();
+    const bystander = await addProjectMember(project, ["client_reviewer"]);
+
+    await expect(
+      performTransition({
+        video,
+        version,
+        action: "client_approve",
+        actor: actorOf(bystander),
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    expect((await reloadVersion(version._id)).workflowStatus).toBe("pending_client_review");
+  });
+
+  it("lets anyone with the role decide when the video names no reviewer", async () => {
+    // The state of a project that has never set defaults: assignment narrows
+    // the field, so an empty list must not lock the workflow.
+    const unassigned = await makeVideo(project, { createdBy: creator.userId });
+    const version = await makeVersion(project, unassigned, { uploadedBy: creator.userId });
+
+    const draft = await performTransition({
+      video: unassigned,
+      version,
+      action: "submit_internal",
+      actor: actorOf(creator),
+    });
+
+    const result = await performTransition({
+      video: unassigned,
+      version: draft.version,
+      action: "internal_approve",
+      actor: actorOf(reviewer),
+    });
+
+    expect(result.version.workflowStatus).toBe("pending_client_review");
+    expect(result.isOverride).toBe(false);
+  });
+
+  it("lets an admin decide for an assigned reviewer, with a reason", async () => {
+    const version = await submitted();
+    const admin = {
+      userId: new ObjectId().toHexString(),
+      roles: ["internal_reviewer"] as const,
+      isWorkspaceAdmin: true,
+    };
+
+    await expect(
+      performTransition({
+        video,
+        version,
+        action: "internal_approve",
+        actor: { ...admin, roles: [...admin.roles] },
+      }),
+    ).rejects.toMatchObject({ status: 403 });
+
+    const result = await performTransition({
+      video,
+      version,
+      action: "internal_approve",
+      actor: { ...admin, roles: [...admin.roles] },
+      overrideReason: "Assigned reviewer is out and the client deadline is today",
+    });
+
+    expect(result.isOverride).toBe(true);
+    expect(result.version.workflowStatus).toBe("pending_client_review");
+  });
 });
+

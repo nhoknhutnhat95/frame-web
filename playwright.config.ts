@@ -9,7 +9,9 @@ export default defineConfig({
   workers: 1,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  timeout: 120_000,
+  // The Phase 2 flows drive four signed-in browsers through a full two-stage
+  // review, including two real uploads and an ffprobe pass each.
+  timeout: 300_000,
   expect: { timeout: 15_000 },
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
   use: {

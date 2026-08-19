@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { VideoReviewPlayer } from "@/components/review/video-review-player";
 import { WorkflowBar } from "@/components/workflow/workflow-bar";
 import { VersionSelector } from "@/components/workflow/version-selector";
@@ -27,6 +27,9 @@ import type { CommentAudience } from "@/schemas/comment";
  * the version currently being viewed.
  */
 
+const NAV_BUTTON =
+  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:pointer-events-none aria-disabled:opacity-35";
+
 interface VideoReviewScreenProps {
   workspaceSlug: string;
   projectId: string;
@@ -44,6 +47,11 @@ interface VideoReviewScreenProps {
   canComment: boolean;
   canShare: boolean;
   defaultAudience: CommentAudience;
+  /** Position within the project, for prev/next navigation. */
+  position: number;
+  total: number;
+  previousHref: string | null;
+  nextHref: string | null;
 }
 
 export function VideoReviewScreen({
@@ -63,6 +71,10 @@ export function VideoReviewScreen({
   canComment,
   canShare,
   defaultAudience,
+  position,
+  total,
+  previousHref,
+  nextHref,
 }: VideoReviewScreenProps) {
   const [showChanges, setShowChanges] = useState(false);
   const projectHref = `/w/${workspaceSlug}/projects/${projectId}`;
@@ -99,6 +111,32 @@ export function VideoReviewScreen({
         <VersionSelector versions={versions} selectedId={selectedVersion.id} />
 
         <div className="flex-1" />
+
+        {total > 1 ? (
+          <div className="flex items-center gap-1">
+            <Link
+              href={previousHref ?? "#"}
+              aria-disabled={previousHref == null}
+              aria-label="Previous video"
+              className={NAV_BUTTON}
+              onClick={(event) => previousHref == null && event.preventDefault()}
+            >
+              <ChevronLeft className="size-4" aria-hidden />
+            </Link>
+            <span className="text-muted-foreground min-w-16 text-center text-xs">
+              {position} of {total}
+            </span>
+            <Link
+              href={nextHref ?? "#"}
+              aria-disabled={nextHref == null}
+              aria-label="Next video"
+              className={NAV_BUTTON}
+              onClick={(event) => nextHref == null && event.preventDefault()}
+            >
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
+          </div>
+        ) : null}
 
         <button
           type="button"

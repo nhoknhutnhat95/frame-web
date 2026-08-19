@@ -7,6 +7,7 @@ import {
   workspaceMembersCollection,
   workspacesCollection,
   type AssetDocument,
+  type AssetVersionDocument,
   type ProjectDocument,
   type WorkspaceDocument,
   type WorkspaceRole,
@@ -22,6 +23,7 @@ import {
   type ProjectContext,
 } from "@/server/permissions/permission-service";
 import type { Capability } from "@/server/permissions/role-definitions";
+import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 
 /**
  * Resource-shaped authorization entry points.
@@ -112,6 +114,19 @@ export async function requireAssetAccess(
     throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
   });
   assertCan(context, capability);
+
+  // Every /api/assets route comes through here, so the client-privacy rule is
+  // applied once rather than per route: stream, poster, comments and metadata
+  // all refuse a version that has not reached the client stage. The refusal is
+  // a 404 so the existence of a draft is not disclosed either.
+  if (context.isClientReviewerOnly) {
+    const status = (asset as Partial<AssetVersionDocument>).workflowStatus;
+    // An asset with no workflow status predates the Phase 2 migration; it is
+    // not client-visible until the migration has classified it.
+    if (status == null || !isClientVisibleStatus(status)) {
+      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+    }
+  }
 
   return { ...withRoleAlias(context), asset };
 }

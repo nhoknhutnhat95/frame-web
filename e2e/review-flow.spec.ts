@@ -16,10 +16,12 @@ async function uploadAndOpen(page: Page, projectName: string) {
 
   await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE);
 
-  // The card only links out once processing has finished.
-  await page.waitForSelector('a[href*="/assets/"]', { timeout: 90_000 });
-  await page.locator('a[href*="/assets/"]').first().click();
-  await page.waitForURL(/\/assets\//);
+  // The card only links out once ffprobe and the poster job have finished.
+  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
+    timeout: 120_000,
+  });
+  await page.locator('a[href*="/videos/"]').first().click();
+  await page.waitForURL(/\/videos\//);
 }
 
 async function waitForVideoReady(page: Page) {

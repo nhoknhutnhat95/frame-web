@@ -14,11 +14,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ReviewerPicker } from "@/components/workflow/reviewer-picker";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { TagSummaryDto } from "@/types/workflow-dto";
 
-/** Project settings: tag management for now. */
+/**
+ * Project settings: tags, and the reviewers a new video inherits.
+ *
+ * Defaults matter because the upload form does not ask for reviewers: a video
+ * created by dropping a file onto the project takes them from here, so leaving
+ * them empty means nobody gets told there is something to review.
+ */
 
 const TAG_COLORS = ["violet", "blue", "emerald", "amber", "rose", "cyan", "slate"] as const;
 
@@ -35,13 +42,47 @@ const SWATCH: Record<string, string> = {
 interface ProjectSettingsTabProps {
   projectId: string;
   tags: TagSummaryDto[];
+  defaultInternalReviewerIds: string[];
+  defaultClientReviewerIds: string[];
 }
 
-export function ProjectSettingsTab({ projectId, tags }: ProjectSettingsTabProps) {
+export function ProjectSettingsTab({
+  projectId,
+  tags,
+  defaultInternalReviewerIds,
+  defaultClientReviewerIds,
+}: ProjectSettingsTabProps) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [color, setColor] = useState<(typeof TAG_COLORS)[number]>("violet");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [internalDefaults, setInternalDefaults] = useState(defaultInternalReviewerIds);
+  const [clientDefaults, setClientDefaults] = useState(defaultClientReviewerIds);
+  const [isSavingDefaults, setIsSavingDefaults] = useState(false);
+
+  const defaultsChanged =
+    internalDefaults.join(",") !== defaultInternalReviewerIds.join(",") ||
+    clientDefaults.join(",") !== defaultClientReviewerIds.join(",");
+
+  async function saveDefaults() {
+    setIsSavingDefaults(true);
+    try {
+      await apiFetch(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        body: {
+          defaultInternalReviewerIds: internalDefaults,
+          defaultClientReviewerIds: clientDefaults,
+        },
+      });
+      toast.success("Default reviewers saved");
+      router.refresh();
+    } catch (error) {
+      toast.error(messageFor(error, "Could not save those defaults"));
+    } finally {
+      setIsSavingDefaults(false);
+    }
+  }
 
   async function createTag() {
     const trimmed = name.trim();
@@ -75,6 +116,42 @@ export function ProjectSettingsTab({ projectId, tags }: ProjectSettingsTabProps)
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+      <section className="mb-10 max-w-2xl">
+        <h3 className="mb-1 text-sm font-medium">Default reviewers</h3>
+        <p className="text-muted-foreground mb-4 text-xs">
+          New videos start with these reviewers. Only people who already hold the matching role in
+          this project can be chosen, and changing the defaults does not touch existing videos.
+        </p>
+
+        <div className="mb-3 grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="default-internal-reviewers">Internal reviewers</Label>
+            <ReviewerPicker
+              id="default-internal-reviewers"
+              projectId={projectId}
+              role="internal_reviewer"
+              value={internalDefaults}
+              onChange={setInternalDefaults}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="default-client-reviewers">Client reviewers</Label>
+            <ReviewerPicker
+              id="default-client-reviewers"
+              projectId={projectId}
+              role="client_reviewer"
+              value={clientDefaults}
+              onChange={setClientDefaults}
+            />
+          </div>
+        </div>
+
+        <Button onClick={saveDefaults} disabled={!defaultsChanged || isSavingDefaults}>
+          {isSavingDefaults ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+          Save defaults
+        </Button>
+      </section>
+
       <section className="max-w-2xl">
         <h3 className="mb-1 text-sm font-medium">Tags</h3>
         <p className="text-muted-foreground mb-4 text-xs">

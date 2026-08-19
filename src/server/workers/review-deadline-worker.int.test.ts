@@ -1,0 +1,266 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  clearTestDatabase,
+  ensureTestDatabase,
+  makeProject,
+  makeWorkspace,
+  type TestWorkspace,
+} from "@/test/helpers/db";
+import { addProjectMember, makeVersion, makeVideo, reloadVersion, reloadVideo, type TestActor } from "@/test/helpers/workflow";
+import { closeMongoClient } from "@/server/db/mongodb";
+import {
+  notificationsCollection,
+  reviewDecisionsCollection,
+  reviewRequestsCollection,
+  type ProjectDocument,
+  type VideoDocument,
+} from "@/server/db/collections";
+import { performTransition } from "@/server/workflow/workflow-service";
+import { getActiveRequest } from "@/server/workflow/review-request-service";
+import { recordClientResponse } from "@/server/workflow/client-response";
+import { getWorkerHealth, runDeadlinePass } from "@/server/workers/review-deadline-worker";
+
+/**
+ * The deadline worker against a real database.
+ *
+ * These cover the behaviour that only shows up over time: catching up after
+ * downtime, not auto-approving something the client already answered, and
+ * staying idempotent when it runs twice.
+ */
+
+describe("review deadline worker", () => {
+  let workspace: TestWorkspace;
+  let project: ProjectDocument;
+  let creator: TestActor;
+  let reviewer: TestActor;
+  let client: TestActor;
+  let video: VideoDocument;
+
+  beforeAll(async () => {
+    await ensureTestDatabase();
+  });
+
+  afterAll(async () => {
+    await clearTestDatabase();
+    await closeMongoClient();
+  });
+
+  beforeEach(async () => {
+    await clearTestDatabase();
+    workspace = await makeWorkspace("workspace_owner", "wk");
+    project = await makeProject(workspace.workspaceId, workspace.userId);
+
+    creator = await addProjectMember(project, ["content_creator"]);
+    reviewer = await addProjectMember(project, ["internal_reviewer"]);
+    client = await addProjectMember(project, ["client_reviewer"]);
+
+    video = await makeVideo(project, {
+      createdBy: creator.userId,
+      internalReviewerIds: [reviewer.userId],
+      clientReviewerIds: [client.userId],
+    });
+  });
+
+  const actorOf = (actor: TestActor) => ({
+    userId: actor.userId,
+    roles: actor.roles,
+    isWorkspaceAdmin: false,
+  });
+
+  /** Drives a fresh version all the way to client review. */
+  async function inClientReview(requestType: "standard" | "urgent" = "urgent") {
+    const version = await makeVersion(project, video, { uploadedBy: creator.userId });
+    const submitted = await performTransition({
+      video,
+      version,
+      action: "submit_internal",
+      actor: actorOf(creator),
+      clientReviewType: requestType,
+    });
+    const approved = await performTransition({
+      video,
+      version: submitted.version,
+      action: "internal_approve",
+      actor: actorOf(reviewer),
+    });
+    return approved.version;
+  }
+
+  /** Moves a request's deadline into the past and returns the updated row. */
+  async function makeOverdue(assetId: Parameters<typeof reloadVersion>[0], msPast = 60_000) {
+    const requests = await reviewRequestsCollection();
+    const request = await getActiveRequest(assetId);
+    const updated = await requests.findOneAndUpdate(
+      { _id: request!._id },
+      { $set: { dueAt: new Date(Date.now() - msPast) } },
+      { returnDocument: "after" },
+    );
+    return updated!;
+  }
+
+  it("auto-approves an overdue request and records the lag", async () => {
+    const version = await inClientReview();
+    const request = await makeOverdue(version._id, 90_000);
+
+    const result = await runDeadlinePass();
+
+    expect(result.scanned).toBe(1);
+    expect(result.autoApproved).toBe(1);
+    expect(result.failed).toBe(0);
+    expect(result.maxDelayMs).toBeGreaterThan(80_000);
+
+    const final = await reloadVersion(version._id);
+    expect(final.workflowStatus).toBe("approved");
+
+    const decisions = await reviewDecisionsCollection();
+    const decision = await decisions.findOne({ assetId: version._id, decision: "auto_approved" });
+    expect(decision?.decisionSource).toBe("system");
+    expect(decision?.scheduledDueAt?.getTime()).toBe(request.dueAt.getTime());
+  });
+
+  it("does nothing on a second pass", async () => {
+    const version = await inClientReview();
+    await makeOverdue(version._id);
+
+    await runDeadlinePass();
+    const second = await runDeadlinePass();
+
+    expect(second.scanned).toBe(0);
+    expect(second.autoApproved).toBe(0);
+
+    const decisions = await reviewDecisionsCollection();
+    expect(
+      await decisions.countDocuments({ assetId: version._id, decision: "auto_approved" }),
+    ).toBe(1);
+  });
+
+  it("catches up on a request that fell due while it was not running", async () => {
+    const version = await inClientReview("standard");
+    // Two days past due: the worker works from stored deadlines, so downtime
+    // simply means it is handled on the next pass.
+    await makeOverdue(version._id, 2 * 24 * 60 * 60 * 1000);
+
+    const result = await runDeadlinePass();
+    expect(result.autoApproved).toBe(1);
+
+    const final = await reloadVersion(version._id);
+    expect(final.workflowStatus).toBe("approved");
+  });
+
+  it("leaves a request alone once the client has responded", async () => {
+    const version = await inClientReview();
+
+    // The client comments, which flips the request to responded.
+    const responded = await recordClientResponse(version._id, client.userId);
+    expect(responded).toBe(true);
+
+    await makeOverdue(version._id);
+    const result = await runDeadlinePass();
+
+    // It is no longer pending, so it is not even scanned.
+    expect(result.autoApproved).toBe(0);
+
+    const final = await reloadVersion(version._id);
+    expect(final.workflowStatus).toBe("pending_client_review");
+  });
+
+  it("ignores a client reviewer the video is not assigned to", async () => {
+    const version = await inClientReview();
+
+    // Holds the client role on the project, but is not named on this video.
+    const bystander = await addProjectMember(project, ["client_reviewer"]);
+    expect(await recordClientResponse(version._id, bystander.userId)).toBe(false);
+
+    await makeOverdue(version._id);
+    const result = await runDeadlinePass();
+
+    // The clock never stopped, so the deadline still applies.
+    expect(result.autoApproved).toBe(1);
+    expect((await reloadVersion(version._id)).workflowStatus).toBe("approved");
+  });
+
+  it("records the client response as activity and notifies the team once", async () => {
+    const version = await inClientReview();
+
+    await recordClientResponse(version._id, client.userId);
+    // A second comment must not repeat the notification.
+    await recordClientResponse(version._id, client.userId);
+
+    const notifications = await notificationsCollection();
+    const count = await notifications.countDocuments({
+      assetId: version._id,
+      type: "review.client_comment",
+    });
+    // One per internal recipient, and no duplicates from the second call.
+    expect(count).toBeGreaterThan(0);
+    expect(count).toBeLessThanOrEqual(2);
+  });
+
+  it("does not touch a request that is not yet due", async () => {
+    const version = await inClientReview("standard");
+    const result = await runDeadlinePass();
+
+    expect(result.autoApproved).toBe(0);
+
+    const final = await reloadVersion(version._id);
+    expect(final.workflowStatus).toBe("pending_client_review");
+  });
+
+  it("closes a request whose version has moved on without it", async () => {
+    const version = await inClientReview();
+
+    // The client decides, which completes the request...
+    await performTransition({
+      video,
+      version,
+      action: "client_approve",
+      actor: actorOf(client),
+    });
+
+    // ...but simulate a stale pending request left behind by a partial failure.
+    const requests = await reviewRequestsCollection();
+    await requests.updateOne(
+      { assetId: version._id },
+      { $set: { status: "pending", dueAt: new Date(Date.now() - 60_000) } },
+    );
+
+    const result = await runDeadlinePass();
+
+    // The version is already approved, so it must be reconciled, never
+    // "auto-approved" a second time.
+    const decisions = await reviewDecisionsCollection();
+    expect(
+      await decisions.countDocuments({ assetId: version._id, decision: "auto_approved" }),
+    ).toBe(0);
+    expect(result.reconciled + result.skipped).toBeGreaterThan(0);
+
+    const closed = await requests.findOne({ assetId: version._id });
+    expect(closed?.status).not.toBe("pending");
+  });
+
+  it("writes a heartbeat that the health endpoint can read", async () => {
+    await runDeadlinePass();
+
+    const health = await getWorkerHealth();
+    expect(health.status).toBe("ok");
+    expect(health.lastRunAt).not.toBeNull();
+  });
+
+  it("reports a stale worker when the heartbeat is old", async () => {
+    await runDeadlinePass();
+
+    // Ask as if ten minutes had passed with no further run.
+    const future = new Date(Date.now() + 10 * 60 * 1000);
+    const health = await getWorkerHealth(5 * 60 * 1000, future);
+    expect(health.status).toBe("stale");
+  });
+
+  it("sets approvedAssetId to the version it actually approved", async () => {
+    const version = await inClientReview();
+    await makeOverdue(version._id);
+    await runDeadlinePass();
+
+    const updated = await reloadVideo(video._id);
+    expect(updated.approvedAssetId?.toHexString()).toBe(version._id.toHexString());
+  });
+});

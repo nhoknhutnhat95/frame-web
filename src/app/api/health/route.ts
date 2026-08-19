@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { pingDatabase } from "@/server/db/mongodb";
 import { storageRoot } from "@/server/storage/local-media-storage";
 import { runCommand } from "@/server/video/run-command";
+import { getWorkerHealth } from "@/server/workers/review-deadline-worker";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,13 +32,23 @@ async function checkFfprobe(): Promise<CheckState> {
 
 /** Liveness/readiness probe. Reports states only -- never paths or URIs. */
 export async function GET() {
-  const [mongodb, storage, ffprobe] = await Promise.all([
+  const [mongodb, storage, ffprobe, worker] = await Promise.all([
     pingDatabase().then((ok): CheckState => (ok ? "ok" : "error")),
     checkStorage(),
     checkFfprobe(),
+    getWorkerHealth(),
   ]);
 
-  const checks = { mongodb, storage, ffprobe };
+  const checks = {
+    mongodb,
+    storage,
+    ffprobe,
+    // State only: never a hostname, a path or a connection string.
+    reviewDeadlineWorker: worker.status,
+  };
+
+  // A stale worker degrades the report but does not fail the probe: the app
+  // still serves, and flapping the container would not fix the worker.
   const healthy = mongodb === "ok" && storage === "ok";
 
   return Response.json(

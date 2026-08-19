@@ -138,6 +138,12 @@ export async function performTransition(input: TransitionInput): Promise<Transit
     actorUserId: actor.userId,
     versionUploadedBy: version.uploadedBy,
     hasInternalApproval: internalApproved,
+    // The stage decides which list applies: an internal decision answers to the
+    // internal reviewers, a client decision to the client reviewers.
+    assignedReviewerIds:
+      action === "client_approve" || action === "client_request_changes"
+        ? input.video.clientReviewerIds
+        : input.video.internalReviewerIds,
     overrideReason: input.overrideReason,
     isSystemActor: actor.isSystem,
   });

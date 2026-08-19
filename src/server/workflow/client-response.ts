@@ -28,12 +28,18 @@ export async function recordClientResponse(
     const request = await getActiveRequest(assetId);
     if (!request || request.status !== "pending") return false;
 
-    const responded = await markClientResponded(request._id, new Date());
-    if (!responded) return false;
-
     const videos = await videosCollection();
     const video = await videos.findOne({ _id: request.videoId });
-    if (!video) return true;
+    if (!video) return false;
+
+    // Assignment, not role, decides whose comment counts. Someone holding the
+    // client role on the project but not named on this video is a bystander;
+    // letting them stop the clock would hand any client-side account the power
+    // to stall every review in the project.
+    if (!video.clientReviewerIds.includes(clientUserId)) return false;
+
+    const responded = await markClientResponded(request._id, new Date());
+    if (!responded) return false;
 
     await recordActivity({
       workspaceId: request.workspaceId,

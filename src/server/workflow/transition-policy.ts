@@ -131,6 +131,14 @@ export interface TransitionCheck {
   versionUploadedBy: string;
   /** Whether this version already carries a valid internal approval. */
   hasInternalApproval: boolean;
+  /**
+   * Reviewers named on the video for the stage this action belongs to.
+   *
+   * Empty means the video names nobody, and anyone holding the role may act —
+   * assignment narrows the field, it does not create the permission. Once a
+   * name is on the video, only that person decides.
+   */
+  assignedReviewerIds?: readonly string[];
   /** Present when the actor is deliberately overriding, with a stated reason. */
   overrideReason?: string | null;
   /** Only the deadline worker sets this. */
@@ -146,6 +154,7 @@ export type TransitionDenialCode =
   | "ROLE_NOT_PERMITTED"
   | "SELF_APPROVAL"
   | "INTERNAL_APPROVAL_REQUIRED"
+  | "NOT_ASSIGNED_REVIEWER"
   | "OVERRIDE_REASON_REQUIRED";
 
 export const OVERRIDE_REASON_MIN = 10;
@@ -229,7 +238,31 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     };
   }
 
-  if (isOverride) {
+  // Assignment narrows who decides. An admin may still step in, but that is an
+  // override and needs a reason like any other.
+  const isDecision =
+    check.action === "internal_approve" ||
+    check.action === "internal_request_changes" ||
+    check.action === "client_approve" ||
+    check.action === "client_request_changes";
+  const assignees = check.assignedReviewerIds ?? [];
+  const isUnassigned =
+    isDecision &&
+    assignees.length > 0 &&
+    check.actorUserId != null &&
+    !assignees.includes(check.actorUserId);
+
+  if (isUnassigned && !check.isWorkspaceAdmin) {
+    return {
+      allowed: false,
+      code: "NOT_ASSIGNED_REVIEWER",
+      message: "This video is assigned to someone else for this stage",
+    };
+  }
+
+  const needsOverride = isOverride || (isUnassigned && check.isWorkspaceAdmin);
+
+  if (needsOverride) {
     const reason = check.overrideReason?.trim() ?? "";
     if (reason.length < OVERRIDE_REASON_MIN || reason.length > OVERRIDE_REASON_MAX) {
       return {
@@ -240,7 +273,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     }
   }
 
-  return { allowed: true, isOverride };
+  return { allowed: true, isOverride: needsOverride };
 }
 
 /**

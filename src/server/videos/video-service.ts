@@ -7,11 +7,11 @@ import {
   assetsCollection,
   commentsCollection,
   feedbackResolutionsCollection,
-  projectMembersCollection,
   reviewRequestsCollection,
   shareLinksCollection,
   tagsCollection,
   videosCollection,
+  type AssetStatus,
   type AssetVersionDocument,
   type ProjectDocument,
   type VideoDocument,
@@ -20,6 +20,7 @@ import {
 import { cursorFilter, decodeCursor, encodeCursor, sortSpec } from "@/server/db/cursor";
 import { idToString, serializeAsset } from "@/server/db/serialize";
 import { resolveUserNames } from "@/server/db/users";
+import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 import type { AssetDto } from "@/types/dto";
@@ -46,6 +47,8 @@ export interface VideoDto {
   workflowStatus: VideoVersionWorkflowStatus | null;
   posterUrl: string | null;
   durationMs: number | null;
+  /** Processing state of the current version; a card is only openable at "ready". */
+  processingStatus: AssetStatus | null;
   createdByName: string | null;
   internalReviewerIds: string[];
   clientReviewerIds: string[];
@@ -200,6 +203,7 @@ async function decorateVideos(videos: VideoDocument[]): Promise<VideoDto[]> {
       workflowStatus: current?.workflowStatus ?? null,
       posterUrl: current?.posterKey ? `/api/assets/${idToString(current._id)}/poster` : null,
       durationMs: current?.durationMs ?? null,
+      processingStatus: current?.status ?? null,
       createdByName: names.get(video.createdBy) ?? null,
       internalReviewerIds: video.internalReviewerIds,
       clientReviewerIds: video.clientReviewerIds,
@@ -385,31 +389,6 @@ async function assertTagsBelongToProject(projectId: ObjectId, tagIds: ObjectId[]
   });
   if (found !== new Set(tagIds.map(idToString)).size) {
     throw validationFailed("One or more tags do not belong to this project");
-  }
-}
-
-/**
- * Reviewers must be active members holding the matching role. Without this a
- * client could be assigned to review something they cannot open.
- */
-async function assertReviewersAreMembers(
-  projectId: ObjectId,
-  userIds: string[],
-  role: "internal_reviewer" | "client_reviewer",
-): Promise<void> {
-  if (userIds.length === 0) return;
-
-  const members = await projectMembersCollection();
-  const found = await members
-    .find({ projectId, userId: { $in: userIds }, status: "active", roles: role })
-    .toArray();
-
-  if (found.length !== new Set(userIds).size) {
-    throw validationFailed(
-      role === "internal_reviewer"
-        ? "Every internal reviewer must be an active project member with that role"
-        : "Every client reviewer must be an active project member with that role",
-    );
   }
 }
 

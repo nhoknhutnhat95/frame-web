@@ -14,6 +14,7 @@ import {
 import { idToString, serializeProject } from "@/server/db/serialize";
 import { cursorFilter, decodeCursor, encodeCursor, sortSpec, type CursorField } from "@/server/db/cursor";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
+import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
 import type { ProjectSort, ProjectStatus } from "@/schemas/project";
 import type { PaginatedDto, ProjectDto } from "@/types/dto";
 
@@ -136,6 +137,8 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectD
     status: "active",
     accent: input.accent,
     coverAssetId: null,
+    defaultInternalReviewerIds: [],
+    defaultClientReviewerIds: [],
     createdBy: input.createdBy,
     createdAt: now,
     updatedAt: now,
@@ -157,6 +160,8 @@ export interface UpdateProjectInput {
   description?: string;
   accent?: ProjectDocument["accent"];
   status?: ProjectStatus;
+  defaultInternalReviewerIds?: string[];
+  defaultClientReviewerIds?: string[];
 }
 
 export async function updateProject(
@@ -174,6 +179,21 @@ export async function updateProject(
   if (changes.status !== undefined) {
     update.status = changes.status;
     update.archivedAt = changes.status === "archived" ? now : null;
+  }
+
+  // A default that names someone who cannot review would silently produce
+  // videos with no reachable reviewer, so it is validated like a real one.
+  if (changes.defaultInternalReviewerIds !== undefined) {
+    await assertReviewersAreMembers(
+      projectId,
+      changes.defaultInternalReviewerIds,
+      "internal_reviewer",
+    );
+    update.defaultInternalReviewerIds = [...new Set(changes.defaultInternalReviewerIds)];
+  }
+  if (changes.defaultClientReviewerIds !== undefined) {
+    await assertReviewersAreMembers(projectId, changes.defaultClientReviewerIds, "client_reviewer");
+    update.defaultClientReviewerIds = [...new Set(changes.defaultClientReviewerIds)];
   }
 
   const result = await projects.findOneAndUpdate(

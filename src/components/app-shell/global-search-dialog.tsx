@@ -117,7 +117,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
                 value={`asset-${asset.id}`}
                 onSelect={() =>
                   onNavigate(
-                    `/w/${asset.workspaceSlug}/projects/${asset.projectId}/assets/${asset.id}`,
+                    `/w/${asset.workspaceSlug}/projects/${asset.projectId}/videos/${asset.id}`,
                   )
                 }
               >

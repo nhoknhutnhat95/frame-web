@@ -1,5 +1,9 @@
 import { searchQuerySchema } from "@/schemas/auth";
 import { requireWorkspaceAction } from "@/server/permissions/access";
+import {
+  listAccessibleProjectIds,
+  listClientOnlyProjectIds,
+} from "@/server/permissions/permission-service";
 import { searchWorkspace } from "@/server/search/search-service";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
 
@@ -14,11 +18,23 @@ export async function GET(request: Request) {
       workspaceId: url.searchParams.get("workspaceId") ?? "",
     });
 
-    const { workspace } = await requireWorkspaceAction(input.workspaceId, "workspace.view");
+    const { workspace, user, role } = await requireWorkspaceAction(
+      input.workspaceId,
+      "workspace.view",
+    );
+
+    // Workspace membership alone is not permission to see every title in it.
+    const [projectScope, clientOnlyProjectIds] = await Promise.all([
+      listAccessibleProjectIds(workspace._id, user.id, role),
+      listClientOnlyProjectIds(workspace._id, user.id, role),
+    ]);
+
     const results = await searchWorkspace({
       workspaceId: workspace._id,
       workspaceSlug: workspace.slug,
       query: input.q,
+      projectScope,
+      clientOnlyProjectIds,
     });
 
     return jsonOk(results);

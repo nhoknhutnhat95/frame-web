@@ -42,6 +42,10 @@ interface ProjectScreenProps {
   canUpload: boolean;
   canManageMembers: boolean;
   canManageTags: boolean;
+  canEditVideos: boolean;
+  canAdministerVideos: boolean;
+  defaultInternalReviewerIds: string[];
+  defaultClientReviewerIds: string[];
 }
 
 export function ProjectScreen(props: ProjectScreenProps) {
@@ -83,9 +87,18 @@ export function ProjectScreen(props: ProjectScreenProps) {
   }, [searchParams, props.canUpload, props.workspaceSlug, props.projectId, open, router]);
 
   // Refresh while anything is still processing so cards flip to ready.
-  const hasPending = queue.items.some((item) =>
-    ["queued", "preparing", "uploading", "finalizing"].includes(item.phase),
-  );
+  // The upload queue only covers the browser half; ffprobe and the poster run
+  // on the server after the last chunk lands, so the card state matters too.
+  const hasPending =
+    queue.items.some((item) =>
+      ["queued", "preparing", "uploading", "finalizing"].includes(item.phase),
+    ) ||
+    props.videos.some(
+      (video) =>
+        video.processingStatus != null &&
+        video.processingStatus !== "ready" &&
+        video.processingStatus !== "error",
+    );
   useEffect(() => {
     if (!hasPending) return;
     const timer = setInterval(() => router.refresh(), 4000);
@@ -112,6 +125,10 @@ export function ProjectScreen(props: ProjectScreenProps) {
         canManageMembers={props.canManageMembers}
         canManageTags={props.canManageTags}
         canCreateVideo={props.canUpload}
+        canEditVideos={props.canEditVideos}
+        canAdministerVideos={props.canAdministerVideos}
+        defaultInternalReviewerIds={props.defaultInternalReviewerIds}
+        defaultClientReviewerIds={props.defaultClientReviewerIds}
         onCreateVideo={() => setDialogOpen(true)}
       />
 

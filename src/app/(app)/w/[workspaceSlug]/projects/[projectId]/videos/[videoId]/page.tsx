@@ -12,10 +12,11 @@ import { listVersions, listFeedbackResolutions } from "@/server/videos/version-s
 import { serializeVersion } from "@/server/videos/video-service";
 import { listDecisions, serializeDecisions } from "@/server/workflow/decision-service";
 import {
-  getActiveRequest,
+  getLatestRequest,
   serializeReviewRequest,
 } from "@/server/workflow/review-request-service";
 import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { listVideos } from "@/server/videos/video-service";
 import { resolveUserNames } from "@/server/db/users";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +77,7 @@ export default async function VideoReviewPage({
     listDecisions(selected._id, {
       stages: context.isClientReviewerOnly ? ["client"] : undefined,
     }).then(serializeDecisions),
-    getActiveRequest(selected._id),
+    getLatestRequest(selected._id),
     listFeedbackResolutions(selected._id),
     resolveUserNames(versions.map((version) => version.uploadedBy)),
   ]);
@@ -90,6 +91,16 @@ export default async function VideoReviewPage({
     : [];
 
   const isCurrent = context.video.currentAssetId?.equals(selected._id) ?? false;
+
+  // Sibling videos, for prev/next navigation within the project.
+  const siblings = await listVideos({
+    projectId: context.project._id,
+    clientVisibleOnly: context.isClientReviewerOnly,
+    limit: 100,
+  });
+  const order = siblings.items.map((entry) => entry.id);
+  const index = order.indexOf(videoId);
+  const basePath = `/w/${workspace.slug}/projects/${projectId}/videos`;
 
   return (
     <VideoReviewScreen
@@ -138,6 +149,10 @@ export default async function VideoReviewPage({
       }
       canShare={context.capabilities.has("share.manage")}
       defaultAudience={context.isClientReviewerOnly ? "client" : "internal"}
+      position={index >= 0 ? index + 1 : 1}
+      total={order.length}
+      previousHref={index > 0 ? `${basePath}/${order[index - 1]}` : null}
+      nextHref={index >= 0 && index < order.length - 1 ? `${basePath}/${order[index + 1]}` : null}
     />
   );
 }

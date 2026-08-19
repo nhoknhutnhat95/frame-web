@@ -52,6 +52,8 @@ interface ProjectVideosTabProps {
   videos: VideoSummaryDto[];
   tags: TagSummaryDto[];
   canCreate: boolean;
+  canEditVideos: boolean;
+  canAdministerVideos: boolean;
   onCreate?: () => void;
 }
 
@@ -61,6 +63,8 @@ export function ProjectVideosTab({
   videos,
   tags,
   canCreate,
+  canEditVideos,
+  canAdministerVideos,
   onCreate,
 }: ProjectVideosTabProps) {
   const router = useRouter();
@@ -292,6 +296,9 @@ export function ProjectVideosTab({
                       video={video}
                       tags={tags}
                       href={href(video)}
+                      projectId={projectId}
+                      canEdit={canEditVideos}
+                      canAdminister={canAdministerVideos}
                     />
                   ))}
                 </div>
