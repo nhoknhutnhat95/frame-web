@@ -1,0 +1,208 @@
+import "server-only";
+import { logger } from "@/lib/logger";
+import {
+  videosCollection,
+  workerHeartbeatsCollection,
+  type ClientReviewRequestDocument,
+} from "@/server/db/collections";
+import { idToString } from "@/server/db/serialize";
+import { notify } from "@/server/notifications/notification-service";
+import {
+  cancelStaleRequest,
+  findDueRequests,
+  findInconsistentRequests,
+  findRequestsNeedingReminder,
+} from "@/server/workflow/review-request-service";
+import { autoApproveExpiredRequest } from "@/server/workflow/workflow-service";
+import { CLIENT_REVIEW_TYPE_LABELS } from "@/server/workflow/transition-policy";
+
+/**
+ * Deadline worker.
+ *
+ * Auto-approves client review requests that reached their deadline without a
+ * response, sends the reminder that precedes it, and closes requests left
+ * inconsistent with their version.
+ *
+ * Safe to run in several processes at once: every state change goes through an
+ * atomic claim, so the same request cannot be approved twice. Safe to restart:
+ * it works from stored deadlines, so anything that fell due during downtime is
+ * picked up on the next pass rather than being silently skipped.
+ */
+
+export const WORKER_ID = "review-deadline-worker";
+const BATCH_SIZE = 25;
+
+export interface WorkerRunResult {
+  scanned: number;
+  autoApproved: number;
+  skipped: number;
+  remindersSent: number;
+  reconciled: number;
+  failed: number;
+  /** Worst observed lag between a deadline and this run, in milliseconds. */
+  maxDelayMs: number;
+}
+
+export async function runDeadlinePass(now: Date = new Date()): Promise<WorkerRunResult> {
+  const result: WorkerRunResult = {
+    scanned: 0,
+    autoApproved: 0,
+    skipped: 0,
+    remindersSent: 0,
+    reconciled: 0,
+    failed: 0,
+    maxDelayMs: 0,
+  };
+
+  /* --- Overdue requests ------------------------------------------------- */
+
+  const due = await findDueRequests(now, BATCH_SIZE);
+  result.scanned = due.length;
+
+  for (const request of due) {
+    const delay = now.getTime() - request.dueAt.getTime();
+    if (delay > result.maxDelayMs) result.maxDelayMs = delay;
+
+    try {
+      const outcome = await autoApproveExpiredRequest(request._id, request.assetId, now);
+      if (outcome.approved) result.autoApproved += 1;
+      else result.skipped += 1;
+    } catch (error) {
+      // One bad request must not stop the rest of the batch.
+      result.failed += 1;
+      logger.error({
+        action: "worker.auto_approve_error",
+        resourceId: idToString(request._id),
+        resultCode: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
+
+  /* --- Reminders --------------------------------------------------------- */
+
+  const reminders = await findRequestsNeedingReminder(now, BATCH_SIZE);
+  for (const request of reminders) {
+    try {
+      const sent = await sendReminder(request, now);
+      result.remindersSent += sent;
+    } catch (error) {
+      logger.error({
+        action: "worker.reminder_error",
+        resourceId: idToString(request._id),
+        resultCode: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
+
+  /* --- Reconciliation ---------------------------------------------------- */
+
+  // A request can only be pending while its version sits in client review.
+  // Anything else is closed rather than approved: approving a version in the
+  // wrong state would be worse than leaving it for a human.
+  const inconsistent = await findInconsistentRequests(BATCH_SIZE);
+  for (const { request, versionStatus } of inconsistent) {
+    await cancelStaleRequest(
+      request._id,
+      `Version is ${versionStatus ?? "missing"}, so this request no longer applies`,
+    );
+    result.reconciled += 1;
+    logger.warn({
+      action: "worker.reconciled_request",
+      resourceId: idToString(request._id),
+      resultCode: versionStatus ?? "missing",
+    });
+  }
+
+  await writeHeartbeat(now, result);
+
+  logger.info({
+    action: "worker.deadline_pass",
+    scanned: result.scanned,
+    autoApproved: result.autoApproved,
+    skipped: result.skipped,
+    remindersSent: result.remindersSent,
+    reconciled: result.reconciled,
+    failed: result.failed,
+    maxDelayMs: result.maxDelayMs,
+  });
+
+  return result;
+}
+
+async function sendReminder(
+  request: ClientReviewRequestDocument,
+  now: Date,
+): Promise<number> {
+  const videos = await videosCollection();
+  const video = await videos.findOne({ _id: request.videoId });
+  if (!video) return 0;
+
+  const hoursLeft = Math.max(0, (request.dueAt.getTime() - now.getTime()) / (60 * 60 * 1000));
+
+  // The dedupe key is per request, so repeated passes send this exactly once.
+  return notify({
+    recipientIds: video.clientReviewerIds,
+    workspaceId: request.workspaceId,
+    projectId: request.projectId,
+    videoId: request.videoId,
+    assetId: request.assetId,
+    actorId: null,
+    type: "review.deadline_reminder",
+    title: `Review closing soon — ${CLIENT_REVIEW_TYPE_LABELS[request.requestType]}`,
+    body: `"${video.title}" will be approved automatically in about ${hoursLeft.toFixed(1)} hours if there is no response.`,
+    href: `/videos/${idToString(request.videoId)}?version=${idToString(request.assetId)}`,
+    dedupeKey: `reminder:${idToString(request._id)}`,
+  });
+}
+
+async function writeHeartbeat(now: Date, result: WorkerRunResult): Promise<void> {
+  try {
+    const heartbeats = await workerHeartbeatsCollection();
+    await heartbeats.updateOne(
+      { _id: WORKER_ID },
+      {
+        $set: {
+          lastRunAt: now,
+          lastResult: result.failed > 0 ? "partial" : "ok",
+          scanned: result.scanned,
+          autoApproved: result.autoApproved,
+          failed: result.failed,
+        },
+      },
+      { upsert: true },
+    );
+  } catch {
+    // A missing heartbeat only degrades the health report, never the work.
+  }
+}
+
+export interface WorkerHealth {
+  status: "ok" | "stale" | "unknown";
+  lastRunAt: string | null;
+  lastResult: string | null;
+}
+
+/**
+ * Health of the worker, for /api/health.
+ *
+ * Reports state only: no hostnames, connection strings or internal paths.
+ */
+export async function getWorkerHealth(
+  maxAgeMs = 5 * 60 * 1000,
+  now: Date = new Date(),
+): Promise<WorkerHealth> {
+  try {
+    const heartbeats = await workerHeartbeatsCollection();
+    const heartbeat = await heartbeats.findOne({ _id: WORKER_ID });
+    if (!heartbeat) return { status: "unknown", lastRunAt: null, lastResult: null };
+
+    const age = now.getTime() - heartbeat.lastRunAt.getTime();
+    return {
+      status: age <= maxAgeMs ? "ok" : "stale",
+      lastRunAt: heartbeat.lastRunAt.toISOString(),
+      lastResult: heartbeat.lastResult,
+    };
+  } catch {
+    return { status: "unknown", lastRunAt: null, lastResult: null };
+  }
+}

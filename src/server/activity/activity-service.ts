@@ -1,0 +1,236 @@
+import "server-only";
+import { ObjectId, type Filter } from "mongodb";
+import { logger } from "@/lib/logger";
+import {
+  activityLogsCollection,
+  type ActivityActor,
+  type ActivityEntityType,
+  type ActivityLogDocument,
+} from "@/server/db/collections";
+import { cursorFilter, decodeCursor, encodeCursor, sortSpec } from "@/server/db/cursor";
+import { idToString } from "@/server/db/serialize";
+import { resolveUserNames } from "@/server/db/users";
+
+/**
+ * Append-only product history: who did what, to which version, and when.
+ *
+ * Two rules shape this module. Events carry a `dedupeKey` so a retried action
+ * cannot write the same history twice, and a failed write is logged rather than
+ * thrown — losing an audit line is bad, but losing an approval because the
+ * audit write failed is worse.
+ *
+ * Never pass comment bodies, tokens, emails or filesystem paths in `metadata`.
+ */
+
+export type ActivityAction =
+  | "project.created"
+  | "project.updated"
+  | "project.status_changed"
+  | "project.archived"
+  | "project.restored"
+  | "member.invited"
+  | "member.joined"
+  | "member.removed"
+  | "member.suspended"
+  | "member.roles_changed"
+  | "video.created"
+  | "video.renamed"
+  | "video.archived"
+  | "video.restored"
+  | "video.tags_changed"
+  | "version.uploaded"
+  | "version.processing_failed"
+  | "version.ready"
+  | "version.submitted_internal"
+  | "review.internal_changes_requested"
+  | "review.internal_approved"
+  | "review.sent_to_client"
+  | "review.client_first_response"
+  | "review.client_changes_requested"
+  | "review.client_approved"
+  | "review.auto_approved"
+  | "review.request_cancelled"
+  | "review.request_reissued"
+  | "review.admin_override"
+  | "review.reopened"
+  | "tag.created"
+  | "tag.updated"
+  | "tag.archived"
+  | "comment.created"
+  | "comment.updated"
+  | "comment.deleted"
+  | "comment.resolved"
+  | "share.created"
+  | "share.revoked";
+
+export interface RecordActivityInput {
+  workspaceId: ObjectId;
+  projectId?: ObjectId | null;
+  videoId?: ObjectId | null;
+  assetId?: ObjectId | null;
+  actor: ActivityActor;
+  action: ActivityAction;
+  entityType: ActivityEntityType;
+  entityId: string;
+  /** Server-composed sentence. Never interpolate user HTML. */
+  summary: string;
+  metadata?: Record<string, string | number | boolean | null>;
+  /** Stable key for events that must survive a retry exactly once. */
+  dedupeKey?: string | null;
+  /** Whether a client reviewer may see this event. Defaults to internal-only. */
+  clientVisible?: boolean;
+}
+
+/**
+ * Writes one activity row.
+ *
+ * Returns false when the event already existed (a retry) or the write failed.
+ * Callers treat this as advisory: the workflow transition has already happened.
+ */
+export async function recordActivity(input: RecordActivityInput): Promise<boolean> {
+  try {
+    const activity = await activityLogsCollection();
+    const document: ActivityLogDocument = {
+      _id: new ObjectId(),
+      workspaceId: input.workspaceId,
+      projectId: input.projectId ?? null,
+      videoId: input.videoId ?? null,
+      assetId: input.assetId ?? null,
+      actor: input.actor,
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      summary: input.summary,
+      metadata: input.metadata ?? {},
+      dedupeKey: input.dedupeKey ?? null,
+      clientVisible: input.clientVisible ?? false,
+      createdAt: new Date(),
+    };
+
+    await activity.insertOne(document);
+    return true;
+  } catch (error) {
+    // A duplicate dedupeKey means the event is already recorded: expected on
+    // retry, not a failure.
+    if (isDuplicateKeyError(error)) return false;
+
+    logger.error({
+      action: "activity.write_failed",
+      resourceId: input.entityId,
+      resultCode: input.action,
+    });
+    return false;
+  }
+}
+
+export function isDuplicateKeyError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code: unknown }).code === 11000
+  );
+}
+
+export interface ActivityDto {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+  actorName: string;
+  actorType: "user" | "guest" | "system";
+  projectId: string | null;
+  videoId: string | null;
+  assetId: string | null;
+  metadata: Record<string, string | number | boolean | null>;
+  createdAt: string;
+}
+
+export interface ListActivityInput {
+  workspaceId: ObjectId;
+  projectId?: ObjectId;
+  videoId?: ObjectId;
+  /** Restricts the feed to projects the viewer can open. */
+  visibleProjectIds?: ObjectId[] | "all";
+  /** Client-only viewers see just the events marked client visible. */
+  clientOnlyProjectIds?: Set<string>;
+  limit?: number;
+  cursor?: string;
+}
+
+const ACTIVITY_PAGE_SIZE = 30;
+
+export async function listActivity(
+  input: ListActivityInput,
+): Promise<{ items: ActivityDto[]; nextCursor: string | null }> {
+  const activity = await activityLogsCollection();
+  const limit = Math.min(input.limit ?? ACTIVITY_PAGE_SIZE, 100);
+  const cursor = decodeCursor(input.cursor);
+  const sortField = { field: "createdAt", direction: -1 } as const;
+
+  const filter: Filter<ActivityLogDocument> = {
+    workspaceId: input.workspaceId,
+    ...cursorFilter<ActivityLogDocument>(cursor, sortField),
+  };
+
+  if (input.projectId) filter.projectId = input.projectId;
+  if (input.videoId) filter.videoId = input.videoId;
+
+  // Scope to what the viewer may open, before anything is read.
+  if (input.visibleProjectIds && input.visibleProjectIds !== "all") {
+    if (input.visibleProjectIds.length === 0) return { items: [], nextCursor: null };
+    filter.projectId = input.projectId
+      ? input.projectId
+      : ({ $in: input.visibleProjectIds } as never);
+  }
+
+  const clientOnly = input.clientOnlyProjectIds;
+  if (clientOnly && clientOnly.size > 0) {
+    // In a client-only project, only client-visible events are readable.
+    const clientIds = [...clientOnly].map((id) => ObjectId.createFromHexString(id));
+    filter.$or = [
+      { projectId: { $nin: clientIds } },
+      { projectId: { $in: clientIds }, clientVisible: true },
+    ];
+  }
+
+  const documents = await activity
+    .find(filter)
+    .sort(sortSpec(sortField))
+    .limit(limit + 1)
+    .toArray();
+
+  const hasMore = documents.length > limit;
+  const page = hasMore ? documents.slice(0, limit) : documents;
+  const last = page[page.length - 1];
+
+  const names = await resolveUserNames(
+    page
+      .filter((entry) => entry.actor.type === "user")
+      .map((entry) => (entry.actor as { userId: string }).userId),
+  );
+
+  return {
+    items: page.map((entry) => ({
+      id: idToString(entry._id),
+      action: entry.action,
+      entityType: entry.entityType,
+      entityId: entry.entityId,
+      summary: entry.summary,
+      actorType: entry.actor.type,
+      actorName:
+        entry.actor.type === "user"
+          ? (names.get(entry.actor.userId) ?? "Unknown user")
+          : entry.actor.type === "guest"
+            ? entry.actor.name
+            : "System",
+      projectId: entry.projectId ? idToString(entry.projectId) : null,
+      videoId: entry.videoId ? idToString(entry.videoId) : null,
+      assetId: entry.assetId ? idToString(entry.assetId) : null,
+      metadata: entry.metadata,
+      createdAt: entry.createdAt.toISOString(),
+    })),
+    nextCursor: hasMore && last ? encodeCursor(last.createdAt, last._id) : null,
+  };
+}

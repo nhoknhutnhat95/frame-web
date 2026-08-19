@@ -13,8 +13,7 @@ export async function generateMetadata({
 }: PageProps<"/w/[workspaceSlug]/projects/[projectId]">): Promise<Metadata> {
   try {
     const { projectId } = await params;
-    const projectAccess = await requireProjectAccess(projectId, "project.view");
-  const { project, capabilities } = projectAccess;
+    const { project } = await requireProjectAccess(projectId, "project.view");
     return { title: project.name };
   } catch {
     return { title: "Project" };
@@ -27,8 +26,7 @@ export default async function ProjectPage({
   const { workspaceSlug, projectId } = await params;
 
   const { workspace, role } = await requireWorkspaceBySlug(workspaceSlug);
-  const projectAccess = await requireProjectAccess(projectId, "project.view");
-  const { project, capabilities } = projectAccess;
+  const { project, capabilities } = await requireProjectAccess(projectId, "project.view");
 
   // Guards against a project id from another workspace being pasted into a URL
   // that names this one.

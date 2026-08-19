@@ -40,6 +40,16 @@ export async function clearTestDatabase(): Promise<void> {
       "comments",
       "share_links",
       "upload_sessions",
+      "project_members",
+      "project_invitations",
+      "videos",
+      "review_requests",
+      "review_decisions",
+      "feedback_resolutions",
+      "tags",
+      "activity_logs",
+      "notifications",
+      "notification_preferences",
     ].map((name) => db.collection(name).deleteMany({})),
   );
 }

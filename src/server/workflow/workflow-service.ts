@@ -1,0 +1,574 @@
+import "server-only";
+import { ObjectId } from "mongodb";
+import { AppError, conflict, ERROR_CODES, forbidden, notFound } from "@/lib/errors";
+import { logger } from "@/lib/logger";
+import {
+  assetsCollection,
+  videosCollection,
+  type AssetVersionDocument,
+  type ClientReviewRequestDocument,
+  type ClientReviewRequestType,
+  type ProjectRole,
+  type VideoDocument,
+  type VideoVersionWorkflowStatus,
+} from "@/server/db/collections";
+import { idToString } from "@/server/db/serialize";
+import { recordActivity, type ActivityAction } from "@/server/activity/activity-service";
+import { notify } from "@/server/notifications/notification-service";
+import {
+  hasInternalApproval,
+  recordDecision,
+} from "@/server/workflow/decision-service";
+import {
+  claimForAutoApproval,
+  completeRequest,
+  createClientReviewRequest,
+  getActiveRequest,
+  releaseAutoApprovalClaim,
+} from "@/server/workflow/review-request-service";
+import {
+  CLIENT_REVIEW_TYPE_LABELS,
+  DEFAULT_CLIENT_REVIEW_TYPE,
+  evaluateTransition,
+  transitionTarget,
+  WORKFLOW_STATUS_LABELS,
+  type WorkflowAction,
+} from "@/server/workflow/transition-policy";
+import { getVersion } from "@/server/videos/version-service";
+
+/**
+ * Orchestrates workflow transitions.
+ *
+ * Every transition follows the same shape:
+ *   1. the pure policy decides whether it is allowed at all
+ *   2. a conditional update applies it, guarded by `workflowRevision`, so two
+ *      reviewers acting on the same stale screen cannot both win
+ *   3. side effects (decision, request, activity, notification) are recorded
+ *      with stable idempotency keys, so a retry adds nothing
+ *
+ * Side effects never throw back into the caller: the transition is already a
+ * fact once step 2 succeeds, and losing a notification must not undo it.
+ */
+
+export interface TransitionActor {
+  userId: string | null;
+  roles: ProjectRole[];
+  isWorkspaceAdmin: boolean;
+  isSystem?: boolean;
+}
+
+export interface TransitionInput {
+  video: VideoDocument;
+  version: AssetVersionDocument;
+  action: WorkflowAction;
+  actor: TransitionActor;
+  note?: string | null;
+  overrideReason?: string | null;
+  /** Optimistic-concurrency token from the client. */
+  expectedRevision?: number;
+  /** Chosen when submitting for internal review, applied at internal approval. */
+  clientReviewType?: ClientReviewRequestType;
+  /**
+   * The already-claimed request, supplied by the deadline worker. Auto-approval
+   * claims the request before transitioning, which takes it out of the active
+   * set, so the original deadline has to be handed in rather than looked up.
+   */
+  claimedRequest?: ClientReviewRequestDocument;
+}
+
+export interface TransitionResult {
+  version: AssetVersionDocument;
+  previousStatus: VideoVersionWorkflowStatus;
+  newStatus: VideoVersionWorkflowStatus;
+  isOverride: boolean;
+}
+
+function actorForActivity(actor: TransitionActor) {
+  if (actor.isSystem || !actor.userId) return { type: "system" as const };
+  return { type: "user" as const, userId: actor.userId };
+}
+
+/**
+ * Applies the status change with a conditional update.
+ *
+ * The filter pins both the current status and the revision, so the first writer
+ * wins and everyone else gets a conflict rather than silently overwriting.
+ */
+async function applyStatusChange(
+  version: AssetVersionDocument,
+  nextStatus: VideoVersionWorkflowStatus,
+  extraFields: Record<string, unknown>,
+): Promise<AssetVersionDocument | null> {
+  const assets = await assetsCollection();
+  const now = new Date();
+
+  const updated = await assets.findOneAndUpdate(
+    {
+      _id: version._id,
+      workflowStatus: version.workflowStatus,
+      workflowRevision: version.workflowRevision,
+    },
+    {
+      $set: { workflowStatus: nextStatus, updatedAt: now, ...extraFields },
+      $inc: { workflowRevision: 1 },
+    },
+    { returnDocument: "after" },
+  );
+
+  return updated as AssetVersionDocument | null;
+}
+
+export async function performTransition(input: TransitionInput): Promise<TransitionResult> {
+  const { video, version, action, actor } = input;
+
+  if (input.expectedRevision != null && input.expectedRevision !== version.workflowRevision) {
+    throw conflict(
+      ERROR_CODES.CONFLICT,
+      "Someone else acted on this version first. Reload to see the current state.",
+    );
+  }
+
+  const internalApproved = await hasInternalApproval(version._id);
+
+  const verdict = evaluateTransition({
+    action,
+    currentStatus: version.workflowStatus,
+    actorRoles: actor.roles,
+    isWorkspaceAdmin: actor.isWorkspaceAdmin,
+    actorUserId: actor.userId,
+    versionUploadedBy: version.uploadedBy,
+    hasInternalApproval: internalApproved,
+    overrideReason: input.overrideReason,
+    isSystemActor: actor.isSystem,
+  });
+
+  if (!verdict.allowed) {
+    // A role or state failure is a 403; a stale status is a 409.
+    if (verdict.code === "INVALID_STATUS") {
+      throw conflict(ERROR_CODES.CONFLICT, verdict.message);
+    }
+    throw forbidden(verdict.message);
+  }
+
+  const nextStatus = transitionTarget(action);
+  const now = new Date();
+  const previousStatus = version.workflowStatus;
+
+  const extra: Record<string, unknown> = {};
+  if (action === "submit_internal") {
+    extra.internalSubmittedAt = now;
+    if (input.clientReviewType) extra.requestedClientReviewType = input.clientReviewType;
+  }
+  if (action === "internal_approve") {
+    extra.internalApprovedAt = now;
+    extra.internalApprovedBy = actor.userId;
+    extra.clientSubmittedAt = now;
+  }
+  if (action === "client_approve" || action === "auto_approve") {
+    extra.clientApprovedAt = now;
+    extra.clientApprovedBy = action === "auto_approve" ? null : actor.userId;
+  }
+
+  const updated = await applyStatusChange(version, nextStatus, extra);
+  if (!updated) {
+    throw conflict(
+      ERROR_CODES.CONFLICT,
+      "This version changed while you were deciding. Reload and try again.",
+    );
+  }
+
+  await runSideEffects({
+    input,
+    updated,
+    previousStatus,
+    isOverride: verdict.isOverride,
+    now,
+  });
+
+  logger.info({
+    action: "workflow.transition",
+    resourceId: idToString(version._id),
+    userId: actor.userId ?? undefined,
+    from: previousStatus,
+    to: nextStatus,
+    workflowAction: action,
+    isOverride: verdict.isOverride,
+  });
+
+  return {
+    version: updated,
+    previousStatus,
+    newStatus: nextStatus,
+    isOverride: verdict.isOverride,
+  };
+}
+
+interface SideEffectInput {
+  input: TransitionInput;
+  updated: AssetVersionDocument;
+  previousStatus: VideoVersionWorkflowStatus;
+  isOverride: boolean;
+  now: Date;
+}
+
+async function runSideEffects(context: SideEffectInput): Promise<void> {
+  const { input, updated, now, isOverride } = context;
+  const { video, action, actor } = input;
+
+  // Every side-effect key is derived from the version and its revision, so a
+  // retried request lands on the same keys and writes nothing new.
+  const attemptKey = `${updated.workflowRevision}`;
+  const activityActor = actorForActivity(actor);
+  const versionLabel = `v${updated.versionNumber}`;
+  const baseHref = `/videos/${idToString(video._id)}?version=${idToString(updated._id)}`;
+
+  try {
+    switch (action) {
+      case "submit_internal": {
+        await recordActivity({
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actor: activityActor,
+          action: "version.submitted_internal",
+          entityType: "version",
+          entityId: idToString(updated._id),
+          summary: `Submitted ${versionLabel} of "${video.title}" for internal review`,
+          metadata: {
+            versionNumber: updated.versionNumber,
+            clientReviewType: updated.requestedClientReviewType ?? DEFAULT_CLIENT_REVIEW_TYPE,
+          },
+          dedupeKey: `submit:${idToString(updated._id)}:${attemptKey}`,
+        });
+
+        await notify({
+          recipientIds: video.internalReviewerIds,
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actorId: actor.userId,
+          type: "version.submitted_internal",
+          title: "Ready for internal review",
+          body: `${versionLabel} of "${video.title}" is waiting for your review.`,
+          href: baseHref,
+          dedupeKey: `submit:${idToString(updated._id)}:${attemptKey}`,
+        });
+        break;
+      }
+
+      case "internal_request_changes": {
+        await recordDecision({
+          video,
+          version: updated,
+          stage: "internal",
+          decision: isOverride ? "admin_override" : "changes_requested",
+          note: input.note ?? input.overrideReason ?? null,
+          decisionSource: "user",
+          decidedBy: actor.userId,
+          attemptKey,
+        });
+
+        await recordActivity({
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actor: activityActor,
+          action: "review.internal_changes_requested",
+          entityType: "review",
+          entityId: idToString(updated._id),
+          summary: `Requested internal changes on ${versionLabel} of "${video.title}"`,
+          metadata: { versionNumber: updated.versionNumber },
+          dedupeKey: `internal-changes:${idToString(updated._id)}:${attemptKey}`,
+        });
+
+        await notify({
+          recipientIds: [updated.uploadedBy, ...video.internalReviewerIds],
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actorId: actor.userId,
+          type: "review.internal_changes_requested",
+          title: "Internal changes requested",
+          body: `${versionLabel} of "${video.title}" needs changes before it goes to the client.`,
+          href: baseHref,
+          dedupeKey: `internal-changes:${idToString(updated._id)}:${attemptKey}`,
+        });
+        break;
+      }
+
+      case "internal_approve": {
+        await recordDecision({
+          video,
+          version: updated,
+          stage: "internal",
+          decision: isOverride ? "admin_override" : "approved",
+          note: input.note ?? input.overrideReason ?? null,
+          decisionSource: "user",
+          decidedBy: actor.userId,
+          attemptKey,
+        });
+
+        // Internal approval is what hands the version to the client, so this is
+        // where the deadline starts.
+        const requestType =
+          input.clientReviewType ??
+          updated.requestedClientReviewType ??
+          DEFAULT_CLIENT_REVIEW_TYPE;
+
+        const existing = await getActiveRequest(updated._id);
+        const request =
+          existing ??
+          (await createClientReviewRequest({
+            video,
+            version: updated,
+            requestType,
+            requestedBy: actor.userId ?? "system",
+            submittedAt: now,
+          }));
+
+        const assets = await assetsCollection();
+        await assets.updateOne(
+          { _id: updated._id },
+          { $set: { activeClientReviewRequestId: request._id } },
+        );
+
+        await recordActivity({
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actor: activityActor,
+          action: "review.sent_to_client",
+          entityType: "review",
+          entityId: idToString(updated._id),
+          summary: `Approved ${versionLabel} of "${video.title}" internally and sent it to the client`,
+          metadata: {
+            versionNumber: updated.versionNumber,
+            requestType: request.requestType,
+            timeoutHours: request.timeoutHours,
+            dueAt: request.dueAt.toISOString(),
+          },
+          dedupeKey: `sent-to-client:${idToString(updated._id)}:${attemptKey}`,
+          clientVisible: true,
+        });
+
+        await notify({
+          recipientIds: [...video.clientReviewerIds, updated.uploadedBy],
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actorId: actor.userId,
+          type: "review.sent_to_client",
+          title: `Review needed — ${CLIENT_REVIEW_TYPE_LABELS[request.requestType]}`,
+          body: `${versionLabel} of "${video.title}" is ready for your review. It will be approved automatically if there is no response by ${request.dueAt.toISOString()}.`,
+          href: baseHref,
+          dedupeKey: `sent-to-client:${idToString(updated._id)}:${attemptKey}`,
+        });
+        break;
+      }
+
+      case "client_request_changes":
+      case "client_approve": {
+        const approved = action === "client_approve";
+        const request = await getActiveRequest(updated._id);
+        if (request) {
+          await completeRequest(request._id, approved ? "approved" : "changes_requested", now);
+        }
+
+        await recordDecision({
+          video,
+          version: updated,
+          stage: "client",
+          decision: isOverride ? "admin_override" : approved ? "approved" : "changes_requested",
+          note: input.note ?? input.overrideReason ?? null,
+          decisionSource: "user",
+          decidedBy: actor.userId,
+          attemptKey,
+        });
+
+        if (approved) await setApprovedVersion(video._id, updated._id);
+
+        const activityAction: ActivityAction = approved
+          ? "review.client_approved"
+          : "review.client_changes_requested";
+
+        await recordActivity({
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actor: activityActor,
+          action: activityAction,
+          entityType: "review",
+          entityId: idToString(updated._id),
+          summary: approved
+            ? `Client approved ${versionLabel} of "${video.title}"`
+            : `Client requested changes on ${versionLabel} of "${video.title}"`,
+          metadata: { versionNumber: updated.versionNumber },
+          dedupeKey: `client-decision:${idToString(updated._id)}:${attemptKey}`,
+          clientVisible: true,
+        });
+
+        await notify({
+          recipientIds: [updated.uploadedBy, ...video.internalReviewerIds],
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actorId: actor.userId,
+          type: approved ? "review.client_approved" : "review.client_changes_requested",
+          title: approved ? "Client approved" : "Client requested changes",
+          body: `${versionLabel} of "${video.title}" — ${approved ? "approved by the client" : "the client asked for changes"}.`,
+          href: baseHref,
+          dedupeKey: `client-decision:${idToString(updated._id)}:${attemptKey}`,
+        });
+        break;
+      }
+
+      case "auto_approve": {
+        const request = input.claimedRequest ?? (await getActiveRequest(updated._id));
+
+        await recordDecision({
+          video,
+          version: updated,
+          stage: "client",
+          decision: "auto_approved",
+          note: "Automatically approved after no client response before the deadline",
+          decisionSource: "system",
+          decidedBy: null,
+          attemptKey,
+          scheduledDueAt: request?.dueAt ?? null,
+        });
+
+        await setApprovedVersion(video._id, updated._id);
+
+        await recordActivity({
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actor: { type: "system" },
+          action: "review.auto_approved",
+          entityType: "review",
+          entityId: idToString(updated._id),
+          summary: `Automatically approved ${versionLabel} of "${video.title}" after no client response`,
+          metadata: {
+            versionNumber: updated.versionNumber,
+            requestType: request?.requestType ?? null,
+            dueAt: request?.dueAt.toISOString() ?? null,
+            delayMs: request ? now.getTime() - request.dueAt.getTime() : null,
+          },
+          dedupeKey: `auto-approve:${idToString(updated._id)}`,
+          clientVisible: true,
+        });
+
+        await notify({
+          recipientIds: [
+            ...video.clientReviewerIds,
+            ...video.internalReviewerIds,
+            updated.uploadedBy,
+          ],
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actorId: null,
+          type: "review.auto_approved",
+          title: "Automatically approved",
+          body: `${versionLabel} of "${video.title}" was approved automatically because there was no client response before the deadline.`,
+          href: baseHref,
+          dedupeKey: `auto-approve:${idToString(updated._id)}`,
+        });
+        break;
+      }
+
+      case "reopen": {
+        await recordActivity({
+          workspaceId: video.workspaceId,
+          projectId: video.projectId,
+          videoId: video._id,
+          assetId: updated._id,
+          actor: activityActor,
+          action: "review.reopened",
+          entityType: "review",
+          entityId: idToString(updated._id),
+          summary: `Reopened ${versionLabel} of "${video.title}"`,
+          metadata: {
+            versionNumber: updated.versionNumber,
+            reason: input.overrideReason ?? input.note ?? "",
+            previousStatus: context.previousStatus,
+          },
+          dedupeKey: `reopen:${idToString(updated._id)}:${attemptKey}`,
+        });
+        break;
+      }
+    }
+  } catch (error) {
+    // The transition is already committed; a failed side effect must not undo
+    // it. Reconciliation and the activity write path handle the gap.
+    logger.error({
+      action: "workflow.side_effect_failed",
+      resourceId: idToString(updated._id),
+      resultCode: error instanceof Error ? error.name : "unknown",
+      workflowAction: action,
+    });
+  }
+}
+
+async function setApprovedVersion(videoId: ObjectId, assetId: ObjectId): Promise<void> {
+  const videos = await videosCollection();
+  await videos.updateOne(
+    { _id: videoId },
+    { $set: { approvedAssetId: assetId, updatedAt: new Date() } },
+  );
+}
+
+/**
+ * Auto-approval, called only by the deadline worker.
+ *
+ * Claims the request first: if the claim fails, the client responded or another
+ * worker got there, and this run does nothing. If the claim succeeds but the
+ * transition then fails, the claim is released so the next run can retry.
+ */
+export async function autoApproveExpiredRequest(
+  requestId: ObjectId,
+  assetId: ObjectId,
+  now: Date,
+): Promise<{ approved: boolean; reason?: string }> {
+  const claimed = await claimForAutoApproval(requestId, now);
+  if (!claimed) return { approved: false, reason: "not_claimable" };
+
+  try {
+    const version = await getVersion(assetId);
+    const videos = await videosCollection();
+    const video = await videos.findOne({ _id: version.videoId });
+    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+
+    await performTransition({
+      video,
+      version,
+      action: "auto_approve",
+      actor: { userId: null, roles: [], isWorkspaceAdmin: false, isSystem: true },
+      claimedRequest: claimed,
+    });
+
+    return { approved: true };
+  } catch (error) {
+    await releaseAutoApprovalClaim(requestId);
+    logger.error({
+      action: "workflow.auto_approve_failed",
+      resourceId: idToString(assetId),
+      resultCode: error instanceof AppError ? error.code : "unknown",
+    });
+    return { approved: false, reason: "transition_failed" };
+  }
+}
+
+export function describeStatus(status: VideoVersionWorkflowStatus): string {
+  return WORKFLOW_STATUS_LABELS[status];
+}

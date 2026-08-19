@@ -56,7 +56,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/review/[toke
       status: url.searchParams.get("status") ?? undefined,
     });
 
-    const { asset, permission } = await resolvePublicReviewAccess(shareTokenSchema.parse(token));
+    const { asset } = await resolvePublicReviewAccess(shareTokenSchema.parse(token));
 
     const comments = await listComments({
       assetId: asset._id,
