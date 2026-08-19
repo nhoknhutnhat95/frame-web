@@ -41,12 +41,7 @@ interface NewVersionDialogProps {
   onEnqueue: (files: File[], options: UploadOptions) => void;
 }
 
-export function NewVersionDialog({
-  open,
-  onOpenChange,
-  videos,
-  onEnqueue,
-}: NewVersionDialogProps) {
+export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewVersionDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<"new" | "existing">("new");
@@ -130,7 +125,11 @@ export function NewVersionDialog({
                 if (chosen && !title) setTitle(chosen.name.replace(/\.[^.]+$/, ""));
               }}
             />
-            <Button variant="outline" onClick={() => inputRef.current?.click()} className="justify-start">
+            <Button
+              variant="outline"
+              onClick={() => inputRef.current?.click()}
+              className="justify-start"
+            >
               <FileVideo aria-hidden />
               {file ? file.name : "Choose a file…"}
             </Button>
@@ -138,10 +137,7 @@ export function NewVersionDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="version-mode">This upload is</Label>
-            <Select
-              value={mode}
-              onValueChange={(value) => setMode(value as "new" | "existing")}
-            >
+            <Select value={mode} onValueChange={(value) => setMode(value as "new" | "existing")}>
               <SelectTrigger id="version-mode">
                 <SelectValue />
               </SelectTrigger>
@@ -215,12 +211,12 @@ export function NewVersionDialog({
                 <SelectItem value="urgent">{REQUEST_TYPE_LABEL.urgent}</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-xs text-muted-foreground">
               Applied when internal review approves and the version reaches the client.
             </p>
           </div>
 
-          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
         </div>
 
         <DialogFooter>

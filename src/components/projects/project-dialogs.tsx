@@ -96,7 +96,7 @@ function ProjectForm({ project, isSubmitting, onSubmit, onCancel }: ProjectFormP
           aria-describedby={error ? "project-name-error" : undefined}
         />
         {error ? (
-          <p id="project-name-error" className="text-destructive text-xs">
+          <p id="project-name-error" className="text-xs text-destructive">
             {error}
           </p>
         ) : null}
@@ -127,9 +127,9 @@ function ProjectForm({ project, isSubmitting, onSubmit, onCancel }: ProjectFormP
               className={cn(
                 "size-8 rounded-lg transition-transform duration-150",
                 ACCENT_CLASS[option],
-                "focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--popover)] focus-visible:outline-none",
+                "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--popover)] focus-visible:outline-none",
                 accent === option
-                  ? "ring-foreground scale-110 ring-2 ring-offset-2 ring-offset-[var(--popover)]"
+                  ? "scale-110 ring-2 ring-foreground ring-offset-2 ring-offset-[var(--popover)]"
                   : "hover:scale-105",
               )}
             />
@@ -197,14 +197,14 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
         <AlertDialogTitle>Delete “{project.name}”?</AlertDialogTitle>
         <AlertDialogDescription>
           This permanently deletes the project, its {project.assetCount} video
-          {project.assetCount === 1 ? "" : "s"}, every comment and every share link. The video
-          files are removed from disk. This cannot be undone.
+          {project.assetCount === 1 ? "" : "s"}, every comment and every share link. The video files
+          are removed from disk. This cannot be undone.
         </AlertDialogDescription>
       </AlertDialogHeader>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="confirm-project-name">
-          Type <span className="text-foreground font-medium">{project.name}</span> to confirm
+          Type <span className="font-medium text-foreground">{project.name}</span> to confirm
         </Label>
         <Input
           id="confirm-project-name"

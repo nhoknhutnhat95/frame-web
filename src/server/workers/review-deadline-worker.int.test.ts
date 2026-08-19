@@ -6,7 +6,14 @@ import {
   makeWorkspace,
   type TestWorkspace,
 } from "@/test/helpers/db";
-import { addProjectMember, makeVersion, makeVideo, reloadVersion, reloadVideo, type TestActor } from "@/test/helpers/workflow";
+import {
+  addProjectMember,
+  makeVersion,
+  makeVideo,
+  reloadVersion,
+  reloadVideo,
+  type TestActor,
+} from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
 import {
   notificationsCollection,

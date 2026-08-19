@@ -37,12 +37,20 @@ test("internal review, client review and version history", async ({ browser }) =
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
   await creator.page.goto(reviewUrl(slug, projectId, videoId));
-  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "draft", { timeout: 20_000 });
+  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "draft",
+    { timeout: 20_000 },
+  );
 
   await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
   let dialog = creator.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Submit" }).click();
-  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_internal_review", { timeout: 20_000 });
+  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
 
   // The uploader may not review their own work, even on their own screen.
   await expect(creator.page.getByRole("button", { name: "Approve internal" })).toHaveCount(0);
@@ -61,7 +69,11 @@ test("internal review, client review and version history", async ({ browser }) =
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByLabel("What needs to change").fill("Trim the opening two seconds");
   await dialog.getByRole("button", { name: "Request changes" }).click();
-  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "internal_changes_requested", { timeout: 20_000 });
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "internal_changes_requested",
+    { timeout: 20_000 },
+  );
 
   // --- Creator sees it on the dashboard and uploads v2 ---------------------
   await creator.page.goto(`/w/${slug}/dashboard`);
@@ -91,14 +103,22 @@ test("internal review, client review and version history", async ({ browser }) =
   await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
   dialog = creator.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Submit" }).click();
-  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_internal_review", { timeout: 20_000 });
+  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
 
   // --- Internal approve sends it to the client ----------------------------
   await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve and send" }).click();
-  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_client_review", { timeout: 20_000 });
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_client_review",
+    { timeout: 20_000 },
+  );
 
   // --- Client approves v2 --------------------------------------------------
   await client.page.goto(reviewUrl(slug, projectId, videoId));
@@ -107,7 +127,11 @@ test("internal review, client review and version history", async ({ browser }) =
   await client.page.getByRole("button", { name: "Approve version" }).first().click();
   dialog = client.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve version" }).click();
-  await expect(client.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "approved", { timeout: 20_000 });
+  await expect(client.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "approved",
+    { timeout: 20_000 },
+  );
 
   // --- History shows both versions, with v2 marked approved ---------------
   await reviewer.page.goto(reviewUrl(slug, projectId, videoId));

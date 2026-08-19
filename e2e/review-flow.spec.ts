@@ -84,11 +84,12 @@ test.describe("review flow", () => {
     await seekTo(page, 0);
     expect(await currentTime(page)).toBeLessThan(0.5);
 
-    await page.getByRole("button", { name: /Jump to/ }).first().click();
+    await page
+      .getByRole("button", { name: /Jump to/ })
+      .first()
+      .click();
 
-    await expect
-      .poll(async () => currentTime(page), { timeout: 10_000 })
-      .toBeGreaterThan(1.75);
+    await expect.poll(async () => currentTime(page), { timeout: 10_000 }).toBeGreaterThan(1.75);
     expect(await currentTime(page)).toBeLessThan(2.25);
   });
 

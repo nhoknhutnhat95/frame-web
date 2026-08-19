@@ -35,10 +35,10 @@ export function ProjectListRow({
   const hasMenu = canEdit || canDelete;
 
   return (
-    <div className="hover:bg-panel flex items-center gap-4 px-4 py-3 transition-colors duration-150">
+    <div className="flex items-center gap-4 px-4 py-3 transition-colors duration-150 hover:bg-panel">
       <Link
         href={`/w/${workspaceSlug}/projects/${project.id}`}
-        className="focus-visible:ring-ring flex min-w-0 flex-1 items-center gap-4 rounded-lg focus-visible:ring-2 focus-visible:outline-none"
+        className="flex min-w-0 flex-1 items-center gap-4 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span
           className={cn(
@@ -70,16 +70,16 @@ export function ProjectListRow({
             ) : null}
           </span>
           {project.description ? (
-            <span className="text-muted-foreground block truncate text-xs">
+            <span className="block truncate text-xs text-muted-foreground">
               {project.description}
             </span>
           ) : null}
         </span>
 
-        <span className="text-muted-foreground hidden w-24 shrink-0 text-xs sm:block">
+        <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">
           {project.assetCount} {pluralize(project.assetCount, "video")}
         </span>
-        <span className="text-muted-foreground hidden w-32 shrink-0 text-xs md:block">
+        <span className="hidden w-32 shrink-0 text-xs text-muted-foreground md:block">
           Updated {formatRelativeTime(project.updatedAt)}
         </span>
       </Link>
@@ -87,7 +87,7 @@ export function ProjectListRow({
       {hasMenu ? (
         <DropdownMenu>
           <DropdownMenuTrigger
-            className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-7 shrink-0 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             aria-label={`Actions for ${project.name}`}
           >
             <MoreHorizontal className="size-4" aria-hidden />

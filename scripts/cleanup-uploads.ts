@@ -35,10 +35,7 @@ async function main() {
   for (const session of expired) {
     const uploadId = session._id.toHexString();
     await storage.deleteUploadSession(uploadId);
-    await sessions.updateOne(
-      { _id: session._id },
-      { $set: { status: "expired", updatedAt: now } },
-    );
+    await sessions.updateOne({ _id: session._id }, { $set: { status: "expired", updatedAt: now } });
   }
 
   // 2. Chunk directories on disk with no live session behind them.

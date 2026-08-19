@@ -72,12 +72,12 @@ export function ActivityFeed({
 
           return (
             <li key={entry.id} className="flex items-start gap-2.5">
-              <span className="bg-panel-elevated mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full">
-                <Icon className="text-muted-foreground size-3" aria-hidden />
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-panel-elevated">
+                <Icon className="size-3 text-muted-foreground" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-sm break-words">{entry.summary}</p>
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   {entry.actorName} · {formatRelativeTime(entry.createdAt)}
                 </p>
               </div>

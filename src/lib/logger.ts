@@ -47,7 +47,11 @@ export const logger = {
 };
 
 /** Times an operation and logs its outcome, rethrowing any failure. */
-export async function timed<T>(action: string, fields: Omit<LogFields, "action">, run: () => Promise<T>): Promise<T> {
+export async function timed<T>(
+  action: string,
+  fields: Omit<LogFields, "action">,
+  run: () => Promise<T>,
+): Promise<T> {
   const started = performance.now();
   try {
     const result = await run();

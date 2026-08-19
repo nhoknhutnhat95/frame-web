@@ -6,3 +6,8 @@ coverage
 playwright-report
 test-results
 docs/screenshots
+
+# The spec and the reference screenshots are inputs, not source. Reformatting
+# plan.md would rewrite the brief.
+plan.md
+docs/reference

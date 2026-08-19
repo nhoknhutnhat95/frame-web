@@ -1,7 +1,11 @@
 import "server-only";
 import { ObjectId } from "mongodb";
 import { ERROR_CODES, forbidden, notFound } from "@/lib/errors";
-import { videosCollection, type AssetVersionDocument, type VideoDocument } from "@/server/db/collections";
+import {
+  videosCollection,
+  type AssetVersionDocument,
+  type VideoDocument,
+} from "@/server/db/collections";
 import {
   requireProjectContext,
   type ProjectContext,
@@ -22,9 +26,7 @@ export interface VersionAccess extends ProjectContext {
   version: AssetVersionDocument;
 }
 
-export async function requireVersionAccess(
-  assetId: string | ObjectId,
-): Promise<VersionAccess> {
+export async function requireVersionAccess(assetId: string | ObjectId): Promise<VersionAccess> {
   const id = typeof assetId === "string" ? new ObjectId(assetId) : assetId;
   const version = await getVersion(id);
 
@@ -48,10 +50,7 @@ export async function requireVersionAccess(
 }
 
 /** Additionally requires the actor to be a named reviewer for the stage. */
-export function assertAssignedReviewer(
-  access: VersionAccess,
-  stage: "internal" | "client",
-): void {
+export function assertAssignedReviewer(access: VersionAccess, stage: "internal" | "client"): void {
   if (access.isWorkspaceAdmin) return;
 
   const assigned =

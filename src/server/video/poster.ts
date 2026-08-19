@@ -31,9 +31,7 @@ export interface GeneratePosterInput {
 export async function generatePoster(input: GeneratePosterInput): Promise<boolean> {
   const timestamp = posterTimestampSeconds(input.durationMs);
 
-  const attempts = [timestamp, 0].filter(
-    (value, index, all) => all.indexOf(value) === index,
-  );
+  const attempts = [timestamp, 0].filter((value, index, all) => all.indexOf(value) === index);
 
   for (const seek of attempts) {
     try {

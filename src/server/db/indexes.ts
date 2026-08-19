@@ -24,9 +24,7 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   await record("workspace_members.unique", () =>
     members.createIndex({ workspaceId: 1, userId: 1 }, { unique: true }),
   );
-  await record("workspace_members.byUser", () =>
-    members.createIndex({ userId: 1, updatedAt: -1 }),
-  );
+  await record("workspace_members.byUser", () => members.createIndex({ userId: 1, updatedAt: -1 }));
 
   const projects = db.collection(COLLECTION_NAMES.projects);
   await record("projects.listing", () =>
@@ -89,7 +87,9 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   await record("project_members.byUser", () =>
     projectMembers.createIndex({ userId: 1, status: 1, updatedAt: -1 }),
   );
-  await record("project_members.byRole", () => projectMembers.createIndex({ projectId: 1, roles: 1 }));
+  await record("project_members.byRole", () =>
+    projectMembers.createIndex({ projectId: 1, roles: 1 }),
+  );
 
   const invitations = db.collection(PHASE2_COLLECTION_NAMES.projectInvitations);
   await record("project_invitations.tokenHash", () =>
@@ -106,7 +106,9 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   await record("videos.listing", () =>
     videos.createIndex({ projectId: 1, lifecycleStatus: 1, updatedAt: -1 }),
   );
-  await record("videos.byTag", () => videos.createIndex({ projectId: 1, tagIds: 1, updatedAt: -1 }));
+  await record("videos.byTag", () =>
+    videos.createIndex({ projectId: 1, tagIds: 1, updatedAt: -1 }),
+  );
   await record("videos.byInternalReviewer", () =>
     videos.createIndex({ projectId: 1, internalReviewerIds: 1, updatedAt: -1 }),
   );

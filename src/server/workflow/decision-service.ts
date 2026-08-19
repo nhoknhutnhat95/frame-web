@@ -56,9 +56,7 @@ export interface RecordDecisionResult {
   created: boolean;
 }
 
-export async function recordDecision(
-  input: RecordDecisionInput,
-): Promise<RecordDecisionResult> {
+export async function recordDecision(input: RecordDecisionInput): Promise<RecordDecisionResult> {
   const decisions = await reviewDecisionsCollection();
   const idempotencyKey = buildIdempotencyKey(
     input.version._id,

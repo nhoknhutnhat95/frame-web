@@ -1,7 +1,14 @@
 import "server-only";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { ObjectId } from "mongodb";
-import { AppError, conflict, ERROR_CODES, forbidden, notFound, validationFailed } from "@/lib/errors";
+import {
+  AppError,
+  conflict,
+  ERROR_CODES,
+  forbidden,
+  notFound,
+  validationFailed,
+} from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import {
   authUsersCollection,

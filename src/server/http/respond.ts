@@ -35,7 +35,10 @@ function bodyFor(error: AppError): ApiErrorBody {
  * Unexpected errors are logged server-side and reported as a bare 500 -- no
  * stack traces or driver messages reach the client.
  */
-export function handleRouteError(error: unknown, context: { action: string; userId?: string }): Response {
+export function handleRouteError(
+  error: unknown,
+  context: { action: string; userId?: string },
+): Response {
   if (error instanceof AppError) {
     if (error.status >= 500) {
       logger.error({ ...context, resultCode: error.code, message: error.message });

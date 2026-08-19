@@ -127,7 +127,8 @@ export async function listVideos(
   // Workflow status lives on the version, so it is filtered after decoration.
   if (input.workflowStatuses && input.workflowStatuses.length > 0) {
     items = items.filter(
-      (video) => video.workflowStatus != null && input.workflowStatuses!.includes(video.workflowStatus),
+      (video) =>
+        video.workflowStatus != null && input.workflowStatuses!.includes(video.workflowStatus),
     );
   }
   if (input.clientVisibleOnly) {
@@ -231,7 +232,11 @@ export interface CreateVideoInput {
 
 export async function createVideo(input: CreateVideoInput): Promise<VideoDocument> {
   await assertTagsBelongToProject(input.project._id, input.tagIds);
-  await assertReviewersAreMembers(input.project._id, input.internalReviewerIds, "internal_reviewer");
+  await assertReviewersAreMembers(
+    input.project._id,
+    input.internalReviewerIds,
+    "internal_reviewer",
+  );
   await assertReviewersAreMembers(input.project._id, input.clientReviewerIds, "client_reviewer");
 
   const videos = await videosCollection();

@@ -21,7 +21,11 @@ import type { CommentDto } from "@/types/dto";
 const RESOLUTION_META = {
   addressed: { label: "Addressed", icon: Check, className: "text-success" },
   not_addressed: { label: "Not addressed", icon: CircleDashed, className: "text-warning" },
-  not_applicable: { label: "Not applicable", icon: MinusCircle, className: "text-muted-foreground" },
+  not_applicable: {
+    label: "Not applicable",
+    icon: MinusCircle,
+    className: "text-muted-foreground",
+  },
 } as const;
 
 const DECISION_META = {
@@ -50,10 +54,10 @@ export function ChangesPanel({
   );
 
   return (
-    <div className="scrollbar-thin min-h-0 flex-1 space-y-5 overflow-y-auto p-3">
+    <div className="min-h-0 flex-1 scrollbar-thin space-y-5 overflow-y-auto p-3">
       <section>
         <h3 className="mb-1.5 text-xs font-medium">Changes in this version</h3>
-        <p className="text-muted-foreground text-sm break-words whitespace-pre-wrap">
+        <p className="text-sm break-words whitespace-pre-wrap text-muted-foreground">
           {version.changeSummary || "No summary was provided."}
         </p>
       </section>
@@ -62,7 +66,7 @@ export function ChangesPanel({
         <section>
           <h3 className="mb-2 text-xs font-medium">
             Feedback from v{version.versionNumber - 1}
-            <span className="text-muted-foreground ml-1.5 font-normal">
+            <span className="ml-1.5 font-normal text-muted-foreground">
               {resolutions.length} of {sourceComments.length} handled
             </span>
           </h3>
@@ -76,22 +80,25 @@ export function ChangesPanel({
               return (
                 <li
                   key={comment.id}
-                  className="border-border bg-panel-elevated rounded-lg border p-2.5"
+                  className="rounded-lg border border-border bg-panel-elevated p-2.5"
                 >
                   <div className="flex items-start gap-2">
                     <Icon
-                      className={cn("mt-0.5 size-3.5 shrink-0", meta?.className ?? "text-muted-foreground")}
+                      className={cn(
+                        "mt-0.5 size-3.5 shrink-0",
+                        meta?.className ?? "text-muted-foreground",
+                      )}
                       aria-hidden
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-muted-foreground text-[11px]">
+                      <p className="text-[11px] text-muted-foreground">
                         {comment.author.name} · {meta?.label ?? "Not reviewed yet"}
                       </p>
                       <p className="mt-0.5 text-xs break-words">
                         {comment.body || "(drawing only)"}
                       </p>
                       {resolution?.note ? (
-                        <p className="text-muted-foreground mt-1 border-l pl-2 text-xs italic">
+                        <p className="mt-1 border-l pl-2 text-xs text-muted-foreground italic">
                           {resolution.note}
                         </p>
                       ) : null}
@@ -107,7 +114,7 @@ export function ChangesPanel({
       <section>
         <h3 className="mb-2 text-xs font-medium">Decision history</h3>
         {decisions.length === 0 ? (
-          <p className="text-muted-foreground text-xs">No decisions on this version yet.</p>
+          <p className="text-xs text-muted-foreground">No decisions on this version yet.</p>
         ) : (
           <ol className="flex flex-col gap-2">
             {decisions.map((decision) => {
@@ -125,7 +132,7 @@ export function ChangesPanel({
                         {formatRelativeTime(decision.createdAt)}
                       </span>
                     </p>
-                    <p className="text-muted-foreground flex items-center gap-1 text-[11px]">
+                    <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
                       {decision.decisionSource === "system" ? (
                         <>
                           <Bot className="size-3" aria-hidden />

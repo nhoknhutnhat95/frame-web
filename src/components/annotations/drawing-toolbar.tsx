@@ -1,6 +1,15 @@
 "use client";
 
-import { ArrowUpRight, ChevronLeft, Minus, PenLine, Redo2, Square, Trash2, Undo2 } from "lucide-react";
+import {
+  ArrowUpRight,
+  ChevronLeft,
+  Minus,
+  PenLine,
+  Redo2,
+  Square,
+  Trash2,
+  Undo2,
+} from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { ANNOTATION_COLORS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -50,18 +59,23 @@ export function DrawingToolbar({
       aria-label="Drawing tools"
       // Wraps rather than clipping on a narrow viewport, so every tool stays
       // reachable on a phone.
-      className="border-border bg-panel-elevated flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border px-2 py-1.5 shadow-lg"
+      className="flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-border bg-panel-elevated px-2 py-1.5 shadow-lg"
     >
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" onClick={onExit} className={TOOLBAR_BUTTON} aria-label="Exit drawing">
+          <button
+            type="button"
+            onClick={onExit}
+            className={TOOLBAR_BUTTON}
+            aria-label="Exit drawing"
+          >
             <ChevronLeft className="size-4" aria-hidden />
           </button>
         </TooltipTrigger>
         <TooltipContent>Exit drawing (Esc)</TooltipContent>
       </Tooltip>
 
-      <span className="bg-border mx-0.5 h-5 w-px" aria-hidden />
+      <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
 
       {TOOLS.map(({ tool: value, label, icon: Icon }) => (
         <Tooltip key={value}>
@@ -80,7 +94,7 @@ export function DrawingToolbar({
         </Tooltip>
       ))}
 
-      <span className="bg-border mx-0.5 h-5 w-px" aria-hidden />
+      <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
 
       {ANNOTATION_COLORS.map((option) => (
         <Tooltip key={option.value}>
@@ -91,7 +105,7 @@ export function DrawingToolbar({
               aria-pressed={color === option.value}
               aria-label={`${option.name} pen`}
               className={cn(
-                "focus-visible:ring-ring flex size-6 items-center justify-center rounded-full transition-transform duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                "flex size-6 items-center justify-center rounded-full transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 color === option.value ? "ring-2 ring-white" : "hover:scale-110",
               )}
             >
@@ -106,7 +120,7 @@ export function DrawingToolbar({
         </Tooltip>
       ))}
 
-      <span className="bg-border mx-0.5 h-5 w-px" aria-hidden />
+      <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
 
       <Tooltip>
         <TooltipTrigger asChild>

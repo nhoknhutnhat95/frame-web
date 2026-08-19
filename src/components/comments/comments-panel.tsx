@@ -82,7 +82,7 @@ export function CommentsPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-border flex h-11 shrink-0 items-center gap-1 border-b px-3">
+      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border px-3">
         {isSearching ? (
           <>
             <Input
@@ -100,7 +100,7 @@ export function CommentsPanel({
                 setIsSearching(false);
               }}
               aria-label="Close comment search"
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex size-7 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <X className="size-4" aria-hidden />
             </button>
@@ -109,7 +109,7 @@ export function CommentsPanel({
           <>
             <h2 className="flex-1 truncate text-sm font-medium">
               {FILTER_LABEL[filter]}
-              <span className="text-muted-foreground ml-1.5 font-normal">{visible.length}</span>
+              <span className="ml-1.5 font-normal text-muted-foreground">{visible.length}</span>
             </h2>
 
             <Tooltip>
@@ -118,7 +118,7 @@ export function CommentsPanel({
                   type="button"
                   onClick={() => setIsSearching(true)}
                   aria-label="Search comments"
-                  className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                  className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <Search className="size-4" aria-hidden />
                 </button>
@@ -131,7 +131,7 @@ export function CommentsPanel({
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger
                     aria-label="Filter comments"
-                    className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                    className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <ListFilter className="size-4" aria-hidden />
                   </DropdownMenuTrigger>
@@ -158,7 +158,7 @@ export function CommentsPanel({
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger
                     aria-label="Sort comments"
-                    className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                    className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <ArrowDownUp className="size-4" aria-hidden />
                   </DropdownMenuTrigger>
@@ -183,15 +183,15 @@ export function CommentsPanel({
         )}
       </div>
 
-      <div ref={listRef} className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+      <div ref={listRef} className="min-h-0 flex-1 scrollbar-thin overflow-y-auto">
         {visible.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
-            <MessageSquareDashed className="text-muted-foreground size-8" aria-hidden />
+            <MessageSquareDashed className="size-8 text-muted-foreground" aria-hidden />
             <div className="flex flex-col gap-1">
               <p className="text-sm font-medium">
                 {query.trim() ? "No matching comments" : "No comments yet"}
               </p>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 {query.trim()
                   ? "Try a different search."
                   : isReadOnly

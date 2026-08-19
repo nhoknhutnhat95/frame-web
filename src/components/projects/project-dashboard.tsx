@@ -199,7 +199,7 @@ export function ProjectDashboard({
     <div className={cn("flex min-h-0 flex-1 flex-col", isNavigating && "opacity-70")}>
       <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-6 pb-4">
         <div className="flex items-center gap-3">
-          <span className="bg-primary text-primary-foreground flex size-10 items-center justify-center rounded-lg text-sm font-semibold">
+          <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
             {initialsOf(workspace.name)}
           </span>
           <h1 className="text-2xl font-semibold tracking-tight">{workspace.name}</h1>
@@ -208,7 +208,7 @@ export function ProjectDashboard({
         <div className="flex items-center gap-2">
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="text-muted-foreground bg-panel border-border flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs">
+              <span className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-panel px-2.5 text-xs text-muted-foreground">
                 <Users className="size-3.5" aria-hidden />1
               </span>
             </TooltipTrigger>
@@ -224,7 +224,7 @@ export function ProjectDashboard({
 
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-8 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+              className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label="Workspace options"
             >
               <MoreHorizontal className="size-4" aria-hidden />
@@ -246,7 +246,7 @@ export function ProjectDashboard({
         <div
           role="group"
           aria-label="View mode"
-          className="bg-panel border-border flex items-center rounded-lg border p-0.5"
+          className="flex items-center rounded-lg border border-border bg-panel p-0.5"
         >
           {(
             [
@@ -263,7 +263,7 @@ export function ProjectDashboard({
                   aria-label={label}
                   className={cn(
                     "flex size-7 items-center justify-center rounded-md transition-colors duration-150",
-                    "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
+                    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     view === mode
                       ? "bg-panel-elevated text-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -278,7 +278,7 @@ export function ProjectDashboard({
         </div>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
+          <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <ListFilter className="size-4" aria-hidden />
             Filtered by <span className="text-foreground">{FILTER_LABELS[status]}</span>
           </DropdownMenuTrigger>
@@ -296,14 +296,17 @@ export function ProjectDashboard({
         </DropdownMenu>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
+          <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <ArrowDownAZ className="size-4" aria-hidden />
             Sorted by <span className="text-foreground">{SORT_LABELS[sort]}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {(Object.keys(SORT_LABELS) as ProjectSort[]).map((option) => (
               <DropdownMenuItem key={option} onSelect={() => setParam("sort", option)}>
-                <Check className={cn("size-4", sort === option ? "opacity-100" : "opacity-0")} aria-hidden />
+                <Check
+                  className={cn("size-4", sort === option ? "opacity-100" : "opacity-0")}
+                  aria-hidden
+                />
                 {SORT_LABELS[option]}
               </DropdownMenuItem>
             ))}
@@ -357,9 +360,9 @@ export function ProjectDashboard({
               <button
                 type="button"
                 onClick={openCreate}
-                className="border-border hover:border-border-strong hover:bg-panel focus-visible:ring-ring text-muted-foreground hover:text-foreground flex aspect-[4/3] w-full flex-col items-center justify-center gap-2.5 rounded-xl border transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                className="flex aspect-[4/3] w-full flex-col items-center justify-center gap-2.5 rounded-xl border border-border text-muted-foreground transition-colors duration-150 hover:border-border-strong hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
-                <span className="bg-panel-elevated flex size-10 items-center justify-center rounded-full">
+                <span className="flex size-10 items-center justify-center rounded-full bg-panel-elevated">
                   <Plus className="size-5" aria-hidden />
                 </span>
                 <span className="text-sm">New Project</span>
@@ -367,7 +370,7 @@ export function ProjectDashboard({
             ) : null}
           </div>
         ) : (
-          <div className="border-border divide-border overflow-hidden rounded-xl border divide-y">
+          <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {visibleProjects.map((project) => (
               <ProjectListRow
                 key={project.id}

@@ -45,20 +45,18 @@ export function PublicReviewScreen({
         posterUrl: null,
       }}
       header={
-        <div className="border-border flex h-10 shrink-0 items-center gap-2 border-b px-4">
+        <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-4">
           {canComment ? (
             <>
-              <MessageSquare className="text-muted-foreground size-3.5" aria-hidden />
-              <span className="text-muted-foreground text-xs">
+              <MessageSquare className="size-3.5 text-muted-foreground" aria-hidden />
+              <span className="text-xs text-muted-foreground">
                 You can leave comments on this video. They are visible to everyone with the link.
               </span>
             </>
           ) : (
             <>
-              <Eye className="text-muted-foreground size-3.5" aria-hidden />
-              <span className="text-muted-foreground text-xs">
-                This link is view only.
-              </span>
+              <Eye className="size-3.5 text-muted-foreground" aria-hidden />
+              <span className="text-xs text-muted-foreground">This link is view only.</span>
             </>
           )}
         </div>

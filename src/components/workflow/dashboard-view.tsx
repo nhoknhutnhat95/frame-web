@@ -82,7 +82,12 @@ export function DashboardView({ workspaceSlug, data, overview }: DashboardViewPr
     icon: typeof Check;
     emphasis?: boolean;
   }> = [
-    { key: "clientReviewDueSoon", title: "Client review due soon", icon: AlarmClock, emphasis: true },
+    {
+      key: "clientReviewDueSoon",
+      title: "Client review due soon",
+      icon: AlarmClock,
+      emphasis: true,
+    },
     { key: "internalReview", title: "Waiting for your internal review", icon: Users },
     { key: "clientReview", title: "Waiting for your client review", icon: Send },
     { key: "changesRequested", title: "Changes requested", icon: RotateCcw },
@@ -116,24 +121,24 @@ export function DashboardView({ workspaceSlug, data, overview }: DashboardViewPr
               <section
                 key={card.key}
                 className={cn(
-                  "border-border bg-panel rounded-xl border",
+                  "rounded-xl border border-border bg-panel",
                   card.emphasis && items.length > 0 && "border-warning/40",
                 )}
               >
-                <h2 className="border-border flex items-center gap-2 border-b px-4 py-2.5 text-sm font-medium">
-                  <Icon className="text-muted-foreground size-4" aria-hidden />
+                <h2 className="flex items-center gap-2 border-b border-border px-4 py-2.5 text-sm font-medium">
+                  <Icon className="size-4 text-muted-foreground" aria-hidden />
                   {card.title}
-                  <span className="text-muted-foreground ml-auto text-xs">{items.length}</span>
+                  <span className="ml-auto text-xs text-muted-foreground">{items.length}</span>
                 </h2>
 
-                <ul className="divide-border divide-y">
+                <ul className="divide-y divide-border">
                   {items.slice(0, 6).map((item) => (
                     <li key={`${card.key}-${item.versionId}`}>
                       <Link
                         href={`/w/${workspaceSlug}/projects/${item.projectId}/videos/${item.videoId}?version=${item.versionId}`}
-                        className="hover:bg-panel-elevated focus-visible:ring-ring flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                        className="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-panel-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
-                        <span className="bg-panel-elevated relative h-9 w-16 shrink-0 overflow-hidden rounded">
+                        <span className="relative h-9 w-16 shrink-0 overflow-hidden rounded bg-panel-elevated">
                           {item.posterUrl ? (
                             <Image
                               src={item.posterUrl}
@@ -149,7 +154,7 @@ export function DashboardView({ workspaceSlug, data, overview }: DashboardViewPr
 
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm">{item.title}</span>
-                          <span className="text-muted-foreground block truncate text-xs">
+                          <span className="block truncate text-xs text-muted-foreground">
                             {item.projectName} · v{item.versionNumber} ·{" "}
                             {formatRelativeTime(item.updatedAt)}
                           </span>
@@ -212,7 +217,7 @@ function AdminOverview({ overview }: { overview: AdminOverviewData }) {
 
   return (
     <section className="mb-6">
-      <h2 className="text-muted-foreground mb-2 text-xs font-medium">Workspace overview</h2>
+      <h2 className="mb-2 text-xs font-medium text-muted-foreground">Workspace overview</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {stats.map((stat) => (
           <div
@@ -220,7 +225,7 @@ function AdminOverview({ overview }: { overview: AdminOverviewData }) {
             data-testid="overview-stat"
             data-label={stat.label}
             className={cn(
-              "border-border bg-panel rounded-lg border px-3 py-2.5",
+              "rounded-lg border border-border bg-panel px-3 py-2.5",
               stat.tone === "danger" && "border-destructive/40",
               stat.tone === "warning" && "border-warning/40",
             )}
@@ -234,7 +239,7 @@ function AdminOverview({ overview }: { overview: AdminOverviewData }) {
             >
               {stat.value}
             </p>
-            <p className="text-muted-foreground text-xs">{stat.label}</p>
+            <p className="text-xs text-muted-foreground">{stat.label}</p>
           </div>
         ))}
       </div>

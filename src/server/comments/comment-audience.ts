@@ -55,10 +55,7 @@ export function resolveWriteAudience(
 }
 
 /** True when this comment counts as the client responding to a review request. */
-export function isClientResponse(
-  context: AudienceContext,
-  audience: CommentAudience,
-): boolean {
+export function isClientResponse(context: AudienceContext, audience: CommentAudience): boolean {
   // Only an assigned client reviewer commenting in the client thread stops the
   // auto-approval clock. An internal note, a public guest comment, or a comment
   // on a different version does not.

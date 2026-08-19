@@ -4,7 +4,13 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatAbsoluteDate, formatBytes, formatDuration, formatResolution, shortHash } from "@/lib/format";
+import {
+  formatAbsoluteDate,
+  formatBytes,
+  formatDuration,
+  formatResolution,
+  shortHash,
+} from "@/lib/format";
 import { formatFps } from "@/lib/timecode";
 import type { AssetDto } from "@/types/dto";
 
@@ -23,8 +29,8 @@ interface FieldsPanelProps {
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="border-border flex items-start justify-between gap-3 border-b px-3 py-2.5 last:border-b-0">
-      <dt className="text-muted-foreground shrink-0 text-xs">{label}</dt>
+    <div className="flex items-start justify-between gap-3 border-b border-border px-3 py-2.5 last:border-b-0">
+      <dt className="shrink-0 text-xs text-muted-foreground">{label}</dt>
       <dd className="min-w-0 text-right text-xs break-words">{children}</dd>
     </div>
   );
@@ -46,7 +52,7 @@ export function FieldsPanel({ asset }: FieldsPanelProps) {
   }
 
   return (
-    <div className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
+    <div className="min-h-0 flex-1 scrollbar-thin overflow-y-auto">
       <dl>
         <Field label="Filename">{asset.originalName}</Field>
         <Field label="File type">{asset.mimeType}</Field>
@@ -59,7 +65,7 @@ export function FieldsPanel({ asset }: FieldsPanelProps) {
           {asset.isVariableFrameRate ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                <span className="text-warning ml-1 cursor-help">(variable)</span>
+                <span className="ml-1 cursor-help text-warning">(variable)</span>
               </TooltipTrigger>
               <TooltipContent className="max-w-56">
                 The frame rate changes during this video, so frame numbers and timecode are
@@ -77,27 +83,27 @@ export function FieldsPanel({ asset }: FieldsPanelProps) {
         <Field label="Status">
           {STATUS_LABEL[asset.status]}
           {asset.status === "error" && asset.errorCode ? (
-            <span className="text-destructive block">{asset.errorCode}</span>
+            <span className="block text-destructive">{asset.errorCode}</span>
           ) : null}
         </Field>
         <Field label="SHA-256">
           {asset.sha256 ? (
             <Popover>
-              <PopoverTrigger className="hover:text-foreground focus-visible:ring-ring rounded font-mono focus-visible:ring-2 focus-visible:outline-none">
+              <PopoverTrigger className="rounded font-mono hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 {shortHash(asset.sha256)}
               </PopoverTrigger>
               <PopoverContent align="end" className="w-80">
                 <p className="mb-2 text-xs font-medium">Full checksum</p>
-                <p className="text-muted-foreground font-mono text-[11px] break-all">
+                <p className="font-mono text-[11px] break-all text-muted-foreground">
                   {asset.sha256}
                 </p>
                 <button
                   type="button"
                   onClick={copyHash}
-                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring mt-2 flex items-center gap-1.5 text-xs focus-visible:ring-2 focus-visible:outline-none"
+                  className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   {copied ? (
-                    <Check className="text-success size-3.5" aria-hidden />
+                    <Check className="size-3.5 text-success" aria-hidden />
                   ) : (
                     <Copy className="size-3.5" aria-hidden />
                   )}

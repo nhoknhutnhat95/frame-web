@@ -107,13 +107,13 @@ export function AuthForm({ mode }: AuthFormProps) {
     <form onSubmit={handleSubmit} className="flex w-full flex-col gap-5" noValidate>
       <div className="flex flex-col gap-1.5">
         <h1 className="text-2xl font-semibold tracking-tight">{copy.title}</h1>
-        <p className="text-muted-foreground text-sm">{copy.subtitle}</p>
+        <p className="text-sm text-muted-foreground">{copy.subtitle}</p>
       </div>
 
       {formError ? (
         <p
           role="alert"
-          className="border-destructive/40 bg-destructive/10 text-destructive rounded-lg border px-3 py-2 text-sm"
+          className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
         >
           {formError}
         </p>
@@ -133,7 +133,7 @@ export function AuthForm({ mode }: AuthFormProps) {
             required
           />
           {fieldErrors.name ? (
-            <p id="name-error" className="text-destructive text-xs">
+            <p id="name-error" className="text-xs text-destructive">
               {fieldErrors.name}
             </p>
           ) : null}
@@ -154,7 +154,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           required
         />
         {fieldErrors.email ? (
-          <p id="email-error" className="text-destructive text-xs">
+          <p id="email-error" className="text-xs text-destructive">
             {fieldErrors.email}
           </p>
         ) : null}
@@ -174,7 +174,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           required
         />
         {fieldErrors.password ? (
-          <p id="password-error" className="text-destructive text-xs">
+          <p id="password-error" className="text-xs text-destructive">
             {fieldErrors.password}
           </p>
         ) : null}
@@ -185,9 +185,9 @@ export function AuthForm({ mode }: AuthFormProps) {
         {copy.submit}
       </Button>
 
-      <p className="text-muted-foreground text-center text-sm">
+      <p className="text-center text-sm text-muted-foreground">
         {copy.switchPrompt}{" "}
-        <Link href={copy.switchHref} className="text-foreground font-medium hover:underline">
+        <Link href={copy.switchHref} className="font-medium text-foreground hover:underline">
           {copy.switchLabel}
         </Link>
       </p>

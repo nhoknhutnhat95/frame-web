@@ -53,8 +53,7 @@ export async function runWorkerOnce(): Promise<WorkerRunSummary> {
   );
 
   const line = stdout.split(/\r?\n/).find((entry) => entry.includes("[review-deadlines]")) ?? "";
-  const read = (key: string) =>
-    Number(new RegExp(`${key}=(\\d+)`).exec(line)?.[1] ?? 0);
+  const read = (key: string) => Number(new RegExp(`${key}=(\\d+)`).exec(line)?.[1] ?? 0);
 
   return {
     scanned: read("scanned"),

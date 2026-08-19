@@ -31,7 +31,7 @@ export function HelpDialog() {
       <Tooltip>
         <TooltipTrigger asChild>
           <DialogTrigger
-            className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-9 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+            className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             aria-label="Help and keyboard shortcuts"
           >
             <CircleHelp className="size-[18px]" aria-hidden />
@@ -53,10 +53,10 @@ export function HelpDialog() {
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
             {SHORTCUTS.map(([keys, description]) => (
               <div key={keys} className="contents">
-                <dt className="text-muted-foreground font-mono text-xs whitespace-nowrap">
+                <dt className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                   {keys}
                 </dt>
-                <dd className="text-foreground text-xs">{description}</dd>
+                <dd className="text-xs text-foreground">{description}</dd>
               </div>
             ))}
           </dl>

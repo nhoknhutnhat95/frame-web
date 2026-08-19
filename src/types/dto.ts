@@ -46,12 +46,7 @@ export interface ProjectDto {
 }
 
 export type AssetStatusDto =
-  | "uploading"
-  | "assembling"
-  | "processing"
-  | "ready"
-  | "error"
-  | "deleted";
+  "uploading" | "assembling" | "processing" | "ready" | "error" | "deleted";
 
 export interface AssetDto {
   id: string;

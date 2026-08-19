@@ -63,13 +63,7 @@ export interface ProjectDocument {
   archivedAt: Date | null;
 }
 
-export type AssetStatus =
-  | "uploading"
-  | "assembling"
-  | "processing"
-  | "ready"
-  | "error"
-  | "deleted";
+export type AssetStatus = "uploading" | "assembling" | "processing" | "ready" | "error" | "deleted";
 
 export interface AssetDocument {
   _id: ObjectId;
@@ -106,13 +100,7 @@ export interface AssetDocument {
 }
 
 export type UploadSessionStatus =
-  | "created"
-  | "uploading"
-  | "assembling"
-  | "completed"
-  | "cancelled"
-  | "expired"
-  | "error";
+  "created" | "uploading" | "assembling" | "completed" | "cancelled" | "expired" | "error";
 
 export interface UploadSessionDocument {
   _id: ObjectId;
@@ -155,9 +143,7 @@ export type CommentVisibility = "project" | "public";
 export type CommentAudience = "internal" | "client" | "public";
 export type CommentStatus = "open" | "resolved";
 
-export type CommentAuthor =
-  | { type: "user"; userId: string }
-  | { type: "guest"; name: string };
+export type CommentAuthor = { type: "user"; userId: string } | { type: "guest"; name: string };
 
 export interface CommentDocument {
   _id: ObjectId;
@@ -224,9 +210,7 @@ export async function workspacesCollection(): Promise<Collection<WorkspaceDocume
   return (await getDb()).collection<WorkspaceDocument>(COLLECTION_NAMES.workspaces);
 }
 
-export async function workspaceMembersCollection(): Promise<
-  Collection<WorkspaceMemberDocument>
-> {
+export async function workspaceMembersCollection(): Promise<Collection<WorkspaceMemberDocument>> {
   return (await getDb()).collection<WorkspaceMemberDocument>(COLLECTION_NAMES.workspaceMembers);
 }
 
@@ -259,11 +243,7 @@ export async function authUsersCollection(): Promise<Collection<AuthUserDocument
 /* ------------------------------------------------------------------------ */
 
 export type ProjectRole =
-  | "project_admin"
-  | "content_creator"
-  | "internal_reviewer"
-  | "client_reviewer"
-  | "viewer";
+  "project_admin" | "content_creator" | "internal_reviewer" | "client_reviewer" | "viewer";
 
 export interface ProjectMemberDocument {
   _id: ObjectId;
@@ -361,12 +341,7 @@ export type AssetVersionDocument = AssetDocument & VideoVersionFields;
 export type ClientReviewRequestType = "standard" | "urgent";
 
 export type ClientReviewRequestStatus =
-  | "pending"
-  | "responded"
-  | "approved"
-  | "changes_requested"
-  | "auto_approved"
-  | "cancelled";
+  "pending" | "responded" | "approved" | "changes_requested" | "auto_approved" | "cancelled";
 
 export interface ClientReviewRequestDocument {
   _id: ObjectId;
@@ -400,10 +375,7 @@ export interface ClientReviewRequestDocument {
 export type ReviewStage = "internal" | "client";
 
 export type ReviewDecisionType =
-  | "approved"
-  | "auto_approved"
-  | "changes_requested"
-  | "admin_override";
+  "approved" | "auto_approved" | "changes_requested" | "admin_override";
 
 /** Immutable. A correction is a new record referencing the old one. */
 export interface ReviewDecisionDocument {
@@ -455,19 +427,10 @@ export interface TagDocument {
 }
 
 export type ActivityActor =
-  | { type: "user"; userId: string }
-  | { type: "guest"; name: string }
-  | { type: "system" };
+  { type: "user"; userId: string } | { type: "guest"; name: string } | { type: "system" };
 
 export type ActivityEntityType =
-  | "workspace"
-  | "project"
-  | "member"
-  | "video"
-  | "version"
-  | "comment"
-  | "review"
-  | "tag";
+  "workspace" | "project" | "member" | "video" | "version" | "comment" | "review" | "tag";
 
 export interface ActivityLogDocument {
   _id: ObjectId;
@@ -559,9 +522,7 @@ export async function videosCollection(): Promise<Collection<VideoDocument>> {
   return (await getDb()).collection<VideoDocument>(PHASE2_COLLECTION_NAMES.videos);
 }
 
-export async function reviewRequestsCollection(): Promise<
-  Collection<ClientReviewRequestDocument>
-> {
+export async function reviewRequestsCollection(): Promise<Collection<ClientReviewRequestDocument>> {
   return (await getDb()).collection<ClientReviewRequestDocument>(
     PHASE2_COLLECTION_NAMES.reviewRequests,
   );

@@ -17,7 +17,10 @@ export const signInSchema = z
 
 export const searchQuerySchema = z.object({
   q: z.string().trim().min(1).max(120),
-  workspaceId: z.string().trim().regex(/^[0-9a-fA-F]{24}$/),
+  workspaceId: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{24}$/),
 });
 
 export type SignUpInput = z.infer<typeof signUpSchema>;

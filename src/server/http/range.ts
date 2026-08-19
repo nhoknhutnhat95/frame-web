@@ -14,9 +14,7 @@ export interface ByteRange {
 }
 
 export type RangeParseResult =
-  | { kind: "none" }
-  | { kind: "satisfiable"; range: ByteRange }
-  | { kind: "unsatisfiable" };
+  { kind: "none" } | { kind: "satisfiable"; range: ByteRange } | { kind: "unsatisfiable" };
 
 export function parseRangeHeader(
   header: string | null | undefined,

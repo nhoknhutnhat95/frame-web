@@ -90,10 +90,10 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
     const fps = normalizeFps(asset.fps);
 
     return (
-      <div className="border-border bg-panel shrink-0 border-t p-3">
+      <div className="shrink-0 border-t border-border bg-panel p-3">
         {isGuest ? (
           <div className="mb-2">
-            <label htmlFor="guest-name" className="text-muted-foreground mb-1 block text-xs">
+            <label htmlFor="guest-name" className="mb-1 block text-xs text-muted-foreground">
               Your name
             </label>
             <Input
@@ -109,7 +109,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
 
         <div className="flex items-start gap-2">
           <span
-            className="bg-warning/20 text-warning mt-1.5 shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px]"
+            className="mt-1.5 shrink-0 rounded bg-warning/20 px-1.5 py-0.5 font-mono text-[11px] text-warning"
             aria-label={`Comment will be placed at ${formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}`}
           >
             {formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}
@@ -139,10 +139,10 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                   aria-pressed={isDrawing}
                   aria-label={isDrawing ? "Close drawing tools" : "Draw on the video"}
                   className={cn(
-                    "focus-visible:ring-ring flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                    "flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                     isDrawing || hasDrawing
                       ? "bg-primary/20 text-primary"
-                      : "text-muted-foreground hover:text-foreground hover:bg-panel-elevated",
+                      : "text-muted-foreground hover:bg-panel-elevated hover:text-foreground",
                   )}
                 >
                   <PenLine className="size-4" aria-hidden />
@@ -153,7 +153,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
 
             {showVisibility ? (
               <DropdownMenu>
-                <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
+                <DropdownMenuTrigger className="flex h-7 items-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                   {audience === "public" ? (
                     <Globe className="size-3.5" aria-hidden />
                   ) : (
@@ -166,7 +166,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                     <Lock aria-hidden />
                     <div className="flex flex-col">
                       <span>Team only</span>
-                      <span className="text-muted-foreground text-xs">
+                      <span className="text-xs text-muted-foreground">
                         Visible only to the internal team
                       </span>
                     </div>
@@ -175,7 +175,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                     <Globe aria-hidden />
                     <div className="flex flex-col">
                       <span>Public</span>
-                      <span className="text-muted-foreground text-xs">
+                      <span className="text-xs text-muted-foreground">
                         Visible on public share links
                       </span>
                     </div>

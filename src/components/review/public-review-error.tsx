@@ -35,12 +35,12 @@ export function PublicReviewError({ code }: { code: ErrorCode }) {
 
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-4 px-6 text-center">
-      <div className="bg-panel flex size-14 items-center justify-center rounded-xl">
-        <Icon className="text-muted-foreground size-6" aria-hidden />
+      <div className="flex size-14 items-center justify-center rounded-xl bg-panel">
+        <Icon className="size-6 text-muted-foreground" aria-hidden />
       </div>
       <h1 className="text-xl font-semibold">{title}</h1>
-      <p className="text-muted-foreground max-w-md text-sm">{description}</p>
-      <p className="text-muted-foreground text-xs">{APP_NAME}</p>
+      <p className="max-w-md text-sm text-muted-foreground">{description}</p>
+      <p className="text-xs text-muted-foreground">{APP_NAME}</p>
     </main>
   );
 }

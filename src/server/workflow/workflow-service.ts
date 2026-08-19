@@ -15,10 +15,7 @@ import {
 import { idToString } from "@/server/db/serialize";
 import { recordActivity, type ActivityAction } from "@/server/activity/activity-service";
 import { notify } from "@/server/notifications/notification-service";
-import {
-  hasInternalApproval,
-  recordDecision,
-} from "@/server/workflow/decision-service";
+import { hasInternalApproval, recordDecision } from "@/server/workflow/decision-service";
 import {
   claimForAutoApproval,
   completeRequest,
@@ -321,9 +318,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         // Internal approval is what hands the version to the client, so this is
         // where the deadline starts.
         const requestType =
-          input.clientReviewType ??
-          updated.requestedClientReviewType ??
-          DEFAULT_CLIENT_REVIEW_TYPE;
+          input.clientReviewType ?? updated.requestedClientReviewType ?? DEFAULT_CLIENT_REVIEW_TYPE;
 
         const existing = await getActiveRequest(updated._id);
         const request =

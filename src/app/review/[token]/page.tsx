@@ -67,13 +67,13 @@ export default async function PublicReviewPage({ params }: PageProps<"/review/[t
 
   return (
     <div className="flex h-svh flex-col">
-      <header className="border-border flex h-12 shrink-0 items-center gap-2.5 border-b px-4">
-        <span className="bg-primary flex size-7 items-center justify-center rounded-md">
-          <Clapperboard className="text-primary-foreground size-4" aria-hidden />
+      <header className="flex h-12 shrink-0 items-center gap-2.5 border-b border-border px-4">
+        <span className="flex size-7 items-center justify-center rounded-md bg-primary">
+          <Clapperboard className="size-4 text-primary-foreground" aria-hidden />
         </span>
         <span className="text-sm font-semibold">{APP_NAME}</span>
         <span className="text-muted-foreground">/</span>
-        <span className="text-muted-foreground truncate text-sm">{result.projectName}</span>
+        <span className="truncate text-sm text-muted-foreground">{result.projectName}</span>
         <span className="text-muted-foreground">/</span>
         <span className="truncate text-sm font-medium">{result.asset.displayName}</span>
       </header>

@@ -12,9 +12,7 @@ export interface ElementSize {
  * recompute the letterboxed video rectangle whenever the layout changes --
  * window resize, panel collapse, or entering and leaving fullscreen.
  */
-export function useElementSize(
-  ref: React.RefObject<HTMLElement | null>,
-): ElementSize {
+export function useElementSize(ref: React.RefObject<HTMLElement | null>): ElementSize {
   const [size, setSize] = useState<ElementSize>({ width: 0, height: 0 });
 
   useEffect(() => {

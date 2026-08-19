@@ -48,9 +48,30 @@ async function seedMvpDatabase(): Promise<ObjectId[]> {
 
   const members = await workspaceMembersCollection();
   await members.insertMany([
-    { _id: new ObjectId(), workspaceId: WORKSPACE, userId: OWNER, role: "owner", createdAt: now, updatedAt: now },
-    { _id: new ObjectId(), workspaceId: WORKSPACE, userId: EDITOR, role: "editor", createdAt: now, updatedAt: now },
-    { _id: new ObjectId(), workspaceId: WORKSPACE, userId: VIEWER, role: "viewer", createdAt: now, updatedAt: now },
+    {
+      _id: new ObjectId(),
+      workspaceId: WORKSPACE,
+      userId: OWNER,
+      role: "owner",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      _id: new ObjectId(),
+      workspaceId: WORKSPACE,
+      userId: EDITOR,
+      role: "editor",
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      _id: new ObjectId(),
+      workspaceId: WORKSPACE,
+      userId: VIEWER,
+      role: "viewer",
+      createdAt: now,
+      updatedAt: now,
+    },
   ] as never);
 
   const projects = await projectsCollection();

@@ -118,7 +118,7 @@ export function ProjectSettingsTab({
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
       <section className="mb-10 max-w-2xl">
         <h3 className="mb-1 text-sm font-medium">Default reviewers</h3>
-        <p className="text-muted-foreground mb-4 text-xs">
+        <p className="mb-4 text-xs text-muted-foreground">
           New videos start with these reviewers. Only people who already hold the matching role in
           this project can be chosen, and changing the defaults does not touch existing videos.
         </p>
@@ -154,7 +154,7 @@ export function ProjectSettingsTab({
 
       <section className="max-w-2xl">
         <h3 className="mb-1 text-sm font-medium">Tags</h3>
-        <p className="text-muted-foreground mb-4 text-xs">
+        <p className="mb-4 text-xs text-muted-foreground">
           Tags group videos inside this project. Archiving a tag removes it from every video but
           keeps the history intact.
         </p>
@@ -196,20 +196,27 @@ export function ProjectSettingsTab({
           </div>
 
           <Button onClick={createTag} disabled={isSubmitting || name.trim().length === 0}>
-            {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus aria-hidden />}
+            {isSubmitting ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Plus aria-hidden />
+            )}
             Add
           </Button>
         </div>
 
         {tags.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No tags yet.</p>
+          <p className="text-sm text-muted-foreground">No tags yet.</p>
         ) : (
-          <ul className="border-border divide-border overflow-hidden rounded-xl border divide-y">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {tags.map((tag) => (
               <li key={tag.id} className="flex items-center gap-3 px-4 py-2.5">
-                <span className={cn("size-3 shrink-0 rounded-full", SWATCH[tag.color])} aria-hidden />
+                <span
+                  className={cn("size-3 shrink-0 rounded-full", SWATCH[tag.color])}
+                  aria-hidden
+                />
                 <span className="min-w-0 flex-1 truncate text-sm">{tag.name}</span>
-                <span className="text-muted-foreground shrink-0 text-xs">
+                <span className="shrink-0 text-xs text-muted-foreground">
                   {tag.videoCount} video{tag.videoCount === 1 ? "" : "s"}
                 </span>
                 <Button
@@ -218,7 +225,7 @@ export function ProjectSettingsTab({
                   onClick={() => archiveTag(tag)}
                   aria-label={`Archive the tag ${tag.name}`}
                 >
-                  <Trash2 className="text-destructive size-4" aria-hidden />
+                  <Trash2 className="size-4 text-destructive" aria-hidden />
                 </Button>
               </li>
             ))}

@@ -8,15 +8,15 @@ export function WorkspaceTopBar() {
   const { openSearch } = useShell();
 
   return (
-    <header className="border-border flex h-12 shrink-0 items-center justify-center border-b px-4">
+    <header className="flex h-12 shrink-0 items-center justify-center border-b border-border px-4">
       <button
         type="button"
         onClick={openSearch}
-        className="bg-panel border-border text-muted-foreground hover:border-border-strong hover:text-foreground focus-visible:ring-ring flex h-8 w-full max-w-[420px] items-center gap-2 rounded-lg border px-3 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+        className="flex h-8 w-full max-w-[420px] items-center gap-2 rounded-lg border border-border bg-panel px-3 text-sm text-muted-foreground transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Search className="size-3.5 shrink-0" aria-hidden />
         <span className="flex-1 text-left">Search</span>
-        <kbd className="text-muted-foreground hidden font-mono text-[10px] sm:inline">Ctrl K</kbd>
+        <kbd className="hidden font-mono text-[10px] text-muted-foreground sm:inline">Ctrl K</kbd>
       </button>
     </header>
   );

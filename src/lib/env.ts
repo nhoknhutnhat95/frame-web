@@ -21,7 +21,12 @@ const serverEnvSchema = z.object({
     .min(256 * 1024)
     .max(64 * 1024 * 1024)
     .default(8_388_608),
-  UPLOAD_SESSION_TTL_HOURS: z.coerce.number().int().positive().max(24 * 30).default(24),
+  UPLOAD_SESSION_TTL_HOURS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .max(24 * 30)
+    .default(24),
 
   ALLOWED_VIDEO_MIME: z
     .string()

@@ -25,13 +25,13 @@ export function EmptyState({
         className,
       )}
     >
-      <span className="bg-panel flex size-12 items-center justify-center rounded-xl">
-        <Icon className="text-muted-foreground size-5" aria-hidden />
+      <span className="flex size-12 items-center justify-center rounded-xl bg-panel">
+        <Icon className="size-5 text-muted-foreground" aria-hidden />
       </span>
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-medium">{title}</h2>
         {description ? (
-          <p className="text-muted-foreground max-w-sm text-sm">{description}</p>
+          <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
         ) : null}
       </div>
       {action ? <div className="mt-1">{action}</div> : null}

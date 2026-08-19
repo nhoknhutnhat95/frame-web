@@ -73,7 +73,7 @@ export function VideoStage({
   return (
     <div
       ref={containerRef}
-      className="bg-stage relative min-h-0 flex-1 overflow-hidden"
+      className="relative min-h-0 flex-1 overflow-hidden bg-stage"
       data-testid="video-stage"
     >
       <video
@@ -103,7 +103,7 @@ export function VideoStage({
           className="absolute inset-0 flex items-center justify-center focus-visible:outline-none"
         >
           {!isPlaying ? (
-            <span className="bg-background/70 flex size-16 items-center justify-center rounded-full backdrop-blur-sm transition-transform duration-150 hover:scale-105">
+            <span className="flex size-16 items-center justify-center rounded-full bg-background/70 backdrop-blur-sm transition-transform duration-150 hover:scale-105">
               <Play className="size-6 translate-x-0.5 fill-current" aria-hidden />
             </span>
           ) : null}
@@ -148,10 +148,10 @@ export function VideoStage({
       </svg>
 
       {hasError ? (
-        <div className="bg-stage/95 absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-          <TriangleAlert className="text-destructive size-7" aria-hidden />
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95 px-6 text-center">
+          <TriangleAlert className="size-7 text-destructive" aria-hidden />
           <p className="text-base font-medium">This video could not be played</p>
-          <p className="text-muted-foreground max-w-md text-sm">
+          <p className="max-w-md text-sm text-muted-foreground">
             {asset.errorMessage ??
               "The file may have been removed from the server, or its format is not supported by this browser."}
           </p>
@@ -159,9 +159,9 @@ export function VideoStage({
       ) : null}
 
       {asset.status !== "ready" && !hasError ? (
-        <div className="bg-stage/95 absolute inset-0 flex flex-col items-center justify-center gap-3">
-          <Loader2 className="text-muted-foreground size-6 animate-spin" aria-hidden />
-          <p className="text-muted-foreground text-sm">Preparing this video…</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden />
+          <p className="text-sm text-muted-foreground">Preparing this video…</p>
         </div>
       ) : null}
     </div>

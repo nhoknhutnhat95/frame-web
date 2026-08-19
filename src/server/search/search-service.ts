@@ -56,8 +56,7 @@ export async function searchWorkspace({
 
   const pattern = new RegExp(escapeRegex(trimmed), "i");
   const scope = projectScope === "all" ? {} : { _id: { $in: projectScope } };
-  const videoScope =
-    projectScope === "all" ? {} : { projectId: { $in: projectScope } };
+  const videoScope = projectScope === "all" ? {} : { projectId: { $in: projectScope } };
 
   const projects = await projectsCollection();
   const videos = await videosCollection();
@@ -93,9 +92,7 @@ export async function searchWorkspace({
 
   const assets = await assetsCollection();
   const versions =
-    currentIds.length > 0
-      ? await assets.find({ _id: { $in: currentIds } }).toArray()
-      : [];
+    currentIds.length > 0 ? await assets.find({ _id: { $in: currentIds } }).toArray() : [];
   const versionById = new Map(versions.map((version) => [idToString(version._id), version]));
 
   const visible = videoDocs

@@ -25,10 +25,7 @@ import {
   type VideoDocument,
 } from "@/server/db/collections";
 import { autoApproveExpiredRequest, performTransition } from "@/server/workflow/workflow-service";
-import {
-  getActiveRequest,
-  markClientResponded,
-} from "@/server/workflow/review-request-service";
+import { getActiveRequest, markClientResponded } from "@/server/workflow/review-request-service";
 import { AppError } from "@/lib/errors";
 
 /**
@@ -114,7 +111,11 @@ describe("approval workflow", () => {
 
     // The creator also holds the reviewer role, which is exactly the case the
     // guard exists for.
-    const alsoReviewer = { userId: creator.userId, roles: ["content_creator", "internal_reviewer"] as const, isWorkspaceAdmin: false };
+    const alsoReviewer = {
+      userId: creator.userId,
+      roles: ["content_creator", "internal_reviewer"] as const,
+      isWorkspaceAdmin: false,
+    };
 
     await expect(
       performTransition({
@@ -356,10 +357,14 @@ describe("approval workflow", () => {
     expect(second.approved).toBe(false);
 
     const decisions = await reviewDecisionsCollection();
-    expect(await decisions.countDocuments({ assetId: version._id, decision: "auto_approved" })).toBe(1);
+    expect(
+      await decisions.countDocuments({ assetId: version._id, decision: "auto_approved" }),
+    ).toBe(1);
 
     const activity = await activityLogsCollection();
-    expect(await activity.countDocuments({ assetId: version._id, action: "review.auto_approved" })).toBe(1);
+    expect(
+      await activity.countDocuments({ assetId: version._id, action: "review.auto_approved" }),
+    ).toBe(1);
 
     const notifications = await notificationsCollection();
     const autoNotifications = await notifications.countDocuments({
@@ -509,7 +514,7 @@ describe("approval workflow", () => {
     const decision = await decisions.findOne({ assetId: version._id, stage: "internal" });
     expect(decision?.decision).toBe("admin_override");
   });
-/* --- Reviewer assignment ---------------------------------------------- */
+  /* --- Reviewer assignment ---------------------------------------------- */
 
   it("turns away an internal reviewer the video is not assigned to", async () => {
     const version = await submitted();
@@ -596,4 +601,3 @@ describe("approval workflow", () => {
     expect(result.version.workflowStatus).toBe("pending_client_review");
   });
 });
-

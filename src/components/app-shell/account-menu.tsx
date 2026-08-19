@@ -39,8 +39,8 @@ export function AccountMenu({ name, email, className }: AccountMenuProps) {
         <TooltipTrigger asChild>
           <DropdownMenuTrigger
             className={cn(
-              "bg-primary text-primary-foreground ring-offset-rail flex size-8 items-center justify-center rounded-md text-xs font-semibold transition-colors",
-              "hover:bg-primary-hover focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+              "flex size-8 items-center justify-center rounded-md bg-primary text-xs font-semibold text-primary-foreground ring-offset-rail transition-colors",
+              "hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
               className,
             )}
             aria-label={`Account menu for ${name || email}`}
@@ -54,7 +54,7 @@ export function AccountMenu({ name, email, className }: AccountMenuProps) {
       <DropdownMenuContent align="end" side="right" className="w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
           <span className="truncate text-sm font-medium">{name || "Account"}</span>
-          <span className="text-muted-foreground truncate text-xs font-normal">{email}</span>
+          <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled>

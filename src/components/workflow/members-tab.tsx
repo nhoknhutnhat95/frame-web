@@ -107,10 +107,10 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
           </Button>
         </div>
 
-        <div className="border-border divide-border overflow-hidden rounded-xl border divide-y">
+        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
           {members.map((member) => (
             <div key={member.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold">
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
                 {initialsOf(member.name)}
               </span>
 
@@ -129,7 +129,7 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
                     </Badge>
                   ) : null}
                 </p>
-                <p className="text-muted-foreground truncate text-xs">
+                <p className="truncate text-xs text-muted-foreground">
                   {member.email ?? "No email"}
                   {member.roles.length > 0
                     ? ` · ${member.roles.map((role) => ROLE_LABELS[role]).join(", ")}`
@@ -142,7 +142,7 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
               {member.roles.length > 0 ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger
-                    className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-7 shrink-0 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     aria-label={`Actions for ${member.name}`}
                   >
                     <MoreHorizontal className="size-4" aria-hidden />
@@ -167,13 +167,13 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
       {pending.length > 0 ? (
         <section>
           <h3 className="mb-3 text-sm font-medium">Pending invitations</h3>
-          <div className="border-border divide-border overflow-hidden rounded-xl border divide-y">
+          <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {pending.map((invitation) => (
               <div key={invitation.id} className="flex items-center gap-3 px-4 py-3">
-                <Mail className="text-muted-foreground size-4 shrink-0" aria-hidden />
+                <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">{invitation.email}</p>
-                  <p className="text-muted-foreground text-xs">
+                  <p className="text-xs text-muted-foreground">
                     {invitation.roles.map((role) => ROLE_LABELS[role]).join(", ")} · expires{" "}
                     {formatAbsoluteDate(invitation.expiresAt)}
                   </p>
@@ -224,7 +224,7 @@ function RoleCheckboxes({
           />
           <span className="min-w-0">
             <span className="block text-sm">{ROLE_LABELS[role]}</span>
-            <span className="text-muted-foreground block text-xs">{ROLE_DESCRIPTIONS[role]}</span>
+            <span className="block text-xs text-muted-foreground">{ROLE_DESCRIPTIONS[role]}</span>
           </span>
         </label>
       ))}
@@ -299,7 +299,7 @@ function InviteDialog({
         </DialogHeader>
 
         {inviteUrl ? (
-          <div className="border-border bg-panel flex flex-col gap-2 rounded-lg border p-3">
+          <div className="flex flex-col gap-2 rounded-lg border border-border bg-panel p-3">
             <p className="text-xs font-medium">Send them this link. It is shown only once.</p>
             <div className="flex gap-2">
               <Input readOnly value={inviteUrl} className="font-mono text-xs" />

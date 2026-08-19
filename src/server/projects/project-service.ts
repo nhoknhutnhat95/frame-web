@@ -12,7 +12,13 @@ import {
   type ProjectDocument,
 } from "@/server/db/collections";
 import { idToString, serializeProject } from "@/server/db/serialize";
-import { cursorFilter, decodeCursor, encodeCursor, sortSpec, type CursorField } from "@/server/db/cursor";
+import {
+  cursorFilter,
+  decodeCursor,
+  encodeCursor,
+  sortSpec,
+  type CursorField,
+} from "@/server/db/cursor";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
 import type { ProjectSort, ProjectStatus } from "@/schemas/project";
@@ -104,10 +110,7 @@ export async function listProjects(input: ListProjectsInput): Promise<PaginatedD
     items: await decorateProjects(page),
     nextCursor:
       hasMore && last
-        ? encodeCursor(
-            sortField.field === "name" ? last.name : last.updatedAt,
-            last._id,
-          )
+        ? encodeCursor(sortField.field === "name" ? last.name : last.updatedAt, last._id)
         : null,
   };
 }

@@ -95,14 +95,12 @@ export function NotificationBell({ workspaceId }: NotificationBellProps) {
       <Tooltip>
         <TooltipTrigger asChild>
           <PopoverTrigger
-            className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring relative flex size-9 items-center justify-center rounded-lg transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
-            aria-label={
-              unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"
-            }
+            className="relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
           >
             <Bell className="size-[18px]" aria-hidden />
             {unreadCount > 0 ? (
-              <span className="bg-primary text-primary-foreground absolute top-1 right-1 flex min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-semibold">
+              <span className="absolute top-1 right-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-semibold text-primary-foreground">
                 {unreadCount > 99 ? "99+" : unreadCount}
               </span>
             ) : null}
@@ -112,7 +110,7 @@ export function NotificationBell({ workspaceId }: NotificationBellProps) {
       </Tooltip>
 
       <PopoverContent side="right" align="end" className="w-96 p-0">
-        <div className="border-border flex items-center justify-between border-b px-3 py-2">
+        <div className="flex items-center justify-between border-b border-border px-3 py-2">
           <h2 className="text-sm font-medium">Notifications</h2>
           {unreadCount > 0 ? (
             <Button variant="ghost" size="sm" onClick={markAllRead} disabled={isLoading}>
@@ -128,11 +126,11 @@ export function NotificationBell({ workspaceId }: NotificationBellProps) {
 
         <div className="max-h-96 overflow-y-auto">
           {items.length === 0 ? (
-            <p className="text-muted-foreground px-3 py-8 text-center text-sm">
+            <p className="px-3 py-8 text-center text-sm text-muted-foreground">
               Nothing new right now.
             </p>
           ) : (
-            <ul className="divide-border divide-y">
+            <ul className="divide-y divide-border">
               {items.map((notification) => (
                 <li key={notification.id}>
                   <button
@@ -145,20 +143,20 @@ export function NotificationBell({ workspaceId }: NotificationBellProps) {
                       router.push(notification.href);
                     }}
                     className={cn(
-                      "hover:bg-panel-elevated focus-visible:ring-ring w-full px-3 py-2.5 text-left transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none",
+                      "w-full px-3 py-2.5 text-left transition-colors duration-150 hover:bg-panel-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       !notification.isRead && "bg-primary/5",
                     )}
                   >
                     <p className="flex items-center gap-2 text-sm font-medium">
                       {!notification.isRead ? (
-                        <span className="bg-primary size-1.5 shrink-0 rounded-full" aria-hidden />
+                        <span className="size-1.5 shrink-0 rounded-full bg-primary" aria-hidden />
                       ) : null}
                       <span className="truncate">{notification.title}</span>
                     </p>
-                    <p className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">
+                    <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
                       {notification.body}
                     </p>
-                    <p className="text-muted-foreground mt-0.5 text-[11px]">
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
                       {formatRelativeTime(notification.createdAt)}
                     </p>
                   </button>

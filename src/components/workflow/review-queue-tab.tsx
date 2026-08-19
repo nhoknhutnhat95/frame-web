@@ -77,31 +77,31 @@ export function ReviewQueueTab({ workspaceSlug, projectId, videos }: ReviewQueue
         return (
           <section key={group.key}>
             <h3 className="mb-2 flex items-center gap-1.5 text-xs font-medium">
-              <Icon className="text-muted-foreground size-3.5" aria-hidden />
+              <Icon className="size-3.5 text-muted-foreground" aria-hidden />
               {group.label}
               <span className="text-muted-foreground">{items.length}</span>
             </h3>
 
-            <div className="border-border divide-border overflow-hidden rounded-xl border divide-y">
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
               {items.map((video) => (
                 <Link
                   key={video.id}
                   href={`/w/${workspaceSlug}/projects/${projectId}/videos/${video.id}`}
                   className={cn(
-                    "hover:bg-panel flex items-center gap-3 px-4 py-3 transition-colors duration-150",
-                    "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
+                    "flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-panel",
+                    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                   )}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{video.title}</span>
-                    <span className="text-muted-foreground block text-xs">
+                    <span className="block text-xs text-muted-foreground">
                       v{video.currentVersionNumber} · {video.createdByName ?? "Unknown"} ·{" "}
                       {formatRelativeTime(video.updatedAt)}
                     </span>
                   </span>
 
                   {video.unresolvedFeedbackCount > 0 ? (
-                    <span className="text-warning hidden shrink-0 items-center gap-1 text-xs sm:flex">
+                    <span className="hidden shrink-0 items-center gap-1 text-xs text-warning sm:flex">
                       <AlarmClock className="size-3" aria-hidden />
                       {video.unresolvedFeedbackCount} open
                     </span>

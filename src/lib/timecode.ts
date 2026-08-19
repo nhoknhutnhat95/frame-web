@@ -20,7 +20,9 @@ export function formatStandardTime(ms: number): string {
   const seconds = totalSeconds % 60;
   const minutes = Math.floor(totalSeconds / 60) % 60;
   const hours = Math.floor(totalSeconds / 3600);
-  return hours > 0 ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`;
+  return hours > 0
+    ? `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`
+    : `${pad(minutes)}:${pad(seconds)}`;
 }
 
 /** Zero-based frame index at a given timestamp. */
@@ -88,7 +90,12 @@ export function parseFrameRate(value: string | null | undefined): number | null 
 export function formatFps(fps: number | null | undefined): string {
   if (fps == null || !Number.isFinite(fps) || fps <= 0) return "Unknown";
   const rounded = Math.round(fps * 1000) / 1000;
-  return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(rounded < 100 ? 3 : 2).replace(/0+$/, "").replace(/\.$/, "");
+  return Number.isInteger(rounded)
+    ? `${rounded}`
+    : rounded
+        .toFixed(rounded < 100 ? 3 : 2)
+        .replace(/0+$/, "")
+        .replace(/\.$/, "");
 }
 
 /** Formats a timestamp using the viewer's chosen display mode. */

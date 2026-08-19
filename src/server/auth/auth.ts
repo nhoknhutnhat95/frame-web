@@ -91,7 +91,11 @@ async function createAuth() {
       user: {
         create: {
           after: async (user) => {
-            await ensureWorkspaceForUser({ id: String(user.id), name: user.name, email: user.email });
+            await ensureWorkspaceForUser({
+              id: String(user.id),
+              name: user.name,
+              email: user.email,
+            });
           },
         },
       },

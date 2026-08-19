@@ -129,10 +129,7 @@ export async function runDeadlinePass(now: Date = new Date()): Promise<WorkerRun
   return result;
 }
 
-async function sendReminder(
-  request: ClientReviewRequestDocument,
-  now: Date,
-): Promise<number> {
+async function sendReminder(request: ClientReviewRequestDocument, now: Date): Promise<number> {
   const videos = await videosCollection();
   const video = await videos.findOne({ _id: request.videoId });
   if (!video) return 0;

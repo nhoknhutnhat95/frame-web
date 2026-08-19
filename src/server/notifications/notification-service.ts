@@ -65,9 +65,7 @@ export interface NotifyInput {
  * roll back the workflow transition that triggered it.
  */
 export async function notify(input: NotifyInput): Promise<number> {
-  const recipients = [...new Set(input.recipientIds)].filter(
-    (id) => id && id !== input.actorId,
-  );
+  const recipients = [...new Set(input.recipientIds)].filter((id) => id && id !== input.actorId);
   if (recipients.length === 0) return 0;
 
   const muted = UNMUTABLE.has(input.type)

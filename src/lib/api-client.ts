@@ -12,7 +12,12 @@ export class ApiClientError extends Error {
   readonly status: number;
   readonly details: unknown;
 
-  constructor(code: ErrorCode | "NETWORK_ERROR", message: string, status: number, details: unknown = null) {
+  constructor(
+    code: ErrorCode | "NETWORK_ERROR",
+    message: string,
+    status: number,
+    details: unknown = null,
+  ) {
     super(message);
     this.name = "ApiClientError";
     this.code = code;

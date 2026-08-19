@@ -47,7 +47,7 @@ export function ProjectCard({
     <article className="group relative flex w-full flex-col">
       <Link
         href={href}
-        className="focus-visible:ring-ring rounded-xl focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none"
+        className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none"
       >
         <div
           className={cn(
@@ -74,7 +74,7 @@ export function ProjectCard({
           </div>
 
           {isArchived ? (
-            <span className="bg-background/85 text-muted-foreground absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[10px] font-medium">
+            <span className="absolute top-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
               Archived
             </span>
           ) : null}
@@ -82,7 +82,7 @@ export function ProjectCard({
       </Link>
 
       <div className="flex items-center justify-between gap-2 px-1 pt-2">
-        <p className="text-muted-foreground truncate text-xs">
+        <p className="truncate text-xs text-muted-foreground">
           {project.assetCount > 0
             ? `${project.assetCount} ${pluralize(project.assetCount, "video")} · `
             : ""}
@@ -92,7 +92,7 @@ export function ProjectCard({
         {hasMenu ? (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-6 shrink-0 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+              className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label={`Actions for ${project.name}`}
             >
               <MoreHorizontal className="size-4" aria-hidden />

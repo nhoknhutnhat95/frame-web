@@ -181,7 +181,11 @@ export async function updateComment(
   );
   if (!updated) throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Comment not found");
 
-  logger.info({ action: "comment.update", resourceId: idToString(ctx.commentId), userId: ctx.userId });
+  logger.info({
+    action: "comment.update",
+    resourceId: idToString(ctx.commentId),
+    userId: ctx.userId,
+  });
 
   const names = await resolveAuthorNames([updated]);
   return serializeComment(
@@ -202,7 +206,11 @@ export async function deleteComment(ctx: MutateCommentContext): Promise<void> {
   const comments = await commentsCollection();
   await comments.deleteOne({ _id: ctx.commentId });
 
-  logger.info({ action: "comment.delete", resourceId: idToString(ctx.commentId), userId: ctx.userId });
+  logger.info({
+    action: "comment.delete",
+    resourceId: idToString(ctx.commentId),
+    userId: ctx.userId,
+  });
 }
 
 /** Toggles between open and resolved. */

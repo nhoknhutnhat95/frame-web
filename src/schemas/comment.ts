@@ -16,7 +16,11 @@ export const commentFilterSchema = z.enum(["open", "all"]).default("all");
  */
 const commentBodyBase = {
   body: z.string().trim().max(COMMENT_MAX_LENGTH).default(""),
-  timeMs: z.number().int().min(0).max(24 * 60 * 60 * 1000),
+  timeMs: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60 * 60 * 1000),
   annotation: annotationSchema.nullable().optional(),
 };
 

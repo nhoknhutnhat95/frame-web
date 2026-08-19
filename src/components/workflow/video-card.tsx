@@ -4,7 +4,16 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { AlertTriangle, Archive, Film, Loader2, MessageSquare, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import {
+  AlertTriangle,
+  Archive,
+  Film,
+  Loader2,
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -103,7 +112,7 @@ export function VideoCard({
       data-processing={status ?? "unknown"}
     >
       <CardMedia href={isReady ? href : null}>
-        <div className="bg-panel relative aspect-video w-full overflow-hidden rounded-lg">
+        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-panel">
           {video.posterUrl ? (
             <Image
               src={video.posterUrl}
@@ -116,31 +125,31 @@ export function VideoCard({
             />
           ) : (
             <div className="flex size-full items-center justify-center">
-              <Film className="text-muted-foreground size-6" aria-hidden />
+              <Film className="size-6 text-muted-foreground" aria-hidden />
             </div>
           )}
 
-          <span className="bg-background/85 absolute top-1.5 left-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]">
+          <span className="absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
             v{video.currentVersionNumber}
           </span>
 
           {video.durationMs ? (
-            <span className="bg-background/85 absolute right-1.5 bottom-1.5 rounded px-1.5 py-0.5 font-mono text-[10px]">
+            <span className="absolute right-1.5 bottom-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
               {formatDuration(video.durationMs)}
             </span>
           ) : null}
 
           {isReady ? null : (
-            <div className="bg-background/70 absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-xs">
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-background/70 text-xs">
               {hasFailed ? (
                 <>
-                  <AlertTriangle className="text-destructive size-5" aria-hidden />
-                  <span className="text-destructive font-medium">Processing failed</span>
+                  <AlertTriangle className="size-5 text-destructive" aria-hidden />
+                  <span className="font-medium text-destructive">Processing failed</span>
                 </>
               ) : (
                 <>
-                  <Loader2 className="text-muted-foreground size-5 animate-spin" aria-hidden />
-                  <span className="text-muted-foreground font-medium">Processing…</span>
+                  <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
+                  <span className="font-medium text-muted-foreground">Processing…</span>
                 </>
               )}
             </div>
@@ -181,7 +190,10 @@ export function VideoCard({
                       <Archive aria-hidden />
                       Archive
                     </DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive" onSelect={() => setConfirming("delete")}>
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onSelect={() => setConfirming("delete")}
+                    >
                       <Trash2 aria-hidden />
                       Delete
                     </DropdownMenuItem>
@@ -206,21 +218,19 @@ export function VideoCard({
               </span>
             ))}
             {videoTags.length > 4 ? (
-              <span className="text-muted-foreground text-[10px]">
-                +{videoTags.length - 4}
-              </span>
+              <span className="text-[10px] text-muted-foreground">+{videoTags.length - 4}</span>
             ) : null}
           </div>
         ) : null}
 
-        <p className="text-muted-foreground flex items-center gap-2 text-xs">
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="truncate">{video.createdByName ?? "Unknown"}</span>
           <span>·</span>
           <span className="shrink-0">{formatRelativeTime(video.updatedAt)}</span>
           {video.unresolvedFeedbackCount > 0 ? (
             <>
               <span>·</span>
-              <span className="text-warning flex shrink-0 items-center gap-0.5">
+              <span className="flex shrink-0 items-center gap-0.5 text-warning">
                 <MessageSquare className="size-3" aria-hidden />
                 {video.unresolvedFeedbackCount}
               </span>
@@ -240,10 +250,7 @@ export function VideoCard({
         />
       ) : null}
 
-      <AlertDialog
-        open={confirming != null}
-        onOpenChange={(open) => !open && setConfirming(null)}
-      >
+      <AlertDialog open={confirming != null} onOpenChange={(open) => !open && setConfirming(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -284,7 +291,7 @@ function CardMedia({ href, children }: { href: string | null; children: ReactNod
   return (
     <Link
       href={href}
-      className="focus-visible:ring-ring rounded-lg focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none"
+      className="rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none"
     >
       {children}
     </Link>

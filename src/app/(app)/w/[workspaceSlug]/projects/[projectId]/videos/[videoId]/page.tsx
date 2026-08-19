@@ -11,10 +11,7 @@ import { readableAudiences } from "@/server/comments/comment-audience";
 import { listVersions, listFeedbackResolutions } from "@/server/videos/version-service";
 import { serializeVersion } from "@/server/videos/video-service";
 import { listDecisions, serializeDecisions } from "@/server/workflow/decision-service";
-import {
-  getLatestRequest,
-  serializeReviewRequest,
-} from "@/server/workflow/review-request-service";
+import { getLatestRequest, serializeReviewRequest } from "@/server/workflow/review-request-service";
 import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 import { listVideos } from "@/server/videos/video-service";
 import { resolveUserNames } from "@/server/db/users";

@@ -41,7 +41,7 @@ export function VersionSelector({ versions, selectedId }: VersionSelectorProps) 
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="bg-panel border-border hover:border-border-strong focus-visible:ring-ring flex items-center gap-1.5 rounded-lg border px-2 py-1 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
+      <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-lg border border-border bg-panel px-2 py-1 text-xs transition-colors duration-150 hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <History className="size-3.5" aria-hidden />
         <span className="font-medium">v{selected.versionNumber}</span>
         <span className="text-muted-foreground">of {versions.length}</span>
@@ -64,16 +64,16 @@ export function VersionSelector({ versions, selectedId }: VersionSelectorProps) 
               />
               <span className="font-medium">v{version.versionNumber}</span>
               {version.isCurrent ? (
-                <span className="bg-primary/15 text-primary rounded px-1 py-0.5 text-[10px]">
+                <span className="rounded bg-primary/15 px-1 py-0.5 text-[10px] text-primary">
                   Current
                 </span>
               ) : null}
               {version.isApproved ? (
-                <span className="bg-success/15 text-success rounded px-1 py-0.5 text-[10px]">
+                <span className="rounded bg-success/15 px-1 py-0.5 text-[10px] text-success">
                   Approved
                 </span>
               ) : null}
-              <span className="text-muted-foreground ml-auto text-[10px]">
+              <span className="ml-auto text-[10px] text-muted-foreground">
                 {formatRelativeTime(version.createdAt)}
               </span>
             </div>

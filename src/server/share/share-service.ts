@@ -60,9 +60,7 @@ export interface CreateShareLinkInput {
   appUrl: string;
 }
 
-export async function createShareLink(
-  input: CreateShareLinkInput,
-): Promise<CreatedShareLinkDto> {
+export async function createShareLink(input: CreateShareLinkInput): Promise<CreatedShareLinkDto> {
   const token = generateShareToken();
   const now = new Date();
 
@@ -156,7 +154,8 @@ export async function resolvePublicReviewAccess(token: string): Promise<PublicRe
 
   const projects = await projectsCollection();
   const project = await projects.findOne({ _id: link.projectId });
-  if (!project) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "This project is no longer available");
+  if (!project)
+    throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "This project is no longer available");
 
   return { link, asset, project, permission: link.permission };
 }

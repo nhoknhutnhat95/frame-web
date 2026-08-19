@@ -59,7 +59,10 @@ test("tags organise a project and workflow actions move the dashboard", async ({
     [0, "Hero"],
     [1, "Cutdown"],
   ] as const) {
-    await cards.nth(index).getByRole("button", { name: /^Actions for/ }).click();
+    await cards
+      .nth(index)
+      .getByRole("button", { name: /^Actions for/ })
+      .click();
     await admin.page.getByRole("menuitem", { name: "Edit details" }).click();
 
     const dialog = admin.page.getByRole("dialog");

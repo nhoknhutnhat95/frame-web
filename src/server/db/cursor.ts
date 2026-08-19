@@ -70,10 +70,7 @@ export function cursorFilter<T>(
   const value = coerce(field, cursor.value);
 
   return {
-    $or: [
-      { [field]: { [operator]: value } },
-      { [field]: value, _id: { [operator]: cursor.id } },
-    ],
+    $or: [{ [field]: { [operator]: value } }, { [field]: value, _id: { [operator]: cursor.id } }],
   } as Filter<T>;
 }
 

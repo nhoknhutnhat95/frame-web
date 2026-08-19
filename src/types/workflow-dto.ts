@@ -15,11 +15,7 @@ export type WorkflowStatusDto =
 export type ClientReviewTypeDto = "standard" | "urgent";
 
 export type ProjectRoleDto =
-  | "project_admin"
-  | "content_creator"
-  | "internal_reviewer"
-  | "client_reviewer"
-  | "viewer";
+  "project_admin" | "content_creator" | "internal_reviewer" | "client_reviewer" | "viewer";
 
 export interface VersionSummaryDto extends AssetDto {
   videoId: string;
@@ -41,12 +37,7 @@ export interface ClientReviewRequestSummaryDto {
   requestType: ClientReviewTypeDto;
   timeoutHours: number;
   status:
-    | "pending"
-    | "responded"
-    | "approved"
-    | "changes_requested"
-    | "auto_approved"
-    | "cancelled";
+    "pending" | "responded" | "approved" | "changes_requested" | "auto_approved" | "cancelled";
   submittedAt: string;
   dueAt: string;
   firstClientResponseAt: string | null;

@@ -81,12 +81,12 @@ export function VideoReviewScreen({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="border-border flex h-12 shrink-0 items-center gap-3 border-b px-3">
+      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
               href={projectHref}
-              className="text-muted-foreground hover:bg-panel-elevated hover:text-foreground focus-visible:ring-ring flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+              className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label="Back to project"
             >
               <ChevronLeft className="size-4" aria-hidden />
@@ -98,11 +98,11 @@ export function VideoReviewScreen({
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
           <Link
             href={projectHref}
-            className="text-muted-foreground hover:text-foreground shrink-0 transition-colors duration-150"
+            className="shrink-0 text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
             {projectName}
           </Link>
-          <span className="text-muted-foreground shrink-0">/</span>
+          <span className="shrink-0 text-muted-foreground">/</span>
           <span className="truncate font-medium" aria-current="page" title={video.title}>
             {video.title}
           </span>
@@ -123,7 +123,7 @@ export function VideoReviewScreen({
             >
               <ChevronLeft className="size-4" aria-hidden />
             </Link>
-            <span className="text-muted-foreground min-w-16 text-center text-xs">
+            <span className="min-w-16 text-center text-xs text-muted-foreground">
               {position} of {total}
             </span>
             <Link
@@ -142,7 +142,7 @@ export function VideoReviewScreen({
           type="button"
           onClick={() => setShowChanges((open) => !open)}
           aria-pressed={showChanges}
-          className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring rounded-md px-2 py-1 text-xs transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+          className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           {showChanges ? "Hide changes" : "Changes & decisions"}
         </button>
@@ -181,7 +181,7 @@ export function VideoReviewScreen({
 
         {showChanges ? (
           <aside
-            className="border-border bg-panel hidden w-[340px] shrink-0 flex-col border-l lg:flex"
+            className="hidden w-[340px] shrink-0 flex-col border-l border-border bg-panel lg:flex"
             aria-label="Changes and decisions"
           >
             <ChangesPanel

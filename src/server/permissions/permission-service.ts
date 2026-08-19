@@ -78,7 +78,8 @@ export async function requireWorkspaceContext(
   workspaceId: string | ObjectId,
 ): Promise<WorkspaceContext> {
   const user = await requireSession();
-  const id = typeof workspaceId === "string" ? toObjectId(workspaceId, "workspace id") : workspaceId;
+  const id =
+    typeof workspaceId === "string" ? toObjectId(workspaceId, "workspace id") : workspaceId;
 
   const workspaces = await workspacesCollection();
   const workspace = await workspaces.findOne({ _id: id });
@@ -110,9 +111,7 @@ export async function requireWorkspaceContextBySlug(slug: string): Promise<Works
  * has to duplicate them into `project_members` for every project. Everyone else
  * gets the union of their project roles.
  */
-export async function requireProjectContext(
-  projectId: string | ObjectId,
-): Promise<ProjectContext> {
+export async function requireProjectContext(projectId: string | ObjectId): Promise<ProjectContext> {
   const user = await requireSession();
   const id = typeof projectId === "string" ? toObjectId(projectId, "project id") : projectId;
 

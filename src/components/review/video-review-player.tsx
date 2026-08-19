@@ -69,7 +69,6 @@ export function VideoReviewPlayer({
   onPreviousAsset,
   onNextAsset,
 }: VideoReviewPlayerProps) {
-
   const videoRef = useRef<HTMLVideoElement>(null);
   const composerRef = useRef<ComposerHandle>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -132,7 +131,8 @@ export function VideoReviewPlayer({
       const video = videoRef.current;
       if (!video) return;
       video.pause();
-      const nextMs = video.currentTime * 1000 + msAtFrame(Math.abs(frames), fps) * Math.sign(frames);
+      const nextMs =
+        video.currentTime * 1000 + msAtFrame(Math.abs(frames), fps) * Math.sign(frames);
       seekTo(Math.max(0, nextMs));
     },
     [fps, seekTo],
@@ -365,9 +365,7 @@ export function VideoReviewPlayer({
         method: "PATCH",
         body: { body },
       });
-      setComments((current) =>
-        current.map((entry) => (entry.id === updated.id ? updated : entry)),
-      );
+      setComments((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
     } catch (error) {
       toast.error(messageFor(error, "Could not save the comment"));
     }
@@ -390,9 +388,7 @@ export function VideoReviewPlayer({
       const updated = await apiFetch<CommentDto>(`/api/comments/${comment.id}/resolve`, {
         method: "POST",
       });
-      setComments((current) =>
-        current.map((entry) => (entry.id === updated.id ? updated : entry)),
-      );
+      setComments((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
     } catch (error) {
       toast.error(messageFor(error, "Could not update the comment"));
     }
@@ -499,7 +495,7 @@ export function VideoReviewPlayer({
         onValueChange={(value) => setTab(value as "comments" | "fields")}
         className="flex min-h-0 flex-1 flex-col gap-0"
       >
-        <div className="border-border shrink-0 border-b p-2">
+        <div className="shrink-0 border-b border-border p-2">
           <TabsList className="w-full">
             <TabsTrigger value="comments" className="flex-1">
               Comments
@@ -554,29 +550,29 @@ export function VideoReviewPlayer({
   );
 
   return (
-    <div ref={shellRef} className="bg-background flex min-h-0 flex-1 flex-col">
+    <div ref={shellRef} className="flex min-h-0 flex-1 flex-col bg-background">
       {header ? (
-      <div className="flex shrink-0 items-center">
-        <div className="min-w-0 flex-1">{header}</div>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              onClick={() => setIsPanelOpen((open) => !open)}
-              aria-label={isPanelOpen ? "Hide comments panel" : "Show comments panel"}
-              aria-expanded={isPanelOpen}
-              className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring mr-2 hidden size-8 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none lg:flex"
-            >
-              {isPanelOpen ? (
-                <PanelRightClose className="size-4" aria-hidden />
-              ) : (
-                <PanelRightOpen className="size-4" aria-hidden />
-              )}
-            </button>
-          </TooltipTrigger>
-          <TooltipContent>{isPanelOpen ? "Hide panel" : "Show panel"}</TooltipContent>
-        </Tooltip>
-      </div>
+        <div className="flex shrink-0 items-center">
+          <div className="min-w-0 flex-1">{header}</div>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => setIsPanelOpen((open) => !open)}
+                aria-label={isPanelOpen ? "Hide comments panel" : "Show comments panel"}
+                aria-expanded={isPanelOpen}
+                className="mr-2 hidden size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:flex"
+              >
+                {isPanelOpen ? (
+                  <PanelRightClose className="size-4" aria-hidden />
+                ) : (
+                  <PanelRightOpen className="size-4" aria-hidden />
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent>{isPanelOpen ? "Hide panel" : "Show panel"}</TooltipContent>
+          </Tooltip>
+        </div>
       ) : null}
 
       <div className="flex min-h-0 flex-1">
@@ -643,7 +639,7 @@ export function VideoReviewPlayer({
 
         <aside
           className={cn(
-            "border-border bg-panel hidden w-[360px] shrink-0 border-l lg:flex lg:flex-col",
+            "hidden w-[360px] shrink-0 border-l border-border bg-panel lg:flex lg:flex-col",
             !isPanelOpen && "lg:hidden",
           )}
           aria-label="Comments and fields"

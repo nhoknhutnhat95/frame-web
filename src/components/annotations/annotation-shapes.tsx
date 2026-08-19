@@ -1,6 +1,11 @@
 "use client";
 
-import { freehandToPath, normalizeRectPoints, toRenderedPoint, type RenderedRect } from "@/lib/annotation";
+import {
+  freehandToPath,
+  normalizeRectPoints,
+  toRenderedPoint,
+  type RenderedRect,
+} from "@/lib/annotation";
 import type { AnnotationShape } from "@/schemas/annotation";
 
 /**

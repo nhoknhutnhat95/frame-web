@@ -57,9 +57,7 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
 
   const loadLinks = useCallback(async () => {
     try {
-      const data = await apiFetch<{ items: ShareLinkDto[] }>(
-        `/api/share-links?assetId=${assetId}`,
-      );
+      const data = await apiFetch<{ items: ShareLinkDto[] }>(`/api/share-links?assetId=${assetId}`);
       setLinks(data.items);
     } catch {
       // Keep whatever was listed before; creating a link still works.
@@ -139,8 +137,8 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
         <DialogHeader>
           <DialogTitle>Share this video</DialogTitle>
           <DialogDescription>
-            Anyone with the link can open this video without signing in. Only comments marked
-            public are visible.
+            Anyone with the link can open this video without signing in. Only comments marked public
+            are visible.
           </DialogDescription>
         </DialogHeader>
 
@@ -186,15 +184,17 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
           </div>
 
           <Button onClick={create} disabled={isCreating}>
-            {isCreating ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Link2 aria-hidden />}
+            {isCreating ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Link2 aria-hidden />
+            )}
             Create link
           </Button>
 
           {created ? (
-            <div className="border-border bg-panel flex flex-col gap-2 rounded-lg border p-3">
-              <p className="text-xs font-medium">
-                Copy this link now — it is shown only once.
-              </p>
+            <div className="flex flex-col gap-2 rounded-lg border border-border bg-panel p-3">
+              <p className="text-xs font-medium">Copy this link now — it is shown only once.</p>
               <div className="flex gap-2">
                 <Input readOnly value={created.url} className="font-mono text-xs" />
                 <Button
@@ -216,16 +216,16 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
           <div className="flex flex-col gap-2">
             <h3 className="text-sm font-medium">Active links</h3>
             {links.length === 0 ? (
-              <p className="text-muted-foreground text-xs">No active share links.</p>
+              <p className="text-xs text-muted-foreground">No active share links.</p>
             ) : (
-              <ul className="border-border divide-border divide-y rounded-lg border">
+              <ul className="divide-y divide-border rounded-lg border border-border">
                 {links.map((link) => (
                   <li key={link.id} className="flex items-center gap-3 px-3 py-2">
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-medium">
                         {link.permission === "comment" ? "Can comment" : "View only"}
                       </span>
-                      <span className="text-muted-foreground block text-[11px]">
+                      <span className="block text-[11px] text-muted-foreground">
                         Created {formatAbsoluteDate(link.createdAt)}
                         {link.expiresAt ? ` · Expires ${formatAbsoluteDate(link.expiresAt)}` : ""}
                       </span>
@@ -236,7 +236,7 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
                       onClick={() => revoke(link.id)}
                       aria-label="Revoke this share link"
                     >
-                      <Trash2 className="text-destructive size-4" aria-hidden />
+                      <Trash2 className="size-4 text-destructive" aria-hidden />
                     </Button>
                   </li>
                 ))}

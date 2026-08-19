@@ -57,15 +57,18 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   expect(draftRequestStatus).toBe(404);
 
   // The media itself, not just the metadata: a draft must not be playable.
-  const draftMedia = await client.page.evaluate(async (urls) => {
-    const results = [];
-    for (const url of urls) results.push((await fetch(url)).status);
-    return results;
-  }, [
-    `/api/assets/${draftAssetId}/stream`,
-    `/api/assets/${draftAssetId}/poster`,
-    `/api/assets/${draftAssetId}/comments`,
-  ]);
+  const draftMedia = await client.page.evaluate(
+    async (urls) => {
+      const results = [];
+      for (const url of urls) results.push((await fetch(url)).status);
+      return results;
+    },
+    [
+      `/api/assets/${draftAssetId}/stream`,
+      `/api/assets/${draftAssetId}/poster`,
+      `/api/assets/${draftAssetId}/comments`,
+    ],
+  );
   for (const status of draftMedia) expect(status).toBe(404);
 
   const draftVersionList = await client.page.evaluate(async (url) => {
@@ -82,7 +85,11 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
   let dialog = admin.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Submit" }).click();
-  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_internal_review", { timeout: 20_000 });
+  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
 
   await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
   const composer = reviewer.page.getByLabel("Comment", { exact: true });
@@ -94,7 +101,11 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve and send" }).click();
-  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_client_review", { timeout: 20_000 });
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_client_review",
+    { timeout: 20_000 },
+  );
 
   // --- The client can now open it, but sees none of the internal thread ---
   await client.page.goto(reviewUrl(slug, projectId, videoId));

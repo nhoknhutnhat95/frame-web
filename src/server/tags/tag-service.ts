@@ -18,15 +18,7 @@ import { isDuplicateKeyError } from "@/server/activity/activity-service";
  * and archived rather than deleted so historical activity keeps making sense.
  */
 
-export const TAG_COLORS = [
-  "violet",
-  "blue",
-  "emerald",
-  "amber",
-  "rose",
-  "cyan",
-  "slate",
-] as const;
+export const TAG_COLORS = ["violet", "blue", "emerald", "amber", "rose", "cyan", "slate"] as const;
 export type TagColor = (typeof TAG_COLORS)[number];
 
 export const TAG_NAME_MAX = 40;
@@ -176,16 +168,16 @@ export async function archiveTag(tagId: ObjectId, actorId: string): Promise<void
   );
   if (result.matchedCount === 0) throw notFound(ERROR_CODES.NOT_FOUND, "Tag not found");
 
-  await videos.updateMany({ tagIds: tagId }, { $pull: { tagIds: tagId }, $set: { updatedAt: now } });
+  await videos.updateMany(
+    { tagIds: tagId },
+    { $pull: { tagIds: tagId }, $set: { updatedAt: now } },
+  );
 
   logger.info({ action: "tag.archive", resourceId: idToString(tagId), userId: actorId });
 }
 
 /** Resolves tag ids from a query string, keeping only live tags in the project. */
-export async function resolveTagIds(
-  projectId: ObjectId,
-  rawIds: string[],
-): Promise<ObjectId[]> {
+export async function resolveTagIds(projectId: ObjectId, rawIds: string[]): Promise<ObjectId[]> {
   const valid = rawIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
   if (valid.length === 0) return [];
 

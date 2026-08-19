@@ -9,10 +9,7 @@ import {
 import { listVideos } from "@/server/videos/video-service";
 import { listTags } from "@/server/tags/tag-service";
 import { listActivity } from "@/server/activity/activity-service";
-import {
-  listInvitations,
-  listProjectMembers,
-} from "@/server/projects/project-member-service";
+import { listInvitations, listProjectMembers } from "@/server/projects/project-member-service";
 import { resolveTagIds } from "@/server/tags/tag-service";
 import type { VideoVersionWorkflowStatus } from "@/server/db/collections";
 
@@ -63,7 +60,8 @@ export default async function ProjectPage({
     listTags(context.project._id),
     listVideos({
       projectId: context.project._id,
-      tagIds: tagFilter.length > 0 ? await resolveTagIds(context.project._id, tagFilter) : undefined,
+      tagIds:
+        tagFilter.length > 0 ? await resolveTagIds(context.project._id, tagFilter) : undefined,
       workflowStatuses: statusFilter,
       search: typeof query.search === "string" ? query.search : undefined,
       sort: typeof query.sort === "string" ? query.sort : undefined,

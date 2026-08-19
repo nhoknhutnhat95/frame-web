@@ -342,9 +342,7 @@ describe("deadline arithmetic", () => {
     expect(computeReminderAt(submittedAt, "standard").toISOString()).toBe(
       "2026-03-11T05:00:00.000Z",
     );
-    expect(computeReminderAt(submittedAt, "urgent").toISOString()).toBe(
-      "2026-03-10T13:00:00.000Z",
-    );
+    expect(computeReminderAt(submittedAt, "urgent").toISOString()).toBe("2026-03-10T13:00:00.000Z");
   });
 
   it("treats the exact deadline as due", () => {

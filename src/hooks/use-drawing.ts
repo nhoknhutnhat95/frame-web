@@ -47,7 +47,11 @@ export interface DrawingState {
   reset: () => void;
 }
 
-function draftToShape(draft: DraftShape, color: string, strokeWidth: number): AnnotationShape | null {
+function draftToShape(
+  draft: DraftShape,
+  color: string,
+  strokeWidth: number,
+): AnnotationShape | null {
   const id = newShapeId();
 
   if (draft.tool === "freehand") {
@@ -99,23 +103,20 @@ export function useDrawing(): DrawingState {
     [tool],
   );
 
-  const extendStroke = useCallback(
-    (point: { x: number; y: number }, rect: RenderedRect) => {
-      setDraft((current) => {
-        if (!current) return current;
-        const normalized = toNormalizedPoint(point, rect);
-        if (current.tool !== "freehand") return { ...current, current: normalized };
+  const extendStroke = useCallback((point: { x: number; y: number }, rect: RenderedRect) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const normalized = toNormalizedPoint(point, rect);
+      if (current.tool !== "freehand") return { ...current, current: normalized };
 
-        const previous = current.points[current.points.length - 1];
-        if (!shouldSamplePoint(previous, normalized)) return { ...current, current: normalized };
-        if (current.points.length >= ANNOTATION_LIMITS.maxTotalPoints) {
-          return { ...current, current: normalized };
-        }
-        return { ...current, current: normalized, points: [...current.points, normalized] };
-      });
-    },
-    [],
-  );
+      const previous = current.points[current.points.length - 1];
+      if (!shouldSamplePoint(previous, normalized)) return { ...current, current: normalized };
+      if (current.points.length >= ANNOTATION_LIMITS.maxTotalPoints) {
+        return { ...current, current: normalized };
+      }
+      return { ...current, current: normalized, points: [...current.points, normalized] };
+    });
+  }, []);
 
   const endStroke = useCallback(() => {
     // Committing inside a setState updater would make the updater impure --
@@ -130,18 +131,16 @@ export function useDrawing(): DrawingState {
 
   const draftShape = useMemo<AnnotationShape | null>(() => {
     if (!draft) return null;
-    return draftToShape(
-      draft,
-      color,
-      ANNOTATION_LIMITS.defaultStrokeWidth,
-    ) ?? {
-      // Show a single-point dot while a freehand stroke is still starting.
-      id: "draft",
-      type: "freehand",
-      points: draft.points.length > 0 ? draft.points : [draft.start],
-      color,
-      strokeWidth: ANNOTATION_LIMITS.defaultStrokeWidth,
-    };
+    return (
+      draftToShape(draft, color, ANNOTATION_LIMITS.defaultStrokeWidth) ?? {
+        // Show a single-point dot while a freehand stroke is still starting.
+        id: "draft",
+        type: "freehand",
+        points: draft.points.length > 0 ? draft.points : [draft.start],
+        color,
+        strokeWidth: ANNOTATION_LIMITS.defaultStrokeWidth,
+      }
+    );
   }, [draft, color]);
 
   return {

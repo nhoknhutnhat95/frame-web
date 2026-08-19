@@ -5,10 +5,7 @@ import { videosCollection } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import { recordActivity } from "@/server/activity/activity-service";
 import { notify } from "@/server/notifications/notification-service";
-import {
-  getActiveRequest,
-  markClientResponded,
-} from "@/server/workflow/review-request-service";
+import { getActiveRequest, markClientResponded } from "@/server/workflow/review-request-service";
 
 /**
  * Records that the client engaged with a review, which stops auto-approval.

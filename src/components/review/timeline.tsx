@@ -113,7 +113,7 @@ export function Timeline({
                           comment.status === "resolved"
                             ? "border-success bg-success/70"
                             : "border-white/70 bg-white",
-                          isSelected && "ring-primary size-2.5 ring-2",
+                          isSelected && "size-2.5 ring-2 ring-primary",
                         )}
                       />
                     </button>
@@ -125,7 +125,7 @@ export function Timeline({
                     {comment.body ? (
                       <p className="mt-0.5 line-clamp-2 text-xs">{comment.body}</p>
                     ) : (
-                      <p className="text-muted-foreground mt-0.5 text-xs">Drawing</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Drawing</p>
                     )}
                   </TooltipContent>
                 </Tooltip>
@@ -148,7 +148,7 @@ export function Timeline({
         onPointerUp={handlePointerUp}
         onPointerLeave={() => setHoverMs(null)}
         onKeyDown={handleKeyDown}
-        className="focus-visible:ring-ring group relative h-4 cursor-pointer touch-none focus-visible:ring-2 focus-visible:outline-none"
+        className="group relative h-4 cursor-pointer touch-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-white/15">
           <div
@@ -156,20 +156,20 @@ export function Timeline({
             style={{ width: `${percentOf(bufferedEndMs)}%` }}
           />
           <div
-            className="bg-primary absolute inset-y-0 left-0 rounded-full"
+            className="absolute inset-y-0 left-0 rounded-full bg-primary"
             style={{ width: `${percentOf(currentTimeMs)}%` }}
           />
         </div>
 
         <span
-          className="bg-primary absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
+          className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
           style={{ left: `${percentOf(currentTimeMs)}%` }}
           aria-hidden
         />
 
         {hoverMs != null && durationMs > 0 ? (
           <span
-            className="bg-popover text-popover-foreground border-border pointer-events-none absolute bottom-full mb-1 -translate-x-1/2 rounded border px-1.5 py-0.5 font-mono text-[10px]"
+            className="pointer-events-none absolute bottom-full mb-1 -translate-x-1/2 rounded border border-border bg-popover px-1.5 py-0.5 font-mono text-[10px] text-popover-foreground"
             style={{ left: `${percentOf(hoverMs)}%` }}
             aria-hidden
           >

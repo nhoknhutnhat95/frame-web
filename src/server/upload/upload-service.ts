@@ -220,10 +220,7 @@ export async function receiveChunk(input: ReceiveChunkInput): Promise<UploadSess
 
   const expected = expectedChunkBytes(session, index);
   if (declaredBytes != null && declaredBytes !== expected) {
-    throw conflict(
-      ERROR_CODES.CHUNK_SIZE_MISMATCH,
-      `Chunk ${index} should be ${expected} bytes`,
-    );
+    throw conflict(ERROR_CODES.CHUNK_SIZE_MISMATCH, `Chunk ${index} should be ${expected} bytes`);
   }
 
   const uploadId = idToString(session._id);
@@ -274,10 +271,7 @@ export async function receiveChunk(input: ReceiveChunkInput): Promise<UploadSess
  * The `uploading -> assembling` transition is a conditional update, so two
  * concurrent complete requests cannot both run the assembly.
  */
-export async function completeUpload(
-  uploadId: string,
-  userId: string,
-): Promise<AssetDto> {
+export async function completeUpload(uploadId: string, userId: string): Promise<AssetDto> {
   const session = await loadSession(uploadId, userId);
   const sessions = await uploadSessionsCollection();
   const assets = await assetsCollection();
@@ -295,10 +289,7 @@ export async function completeUpload(
     { returnDocument: "after" },
   );
   if (!claimed) {
-    throw conflict(
-      ERROR_CODES.UPLOAD_SESSION_STATE,
-      "This upload is already being finalised",
-    );
+    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "This upload is already being finalised");
   }
 
   const workspaceId = idToString(session.workspaceId);
@@ -306,7 +297,10 @@ export async function completeUpload(
   const assetId = idToString(session.assetId);
 
   const failSession = async (code: string, message: string, status = 409) => {
-    await sessions.updateOne({ _id: session._id }, { $set: { status: "error", updatedAt: new Date() } });
+    await sessions.updateOne(
+      { _id: session._id },
+      { $set: { status: "error", updatedAt: new Date() } },
+    );
     await assets.updateOne(
       { _id: session.assetId },
       { $set: { status: "error", errorCode: code, errorMessage: message, updatedAt: new Date() } },

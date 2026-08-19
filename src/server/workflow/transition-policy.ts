@@ -106,9 +106,7 @@ export function transitionTarget(action: WorkflowAction): VideoVersionWorkflowSt
   return TRANSITIONS[action].to;
 }
 
-export function allowedFromStatuses(
-  action: WorkflowAction,
-): readonly VideoVersionWorkflowStatus[] {
+export function allowedFromStatuses(action: WorkflowAction): readonly VideoVersionWorkflowStatus[] {
   return TRANSITIONS[action].from;
 }
 

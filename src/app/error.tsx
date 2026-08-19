@@ -18,16 +18,16 @@ export default function AppError({
 
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-4 px-6 text-center">
-      <div className="bg-panel flex size-14 items-center justify-center rounded-xl">
-        <TriangleAlert className="text-destructive size-6" aria-hidden />
+      <div className="flex size-14 items-center justify-center rounded-xl bg-panel">
+        <TriangleAlert className="size-6 text-destructive" aria-hidden />
       </div>
       <h1 className="text-xl font-semibold">Something went wrong</h1>
-      <p className="text-muted-foreground max-w-md text-sm">
+      <p className="max-w-md text-sm text-muted-foreground">
         We could not load this view. Try again, and if the problem persists check that the
         application can reach MongoDB and its media storage.
       </p>
       {error.digest ? (
-        <p className="text-muted-foreground font-mono text-xs">Reference: {error.digest}</p>
+        <p className="font-mono text-xs text-muted-foreground">Reference: {error.digest}</p>
       ) : null}
       <Button onClick={reset}>Try again</Button>
     </main>

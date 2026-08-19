@@ -68,7 +68,9 @@ async function main() {
 
   // A comment so the panel is not empty in the captured frame.
   await page.getByLabel("Comment", { exact: true }).click();
-  await page.getByLabel("Comment", { exact: true }).fill("Logo appears too late — pull it in a beat.");
+  await page
+    .getByLabel("Comment", { exact: true })
+    .fill("Logo appears too late — pull it in a beat.");
   await page.getByRole("button", { name: "Send comment" }).click();
   await page.waitForTimeout(2000);
   await page.screenshot({ path: `${OUT_DIR}/review-1440x900.png` });

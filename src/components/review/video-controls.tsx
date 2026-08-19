@@ -96,7 +96,7 @@ export function VideoControls({
   const isHd = (asset.width ?? 0) >= 1280;
 
   return (
-    <div className="bg-stage flex shrink-0 flex-col gap-1 px-3 pt-1 pb-2">
+    <div className="flex shrink-0 flex-col gap-1 bg-stage px-3 pt-1 pb-2">
       <Timeline
         currentTimeMs={currentTimeMs}
         durationMs={effectiveDuration}
@@ -186,7 +186,7 @@ export function VideoControls({
                 type="button"
                 onClick={onToggleMute}
                 aria-label={isMuted ? "Unmute" : "Mute"}
-                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring rounded focus-visible:ring-2 focus-visible:outline-none"
+                className="rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <VolumeIcon className="size-4" aria-hidden />
               </button>
@@ -198,7 +198,7 @@ export function VideoControls({
                 onValueChange={([next]) => onVolumeChange(next / 100)}
                 className="flex-1"
               />
-              <span className="text-muted-foreground w-8 text-right font-mono text-xs">
+              <span className="w-8 text-right font-mono text-xs text-muted-foreground">
                 {isMuted ? 0 : Math.round(volume * 100)}
               </span>
             </div>
@@ -208,12 +208,10 @@ export function VideoControls({
         <div className="flex flex-1 items-center justify-center">
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="focus-visible:ring-ring flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-xs text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:outline-none"
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-xs text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label={`Time format: ${TIME_FORMAT_LABEL[timeFormat]}. Change format`}
             >
-              <span>
-                {formatTimeByFormat(timeFormat, currentTimeMs, fps, effectiveDuration)}
-              </span>
+              <span>{formatTimeByFormat(timeFormat, currentTimeMs, fps, effectiveDuration)}</span>
               <ChevronUp className="size-3 opacity-60" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="center" side="top">
@@ -249,7 +247,7 @@ export function VideoControls({
         {isHd ? (
           <Tooltip>
             <TooltipTrigger asChild>
-              <span className="bg-primary rounded px-1.5 py-0.5 text-[10px] font-semibold text-white">
+              <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-white">
                 HD
               </span>
             </TooltipTrigger>

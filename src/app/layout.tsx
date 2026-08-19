@@ -23,7 +23,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={cn("dark", geist.variable)} suppressHydrationWarning>
-      <body className="bg-background text-foreground min-h-svh font-sans">
+      <body className="min-h-svh bg-background font-sans text-foreground">
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
         <Toaster theme="dark" position="bottom-right" richColors closeButton />
       </body>

@@ -139,11 +139,7 @@ describe("project service", () => {
       workspaceId: workspace.workspaceId,
       sort: "name-desc",
     });
-    expect(byNameDesc.items.map((project) => project.name)).toEqual([
-      "Charlie",
-      "Bravo",
-      "Alpha",
-    ]);
+    expect(byNameDesc.items.map((project) => project.name)).toEqual(["Charlie", "Bravo", "Alpha"]);
   });
 
   it("counts assets per project", async () => {

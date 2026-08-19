@@ -78,13 +78,13 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
       />
       <CommandList>
         {trimmed.length === 0 ? (
-          <div className="text-muted-foreground py-8 text-center text-sm">
+          <div className="py-8 text-center text-sm text-muted-foreground">
             Start typing to search this workspace.
           </div>
         ) : null}
 
         {trimmed.length > 0 && isLoading && !hasResults ? (
-          <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-sm">
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden />
             Searching…
           </div>
@@ -124,7 +124,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
                 <Film aria-hidden />
                 <span className="truncate">{asset.displayName}</span>
                 {asset.durationMs ? (
-                  <span className="text-muted-foreground ml-auto text-xs">
+                  <span className="ml-auto text-xs text-muted-foreground">
                     {formatDuration(asset.durationMs)}
                   </span>
                 ) : null}

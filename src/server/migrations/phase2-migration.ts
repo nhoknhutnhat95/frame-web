@@ -284,10 +284,7 @@ export async function runPhase2Migration(options: MigrationOptions): Promise<Mig
     ]);
 
     report.comments.backfilled =
-      mapped[0].modifiedCount +
-      mapped[1].modifiedCount +
-      guests.modifiedCount +
-      rest.modifiedCount;
+      mapped[0].modifiedCount + mapped[1].modifiedCount + guests.modifiedCount + rest.modifiedCount;
     report.comments.withoutVisibility = guests.modifiedCount + rest.modifiedCount;
   }
 
@@ -363,7 +360,12 @@ export async function reconcilePhase2(): Promise<ReconcileReport> {
   const duplicates = await assets
     .aggregate<{ _id: { videoId: ObjectId; versionNumber: number }; count: number }>([
       { $match: { videoId: { $exists: true } } },
-      { $group: { _id: { videoId: "$videoId", versionNumber: "$versionNumber" }, count: { $sum: 1 } } },
+      {
+        $group: {
+          _id: { videoId: "$videoId", versionNumber: "$versionNumber" },
+          count: { $sum: 1 },
+        },
+      },
       { $match: { count: { $gt: 1 } } },
       { $limit: 200 },
     ])

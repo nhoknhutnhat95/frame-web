@@ -164,7 +164,12 @@ describe("comment service", () => {
     const editor = new ObjectId().toHexString();
 
     const updated = await updateComment(
-      { commentId: ObjectId.createFromHexString(created.id), userId: editor, canModerate: true, canComment: true },
+      {
+        commentId: ObjectId.createFromHexString(created.id),
+        userId: editor,
+        canModerate: true,
+        canComment: true,
+      },
       { body: "Moderated" },
     );
     expect(updated.body).toBe("Moderated");

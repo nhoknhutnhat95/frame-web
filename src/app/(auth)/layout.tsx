@@ -12,8 +12,8 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
     <main className="flex min-h-svh items-center justify-center px-6 py-12">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-2.5">
-          <span className="bg-primary flex size-9 items-center justify-center rounded-lg">
-            <Clapperboard className="text-primary-foreground size-5" aria-hidden />
+          <span className="flex size-9 items-center justify-center rounded-lg bg-primary">
+            <Clapperboard className="size-5 text-primary-foreground" aria-hidden />
           </span>
           <span className="text-lg font-semibold tracking-tight">{APP_NAME}</span>
         </div>

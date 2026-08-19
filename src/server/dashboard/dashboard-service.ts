@@ -159,7 +159,10 @@ async function queryVideos(
   const projectById = new Map(projectDocs.map((project) => [project._id.toHexString(), project]));
 
   const activeRequests = await requests
-    .find({ assetId: { $in: versions.map((v) => v._id) }, status: { $in: ["pending", "responded"] } })
+    .find({
+      assetId: { $in: versions.map((v) => v._id) },
+      status: { $in: ["pending", "responded"] },
+    })
     .toArray();
   const requestByAsset = new Map(activeRequests.map((r) => [r.assetId.toHexString(), r]));
 
@@ -184,7 +187,10 @@ async function queryVideos(
 
     const project = projectById.get(video.projectId.toHexString());
     const request = requestByAsset.get(version._id.toHexString());
-    const versioned = version as { versionNumber?: number; workflowStatus?: VideoVersionWorkflowStatus };
+    const versioned = version as {
+      versionNumber?: number;
+      workflowStatus?: VideoVersionWorkflowStatus;
+    };
 
     summaries.push({
       videoId: idToString(video._id),
@@ -274,8 +280,7 @@ export async function getMyWorkDashboard(context: WorkspaceContext): Promise<MyW
     clientReview: clientReview.filter((entry) => entry.dueAt != null),
     clientReviewDueSoon: clientReview
       .filter(
-        (entry) =>
-          entry.dueAt != null && new Date(entry.dueAt).getTime() - now <= DUE_SOON_MS,
+        (entry) => entry.dueAt != null && new Date(entry.dueAt).getTime() - now <= DUE_SOON_MS,
       )
       .sort((a, b) => new Date(a.dueAt!).getTime() - new Date(b.dueAt!).getTime()),
     // "Responded" means the client engaged, so auto-approval already stopped.

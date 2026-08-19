@@ -1,9 +1,6 @@
 import { z } from "zod";
 import { objectIdSchema } from "@/schemas/common";
-import {
-  OVERRIDE_REASON_MAX,
-  OVERRIDE_REASON_MIN,
-} from "@/server/workflow/transition-policy";
+import { OVERRIDE_REASON_MAX, OVERRIDE_REASON_MIN } from "@/server/workflow/transition-policy";
 
 /**
  * Request validation for the Phase 2 workflow.
@@ -53,13 +50,10 @@ export const clientDecisionSchema = z
     expectedRevision,
   })
   .strict()
-  .refine(
-    (value) => value.decision !== "request_changes" || (value.note?.trim().length ?? 0) > 0,
-    {
-      message: "Say what needs to change",
-      path: ["note"],
-    },
-  );
+  .refine((value) => value.decision !== "request_changes" || (value.note?.trim().length ?? 0) > 0, {
+    message: "Say what needs to change",
+    path: ["note"],
+  });
 
 export const reopenSchema = z
   .object({

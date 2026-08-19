@@ -144,7 +144,7 @@ export function VideoSettingsDialog({
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium">Tags</span>
             {tags.length === 0 ? (
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 This project has no tags yet. An admin can create them in Settings.
               </p>
             ) : (
@@ -165,7 +165,7 @@ export function VideoSettingsDialog({
                         )
                       }
                       className={cn(
-                        "focus-visible:ring-ring inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-shadow duration-150 focus-visible:ring-2 focus-visible:outline-none data-[on=true]:ring-2",
+                        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-shadow duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[on=true]:ring-2",
                         TAG_CLASS[tag.color] ?? TAG_CLASS.slate,
                       )}
                     >
@@ -200,7 +200,7 @@ export function VideoSettingsDialog({
                   value={clientReviewerIds}
                   onChange={setClientReviewerIds}
                 />
-                <p className="text-muted-foreground text-xs">
+                <p className="text-xs text-muted-foreground">
                   Only an assigned client reviewer stops the automatic approval clock.
                 </p>
               </div>

@@ -275,9 +275,9 @@ export async function findRequestsNeedingReminder(
  * other combination means something failed part-way and needs closing rather
  * than approving.
  */
-export async function findInconsistentRequests(limit = 50): Promise<
-  Array<{ request: ClientReviewRequestDocument; versionStatus: string | null }>
-> {
+export async function findInconsistentRequests(
+  limit = 50,
+): Promise<Array<{ request: ClientReviewRequestDocument; versionStatus: string | null }>> {
   const requests = await reviewRequestsCollection();
   const assets = await assetsCollection();
 

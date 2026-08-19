@@ -80,7 +80,7 @@ export function IconRail({
   return (
     <nav
       aria-label="Primary"
-      className="bg-rail border-border flex w-14 shrink-0 flex-col items-center gap-1 border-r py-3"
+      className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-rail py-3"
     >
       <RailItem
         label="Dashboard"

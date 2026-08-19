@@ -56,11 +56,7 @@ export async function probeVideo(absolutePath: string): Promise<VideoMetadata> {
     );
     stdout = result.stdout;
   } catch {
-    throw new AppError(
-      ERROR_CODES.MEDIA_PROBE_FAILED,
-      "Could not read this file as a video",
-      422,
-    );
+    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read this file as a video", 422);
   }
 
   let parsed: FfprobeOutput;

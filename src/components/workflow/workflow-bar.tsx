@@ -153,12 +153,12 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
 
   return (
     <>
-      <div className="border-border bg-panel flex flex-wrap items-center gap-3 border-b px-4 py-2.5">
+      <div className="flex flex-wrap items-center gap-3 border-b border-border bg-panel px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="text-muted-foreground text-xs">v{version.versionNumber}</span>
+          <span className="text-xs text-muted-foreground">v{version.versionNumber}</span>
           <WorkflowStatusBadge status={status} isAutoApproved={isAutoApproved} size="md" />
           {version.isApproved ? (
-            <span className="text-success text-[11px] font-medium">Approved version</span>
+            <span className="text-[11px] font-medium text-success">Approved version</span>
           ) : null}
         </div>
 
@@ -173,7 +173,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
       </div>
 
       {capabilities.isViewingOldVersion ? (
-        <div className="bg-warning/10 text-warning border-warning/20 flex items-center gap-2 border-b px-4 py-2 text-xs">
+        <div className="flex items-center gap-2 border-b border-warning/20 bg-warning/10 px-4 py-2 text-xs text-warning">
           <History className="size-3.5 shrink-0" aria-hidden />
           You are viewing a previous version. Switch to the current version to take any action.
         </div>
@@ -325,7 +325,8 @@ function WorkflowDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
-          {pending.kind === "submit" || (pending.kind === "internal" && pending.decision === "approve") ? (
+          {pending.kind === "submit" ||
+          (pending.kind === "internal" && pending.decision === "approve") ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="review-type">Client review deadline</Label>
               <Select
@@ -340,7 +341,7 @@ function WorkflowDialog({
                   <SelectItem value="urgent">{REQUEST_TYPE_LABEL.urgent}</SelectItem>
                 </SelectContent>
               </Select>
-              <p className="text-muted-foreground text-xs">
+              <p className="text-xs text-muted-foreground">
                 If the client does not respond before the deadline, the version is approved
                 automatically.
               </p>
@@ -380,7 +381,7 @@ function WorkflowDialog({
             </div>
           ) : null}
 
-          {error ? <p className="text-destructive text-xs">{error}</p> : null}
+          {error ? <p className="text-xs text-destructive">{error}</p> : null}
         </div>
 
         <DialogFooter>
@@ -405,7 +406,7 @@ function WorkflowDialog({
 /** Compact banner used when an admin is acting outside their normal role. */
 export function OverrideNotice() {
   return (
-    <div className="bg-destructive/10 text-destructive flex items-center gap-2 rounded-md px-2 py-1 text-xs">
+    <div className="flex items-center gap-2 rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive">
       <ShieldAlert className="size-3.5" aria-hidden />
       Acting as an admin override. This is recorded with your reason.
     </div>

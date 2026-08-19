@@ -46,13 +46,21 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
   await dialog.getByLabel("Client review deadline").click();
   await admin.page.getByRole("option", { name: /Urgent/ }).click();
   await dialog.getByRole("button", { name: "Submit" }).click();
-  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_internal_review", { timeout: 20_000 });
+  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
 
   await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve and send" }).click();
-  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_client_review", { timeout: 20_000 });
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_client_review",
+    { timeout: 20_000 },
+  );
 
   // The stored deadline is exactly five hours after the hand-off.
   const request = await withDb(async (db) =>
@@ -89,12 +97,10 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
     // Never attributed to a person who did not decide.
     expect(decisions[0].decidedBy).toBeNull();
 
-    const events = await db
-      .collection("activity_logs")
-      .countDocuments({
-        videoId: ObjectId.createFromHexString(videoId),
-        action: "review.auto_approved",
-      });
+    const events = await db.collection("activity_logs").countDocuments({
+      videoId: ObjectId.createFromHexString(videoId),
+      action: "review.auto_approved",
+    });
     expect(events).toBe(1);
 
     const video = await db
@@ -105,7 +111,11 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
 
   // The UI labels it as automatic rather than pretending someone approved.
   await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
-  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "auto_approved", { timeout: 20_000 });
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "auto_approved",
+    { timeout: 20_000 },
+  );
 
   await Promise.all([admin.close(), reviewer.close(), client.close()]);
 });
@@ -129,13 +139,21 @@ test("a client comment before the deadline stops automatic approval", async ({ b
   await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
   let dialog = admin.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Submit" }).click();
-  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_internal_review", { timeout: 20_000 });
+  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
 
   await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve and send" }).click();
-  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "pending_client_review", { timeout: 20_000 });
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_client_review",
+    { timeout: 20_000 },
+  );
 
   // --- The client comments, which stops the clock -------------------------
   await client.page.goto(reviewUrl(slug, projectId, videoId));
@@ -167,7 +185,11 @@ test("a client comment before the deadline stops automatic approval", async ({ b
   await client.page.getByRole("button", { name: "Approve version" }).first().click();
   dialog = client.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve version" }).click();
-  await expect(client.page.getByTestId("workflow-status")).toHaveAttribute("data-status", "approved", { timeout: 20_000 });
+  await expect(client.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "approved",
+    { timeout: 20_000 },
+  );
 
   expect(await currentVersionStatus(videoId)).toBe("approved");
 

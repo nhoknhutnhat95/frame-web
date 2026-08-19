@@ -75,22 +75,22 @@ export function ProjectTabs(props: ProjectTabsProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="border-border flex h-12 shrink-0 items-center gap-2 border-b px-4">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-4">
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
           <Link
             href={`/w/${props.workspaceSlug}`}
-            className="text-muted-foreground hover:text-foreground truncate transition-colors duration-150"
+            className="truncate text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
             {props.workspaceName}
           </Link>
-          <ChevronRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+          <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
           <span className="truncate font-medium" aria-current="page">
             {props.projectName}
           </span>
         </nav>
       </header>
 
-      <div className="border-border shrink-0 border-b px-4 pt-3">
+      <div className="shrink-0 border-b border-border px-4 pt-3">
         <Tabs value={props.activeTab} onValueChange={selectTab}>
           <TabsList>
             {tabs.map((tab) => (

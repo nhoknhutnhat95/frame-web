@@ -92,8 +92,8 @@ export function ReviewDeadline({
       </div>
 
       {showAutoApprovalWarning && !hasResponded ? (
-        <p className="text-muted-foreground flex items-start gap-1.5 text-xs">
-          <TriangleAlert className="text-warning mt-0.5 size-3 shrink-0" aria-hidden />
+        <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+          <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" aria-hidden />
           <span>
             This version will be automatically approved if no response is received before the
             deadline.
@@ -102,7 +102,7 @@ export function ReviewDeadline({
       ) : null}
 
       {hasResponded ? (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-xs text-muted-foreground">
           Automatic approval is stopped. A decision is still needed to finish the review.
         </p>
       ) : null}

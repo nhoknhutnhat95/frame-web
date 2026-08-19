@@ -1,8 +1,5 @@
 import { requireVersionAccess } from "@/server/workflow/version-access";
-import {
-  getActiveRequest,
-  serializeReviewRequest,
-} from "@/server/workflow/review-request-service";
+import { getActiveRequest, serializeReviewRequest } from "@/server/workflow/review-request-service";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
 
 export const runtime = "nodejs";

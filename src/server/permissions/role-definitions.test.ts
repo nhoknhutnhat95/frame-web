@@ -15,12 +15,24 @@ import type { ProjectRole } from "@/server/db/collections";
  * fail here rather than ship.
  */
 const EXPECTED: Record<Capability, ProjectRole[]> = {
-  "workspace.view": ["project_admin", "content_creator", "internal_reviewer", "client_reviewer", "viewer"],
+  "workspace.view": [
+    "project_admin",
+    "content_creator",
+    "internal_reviewer",
+    "client_reviewer",
+    "viewer",
+  ],
   "workspace.manage": [],
   "workspace.members.manage": [],
 
   "project.create": [],
-  "project.view": ["project_admin", "content_creator", "internal_reviewer", "client_reviewer", "viewer"],
+  "project.view": [
+    "project_admin",
+    "content_creator",
+    "internal_reviewer",
+    "client_reviewer",
+    "viewer",
+  ],
   "project.update": ["project_admin"],
   "project.archive": ["project_admin"],
   "project.delete": [],
@@ -28,7 +40,13 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
   "project.settings.manage": ["project_admin"],
 
   "video.create": ["project_admin", "content_creator"],
-  "video.view": ["project_admin", "content_creator", "internal_reviewer", "client_reviewer", "viewer"],
+  "video.view": [
+    "project_admin",
+    "content_creator",
+    "internal_reviewer",
+    "client_reviewer",
+    "viewer",
+  ],
   "video.updateMetadata": ["project_admin", "content_creator"],
   "video.archive": ["project_admin"],
   "version.upload": ["project_admin", "content_creator"],
@@ -67,10 +85,9 @@ describe("project role capabilities", () => {
     "grants %s to exactly the expected project roles",
     (capability, allowedRoles) => {
       for (const role of PROJECT_ROLES) {
-        expect(
-          capabilitiesForProjectRole(role).has(capability),
-          `${role} -> ${capability}`,
-        ).toBe(allowedRoles.includes(role));
+        expect(capabilitiesForProjectRole(role).has(capability), `${role} -> ${capability}`).toBe(
+          allowedRoles.includes(role),
+        );
       }
     },
   );
@@ -100,7 +117,9 @@ describe("project role capabilities", () => {
   });
 
   it("keeps internal decisions away from creators and viewers", () => {
-    expect(capabilitiesForProjectRole("content_creator").has("review.internalDecision")).toBe(false);
+    expect(capabilitiesForProjectRole("content_creator").has("review.internalDecision")).toBe(
+      false,
+    );
     expect(capabilitiesForProjectRole("viewer").has("review.internalDecision")).toBe(false);
   });
 

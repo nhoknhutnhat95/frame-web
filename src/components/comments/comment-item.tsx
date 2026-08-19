@@ -62,8 +62,8 @@ export function CommentItem({
     <article
       data-comment-id={comment.id}
       className={cn(
-        "border-border border-b px-3 py-3 transition-colors duration-150",
-        isSelected ? "bg-panel-elevated border-l-primary border-l-2 pl-[10px]" : "hover:bg-panel",
+        "border-b border-border px-3 py-3 transition-colors duration-150",
+        isSelected ? "border-l-2 border-l-primary bg-panel-elevated pl-[10px]" : "hover:bg-panel",
       )}
     >
       <div className="flex items-start gap-2.5">
@@ -83,13 +83,13 @@ export function CommentItem({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="truncate text-sm font-medium">{comment.author.name}</span>
             {comment.author.type === "guest" ? (
-              <span className="text-muted-foreground text-[10px] uppercase">Guest</span>
+              <span className="text-[10px] text-muted-foreground uppercase">Guest</span>
             ) : null}
-            <span className="text-muted-foreground text-xs">
+            <span className="text-xs text-muted-foreground">
               {formatRelativeTime(comment.createdAt)}
             </span>
             {comment.editedAt ? (
-              <span className="text-muted-foreground text-xs">(edited)</span>
+              <span className="text-xs text-muted-foreground">(edited)</span>
             ) : null}
           </div>
 
@@ -98,21 +98,21 @@ export function CommentItem({
             <button
               type="button"
               onClick={() => onSelect(comment)}
-              className="bg-muted text-foreground hover:bg-panel-elevated focus-visible:ring-ring rounded px-1.5 py-0.5 font-mono text-[11px] transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+              className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground transition-colors duration-150 hover:bg-panel-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label={`Jump to ${formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}`}
             >
               {formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}
             </button>
 
             {comment.annotation ? (
-              <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
+              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                 <PenLine className="size-3" aria-hidden />
                 Drawing
               </span>
             ) : null}
 
             {isResolved ? (
-              <span className="text-success flex items-center gap-1 text-[11px]">
+              <span className="flex items-center gap-1 text-[11px] text-success">
                 <Check className="size-3" aria-hidden />
                 Resolved
               </span>
@@ -165,7 +165,7 @@ export function CommentItem({
         {hasMenu ? (
           <DropdownMenu>
             <DropdownMenuTrigger
-              className="text-muted-foreground hover:text-foreground hover:bg-panel-elevated focus-visible:ring-ring flex size-6 shrink-0 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none"
+              className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               aria-label={`Actions for comment by ${comment.author.name}`}
             >
               <MoreHorizontal className="size-4" aria-hidden />

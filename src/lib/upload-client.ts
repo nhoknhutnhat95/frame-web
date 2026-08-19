@@ -11,13 +11,7 @@ import type { UploadSessionResponse } from "@/schemas/upload";
  */
 
 export type UploadPhase =
-  | "queued"
-  | "preparing"
-  | "uploading"
-  | "finalizing"
-  | "done"
-  | "error"
-  | "cancelled";
+  "queued" | "preparing" | "uploading" | "finalizing" | "done" | "error" | "cancelled";
 
 export interface UploadProgress {
   phase: UploadPhase;

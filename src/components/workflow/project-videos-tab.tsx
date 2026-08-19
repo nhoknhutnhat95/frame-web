@@ -145,11 +145,11 @@ export function ProjectVideosTab({
         />
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
+          <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <TagIcon className="size-4" aria-hidden />
             Tags
             {selectedTagIds.size > 0 ? (
-              <span className="bg-primary/20 text-primary rounded px-1 text-[10px]">
+              <span className="rounded bg-primary/20 px-1 text-[10px] text-primary">
                 {selectedTagIds.size}
               </span>
             ) : null}
@@ -170,7 +170,7 @@ export function ProjectVideosTab({
                   }}
                 >
                   {tag.name}
-                  <span className="text-muted-foreground ml-auto text-[10px]">
+                  <span className="ml-auto text-[10px] text-muted-foreground">
                     {tag.videoCount}
                   </span>
                 </DropdownMenuCheckboxItem>
@@ -180,11 +180,11 @@ export function ProjectVideosTab({
         </DropdownMenu>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
+          <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <ListFilter className="size-4" aria-hidden />
             Status
             {selectedStatuses.size > 0 ? (
-              <span className="bg-primary/20 text-primary rounded px-1 text-[10px]">
+              <span className="rounded bg-primary/20 px-1 text-[10px] text-primary">
                 {selectedStatuses.size}
               </span>
             ) : null}
@@ -208,7 +208,7 @@ export function ProjectVideosTab({
         </DropdownMenu>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
+          <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <Layers className="size-4" aria-hidden />
             {groupBy === "none" ? "No grouping" : groupBy === "tag" ? "By tag" : "By status"}
           </DropdownMenuTrigger>
@@ -232,7 +232,7 @@ export function ProjectVideosTab({
         </DropdownMenu>
 
         <DropdownMenu>
-          <DropdownMenuTrigger className="text-muted-foreground hover:text-foreground focus-visible:ring-ring flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm transition-colors duration-150 focus-visible:ring-2 focus-visible:outline-none">
+          <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <ArrowDownAZ className="size-4" aria-hidden />
             {SORT_LABELS[sort] ?? "Recently updated"}
           </DropdownMenuTrigger>
@@ -284,7 +284,7 @@ export function ProjectVideosTab({
             {groups.map((group) => (
               <section key={group.key}>
                 {group.label ? (
-                  <h3 className="text-muted-foreground mb-3 text-xs font-medium">
+                  <h3 className="mb-3 text-xs font-medium text-muted-foreground">
                     {group.label}
                     <span className="ml-1.5">{group.videos.length}</span>
                   </h3>
