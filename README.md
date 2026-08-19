@@ -121,6 +121,42 @@ Optionally seed a demo account, project and a generated sample clip:
 pnpm seed
 ```
 
+Or seed a whole cast — one account per role, sharing a workspace, with videos
+sitting at every stage of the workflow. This is the one to use for trying the
+review process out, because most of it only means anything between people:
+
+```bash
+pnpm seed:demo
+```
+
+| Account                  | Role              | What they can do                         |
+| ------------------------ | ----------------- | ---------------------------------------- |
+| `owner@demo.test`        | workspace owner   | Everything, including deleting projects  |
+| `admin@demo.test`        | workspace admin   | Members, roles, tags, overrides          |
+| `projectadmin@demo.test` | project admin     | The same, but in this project only       |
+| `creator@demo.test`      | content creator   | Uploads and submits; cannot approve      |
+| `creator2@demo.test`     | content creator   | A second creator                         |
+| `reviewer@demo.test`     | internal reviewer | Approves internally, or asks for changes |
+| `reviewer2@demo.test`    | internal reviewer | A second reviewer                        |
+| `client@demo.test`       | client reviewer   | Sees only what passed internal review    |
+| `viewer@demo.test`       | viewer            | Reads internal work, comments on nothing |
+
+The password is `1` for all of them. It is set by hashing it directly rather
+than through sign-up, which enforces a minimum length — fine for a throwaway
+local database, and the script refuses to run with `NODE_ENV=production`. Set
+`DEMO_ROLE_PASSWORD` to use something else.
+
+`pnpm seed:demo --reset` deletes the demo workspace and rebuilds it. Running it
+without `--reset` tops up what is missing and leaves existing videos alone.
+
+Three things worth doing once it is running:
+
+- Sign in as `client@demo.test`. Two of the five videos are simply absent — not
+  greyed out, not "no permission", absent.
+- Sign in as `creator@demo.test` and try to approve your own upload. There is no
+  button, and the API refuses it too.
+- Sign in as `reviewer@demo.test` to see a review queue that is not empty.
+
 Start the dev server:
 
 ```bash
@@ -571,6 +607,7 @@ pnpm a11y                         # accessibility sweep over the real screens
 pnpm cleanup:uploads              # expire abandoned uploads, remove orphan chunks
 pnpm reconcile:storage            # dry run: DB vs disk drift
 pnpm reconcile:storage -- --apply # actually fix it
+pnpm seed:demo                    # nine role accounts, one workspace, five videos
 pnpm migrate:phase2               # dry run: MVP → Phase 2 data migration
 pnpm review-deadlines:once        # one deadline sweep, for cron
 ```

@@ -6,7 +6,7 @@ import { ObjectId } from "mongodb";
 import { env } from "@/lib/env";
 import { createIndexes } from "@/server/db/indexes";
 import { closeMongoClient } from "@/server/db/mongodb";
-import { assetsCollection, projectsCollection } from "@/server/db/collections";
+import { assetsCollection, projectsCollection, videosCollection } from "@/server/db/collections";
 import { getAuth } from "@/server/auth/auth";
 import { ensureWorkspaceForUser } from "@/server/workspaces/bootstrap";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
@@ -14,6 +14,8 @@ import { originalKey, posterKey } from "@/server/storage/paths";
 import { probeVideo } from "@/server/video/metadata";
 import { generatePoster } from "@/server/video/poster";
 import { runCommand } from "@/server/video/run-command";
+import { createVideo } from "@/server/videos/video-service";
+import { claimAssetAsVersion } from "@/server/upload/version-upload";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
@@ -122,10 +124,10 @@ async function main() {
   }
 
   const assets = await assetsCollection();
-  const existingAsset = await assets.findOne({
+  const videos = await videosCollection();
+  const existingAsset = await videos.findOne({
     projectId: project._id,
-    displayName: SAMPLE_NAME,
-    status: { $ne: "deleted" },
+    lifecycleStatus: "active",
   });
 
   if (existingAsset) {
@@ -188,6 +190,27 @@ async function main() {
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
+      });
+
+      // Phase 2 lists videos, not assets. An asset with no parent video is
+      // invisible in the UI, so the seed wraps it the way an upload does.
+      const video = await createVideo({
+        project,
+        title: SAMPLE_NAME.replace(/.mp4$/, ""),
+        description: "",
+        tagIds: [],
+        internalReviewerIds: [],
+        clientReviewerIds: [],
+        createdBy: user.id,
+      });
+
+      await claimAssetAsVersion({
+        assetId,
+        video,
+        basedOnAssetId: null,
+        changeSummary: "First cut",
+        clientReviewType: "standard",
+        userId: user.id,
       });
 
       await rm(path.dirname(samplePath), { recursive: true, force: true });

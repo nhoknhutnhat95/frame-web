@@ -209,6 +209,24 @@ pnpm exec next start --port 3210
 | `notifications-1440x900`            | Notification popover with an unread item                                             |
 | `review-mobile-390x844`             | Review layout at mobile width                                                        |
 
+## Manual testing
+
+`pnpm seed:demo` creates nine accounts — one per role, plus a second creator and
+a second internal reviewer — sharing one workspace and one project, with five
+videos sitting at draft, internal review, internal changes requested, client
+review with a live deadline, and approved.
+
+Every account was signed into after seeding. What the sign-in check confirms is
+not just that the credentials work but that the boundaries hold:
+
+|                                      | Videos visible | Project tabs                                      |
+| ------------------------------------ | -------------- | ------------------------------------------------- |
+| owner, admin, project admin          | 5              | Videos, Review queue, Activity, Members, Settings |
+| creators, internal reviewers, viewer | 5              | Videos, Review queue, Activity                    |
+| client reviewer                      | **2**          | Videos, Review queue, Activity                    |
+
+The client sees two because three of the five have not passed internal review.
+
 ## Accessibility sweep
 
 `pnpm a11y` walks the real screens in a browser and fails on the things a
