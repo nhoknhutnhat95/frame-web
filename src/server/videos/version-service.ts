@@ -161,6 +161,13 @@ export async function assertCanCreateVersionFrom(
     );
   }
 
+  if (basedOn.workflowStatus === "approved") {
+    throw conflict(
+      ERROR_CODES.CONFLICT,
+      "This version is approved. An admin has to reopen the video before a new version can be uploaded.",
+    );
+  }
+
   if (!canCreateNewVersionFrom(basedOn.workflowStatus)) {
     throw conflict(
       ERROR_CODES.CONFLICT,

@@ -84,11 +84,13 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
     }
   }
 
-  // Only videos that can currently take a new version are offered.
+  // Only videos that can currently take a new version are offered. Approved is
+  // not among them: an admin reopens first, so that resuming work on signed-off
+  // content is a decision somebody made rather than a side effect of an upload.
   const revisable = videos.filter(
     (video) =>
       video.workflowStatus == null ||
-      ["draft", "internal_changes_requested", "client_changes_requested", "approved"].includes(
+      ["draft", "internal_changes_requested", "client_changes_requested"].includes(
         video.workflowStatus,
       ),
   );
@@ -220,8 +222,10 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
             <div className="flex flex-col gap-2">
               <Label htmlFor="version-video">Video</Label>
               <Select value={videoId} onValueChange={setVideoId}>
-                <SelectTrigger id="version-video">
-                  <SelectValue placeholder="Choose a video" />
+                {/* Titles run to 200 characters; without a cap the trigger
+                    grows to fit one and takes the dialog with it. */}
+                <SelectTrigger id="version-video" className="w-full min-w-0">
+                  <SelectValue placeholder="Choose a video" className="truncate" />
                 </SelectTrigger>
                 <SelectContent>
                   {revisable.map((video) => (

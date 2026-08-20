@@ -64,6 +64,22 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
     await expect(picker).toBeVisible();
     await expect(picker).toHaveAttribute("title", `${LONG_NAME}.mp4`);
 
+    // Upload it, then reopen: the other control that renders a name is the
+    // video picker, and it only has anything in it once the project does.
+    await dialog.getByRole("button", { name: "Upload" }).click();
+    await actor.page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
+      timeout: 180_000,
+    });
+
+    await actor.page.getByRole("button", { name: "New video" }).first().click();
+    const second = actor.page.getByRole("dialog");
+    await second.getByLabel("Video file").setInputFiles(longFile);
+    await second.getByLabel("This upload is").click();
+    await actor.page.getByRole("option", { name: /new version of an existing/ }).click();
+    await second.getByLabel("Video", { exact: true }).click();
+    await actor.page.getByRole("option").first().click();
+    await actor.page.waitForTimeout(400);
+
     expect(await overflowWithin(actor.page, '[role="dialog"]')).toBeLessThanOrEqual(1);
 
     // And the dialog is still its own width rather than stretched by content.

@@ -368,6 +368,10 @@ Rules the state machine enforces, in
 - **No self-approval.** Whoever uploaded a version cannot approve it or request
   changes on it, even holding the reviewer role. An admin override does not lift
   this — it is the entire point of a two-person check.
+- **Approved work stays approved.** A version the client signed off will not
+  accept a new version uploaded over it. Resuming work on it is an admin
+  reopening the video with a written reason, so that starting another round is a
+  decision somebody made rather than a side effect of an upload.
 - **No skipping internal review.** A client decision on a version with no
   recorded internal approval is refused.
 - **Assignment narrows, it does not grant.** When a video names reviewers for a

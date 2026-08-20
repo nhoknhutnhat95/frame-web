@@ -337,12 +337,19 @@ export function isOverdue(dueAt: Date, now: Date): boolean {
   return dueAt.getTime() <= now.getTime();
 }
 
-/** Statuses a creator may build a new version from. */
+/**
+ * Statuses a creator may build a new version from.
+ *
+ * Approved is deliberately not one of them. A version the client signed off is
+ * a finished deliverable, and quietly uploading over it would move the video on
+ * without anyone deciding to start another round. That decision has a name and
+ * a gate already: an admin reopens it, with a written reason, which is exactly
+ * the record you want when work resumes on something that was signed off.
+ */
 export function canCreateNewVersionFrom(status: VideoVersionWorkflowStatus): boolean {
   return (
     status === "internal_changes_requested" ||
     status === "client_changes_requested" ||
-    status === "approved" ||
     status === "draft"
   );
 }

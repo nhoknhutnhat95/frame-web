@@ -374,9 +374,18 @@ describe("status predicates", () => {
   it("allows a new version from the states that call for rework", () => {
     expect(canCreateNewVersionFrom("internal_changes_requested")).toBe(true);
     expect(canCreateNewVersionFrom("client_changes_requested")).toBe(true);
-    expect(canCreateNewVersionFrom("approved")).toBe(true);
+    expect(canCreateNewVersionFrom("draft")).toBe(true);
+  });
+
+  it("refuses one while a decision is outstanding", () => {
     expect(canCreateNewVersionFrom("pending_internal_review")).toBe(false);
     expect(canCreateNewVersionFrom("pending_client_review")).toBe(false);
+  });
+
+  it("refuses one on top of approved work", () => {
+    // Signed off is finished. Resuming work on it is an admin reopening the
+    // video with a written reason, not a quiet upload that moves it on.
+    expect(canCreateNewVersionFrom("approved")).toBe(false);
   });
 });
 
