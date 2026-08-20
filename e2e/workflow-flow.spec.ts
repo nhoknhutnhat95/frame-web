@@ -141,3 +141,49 @@ test("internal review, client review and version history", async ({ browser }) =
 
   await Promise.all([admin.close(), creator.close(), reviewer.close(), client.close()]);
 });
+
+test("an unassigned video can still be reviewed by anyone holding the role", async ({
+  browser,
+}) => {
+  // Every video starts with no reviewers named, and most stay that way. The
+  // other flows all assign somebody, which is why three separate copies of the
+  // assignment rule could disagree about this case without anything failing:
+  // the screen hid the buttons, and the route guard refused the decision the
+  // policy behind it would have allowed.
+  const creator = await createActor(browser, "unassignedcreator");
+  const reviewer = await createActor(browser, "unassignedreviewer");
+
+  const slug = workspaceSlugOf(creator.page);
+  const projectId = await createProject(creator.page, "Unassigned Flow");
+  await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
+
+  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  const videoId = await uploadVideo(creator.page);
+  // Deliberately no assignReviewers call.
+
+  await creator.page.goto(reviewUrl(slug, projectId, videoId));
+  await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
+  await creator.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
+  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
+
+  // The screen offers the decision...
+  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.getByRole("button", { name: "Request changes" }).click();
+
+  const dialog = reviewer.page.getByRole("dialog");
+  await dialog.getByLabel("What needs to change").fill("Trim the opening two seconds");
+  await dialog.getByRole("button", { name: "Request changes" }).click();
+
+  // ...and the server honours it.
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "internal_changes_requested",
+    { timeout: 20_000 },
+  );
+
+  await Promise.all([creator.close(), reviewer.close()]);
+});

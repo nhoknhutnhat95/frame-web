@@ -12,7 +12,7 @@ import {
   type ProjectContext,
 } from "@/server/permissions/permission-service";
 import { getVersion } from "@/server/videos/version-service";
-import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { isClientVisibleStatus, mayDecideAtStage } from "@/server/workflow/transition-policy";
 
 /**
  * Loads a version together with the permission context for its project.
@@ -54,12 +54,20 @@ export async function requireVersionAccess(assetId: string | ObjectId): Promise<
 
 /** Additionally requires the actor to be a named reviewer for the stage. */
 export function assertAssignedReviewer(access: VersionAccess, stage: "internal" | "client"): void {
-  if (access.isWorkspaceAdmin) return;
-
   const assigned =
     stage === "internal" ? access.video.internalReviewerIds : access.video.clientReviewerIds;
 
-  if (!assigned.includes(access.user.id)) {
+  // The same predicate the policy and the review screen use. This guard used to
+  // carry its own copy without the rule that an unassigned stage is open to
+  // anyone holding the role, so it refused decisions the policy behind it would
+  // have allowed — and refused them after the screen had offered the button.
+  if (
+    !mayDecideAtStage({
+      assignedReviewerIds: assigned,
+      actorUserId: access.user.id,
+      isWorkspaceAdmin: access.isWorkspaceAdmin,
+    })
+  ) {
     throw forbidden(
       stage === "internal"
         ? "You are not an internal reviewer for this video"
