@@ -250,15 +250,6 @@ export function ProjectVideosTab({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-
-        <div className="flex-1" />
-
-        {canCreate ? (
-          <Button size="sm" onClick={onCreate}>
-            <Plus aria-hidden />
-            New video
-          </Button>
-        ) : null}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
