@@ -205,11 +205,13 @@ export function ProjectDashboard({
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", isNavigating && "opacity-70")}>
       <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-6 pb-4">
-        <div className="flex items-center gap-3">
-          <span className="flex size-10 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
             {initialsOf(workspace.name)}
           </span>
-          <h1 className="text-2xl font-semibold tracking-tight">{workspace.name}</h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight" title={workspace.name}>
+            {workspace.name}
+          </h1>
         </div>
 
         <div className="flex items-center gap-2">

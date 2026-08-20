@@ -194,7 +194,7 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
   return (
     <>
       <AlertDialogHeader>
-        <AlertDialogTitle>Delete “{project.name}”?</AlertDialogTitle>
+        <AlertDialogTitle className="break-words">Delete “{project.name}”?</AlertDialogTitle>
         <AlertDialogDescription>
           This permanently deletes the project, its {project.assetCount} video
           {project.assetCount === 1 ? "" : "s"}, every comment and every share link. The video files
@@ -204,7 +204,8 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="confirm-project-name">
-          Type <span className="font-medium text-foreground">{project.name}</span> to confirm
+          Type <span className="font-medium break-all text-foreground">{project.name}</span> to
+          confirm
         </Label>
         <Input
           id="confirm-project-name"

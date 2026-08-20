@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileVideo, Upload } from "lucide-react";
+import { FileVideo, TriangleAlert, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
+import { PLAYABLE_CODECS, readVideoCodec } from "@/lib/media-probe";
 import type { UploadOptions } from "@/lib/upload-client";
 import type { ClientReviewTypeDto, VideoSummaryDto } from "@/types/workflow-dto";
 
@@ -50,6 +51,25 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
   const [changeSummary, setChangeSummary] = useState("");
   const [reviewType, setReviewType] = useState<ClientReviewTypeDto>("standard");
   const [error, setError] = useState<string | null>(null);
+  // Read from the file's own header the moment it is picked, so a codec the
+  // server would refuse is not learned after a multi-gigabyte upload.
+  const [codecWarning, setCodecWarning] = useState<string | null>(null);
+
+  async function inspect(chosen: File) {
+    setCodecWarning(null);
+    try {
+      const codec = await readVideoCodec(chosen);
+      // Unreadable containers come back null and are left to the server, which
+      // is the authority either way.
+      if (codec && !PLAYABLE_CODECS.has(codec)) {
+        setCodecWarning(
+          `This file is ${codec.toUpperCase()}, which cannot be played in a browser. Re-encode it as MP4 (H.264) or WebM (VP8/VP9) and upload that.`,
+        );
+      }
+    } catch {
+      // Reading the file is a courtesy; failing at it changes nothing.
+    }
+  }
 
   // Only videos that can currently take a new version are offered.
   const revisable = videos.filter(
@@ -110,8 +130,8 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label htmlFor="version-file">Video file</Label>
             <input
               ref={inputRef}
@@ -122,17 +142,32 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
               onChange={(event) => {
                 const chosen = event.target.files?.[0] ?? null;
                 setFile(chosen);
+                setCodecWarning(null);
                 if (chosen && !title) setTitle(chosen.name.replace(/\.[^.]+$/, ""));
+                if (chosen) void inspect(chosen);
               }}
             />
             <Button
               variant="outline"
               onClick={() => inputRef.current?.click()}
-              className="justify-start"
+              title={file?.name}
+              className="w-full min-w-0 justify-start"
             >
               <FileVideo aria-hidden />
-              {file ? file.name : "Choose a file…"}
+              {/* Nothing caps a file name, and a long one pushed the whole
+                  dialog wider than its own panel. */}
+              <span className="min-w-0 truncate">{file ? file.name : "Choose a file…"}</span>
             </Button>
+
+            {codecWarning ? (
+              <p
+                role="alert"
+                className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs text-destructive"
+              >
+                <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+                <span>{codecWarning}</span>
+              </p>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -223,7 +258,8 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button onClick={submit}>
+          {/* A codec the server will refuse is not worth uploading. */}
+          <Button onClick={submit} disabled={codecWarning != null}>
             <Upload aria-hidden />
             Upload
           </Button>
