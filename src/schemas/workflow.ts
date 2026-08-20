@@ -40,7 +40,14 @@ export const internalDecisionSchema = z
     overrideReason: overrideReason.optional(),
     expectedRevision,
   })
-  .strict();
+  .strict()
+  // The note is the whole content of a change request: it is the instruction
+  // the creator works from. The dialog has always insisted on it, but the
+  // dialog is not the boundary.
+  .refine((value) => value.decision !== "request_changes" || (value.note?.trim().length ?? 0) > 0, {
+    message: "Say what needs to change",
+    path: ["note"],
+  });
 
 export const clientDecisionSchema = z
   .object({
