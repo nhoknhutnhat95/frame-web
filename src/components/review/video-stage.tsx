@@ -6,6 +6,8 @@ import { AnnotationShapes } from "@/components/annotations/annotation-shapes";
 import { useElementSize } from "@/hooks/use-element-size";
 import { computeRenderedRect } from "@/lib/annotation";
 import { cn } from "@/lib/utils";
+import { assessCodec } from "@/lib/media-probe";
+import { RISKY_CODEC_WARNING } from "@/lib/constants";
 import type { DrawingState } from "@/hooks/use-drawing";
 import type { AnnotationShape } from "@/schemas/annotation";
 import type { AssetDto } from "@/types/dto";
@@ -153,7 +155,12 @@ export function VideoStage({
           <p className="text-base font-medium">This video could not be played</p>
           <p className="max-w-md text-sm text-muted-foreground">
             {asset.errorMessage ??
-              "The file may have been removed from the server, or its format is not supported by this browser."}
+              // A codec this app accepts but this device cannot decode is the
+              // likeliest cause, and the reviewer can do nothing about it
+              // except tell whoever uploaded it.
+              (assessCodec(asset.videoCodec) === "risky"
+                ? `This video is ${asset.videoCodec?.toUpperCase()}. ${RISKY_CODEC_WARNING}`
+                : "The file may have been removed from the server, or its format is not supported by this browser.")}
           </p>
         </div>
       ) : null}

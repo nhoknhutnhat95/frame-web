@@ -14,6 +14,8 @@
  * because a parser was too strict would be worse than the wait it saves.
  */
 
+import { RISKY_VIDEO_CODECS, SUPPORTED_VIDEO_CODECS } from "@/lib/constants";
+
 /** How much of each end to read. `moov` sits at one or the other. */
 const HEAD_BYTES = 512 * 1024;
 const TAIL_BYTES = 2 * 1024 * 1024;
@@ -42,8 +44,20 @@ const WEBM_CODECS: Record<string, string> = {
   "V_MPEG4/ISO/AVC": "h264",
 };
 
-/** Codecs the server will accept. Anything else is refused on arrival. */
-export const PLAYABLE_CODECS = new Set(["h264", "vp8", "vp9"]);
+export type CodecVerdict = "ok" | "risky" | "refused" | "unknown";
+
+/**
+ * What will happen to a file in this codec.
+ *
+ * `unknown` means the codec could not be read, and the upload proceeds: the
+ * server decides, as it did before any of this existed.
+ */
+export function assessCodec(codec: string | null): CodecVerdict {
+  if (!codec) return "unknown";
+  if (RISKY_VIDEO_CODECS.some((risky) => codec.includes(risky))) return "risky";
+  if (SUPPORTED_VIDEO_CODECS.some((supported) => codec.includes(supported))) return "ok";
+  return "refused";
+}
 
 const ASCII = new TextDecoder("latin1");
 

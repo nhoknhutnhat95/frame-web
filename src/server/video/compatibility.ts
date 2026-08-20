@@ -30,7 +30,7 @@ export function checkCompatibility(
   if (!isSupportedVideoCodec(metadata.videoCodec)) {
     return {
       playable: false,
-      reason: `The video codec ${metadata.videoCodec ?? "is unknown and"} cannot be played in a browser. Upload MP4 (H.264) or WebM (VP8/VP9).`,
+      reason: `The video codec ${metadata.videoCodec ?? "is unknown and"} is not supported. Upload MP4 (H.264 or AV1) or WebM (VP8, VP9 or AV1).`,
     };
   }
 

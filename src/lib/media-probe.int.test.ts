@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { PLAYABLE_CODECS, readCodecFromBytes } from "@/lib/media-probe";
+import { assessCodec, readCodecFromBytes } from "@/lib/media-probe";
 import { runCommand } from "@/server/video/run-command";
 
 /**
@@ -91,14 +91,23 @@ describe("reading a codec from a container", () => {
     expect(readCodecFromBytes(bytes)).toBe("hevc");
   }, 180_000);
 
-  it("agrees with the server about what is playable", async () => {
-    expect(PLAYABLE_CODECS.has("h264")).toBe(true);
-    expect(PLAYABLE_CODECS.has("vp9")).toBe(true);
-    expect(PLAYABLE_CODECS.has("vp8")).toBe(true);
+  it("agrees with the server about what is accepted", () => {
+    // The dialog refuses in advance only what the server would refuse on
+    // arrival, so the two must not drift apart.
+    expect(assessCodec("h264")).toBe("ok");
+    expect(assessCodec("vp8")).toBe("ok");
+    expect(assessCodec("vp9")).toBe("ok");
 
-    expect(PLAYABLE_CODECS.has("av1")).toBe(false);
-    expect(PLAYABLE_CODECS.has("hevc")).toBe(false);
-    expect(PLAYABLE_CODECS.has("prores")).toBe(false);
+    // Accepted, but not by every viewer: Safari needs hardware support.
+    expect(assessCodec("av1")).toBe("risky");
+
+    expect(assessCodec("hevc")).toBe("refused");
+    expect(assessCodec("prores")).toBe("refused");
+    expect(assessCodec("mpeg4")).toBe("refused");
+
+    // Unreadable is not the same as refused: the upload proceeds and the
+    // server decides.
+    expect(assessCodec(null)).toBe("unknown");
   });
 
   /* --- Failing open ------------------------------------------------------ */

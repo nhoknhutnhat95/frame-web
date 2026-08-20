@@ -56,8 +56,25 @@ export const MIME_TO_EXTENSION: Record<string, AllowedExtension> = {
   "video/webm": "webm",
 };
 
-/** Browser-playable codecs for the MVP (no transcoding). */
-export const SUPPORTED_VIDEO_CODECS = ["h264", "avc1", "vp8", "vp9"] as const;
+/**
+ * Codecs accepted on upload. Nothing is transcoded, so this is exactly the set
+ * of things a browser is expected to decode by itself.
+ */
+export const SUPPORTED_VIDEO_CODECS = ["h264", "avc1", "vp8", "vp9", "av1", "av01"] as const;
+
+/**
+ * Accepted, but not by every viewer.
+ *
+ * Chrome, Firefox and Edge decode AV1 in software. Safari only decodes it where
+ * the hardware can — an M3 Mac or an iPhone 15 Pro and newer — so a reviewer on
+ * an M1, an M2 or an Intel Mac gets a player that will not start. Worth
+ * uploading anyway with eyes open, which is why this is a warning and not a
+ * refusal.
+ */
+export const RISKY_VIDEO_CODECS = ["av1", "av01"] as const;
+
+export const RISKY_CODEC_WARNING =
+  "Safari only plays AV1 on a Mac or iPhone with hardware support. Reviewers on an M1, M2 or Intel Mac will not be able to watch it.";
 export const SUPPORTED_AUDIO_CODECS = ["aac", "opus", "vorbis", "mp3"] as const;
 
 export const UPLOAD_MAX_CONCURRENT_CHUNKS = 3;

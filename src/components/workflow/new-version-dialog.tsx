@@ -22,7 +22,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
-import { PLAYABLE_CODECS, readVideoCodec } from "@/lib/media-probe";
+import { assessCodec, readVideoCodec, type CodecVerdict } from "@/lib/media-probe";
+import { RISKY_CODEC_WARNING } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
 import type { ClientReviewTypeDto, VideoSummaryDto } from "@/types/workflow-dto";
 
@@ -53,18 +55,29 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
   const [error, setError] = useState<string | null>(null);
   // Read from the file's own header the moment it is picked, so a codec the
   // server would refuse is not learned after a multi-gigabyte upload.
-  const [codecWarning, setCodecWarning] = useState<string | null>(null);
+  const [codecNotice, setCodecNotice] = useState<{
+    verdict: CodecVerdict;
+    message: string;
+  } | null>(null);
 
   async function inspect(chosen: File) {
-    setCodecWarning(null);
+    setCodecNotice(null);
     try {
       const codec = await readVideoCodec(chosen);
-      // Unreadable containers come back null and are left to the server, which
-      // is the authority either way.
-      if (codec && !PLAYABLE_CODECS.has(codec)) {
-        setCodecWarning(
-          `This file is ${codec.toUpperCase()}, which cannot be played in a browser. Re-encode it as MP4 (H.264) or WebM (VP8/VP9) and upload that.`,
-        );
+      const verdict = assessCodec(codec);
+
+      // Unreadable containers come back unknown and are left to the server,
+      // which is the authority either way.
+      if (verdict === "refused") {
+        setCodecNotice({
+          verdict,
+          message: `This file is ${codec!.toUpperCase()}, which is not supported. Re-encode it as MP4 (H.264 or AV1) or WebM (VP8, VP9 or AV1) and upload that.`,
+        });
+      } else if (verdict === "risky") {
+        setCodecNotice({
+          verdict,
+          message: `This file is ${codec!.toUpperCase()}. ${RISKY_CODEC_WARNING}`,
+        });
       }
     } catch {
       // Reading the file is a courtesy; failing at it changes nothing.
@@ -142,7 +155,7 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
               onChange={(event) => {
                 const chosen = event.target.files?.[0] ?? null;
                 setFile(chosen);
-                setCodecWarning(null);
+                setCodecNotice(null);
                 if (chosen && !title) setTitle(chosen.name.replace(/\.[^.]+$/, ""));
                 if (chosen) void inspect(chosen);
               }}
@@ -159,13 +172,20 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
               <span className="min-w-0 truncate">{file ? file.name : "Choose a file…"}</span>
             </Button>
 
-            {codecWarning ? (
+            {codecNotice ? (
               <p
                 role="alert"
-                className="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-2 py-1.5 text-xs text-destructive"
+                className={cn(
+                  "flex items-start gap-1.5 rounded-md border px-2 py-1.5 text-xs",
+                  // A refusal stops the upload; a caveat is for the person to
+                  // weigh, so it must not look like the same thing.
+                  codecNotice.verdict === "refused"
+                    ? "border-destructive/40 bg-destructive/5 text-destructive"
+                    : "border-warning/40 bg-warning/5 text-warning",
+                )}
               >
                 <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
-                <span>{codecWarning}</span>
+                <span>{codecNotice.message}</span>
               </p>
             ) : null}
           </div>
@@ -259,7 +279,7 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
             Cancel
           </Button>
           {/* A codec the server will refuse is not worth uploading. */}
-          <Button onClick={submit} disabled={codecWarning != null}>
+          <Button onClick={submit} disabled={codecNotice?.verdict === "refused"}>
             <Upload aria-hidden />
             Upload
           </Button>

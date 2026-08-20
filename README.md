@@ -538,10 +538,15 @@ For a fresh database, `pnpm db:indexes` from the host against the same
 - **Single instance.** Local filesystem storage assumes one app container with a
   persistent volume. Running several replicas needs shared storage and
   coordination — replace `LocalMediaStorage` first.
-- **No transcoding.** Upload MP4 (H.264 / AAC) or WebM (VP8 / VP9 with Opus or
-  Vorbis). Anything else — AV1, HEVC, ProRes — is stored, rejected, and kept as
-  a version that says on its card exactly which codec was refused. Nothing is
-  converted for you, so re-encode and upload again.
+- **No transcoding.** Upload MP4 (H.264 or AV1, with AAC) or WebM (VP8, VP9 or
+  AV1, with Opus or Vorbis). Anything else — HEVC, ProRes — is stored, rejected,
+  and kept as a version that says on its card exactly which codec was refused.
+  Nothing is converted for you, so re-encode and upload again.
+- **AV1 is accepted with a caveat.** Chrome, Firefox and Edge decode it in
+  software; Safari only where the hardware can, which means an M3 Mac or an
+  iPhone 15 Pro and newer. The upload dialog says so before you send the file,
+  and a reviewer whose device cannot decode it is told why rather than being
+  left with a player that will not start.
 - **Polling, not realtime.** Comments refresh every 10 seconds while the tab is
   visible. Fine for a handful of reviewers; not a live collaboration tool.
 - **Guest rate limiting is in-process.** The public comment limit is held in
