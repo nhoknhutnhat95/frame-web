@@ -3,6 +3,8 @@ import { createInvitationSchema } from "@/schemas/workflow";
 import { assertCan, requireProjectContext } from "@/server/permissions/permission-service";
 import { createInvitation, listInvitations } from "@/server/projects/project-member-service";
 import { recordActivity } from "@/server/activity/activity-service";
+import { notify } from "@/server/notifications/notification-service";
+import { findUserIdByEmail } from "@/server/db/users";
 import { idToString } from "@/server/db/serialize";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
@@ -52,6 +54,27 @@ export async function POST(
       // The address is deliberately not logged in full.
       metadata: { roles: input.roles.join(",") },
     });
+
+    // Nothing leaves the server, so the only way an invitee learns about this
+    // is the link or the app itself. When the address already has an account,
+    // tell them in the app: they may never be sent the link at all.
+    const existingUserId = await findUserIdByEmail(invitation.emailNormalized);
+    if (existingUserId) {
+      await notify({
+        recipientIds: [existingUserId],
+        workspaceId: context.workspace._id,
+        projectId: context.project._id,
+        actorId: context.user.id,
+        type: "member.invited",
+        title: "You have been invited to a project",
+        body: `${context.project.name} — accept to join as ${input.roles.join(", ")}.`,
+        // The token is never stored in the clear, so the notification cannot
+        // carry the link. It points at the projects page, where the invitation
+        // is waiting with its own Accept button.
+        href: "/home",
+        dedupeKey: `invitation:${idToString(invitation._id)}`,
+      });
+    }
 
     // The link is returned once, for the admin to pass on. Email delivery is
     // out of scope for Phase 2.

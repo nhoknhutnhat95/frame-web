@@ -22,6 +22,7 @@ import { isDuplicateKeyError } from "@/server/activity/activity-service";
 
 export type NotificationType =
   | "member.added"
+  | "member.invited"
   | "member.roles_changed"
   | "version.submitted_internal"
   | "review.internal_changes_requested"
@@ -40,6 +41,8 @@ const UNMUTABLE: ReadonlySet<NotificationType> = new Set([
   "review.auto_approved",
   "member.roles_changed",
   "member.added",
+  // An invitation you never hear about is the same as no invitation.
+  "member.invited",
 ]);
 
 export interface NotifyInput {

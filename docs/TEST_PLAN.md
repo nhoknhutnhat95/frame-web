@@ -165,6 +165,11 @@ interleave.
       dashboard figure by exactly one; the activity feed names the actor and
       the action; the reviewer's unread badge clears on mark-all-read and stays
       cleared after a reload.
+- [x] **Invitations, in the app** (`invitation-flow.spec.ts`). Invited into a
+      workspace they do not belong to yet, the person finds the invitation
+      waiting on their own projects page and accepts it there, never seeing the
+      link. The banner then clears, and nobody else ever saw it. Invited again
+      once they are in the workspace, the notification bell carries it too.
 - [x] **Invitations** (`invitation-flow.spec.ts`). An admin invites an address;
       the link explains itself to a signed-out visitor and names the address it
       was sent to; someone signed in as a different account is told so and gets

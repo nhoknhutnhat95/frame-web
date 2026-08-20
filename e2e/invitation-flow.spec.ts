@@ -92,3 +92,67 @@ test("an invited person signs up through the link and joins the project", async 
   await guestContext.close();
   await Promise.all([admin.close(), bystander.close()]);
 });
+
+test("an invitation reaches an existing account without the link", async ({ browser }) => {
+  const admin = await createActor(browser, "banneradmin");
+  const invitee = await createActor(browser, "bannerinvitee");
+
+  const slug = workspaceSlugOf(admin.page);
+  const inviteeSlug = workspaceSlugOf(invitee.page);
+  const projectId = await createProject(admin.page, "Banner Flow");
+
+  /** Invites an address to the given project and waits for the link to appear. */
+  async function invite(project: string, email: string) {
+    await admin.page.goto(`/w/${slug}/projects/${project}?tab=members`);
+    await admin.page
+      .getByRole("button", { name: /Invite/i })
+      .first()
+      .click();
+
+    const dialog = admin.page.getByRole("dialog");
+    await dialog.getByLabel(/Email/i).fill(email);
+    await dialog
+      .getByRole("button", { name: /Send invitation|Invite|Create/i })
+      .first()
+      .click();
+    await expect(dialog.locator("input[readonly]").first()).toBeVisible({ timeout: 20_000 });
+    await admin.page.keyboard.press("Escape");
+  }
+
+  // --- Invited into a workspace they do not belong to yet ------------------
+  await invite(projectId, invitee.account.email);
+
+  // The banner is what makes this reachable at all: the bell is scoped to a
+  // workspace, and this invitation is to one they cannot open yet.
+  await invitee.page.goto(`/w/${inviteeSlug}`);
+  const banner = invitee.page.getByTestId("pending-invitations");
+  await expect(banner).toBeVisible({ timeout: 20_000 });
+  await expect(banner.getByText("Banner Flow")).toBeVisible();
+
+  // --- Accepting from the banner lands inside the project ------------------
+  await banner.getByRole("button", { name: "Accept" }).first().click();
+  await invitee.page.waitForURL(/\/projects\//, { timeout: 30_000 });
+  await expect(invitee.page.getByText("Banner Flow").first()).toBeVisible({ timeout: 20_000 });
+
+  // --- The banner is gone, and nobody else ever saw it ---------------------
+  await invitee.page.goto(`/w/${inviteeSlug}`);
+  await expect(invitee.page.getByTestId("pending-invitations")).toHaveCount(0, {
+    timeout: 20_000,
+  });
+
+  await admin.page.goto(`/w/${slug}`);
+  await expect(admin.page.getByTestId("pending-invitations")).toHaveCount(0);
+
+  // --- Invited again, now that they are in the workspace -------------------
+  // This is the case the bell can carry, so it should.
+  const second = await createProject(admin.page, "Second Project");
+  await invite(second, invitee.account.email);
+
+  await invitee.page.goto(`/w/${slug}`);
+  await expect(invitee.page.getByRole("button", { name: /Notifications, \d+ unread/ })).toBeVisible(
+    { timeout: 20_000 },
+  );
+  await expect(invitee.page.getByTestId("pending-invitations")).toBeVisible({ timeout: 20_000 });
+
+  await Promise.all([admin.close(), invitee.close()]);
+});

@@ -547,9 +547,14 @@ For a fresh database, `pnpm db:indexes` from the host against the same
 - **Variable frame rate videos** show approximate frame numbers and timecode,
   derived from the average rate. The player labels these `VFR`.
 - **No email.** Invitations produce a link to copy and send by hand, and every
-  notification is in-app only. Nothing leaves the server. The link opens a page
-  that explains the invitation and accepts it; the recipient can sign up through
-  it and lands back on the invitation afterwards.
+  notification is in-app only. Nothing leaves the server. The link is not the
+  only way in: an invitation also waits on the projects page of whoever it was
+  addressed to, with its own Accept button, so a link that was never passed on
+  is not a dead end.
+- **The notification bell is scoped to one workspace.** Being invited into a
+  workspace you do not belong to yet therefore cannot reach it — that is what
+  the invitation banner on the projects page is for. An invitation to another
+  project in a workspace you are already in does show in the bell.
 - **One decision completes a stage.** A single valid decision from an assigned
   reviewer finishes that stage. Quorum, multi-reviewer voting and parallel
   approval are out of scope.

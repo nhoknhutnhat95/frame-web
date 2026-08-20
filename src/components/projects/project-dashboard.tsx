@@ -34,6 +34,10 @@ import { useLocalStorage } from "@/hooks/use-local-storage";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { STORAGE_KEYS, type ProjectAccent } from "@/lib/constants";
 import { initialsOf } from "@/lib/format";
+import {
+  PendingInvitations,
+  type PendingInvitation,
+} from "@/components/projects/pending-invitations";
 import { cn } from "@/lib/utils";
 import type { ProjectDto, WorkspaceDto } from "@/types/dto";
 import type { ProjectSort, ProjectStatus } from "@/schemas/project";
@@ -54,6 +58,8 @@ const FILTER_LABELS: Record<ProjectStatus, string> = {
 
 interface ProjectDashboardProps {
   workspace: WorkspaceDto;
+  /** Invitations waiting for this account, across every workspace. */
+  invitations: PendingInvitation[];
   projects: ProjectDto[];
   nextCursor: string | null;
   status: ProjectStatus;
@@ -65,6 +71,7 @@ interface ProjectDashboardProps {
 
 export function ProjectDashboard({
   workspace,
+  invitations,
   projects,
   nextCursor,
   status,
@@ -240,6 +247,10 @@ export function ProjectDashboard({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+      </div>
+
+      <div className="px-6">
+        <PendingInvitations invitations={invitations} />
       </div>
 
       <div className="flex flex-wrap items-center gap-3 px-6 pb-5">

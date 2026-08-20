@@ -6,6 +6,7 @@ import { listAccessibleProjectIds } from "@/server/permissions/permission-servic
 import { guardPage } from "@/server/http/page-guard";
 import { serializeWorkspace } from "@/server/db/serialize";
 import { listProjects } from "@/server/projects/project-service";
+import { listPendingInvitationsForEmail } from "@/server/projects/project-member-service";
 import { projectSortSchema, projectStatusSchema } from "@/schemas/project";
 
 export const metadata: Metadata = { title: "Projects" };
@@ -35,11 +36,16 @@ export default async function WorkspacePage({
     sort,
   });
 
+  // Invitations follow the person, not the workspace: one to somewhere else
+  // still has to be reachable from wherever they happen to be.
+  const invitations = await listPendingInvitationsForEmail(user.email);
+
   return (
     <>
       <WorkspaceTopBar />
       <ProjectDashboard
         workspace={serializeWorkspace(workspace, role)}
+        invitations={invitations}
         projects={items}
         nextCursor={nextCursor}
         status={status}

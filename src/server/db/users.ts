@@ -31,3 +31,21 @@ export async function resolveUserNames(userIds: string[]): Promise<Map<string, s
   }
   return names;
 }
+
+/**
+ * The account id behind an email address, if one exists.
+ *
+ * Invitations are addressed to an email, which may belong to nobody yet. That
+ * is the whole reason a notification cannot be the only way in: there is no
+ * account to notify until they sign up.
+ */
+export async function findUserIdByEmail(email: string): Promise<string | null> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return null;
+
+  const users = await authUsersCollection();
+  const user = await users.findOne({ email: normalized }, { projection: { id: 1, _id: 1 } });
+  if (!user) return null;
+
+  return user.id ?? String(user._id);
+}

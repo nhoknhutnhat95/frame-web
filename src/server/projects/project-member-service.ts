@@ -494,16 +494,31 @@ export async function acceptInvitation(
     throw forbidden("This invitation was sent to a different email address");
   }
 
+  return redeem(invitation, input.userId);
+}
+
+/**
+ * The write half of accepting, shared by the link and the in-app path.
+ *
+ * Every caller must have checked the guards first. Kept in one place so the two
+ * paths cannot drift into granting different things — the workspace membership
+ * this creates is what makes the project reachable at all.
+ */
+async function redeem(
+  invitation: ProjectInvitationDocument,
+  userId: string,
+): Promise<{ projectId: ObjectId; workspaceId: ObjectId }> {
+  const invitations = await projectInvitationsCollection();
   const workspaceMembers = await workspaceMembersCollection();
   const now = new Date();
 
   await workspaceMembers.updateOne(
-    { workspaceId: invitation.workspaceId, userId: input.userId },
+    { workspaceId: invitation.workspaceId, userId },
     {
       $setOnInsert: {
         _id: new ObjectId(),
         workspaceId: invitation.workspaceId,
-        userId: input.userId,
+        userId,
         // Plain membership only: an invitation never grants administration.
         role: "workspace_member" as const,
         createdAt: now,
@@ -515,14 +530,14 @@ export async function acceptInvitation(
 
   const members = await projectMembersCollection();
   await members.updateOne(
-    { projectId: invitation.projectId, userId: input.userId },
+    { projectId: invitation.projectId, userId },
     {
       $set: { roles: invitation.roles, status: "active" as const, updatedAt: now },
       $setOnInsert: {
         _id: new ObjectId(),
         workspaceId: invitation.workspaceId,
         projectId: invitation.projectId,
-        userId: input.userId,
+        userId,
         invitedBy: invitation.invitedBy,
         createdAt: now,
       },
@@ -530,12 +545,16 @@ export async function acceptInvitation(
     { upsert: true },
   );
 
-  await invitations.updateOne({ _id: invitation._id }, { $set: { acceptedAt: now } });
+  // Conditional on it still being unspent, so two clicks cannot both "win".
+  await invitations.updateOne(
+    { _id: invitation._id, acceptedAt: null },
+    { $set: { acceptedAt: now } },
+  );
 
   logger.info({
     action: "project.invitation.accept",
     resourceId: idToString(invitation._id),
-    userId: input.userId,
+    userId,
   });
 
   return { projectId: invitation.projectId, workspaceId: invitation.workspaceId };
@@ -609,4 +628,104 @@ export async function previewInvitation(
   }
 
   return { state: "ready", detail };
+}
+
+export interface PendingInvitationDto {
+  id: string;
+  projectId: string;
+  projectName: string;
+  workspaceName: string;
+  roles: ProjectRole[];
+  invitedByName: string | null;
+  expiresAt: string;
+}
+
+/**
+ * Invitations waiting for this address, newest first.
+ *
+ * Keyed on the email rather than on an account id, because the invitation is
+ * addressed to an address: someone invited before they signed up must still
+ * find it waiting once they do.
+ */
+export async function listPendingInvitationsForEmail(
+  email: string,
+): Promise<PendingInvitationDto[]> {
+  const invitations = await projectInvitationsCollection();
+  const rows = await invitations
+    .find({
+      emailNormalized: normalizeEmail(email),
+      acceptedAt: null,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+    .sort({ createdAt: -1 })
+    .limit(20)
+    .toArray();
+
+  if (rows.length === 0) return [];
+
+  const [projects, workspaces] = await Promise.all([projectsCollection(), workspacesCollection()]);
+  const [projectDocs, workspaceDocs, names] = await Promise.all([
+    projects.find({ _id: { $in: rows.map((row) => row.projectId) } }).toArray(),
+    workspaces.find({ _id: { $in: rows.map((row) => row.workspaceId) } }).toArray(),
+    resolveUserNames(rows.map((row) => row.invitedBy)),
+  ]);
+
+  const projectById = new Map(projectDocs.map((doc) => [idToString(doc._id), doc]));
+  const workspaceById = new Map(workspaceDocs.map((doc) => [idToString(doc._id), doc]));
+
+  return rows.flatMap((row) => {
+    const project = projectById.get(idToString(row.projectId));
+    const workspace = workspaceById.get(idToString(row.workspaceId));
+    // A deleted project makes the invitation meaningless rather than broken.
+    if (!project || !workspace) return [];
+
+    return [
+      {
+        id: idToString(row._id),
+        projectId: idToString(project._id),
+        projectName: project.name,
+        workspaceName: workspace.name,
+        roles: row.roles,
+        invitedByName: names.get(row.invitedBy) ?? null,
+        expiresAt: row.expiresAt.toISOString(),
+      },
+    ];
+  });
+}
+
+/**
+ * Redeems an invitation the person found inside the app rather than by link.
+ *
+ * Only the SHA-256 of the token is stored, so an in-app path cannot present the
+ * token back — it has to work from the invitation's own id. Every guard from
+ * {@link acceptInvitation} still applies, above all that the signed-in address
+ * matches the invited one: an id is not a secret, and being able to name one
+ * must not be enough to join.
+ */
+export async function acceptInvitationById(input: {
+  invitationId: ObjectId;
+  userId: string;
+  userEmail: string;
+}): Promise<{ projectId: ObjectId; workspaceId: ObjectId }> {
+  const invitations = await projectInvitationsCollection();
+  const invitation = await invitations.findOne({ _id: input.invitationId });
+
+  if (!invitation) throw notFound(ERROR_CODES.NOT_FOUND, "This invitation is not valid");
+  if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
+    // Deliberately the same answer as a missing one: naming somebody else's
+    // invitation id should not confirm that it exists.
+    throw notFound(ERROR_CODES.NOT_FOUND, "This invitation is not valid");
+  }
+  if (invitation.revokedAt) {
+    throw new AppError(ERROR_CODES.CONFLICT, "This invitation was revoked", 410);
+  }
+  if (invitation.acceptedAt) {
+    throw new AppError(ERROR_CODES.CONFLICT, "This invitation has already been used", 410);
+  }
+  if (invitation.expiresAt.getTime() <= Date.now()) {
+    throw new AppError(ERROR_CODES.CONFLICT, "This invitation has expired", 410);
+  }
+
+  return redeem(invitation, input.userId);
 }

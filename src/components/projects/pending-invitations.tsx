@@ -1,0 +1,110 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { Check, Loader2, MailOpen } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { apiFetch, messageFor } from "@/lib/api-client";
+import { PROJECT_ROLE_LABELS } from "@/lib/constants";
+import type { ProjectRoleDto } from "@/types/workflow-dto";
+
+/**
+ * Invitations waiting for the signed-in account, with a way to accept them.
+ *
+ * The link in an invitation is not enough on its own: nothing is emailed, so it
+ * has to be passed on by hand and can be lost, forwarded to the wrong person or
+ * never sent. This is the copy of the invitation that cannot go missing — it
+ * finds you as long as you can sign in with the address it was sent to.
+ *
+ * Accepting here goes by invitation id rather than token, because only the hash
+ * of the token is stored. The server still checks that the address matches the
+ * session, so an id is not a way in.
+ */
+
+export interface PendingInvitation {
+  id: string;
+  projectId: string;
+  projectName: string;
+  workspaceName: string;
+  roles: ProjectRoleDto[];
+  invitedByName: string | null;
+  expiresAt: string;
+}
+
+export function PendingInvitations({ invitations }: { invitations: PendingInvitation[] }) {
+  const router = useRouter();
+  const [accepting, setAccepting] = useState<string | null>(null);
+  // Accepted rows leave immediately rather than waiting for the refresh.
+  const [done, setDone] = useState<Set<string>>(new Set());
+
+  const visible = invitations.filter((invitation) => !done.has(invitation.id));
+  if (visible.length === 0) return null;
+
+  async function accept(invitation: PendingInvitation) {
+    setAccepting(invitation.id);
+    try {
+      const result = await apiFetch<{ projectId: string; workspaceSlug: string | null }>(
+        `/api/invitations/pending/${invitation.id}`,
+        { method: "POST" },
+      );
+      setDone((current) => new Set(current).add(invitation.id));
+      toast.success(`You have joined "${invitation.projectName}"`);
+
+      if (result.workspaceSlug) {
+        router.push(`/w/${result.workspaceSlug}/projects/${result.projectId}`);
+      }
+      // Membership decides what the shell renders, so the cached tree has to go.
+      router.refresh();
+    } catch (error) {
+      toast.error(messageFor(error, "Could not accept that invitation"));
+    } finally {
+      setAccepting(null);
+    }
+  }
+
+  return (
+    <section
+      aria-label="Pending invitations"
+      data-testid="pending-invitations"
+      className="mb-5 flex flex-col gap-3 rounded-xl border border-primary/40 bg-primary/5 px-4 py-3"
+    >
+      <h2 className="flex items-center gap-2 text-sm font-medium">
+        <MailOpen className="size-4 text-primary" aria-hidden />
+        {visible.length === 1 ? "You have an invitation" : `You have ${visible.length} invitations`}
+      </h2>
+
+      <ul className="flex flex-col gap-2">
+        {visible.map((invitation) => (
+          <li
+            key={invitation.id}
+            className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-panel px-3 py-2.5"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium">{invitation.projectName}</p>
+              <p className="truncate text-xs text-muted-foreground">
+                {invitation.workspaceName} ·{" "}
+                {invitation.roles.map((role) => PROJECT_ROLE_LABELS[role] ?? role).join(", ")}
+                {invitation.invitedByName ? ` · invited by ${invitation.invitedByName}` : ""}
+              </p>
+            </div>
+
+            <Button
+              size="sm"
+              onClick={() => accept(invitation)}
+              disabled={accepting != null}
+              className="shrink-0"
+            >
+              {accepting === invitation.id ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Check aria-hidden />
+              )}
+              Accept
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
