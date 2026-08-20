@@ -466,3 +466,68 @@ describe("reviewer assignment", () => {
     ).toEqual({ allowed: true, isOverride: false });
   });
 });
+
+describe("an unplayable version", () => {
+  it("cannot be sent for review", () => {
+    // A rejected upload is still a version, so that the reason it was rejected
+    // has somewhere to appear. It must not reach a reviewer.
+    const verdict = evaluateTransition(
+      check({
+        action: "submit_internal",
+        currentStatus: "draft",
+        actorRoles: ["content_creator"],
+        actorUserId: CREATOR,
+        isVersionPlayable: false,
+      }),
+    );
+
+    expect(verdict).toMatchObject({ allowed: false, code: "VERSION_NOT_PLAYABLE" });
+  });
+
+  it("still answers a role failure first", () => {
+    // Somebody with no business submitting hears that, not a report on the
+    // state of a file they were never going to touch.
+    const verdict = evaluateTransition(
+      check({
+        action: "submit_internal",
+        currentStatus: "draft",
+        actorRoles: ["viewer"],
+        actorUserId: "user-viewer",
+        isVersionPlayable: false,
+      }),
+    );
+
+    expect(verdict).toMatchObject({ code: "ROLE_NOT_PERMITTED" });
+  });
+
+  it("leaves every other action alone", () => {
+    // Only submission is blocked. An admin still has to be able to reopen or
+    // clean up whatever state the video ended in.
+    const verdict = evaluateTransition(
+      check({
+        action: "reopen",
+        currentStatus: "approved",
+        actorRoles: ["project_admin"],
+        actorUserId: "user-admin",
+        isVersionPlayable: false,
+      }),
+    );
+
+    expect(verdict).toEqual({ allowed: true, isOverride: false });
+  });
+
+  it("does not block a playable one, or one that never said", () => {
+    for (const playable of [true, undefined]) {
+      const verdict = evaluateTransition(
+        check({
+          action: "submit_internal",
+          currentStatus: "draft",
+          actorRoles: ["content_creator"],
+          actorUserId: CREATOR,
+          isVersionPlayable: playable,
+        }),
+      );
+      expect(verdict, String(playable)).toEqual({ allowed: true, isOverride: false });
+    }
+  });
+});

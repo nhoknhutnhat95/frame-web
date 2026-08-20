@@ -82,6 +82,30 @@ export function VideoStatusPanel({ video, viewerId, className }: VideoStatusPane
 
   const isWaitingOnViewer = viewerId != null && video.waitingOnIds.includes(viewerId);
 
+  // A version that cannot be played has no workflow to report, and the reason
+  // it failed is the only thing worth the space.
+  if (video.processingStatus === "error" || video.processingStatus == null) {
+    return (
+      <div
+        className={cn(
+          "flex flex-col gap-1.5 rounded-lg border border-destructive/40 bg-destructive/5 px-2.5 py-2",
+          className,
+        )}
+        data-testid="video-status-panel"
+        data-status="failed"
+      >
+        <p className="flex items-center gap-1.5 text-[11px] font-medium text-destructive">
+          <TriangleAlert className="size-3 shrink-0" aria-hidden />
+          {video.processingStatus == null ? "Upload did not finish" : "Cannot be played"}
+        </p>
+        <p className="text-[11px] text-muted-foreground">
+          {video.processingError ??
+            "No version was ever stored for this video. Upload it again, or delete it."}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(

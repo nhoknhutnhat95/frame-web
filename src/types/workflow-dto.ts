@@ -96,6 +96,8 @@ export interface VideoSummaryDto {
   durationMs: number | null;
   /** Processing state of the current version, so a card can say it is not ready. */
   processingStatus: AssetStatusDto | null;
+  /** Why processing failed, in words, when it did. */
+  processingError: string | null;
   createdByName: string | null;
   internalReviewerIds: string[];
   clientReviewerIds: string[];

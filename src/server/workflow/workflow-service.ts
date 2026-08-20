@@ -135,6 +135,7 @@ export async function performTransition(input: TransitionInput): Promise<Transit
     actorUserId: actor.userId,
     versionUploadedBy: version.uploadedBy,
     hasInternalApproval: internalApproved,
+    isVersionPlayable: version.status === "ready",
     // The stage decides which list applies: an internal decision answers to the
     // internal reviewers, a client decision to the client reviewers.
     assignedReviewerIds:

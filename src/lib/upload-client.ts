@@ -179,6 +179,20 @@ export function startUpload({
         method: "POST",
       });
 
+      // Every byte arrived, but the server may still have rejected the file —
+      // an unplayable codec comes back as a completed request describing a
+      // failed asset. Reporting that as "Ready" would be the transfer talking,
+      // not the outcome.
+      if (asset.status === "error") {
+        report({
+          phase: "error",
+          uploadedBytes: totalBytes,
+          asset,
+          error: asset.errorMessage ?? "This file could not be processed.",
+        });
+        return asset;
+      }
+
       report({ phase: "done", uploadedBytes: totalBytes, asset });
       return asset;
     } catch (error) {

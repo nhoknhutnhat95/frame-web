@@ -539,7 +539,9 @@ For a fresh database, `pnpm db:indexes` from the host against the same
   persistent volume. Running several replicas needs shared storage and
   coordination — replace `LocalMediaStorage` first.
 - **No transcoding.** Upload MP4 (H.264 / AAC) or WebM (VP8 / VP9 with Opus or
-  Vorbis). Anything else is stored but marked `UNSUPPORTED_CODEC`.
+  Vorbis). Anything else — AV1, HEVC, ProRes — is stored, rejected, and kept as
+  a version that says on its card exactly which codec was refused. Nothing is
+  converted for you, so re-encode and upload again.
 - **Polling, not realtime.** Comments refresh every 10 seconds while the tab is
   visible. Fine for a handful of reviewers; not a live collaboration tool.
 - **Guest rate limiting is in-process.** The public comment limit is held in
@@ -611,7 +613,7 @@ Maintenance scripts:
 
 ```bash
 pnpm a11y                         # accessibility sweep over the real screens
-pnpm cleanup:uploads              # expire abandoned uploads, remove orphan chunks
+pnpm cleanup:uploads              # expire abandoned uploads, fail stuck versions
 pnpm reconcile:storage            # dry run: DB vs disk drift
 pnpm reconcile:storage -- --apply # actually fix it
 pnpm seed:demo                    # nine role accounts, one workspace, five videos

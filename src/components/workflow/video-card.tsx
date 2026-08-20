@@ -88,6 +88,9 @@ export function VideoCard({
   const processing = video.processingStatus;
   const isReady = processing === "ready";
   const hasFailed = processing === "error";
+  // No version at all: the upload never got far enough to create one. Left as
+  // "Processing…" this waits forever for something that is not coming.
+  const isEmpty = processing == null;
 
   const isApproved = stageProgressFor(video.workflowStatus).isComplete;
 
@@ -176,11 +179,13 @@ export function VideoCard({
           ) : null}
 
           {isReady ? null : (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-background/70 text-xs">
-              {hasFailed ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-background/70 px-3 text-center text-xs">
+              {hasFailed || isEmpty ? (
                 <>
                   <AlertTriangle className="size-5 text-destructive" aria-hidden />
-                  <span className="font-medium text-destructive">Processing failed</span>
+                  <span className="font-medium text-destructive">
+                    {isEmpty ? "Upload did not finish" : "Cannot be played"}
+                  </span>
                 </>
               ) : (
                 <>

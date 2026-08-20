@@ -130,6 +130,14 @@ export interface TransitionCheck {
   /** Whether this version already carries a valid internal approval. */
   hasInternalApproval: boolean;
   /**
+   * Whether the file itself is playable.
+   *
+   * A rejected upload is still a version — that is how the reason it was
+   * rejected reaches the screen — but sending one for review would waste a
+   * reviewer's time on something that cannot start.
+   */
+  isVersionPlayable?: boolean;
+  /**
    * Reviewers named on the video for the stage this action belongs to.
    *
    * Empty means the video names nobody, and anyone holding the role may act —
@@ -152,6 +160,7 @@ export type TransitionDenialCode =
   | "ROLE_NOT_PERMITTED"
   | "SELF_APPROVAL"
   | "INTERNAL_APPROVAL_REQUIRED"
+  | "VERSION_NOT_PLAYABLE"
   | "NOT_ASSIGNED_REVIEWER"
   | "OVERRIDE_REASON_REQUIRED";
 
@@ -233,6 +242,16 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
       allowed: false,
       code: "INTERNAL_APPROVAL_REQUIRED",
       message: "This version has not completed internal review",
+    };
+  }
+
+  // Nothing to review if it cannot be played. Checked before the role guards
+  // so the uploader gets the useful answer rather than a permissions one.
+  if (check.action === "submit_internal" && check.isVersionPlayable === false) {
+    return {
+      allowed: false,
+      code: "VERSION_NOT_PLAYABLE",
+      message: "This version cannot be played, so there is nothing to review. Upload it again.",
     };
   }
 

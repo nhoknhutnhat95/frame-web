@@ -420,6 +420,14 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       { returnDocument: "after" },
     );
     if (!errored) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+
+    // Link it anyway. A rejected file that is not a version of anything leaves
+    // its video with nothing to show but a spinner, and the reason it was
+    // rejected — already written, and the one useful thing here — never reaches
+    // the screen. As a version it is visible, explains itself, and can be
+    // replaced by uploading again.
+    await linkVersion(session, errored._id);
+
     return serializeAsset(errored);
   }
 

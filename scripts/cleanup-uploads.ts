@@ -2,7 +2,12 @@ import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { config } from "dotenv";
 import { ObjectId } from "mongodb";
-import { uploadSessionsCollection } from "@/server/db/collections";
+import {
+  assetsCollection,
+  uploadSessionsCollection,
+  videosCollection,
+} from "@/server/db/collections";
+import { ERROR_CODES } from "@/lib/errors";
 import { closeMongoClient } from "@/server/db/mongodb";
 import { getMediaStorage, storageRoot } from "@/server/storage/local-media-storage";
 
@@ -10,14 +15,20 @@ config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
 
 /**
- * Removes abandoned upload sessions and their chunk directories.
+ * Removes what an abandoned upload leaves behind.
  *
  * MongoDB's TTL index expires the session documents on its own; this reclaims
  * the disk they left behind, plus any chunk directory with no session at all.
- * Safe to run on a daily schedule.
+ *
+ * It also closes off the two states that otherwise sit in the project grid
+ * saying "Processing…" for ever, because nothing was ever coming: a version
+ * stuck part-way through assembly or probing, and a video whose first upload
+ * never produced one. Safe to run on a daily schedule.
  */
 
 const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
+/** How long a version may sit mid-processing before it is called a failure. */
+const STUCK_AGE_MS = 60 * 60 * 1000;
 
 async function main() {
   const sessions = await uploadSessionsCollection();
@@ -65,8 +76,45 @@ async function main() {
     orphanCount += 1;
   }
 
+  // 3. Versions stuck part-way through. Processing happens inline, so nothing
+  // resumes one of these: whichever request was doing the work is long gone.
+  const assets = await assetsCollection();
+  const stuck = await assets.updateMany(
+    {
+      status: { $in: ["uploading", "assembling", "processing"] },
+      updatedAt: { $lte: new Date(now.getTime() - STUCK_AGE_MS) },
+    },
+    {
+      $set: {
+        status: "error" as const,
+        errorCode: ERROR_CODES.ASSET_NOT_READY,
+        errorMessage: "Processing stopped before it finished. Upload the file again.",
+        updatedAt: now,
+      },
+    },
+  );
+
+  // 4. Videos whose first upload never produced a version. Only the ones with
+  // no versions at all, so a video that lost a later upload keeps its history.
+  const videos = await videosCollection();
+  const empties = await videos
+    .find({
+      currentAssetId: null,
+      createdAt: { $lte: new Date(now.getTime() - STUCK_AGE_MS) },
+    })
+    .toArray();
+
+  let discarded = 0;
+  for (const video of empties) {
+    if ((await assets.countDocuments({ videoId: video._id })) > 0) continue;
+    await videos.deleteOne({ _id: video._id, currentAssetId: null });
+    discarded += 1;
+  }
+
   console.log(`Expired ${expired.length} upload session(s).`);
   console.log(`Removed ${orphanCount} orphaned chunk director(ies).`);
+  console.log(`Failed ${stuck.modifiedCount} version(s) stuck mid-processing.`);
+  console.log(`Discarded ${discarded} video(s) that never received one.`);
   await closeMongoClient();
 }
 

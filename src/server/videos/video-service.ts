@@ -49,6 +49,8 @@ export interface VideoDto {
   durationMs: number | null;
   /** Processing state of the current version; a card is only openable at "ready". */
   processingStatus: AssetStatus | null;
+  /** Why processing failed, in words, when it did. */
+  processingError: string | null;
   createdByName: string | null;
   internalReviewerIds: string[];
   clientReviewerIds: string[];
@@ -289,6 +291,9 @@ async function decorateVideos(
       posterUrl: current?.posterKey ? `/api/assets/${idToString(current._id)}/poster` : null,
       durationMs: current?.durationMs ?? null,
       processingStatus: current?.status ?? null,
+      // The reason lives in the database and was never shown anywhere, so a
+      // rejected codec looked exactly like a slow upload.
+      processingError: current?.status === "error" ? (current.errorMessage ?? null) : null,
       createdByName: names.get(video.createdBy) ?? null,
       internalReviewerIds: video.internalReviewerIds,
       clientReviewerIds: video.clientReviewerIds,
