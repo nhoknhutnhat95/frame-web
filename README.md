@@ -547,7 +547,9 @@ For a fresh database, `pnpm db:indexes` from the host against the same
 - **Variable frame rate videos** show approximate frame numbers and timecode,
   derived from the average rate. The player labels these `VFR`.
 - **No email.** Invitations produce a link to copy and send by hand, and every
-  notification is in-app only. Nothing leaves the server.
+  notification is in-app only. Nothing leaves the server. The link opens a page
+  that explains the invitation and accepts it; the recipient can sign up through
+  it and lands back on the invitation afterwards.
 - **One decision completes a stage.** A single valid decision from an assigned
   reviewer finishes that stage. Quorum, multi-reviewer voting and parallel
   approval are out of scope.

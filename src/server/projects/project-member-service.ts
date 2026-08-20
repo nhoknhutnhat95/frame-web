@@ -14,8 +14,10 @@ import {
   authUsersCollection,
   projectInvitationsCollection,
   projectMembersCollection,
+  projectsCollection,
   videosCollection,
   workspaceMembersCollection,
+  workspacesCollection,
   type ProjectDocument,
   type ProjectInvitationDocument,
   type ProjectMemberDocument,
@@ -537,4 +539,74 @@ export async function acceptInvitation(
   });
 
   return { projectId: invitation.projectId, workspaceId: invitation.workspaceId };
+}
+
+/**
+ * What an invitation link should show, without redeeming it.
+ *
+ * Every refusal `acceptInvitation` can make has to be describable here too, or
+ * the page would offer an Accept button that is guaranteed to fail. The states
+ * are deliberately distinct: "expired" and "revoked" call for different things
+ * from the person reading them, and "signed in as somebody else" is the one
+ * people actually hit.
+ */
+export type InvitationState =
+  "invalid" | "revoked" | "accepted" | "expired" | "signed_out" | "wrong_account" | "ready";
+
+export interface InvitationPreview {
+  state: InvitationState;
+  /** Present for every state except `invalid`. */
+  detail: {
+    email: string;
+    roles: ProjectRole[];
+    expiresAt: string;
+    projectId: string;
+    projectName: string;
+    workspaceSlug: string;
+    workspaceName: string;
+    invitedByName: string | null;
+  } | null;
+}
+
+export async function previewInvitation(
+  token: string,
+  viewer: { id: string; email: string } | null,
+): Promise<InvitationPreview> {
+  const invitations = await projectInvitationsCollection();
+  const invitation = await invitations.findOne({ tokenHash: hashInvitationToken(token) });
+
+  if (!invitation || !invitationTokenMatches(token, invitation.tokenHash)) {
+    return { state: "invalid", detail: null };
+  }
+
+  const [projects, workspaces] = await Promise.all([projectsCollection(), workspacesCollection()]);
+  const project = await projects.findOne({ _id: invitation.projectId });
+  const workspace = await workspaces.findOne({ _id: invitation.workspaceId });
+
+  // The project or workspace being gone makes the invitation meaningless, and
+  // is indistinguishable from a bad token as far as the reader is concerned.
+  if (!project || !workspace) return { state: "invalid", detail: null };
+
+  const names = await resolveUserNames([invitation.invitedBy]);
+  const detail = {
+    email: invitation.emailNormalized,
+    roles: invitation.roles,
+    expiresAt: invitation.expiresAt.toISOString(),
+    projectId: idToString(project._id),
+    projectName: project.name,
+    workspaceSlug: workspace.slug,
+    workspaceName: workspace.name,
+    invitedByName: names.get(invitation.invitedBy) ?? null,
+  };
+
+  // Order matters: a revoked or spent invitation is not worth signing in for.
+  if (invitation.revokedAt) return { state: "revoked", detail };
+  if (invitation.acceptedAt) return { state: "accepted", detail };
+  if (invitation.expiresAt.getTime() <= Date.now()) return { state: "expired", detail };
+  if (!viewer) return { state: "signed_out", detail };
+  if (normalizeEmail(viewer.email) !== invitation.emailNormalized) {
+    return { state: "wrong_account", detail };
+  }
+
+  return { state: "ready", detail };
 }

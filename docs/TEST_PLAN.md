@@ -165,6 +165,12 @@ interleave.
       dashboard figure by exactly one; the activity feed names the actor and
       the action; the reviewer's unread badge clears on mark-all-read and stays
       cleared after a reload.
+- [x] **Invitations** (`invitation-flow.spec.ts`). An admin invites an address;
+      the link explains itself to a signed-out visitor and names the address it
+      was sent to; someone signed in as a different account is told so and gets
+      no Accept button; the invitee creates an account through the link and is
+      returned to it; accepting lands them inside the project; the link then
+      reports itself as used, and the admin sees the new member.
 - [x] **Flow 5 — Standard/Urgent and auto-approval**
       (`auto-approval-flow.spec.ts`). The deadline is forced past, then the
       **real worker script** runs as a subprocess against the same database:

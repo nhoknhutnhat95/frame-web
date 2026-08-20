@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { invalidateReviewerCache } from "@/components/workflow/reviewer-picker";
+import { PROJECT_ROLE_DESCRIPTIONS, PROJECT_ROLE_LABELS } from "@/lib/constants";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatAbsoluteDate, initialsOf } from "@/lib/format";
 import type {
@@ -41,21 +42,8 @@ import type {
  * from a bare label.
  */
 
-const ROLE_LABELS: Record<ProjectRoleDto, string> = {
-  project_admin: "Project admin",
-  content_creator: "Content creator",
-  internal_reviewer: "Internal reviewer",
-  client_reviewer: "Client reviewer",
-  viewer: "Viewer",
-};
-
-const ROLE_DESCRIPTIONS: Record<ProjectRoleDto, string> = {
-  project_admin: "Manages members, tags and settings, and can override the workflow.",
-  content_creator: "Creates videos, uploads versions and submits them for review.",
-  internal_reviewer: "Reviews internally before anything reaches the client.",
-  client_reviewer: "Sees only what passed internal review. Cannot see drafts or internal notes.",
-  viewer: "Read-only access to internal content.",
-};
+const ROLE_LABELS: Record<ProjectRoleDto, string> = PROJECT_ROLE_LABELS;
+const ROLE_DESCRIPTIONS: Record<ProjectRoleDto, string> = PROJECT_ROLE_DESCRIPTIONS;
 
 const ALL_ROLES = Object.keys(ROLE_LABELS) as ProjectRoleDto[];
 

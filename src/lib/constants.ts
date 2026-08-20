@@ -93,3 +93,26 @@ export const ACCENT_LABEL: Record<ProjectAccent, string> = {
   cyan: "Cyan",
   slate: "Slate",
 };
+
+/**
+ * Project role names and what each one may do, in one place.
+ *
+ * The members screen and the invitation page both describe roles to people who
+ * are deciding something, so a label that drifted between them would be worse
+ * than no label at all.
+ */
+export const PROJECT_ROLE_LABELS = {
+  project_admin: "Project admin",
+  content_creator: "Content creator",
+  internal_reviewer: "Internal reviewer",
+  client_reviewer: "Client reviewer",
+  viewer: "Viewer",
+} as const;
+
+export const PROJECT_ROLE_DESCRIPTIONS = {
+  project_admin: "Manages members, tags and settings, and can override the workflow.",
+  content_creator: "Creates videos, uploads versions and submits them for review.",
+  internal_reviewer: "Reviews internally before anything reaches the client.",
+  client_reviewer: "Sees only what passed internal review. Cannot see drafts or internal notes.",
+  viewer: "Read-only access to internal content.",
+} as const;

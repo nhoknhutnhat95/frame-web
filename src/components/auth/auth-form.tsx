@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
@@ -38,8 +38,23 @@ const COPY = {
   },
 } as const;
 
+/**
+ * Only a path within this app is followed after signing in.
+ *
+ * A `next` that starts with "//" or carries a scheme would be an open
+ * redirect: land on our sign-in, hand over credentials, get sent somewhere
+ * else entirely.
+ */
+export function safeRedirect(value: string | null): string {
+  if (!value) return "/home";
+  if (!value.startsWith("/") || value.startsWith("//")) return "/home";
+  return value;
+}
+
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const next = safeRedirect(searchParams.get("next"));
   const [isPending, startTransition] = useTransition();
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -98,7 +113,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         return;
       }
 
-      router.push("/home");
+      router.push(next);
       router.refresh();
     });
   }
@@ -187,7 +202,14 @@ export function AuthForm({ mode }: AuthFormProps) {
 
       <p className="text-center text-sm text-muted-foreground">
         {copy.switchPrompt}{" "}
-        <Link href={copy.switchHref} className="font-medium text-foreground hover:underline">
+        <Link
+          href={
+            next === "/home"
+              ? copy.switchHref
+              : `${copy.switchHref}?next=${encodeURIComponent(next)}`
+          }
+          className="font-medium text-foreground hover:underline"
+        >
           {copy.switchLabel}
         </Link>
       </p>
