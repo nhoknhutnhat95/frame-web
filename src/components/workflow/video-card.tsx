@@ -137,7 +137,11 @@ export function VideoCard({
               alt=""
               fill
               sizes="320px"
-              className="object-cover"
+              // Contain, not cover: a thumbnail that crops is lying about the
+              // framing, and for anything not 16:9 it crops savagely — a vertical
+              // cut would show a sliver of its middle. The player letterboxes
+              // too, so this is what the video actually looks like.
+              className="object-contain"
               loading="lazy"
               unoptimized
             />
@@ -153,15 +157,15 @@ export function VideoCard({
 
           {isApproved ? (
             <span
-              className="absolute top-1.5 right-1.5 flex items-center gap-1 rounded bg-success px-1.5 py-0.5 text-[10px] font-semibold text-[var(--background)]"
+              className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded bg-success text-[var(--background)]"
               title={video.isAutoApproved ? "Approved automatically at the deadline" : "Approved"}
+              aria-label={video.isAutoApproved ? "Approved automatically" : "Approved"}
             >
               {video.isAutoApproved ? (
                 <Sparkles className="size-3" aria-hidden />
               ) : (
                 <Check className="size-3" aria-hidden />
               )}
-              Approved
             </span>
           ) : null}
 

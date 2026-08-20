@@ -374,3 +374,27 @@ actually written, and names how many fell through to the fallback.
 **Trade-off.** A signed-in author's comment with corrupt data becomes internal
 rather than public. That is the direction to err: the other one publishes
 something that was never meant to leave the team.
+
+---
+
+## D025 — The review grid shows the whole frame; small thumbnails still crop
+
+**Context.** A card's poster was reported as partly hidden. Measuring it found
+two separate causes. The poster and the card share an aspect ratio to within
+0.2%, so `object-cover` was taking almost nothing off a 16:9 video — but off a
+vertical one it would have taken most of the frame, leaving a strip of the
+middle. The visible loss was the chrome: three chips on the picture, of which
+the "Approved" pill alone was 74px across a 279px thumbnail.
+
+**Decision.** The review grid uses `object-contain`, so a thumbnail is a true
+preview of the framing the way the player shows it, letterboxed on the panel
+colour. The approved mark drops its label and becomes the icon on its own,
+keeping its title and `aria-label`. Approval was already stated twice more on
+the card — the green ring, and the status panel underneath in words — so the
+label was the third telling and the only one charging picture area for it.
+
+**Trade-off.** Anything not 16:9 now shows bars instead of filling the tile,
+which looks emptier. That is the honest result for a surface people judge
+framing on. The 36–40px thumbnails on the dashboard, the project list and the
+project cover keep `object-cover`: at that size a contained vertical video is a
+sliver, and those images identify a row rather than being reviewed.
