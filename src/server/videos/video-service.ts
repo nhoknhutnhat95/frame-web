@@ -53,6 +53,21 @@ export interface VideoDto {
   internalReviewerIds: string[];
   clientReviewerIds: string[];
   unresolvedFeedbackCount: number;
+  /** Set when the approval came from the deadline worker, not from a person. */
+  isAutoApproved: boolean;
+  /** The live client review request, when the current version is with the client. */
+  clientReview: {
+    requestType: "standard" | "urgent";
+    dueAt: string;
+    isOverdue: boolean;
+    hasResponded: boolean;
+  } | null;
+  /** Whoever the current stage is waiting on, by display name. */
+  /** Who made the final approval; null when the worker did it. */
+  approvedByName: string | null;
+  waitingOnIds: string[];
+  waitingOnNames: string[];
+
   updatedAt: string;
   createdAt: string;
 }
@@ -122,7 +137,7 @@ export async function listVideos(
   const page = hasMore ? documents.slice(0, limit) : documents;
   const last = page[page.length - 1];
 
-  let items = await decorateVideos(page);
+  let items = await decorateVideos(page, { clientOnly: input.clientVisibleOnly });
 
   // Workflow status lives on the version, so it is filtered after decoration.
   if (input.workflowStatuses && input.workflowStatuses.length > 0) {
@@ -147,11 +162,37 @@ export async function listVideos(
 }
 
 /**
- * Loads the per-video extras in bulk: the current version, its poster and
- * status, and the count of feedback still open. One query per collection, never
- * one per video.
+ * Who the current stage is waiting on.
+ *
+ * An empty list is meaningful rather than missing: at the review stages it says
+ * the video names nobody, so anyone holding the role may act. The card renders
+ * that as "any internal reviewer" instead of pretending it knows a name.
  */
-async function decorateVideos(videos: VideoDocument[]): Promise<VideoDto[]> {
+function waitingOn(video: VideoDocument, status: VideoVersionWorkflowStatus | null): string[] {
+  switch (status) {
+    case "pending_internal_review":
+      return video.internalReviewerIds;
+    case "pending_client_review":
+      return video.clientReviewerIds;
+    // The ball is back with whoever has to make the change.
+    case "draft":
+    case "internal_changes_requested":
+    case "client_changes_requested":
+      return [video.createdBy];
+    default:
+      return [];
+  }
+}
+
+/**
+ * Loads the per-video extras in bulk: the current version, its poster and
+ * status, the live review request, the names a card shows, and the count of
+ * feedback still open. One query per collection, never one per video.
+ */
+async function decorateVideos(
+  videos: VideoDocument[],
+  options: { clientOnly?: boolean } = {},
+): Promise<VideoDto[]> {
   if (videos.length === 0) return [];
 
   const assets = await assetsCollection();
@@ -170,17 +211,55 @@ async function decorateVideos(videos: VideoDocument[]): Promise<VideoDto[]> {
     .map((video) => video.currentAssetId)
     .filter((id): id is ObjectId => id != null);
 
+  // Counted in the query, not filtered after: a client-only member must not
+  // learn how much internal discussion a version has, and a badge showing "3"
+  // discloses that just as surely as the comments themselves would.
   const openCounts = currentIds.length
     ? await comments
         .aggregate<{ _id: ObjectId; count: number }>([
-          { $match: { assetId: { $in: currentIds }, status: "open" } },
+          {
+            $match: {
+              assetId: { $in: currentIds },
+              status: "open",
+              ...(options.clientOnly ? { audience: { $in: ["client", "public"] } } : {}),
+            },
+          },
           { $group: { _id: "$assetId", count: { $sum: 1 } } },
         ])
         .toArray()
     : [];
   const openByAsset = new Map(openCounts.map((entry) => [entry._id.toHexString(), entry.count]));
 
-  const names = await resolveUserNames(videos.map((video) => video.createdBy));
+  // The newest request per current version, whatever its outcome: a completed
+  // one still carries whether the approval was automatic, which is the
+  // difference between "the client approved this" and "nobody looked at it".
+  const requests = await reviewRequestsCollection();
+  const requestDocs = currentIds.length
+    ? await requests
+        .find({ assetId: { $in: currentIds } })
+        .sort({ requestNumber: -1 })
+        .toArray()
+    : [];
+  const requestByAsset = new Map<string, (typeof requestDocs)[number]>();
+  for (const request of requestDocs) {
+    const key = request.assetId.toHexString();
+    if (!requestByAsset.has(key)) requestByAsset.set(key, request);
+  }
+
+  // Creators and reviewers alike: a card says who a stage is waiting on.
+  const approverIds = versionDocs
+    .map((version) => version.clientApprovedBy)
+    .filter((id): id is string => id != null);
+
+  const names = await resolveUserNames([
+    ...videos.flatMap((video) => [
+      video.createdBy,
+      ...video.internalReviewerIds,
+      ...video.clientReviewerIds,
+    ]),
+    ...approverIds,
+  ]);
+  const now = new Date();
 
   return videos.map((video) => {
     const current = video.currentAssetId
@@ -189,6 +268,11 @@ async function decorateVideos(videos: VideoDocument[]): Promise<VideoDto[]> {
     const approved = video.approvedAssetId
       ? versionById.get(video.approvedAssetId.toHexString())
       : undefined;
+
+    const status = current?.workflowStatus ?? null;
+    const request = current ? requestByAsset.get(current._id.toHexString()) : undefined;
+
+    const waitingOnIds = waitingOn(video, status);
 
     return {
       id: idToString(video._id),
@@ -201,7 +285,7 @@ async function decorateVideos(videos: VideoDocument[]): Promise<VideoDto[]> {
       currentVersionNumber: current?.versionNumber ?? video.latestVersionNumber,
       approvedVersionId: approved ? idToString(approved._id) : null,
       approvedVersionNumber: approved?.versionNumber ?? null,
-      workflowStatus: current?.workflowStatus ?? null,
+      workflowStatus: status,
       posterUrl: current?.posterKey ? `/api/assets/${idToString(current._id)}/poster` : null,
       durationMs: current?.durationMs ?? null,
       processingStatus: current?.status ?? null,
@@ -209,14 +293,32 @@ async function decorateVideos(videos: VideoDocument[]): Promise<VideoDto[]> {
       internalReviewerIds: video.internalReviewerIds,
       clientReviewerIds: video.clientReviewerIds,
       unresolvedFeedbackCount: current ? (openByAsset.get(current._id.toHexString()) ?? 0) : 0,
+      isAutoApproved: status === "approved" && request?.status === "auto_approved",
+      clientReview:
+        status === "pending_client_review" && request && request.status !== "cancelled"
+          ? {
+              requestType: request.requestType,
+              dueAt: request.dueAt.toISOString(),
+              isOverdue: request.dueAt.getTime() <= now.getTime(),
+              hasResponded: request.status === "responded",
+            }
+          : null,
+      approvedByName: approved?.clientApprovedBy
+        ? (names.get(approved.clientApprovedBy) ?? "Unknown user")
+        : null,
+      waitingOnIds,
+      waitingOnNames: waitingOnIds.map((id) => names.get(id) ?? "Unknown user"),
       updatedAt: video.updatedAt.toISOString(),
       createdAt: video.createdAt.toISOString(),
     };
   });
 }
 
-export async function getVideoDto(video: VideoDocument): Promise<VideoDto> {
-  const [dto] = await decorateVideos([video]);
+export async function getVideoDto(
+  video: VideoDocument,
+  options: { clientOnly?: boolean } = {},
+): Promise<VideoDto> {
+  const [dto] = await decorateVideos([video], options);
   return dto;
 }
 

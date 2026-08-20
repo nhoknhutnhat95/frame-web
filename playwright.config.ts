@@ -5,6 +5,9 @@ const baseURL = `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
+  // A fresh database per run: see the comment in global-setup.ts for why an
+  // aged fixture makes the deadline assertions fail on a later day.
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,

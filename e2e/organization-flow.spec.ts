@@ -94,6 +94,20 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await expect(admin.page.getByRole("heading", { name: /Hero/ })).toBeVisible({ timeout: 20_000 });
   await expect(admin.page.getByRole("heading", { name: /Cutdown/ })).toBeVisible();
 
+  // --- The card says which stage each video is at --------------------------
+  const heroCard = admin.page
+    .locator('[data-testid="video-card"]')
+    .filter({ hasText: "sample-5s" })
+    .first();
+
+  // Every card carries a stage track and a status panel, both keyed to the
+  // workflow rather than to a label someone typed.
+  await expect(admin.page.locator('[data-testid="video-status-panel"]')).toHaveCount(2);
+  await expect(heroCard.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
+    "data-stage",
+    "draft",
+  );
+
   // --- A workflow action moves the dashboard count -------------------------
   await admin.page.goto(`/w/${slug}/dashboard`);
   const before = Number(await stat(admin.page, "Internal review").innerText());
@@ -104,6 +118,18 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
+    { timeout: 20_000 },
+  );
+
+  // Back on the grid, the stage track has moved on without a reload trick.
+  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  const submitted = admin.page
+    .locator('[data-testid="video-card"]')
+    .filter({ hasText: "sample-5s" })
+    .first();
+  await expect(submitted.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
+    "data-stage",
+    "internal",
     { timeout: 20_000 },
   );
 

@@ -100,6 +100,21 @@ export interface VideoSummaryDto {
   internalReviewerIds: string[];
   clientReviewerIds: string[];
   unresolvedFeedbackCount: number;
+  /** Set when the approval came from the deadline worker, not from a person. */
+  isAutoApproved: boolean;
+  /** The live client review request, when the current version is with the client. */
+  clientReview: {
+    requestType: "standard" | "urgent";
+    dueAt: string;
+    isOverdue: boolean;
+    hasResponded: boolean;
+  } | null;
+  /** Whoever the current stage is waiting on, by display name. */
+  /** Who made the final approval; null when the worker did it. */
+  approvedByName: string | null;
+  waitingOnIds: string[];
+  waitingOnNames: string[];
+
   updatedAt: string;
   createdAt: string;
 }

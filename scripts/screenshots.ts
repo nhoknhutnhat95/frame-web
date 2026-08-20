@@ -276,6 +276,11 @@ async function main() {
   await page.getByRole("button", { name: /^v\d/ }).first().click();
   await shot(page, "review-versions-1440x900", 600);
 
+  // The grid again, now that the video has a stage worth showing: a draft-only
+  // capture says nothing about how the status panel reads in flight.
+  await page.goto(`${BASE_URL}/w/${slug}/projects/${projectId}`);
+  await shot(page, "project-statuses-1440x900", 2000);
+
   /* --- Project tabs and dashboard ---------------------------------------- */
 
   await page.goto(`${BASE_URL}/w/${slug}/projects/${projectId}?tab=queue`);

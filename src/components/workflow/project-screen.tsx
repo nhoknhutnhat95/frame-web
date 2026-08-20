@@ -44,6 +44,7 @@ interface ProjectScreenProps {
   canManageTags: boolean;
   canEditVideos: boolean;
   canAdministerVideos: boolean;
+  viewerId: string | null;
   defaultInternalReviewerIds: string[];
   defaultClientReviewerIds: string[];
 }
@@ -125,6 +126,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
         canManageMembers={props.canManageMembers}
         canManageTags={props.canManageTags}
         canCreateVideo={props.canUpload}
+        viewerId={props.viewerId}
         canEditVideos={props.canEditVideos}
         canAdministerVideos={props.canAdministerVideos}
         defaultInternalReviewerIds={props.defaultInternalReviewerIds}

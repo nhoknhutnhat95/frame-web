@@ -13,7 +13,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/videos/[vid
   try {
     const { videoId } = await ctx.params;
     const context = await requireVideoContext(videoId, "video.view");
-    return jsonOk(await getVideoDto(context.video));
+    return jsonOk(await getVideoDto(context.video, { clientOnly: context.isClientReviewerOnly }));
   } catch (error) {
     return handleRouteError(error, { action: "video.get" });
   }
@@ -51,7 +51,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
       metadata: { fields: Object.keys(changes).join(",") },
     });
 
-    return jsonOk(await getVideoDto(updated));
+    return jsonOk(await getVideoDto(updated, { clientOnly: context.isClientReviewerOnly }));
   } catch (error) {
     return handleRouteError(error, { action: "video.update" });
   }

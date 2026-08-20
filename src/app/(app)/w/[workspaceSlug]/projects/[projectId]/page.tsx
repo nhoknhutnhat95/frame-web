@@ -98,6 +98,7 @@ export default async function ProjectPage({
       canUpload={context.capabilities.has("version.upload")}
       canManageMembers={canManageMembers}
       canManageTags={context.capabilities.has("tag.manage")}
+      viewerId={context.user.id}
       canEditVideos={context.capabilities.has("video.updateMetadata")}
       canAdministerVideos={context.capabilities.has("video.archive")}
       defaultInternalReviewerIds={context.project.defaultInternalReviewerIds ?? []}

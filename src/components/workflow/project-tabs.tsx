@@ -45,6 +45,7 @@ interface ProjectTabsProps {
   canCreateVideo: boolean;
   canEditVideos: boolean;
   canAdministerVideos: boolean;
+  viewerId: string | null;
   defaultInternalReviewerIds: string[];
   defaultClientReviewerIds: string[];
   onCreateVideo?: () => void;
@@ -109,6 +110,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
           videos={props.videos}
           tags={props.tags}
           canCreate={props.canCreateVideo}
+          viewerId={props.viewerId}
           canEditVideos={props.canEditVideos}
           canAdministerVideos={props.canAdministerVideos}
           onCreate={props.onCreateVideo}
@@ -120,6 +122,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
           workspaceSlug={props.workspaceSlug}
           projectId={props.projectId}
           videos={props.videos}
+          viewerId={props.viewerId}
         />
       ) : null}
 

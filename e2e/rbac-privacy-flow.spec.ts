@@ -123,6 +123,16 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   );
   expect(commentPayload).not.toContain(SECRET);
 
+  // The open-feedback count on the project card. A badge reading "1" would
+  // tell the client an internal thread exists just as surely as the text.
+  const videoPayload = await client.page.evaluate(async (url) => {
+    const response = await fetch(url);
+    return { status: response.status, body: await response.json() };
+  }, `/api/videos/${videoId}`);
+
+  expect(videoPayload.status).toBe(200);
+  expect(videoPayload.body.unresolvedFeedbackCount).toBe(0);
+
   // The internal team roster.
   const membersStatus = await client.page.evaluate(
     async (url) => (await fetch(url)).status,

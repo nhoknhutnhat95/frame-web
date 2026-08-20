@@ -1,0 +1,299 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  clearTestDatabase,
+  ensureTestDatabase,
+  makeProject,
+  makeWorkspace,
+  type TestWorkspace,
+} from "@/test/helpers/db";
+import {
+  addProjectMember,
+  makeVersion,
+  makeVideo,
+  nameUser,
+  type TestActor,
+} from "@/test/helpers/workflow";
+import { closeMongoClient } from "@/server/db/mongodb";
+import {
+  assetsCollection,
+  reviewRequestsCollection,
+  videosCollection,
+  type ProjectDocument,
+} from "@/server/db/collections";
+import { createComment } from "@/server/comments/comment-service";
+import { listVideos } from "@/server/videos/video-service";
+import { performTransition } from "@/server/workflow/workflow-service";
+import { runDeadlinePass } from "@/server/workers/review-deadline-worker";
+
+/**
+ * What a project card is built from.
+ *
+ * The card answers "which stage, and who is holding it up" without opening
+ * anything, so these fields are the difference between a useful grid and a wall
+ * of identical thumbnails. Each is derived rather than stored, which is exactly
+ * why it is worth asserting.
+ */
+
+describe("video summaries for the project grid", () => {
+  let workspace: TestWorkspace;
+  let project: ProjectDocument;
+  let creator: TestActor;
+  let reviewer: TestActor;
+  let client: TestActor;
+
+  beforeAll(async () => {
+    await ensureTestDatabase();
+  });
+
+  afterAll(async () => {
+    await clearTestDatabase();
+    await closeMongoClient();
+  });
+
+  beforeEach(async () => {
+    await clearTestDatabase();
+    workspace = await makeWorkspace("workspace_owner", "grid");
+    project = await makeProject(workspace.workspaceId, workspace.userId);
+
+    creator = await addProjectMember(project, ["content_creator"]);
+    reviewer = await addProjectMember(project, ["internal_reviewer"]);
+    client = await addProjectMember(project, ["client_reviewer"]);
+
+    await nameUser(creator.userId, "Chris");
+    await nameUser(reviewer.userId, "Ivan");
+    await nameUser(client.userId, "Clara");
+  });
+
+  const actorOf = (actor: TestActor) => ({
+    userId: actor.userId,
+    roles: actor.roles,
+    isWorkspaceAdmin: false,
+  });
+
+  /** A video whose current version has been driven to the given stage. */
+  async function videoAt(stage: "draft" | "internal" | "changes" | "client" | "approved") {
+    const video = await makeVideo(project, {
+      createdBy: creator.userId,
+      internalReviewerIds: [reviewer.userId],
+      clientReviewerIds: [client.userId],
+      title: `Video ${stage}`,
+    });
+    const version = await makeVersion(project, video, { uploadedBy: creator.userId });
+    if (stage === "draft") return video;
+
+    let current = await performTransition({
+      video,
+      version,
+      action: "submit_internal",
+      actor: actorOf(creator),
+      clientReviewType: "urgent",
+    });
+    if (stage === "internal") return video;
+
+    if (stage === "changes") {
+      await performTransition({
+        video,
+        version: current.version,
+        action: "internal_request_changes",
+        actor: actorOf(reviewer),
+        note: "Trim the opening",
+      });
+      return video;
+    }
+
+    current = await performTransition({
+      video,
+      version: current.version,
+      action: "internal_approve",
+      actor: actorOf(reviewer),
+    });
+    if (stage === "client") return video;
+
+    await performTransition({
+      video,
+      version: current.version,
+      action: "client_approve",
+      actor: actorOf(client),
+    });
+    return video;
+  }
+
+  /** Plants a comment on the video's current version. */
+  async function commentOn(
+    video: Awaited<ReturnType<typeof makeVideo>>,
+    audience: "internal" | "client",
+    body: string,
+  ) {
+    const videos = await videosCollection();
+    const fresh = await videos.findOne({ _id: video._id });
+    const assets = await assetsCollection();
+    const asset = await assets.findOne({ _id: fresh!.currentAssetId! });
+
+    await createComment({
+      asset: asset!,
+      author: { type: "user", userId: audience === "client" ? client.userId : reviewer.userId },
+      body,
+      timeMs: 0,
+      audience,
+      annotation: null,
+      viewer: { userId: reviewer.userId, canModerate: true, canComment: true },
+    });
+  }
+
+  const summaryFor = async (title: string) => {
+    const page = await listVideos({ projectId: project._id, limit: 50 });
+    const found = page.items.find((item) => item.title === title);
+    if (!found) throw new Error(`No summary for ${title}`);
+    return found;
+  };
+
+  /* --- Who a stage is waiting on ---------------------------------------- */
+
+  it("names the internal reviewers while it waits on them", async () => {
+    await videoAt("internal");
+    const summary = await summaryFor("Video internal");
+
+    expect(summary.waitingOnIds).toEqual([reviewer.userId]);
+    expect(summary.waitingOnNames).toEqual(["Ivan"]);
+  });
+
+  it("names the client reviewers once it moves to the client", async () => {
+    await videoAt("client");
+    const summary = await summaryFor("Video client");
+
+    expect(summary.waitingOnIds).toEqual([client.userId]);
+    expect(summary.waitingOnNames).toEqual(["Clara"]);
+  });
+
+  it("puts the ball back with the uploader on a draft or a change request", async () => {
+    await videoAt("draft");
+    await videoAt("changes");
+
+    for (const title of ["Video draft", "Video changes"]) {
+      const summary = await summaryFor(title);
+      expect(summary.waitingOnIds, title).toEqual([creator.userId]);
+      expect(summary.waitingOnNames, title).toEqual(["Chris"]);
+    }
+  });
+
+  it("waits on nobody once it is approved", async () => {
+    await videoAt("approved");
+    const summary = await summaryFor("Video approved");
+    expect(summary.waitingOnIds).toEqual([]);
+  });
+
+  it("returns an empty list when the video names no reviewer", async () => {
+    // Meaningful rather than missing: anyone with the role may act, and the
+    // card says so instead of inventing a name.
+    const video = await makeVideo(project, { createdBy: creator.userId, title: "Unassigned" });
+    const version = await makeVersion(project, video, { uploadedBy: creator.userId });
+    await performTransition({
+      video,
+      version,
+      action: "submit_internal",
+      actor: actorOf(creator),
+    });
+
+    const summary = await summaryFor("Unassigned");
+    expect(summary.workflowStatus).toBe("pending_internal_review");
+    expect(summary.waitingOnIds).toEqual([]);
+    expect(summary.waitingOnNames).toEqual([]);
+  });
+
+  /* --- The client review deadline ---------------------------------------- */
+
+  it("carries the live client review deadline and its type", async () => {
+    await videoAt("client");
+    const summary = await summaryFor("Video client");
+
+    expect(summary.clientReview).not.toBeNull();
+    expect(summary.clientReview?.requestType).toBe("urgent");
+    expect(summary.clientReview?.isOverdue).toBe(false);
+    expect(summary.clientReview?.hasResponded).toBe(false);
+
+    // Urgent is five hours, so the deadline is ahead of us and inside a day.
+    const remaining = new Date(summary.clientReview!.dueAt).getTime() - Date.now();
+    expect(remaining).toBeGreaterThan(4 * 60 * 60 * 1000);
+    expect(remaining).toBeLessThan(6 * 60 * 60 * 1000);
+  });
+
+  it("reports a passed deadline as overdue", async () => {
+    const video = await videoAt("client");
+    const requests = await reviewRequestsCollection();
+    await requests.updateOne(
+      { videoId: video._id, status: "pending" },
+      { $set: { dueAt: new Date(Date.now() - 60_000) } },
+    );
+
+    const summary = await summaryFor("Video client");
+    expect(summary.clientReview?.isOverdue).toBe(true);
+  });
+
+  it("has no deadline at any other stage", async () => {
+    await videoAt("draft");
+    await videoAt("internal");
+    await videoAt("changes");
+    await videoAt("approved");
+
+    for (const title of ["Video draft", "Video internal", "Video changes", "Video approved"]) {
+      expect((await summaryFor(title)).clientReview, title).toBeNull();
+    }
+  });
+
+  /* --- The open-feedback count ------------------------------------------- */
+
+  it("counts every open comment for an internal viewer", async () => {
+    const video = await videoAt("client");
+    await commentOn(video, "internal", "Colour pass needed");
+    await commentOn(video, "client", "Can we see an alternate ending?");
+
+    expect((await summaryFor("Video client")).unresolvedFeedbackCount).toBe(2);
+  });
+
+  it("hides the internal thread from a client reviewer, count included", async () => {
+    // A badge reading "2" tells a client there is internal discussion just as
+    // surely as showing them the comments would.
+    const video = await videoAt("client");
+    await commentOn(video, "internal", "Colour pass needed");
+    await commentOn(video, "client", "Can we see an alternate ending?");
+
+    const page = await listVideos({
+      projectId: project._id,
+      limit: 50,
+      clientVisibleOnly: true,
+    });
+    const summary = page.items.find((item) => item.title === "Video client")!;
+
+    expect(summary.unresolvedFeedbackCount).toBe(1);
+  });
+
+  /* --- Automatic versus human approval ----------------------------------- */
+
+  it("does not mark a human approval as automatic", async () => {
+    await videoAt("approved");
+    const summary = await summaryFor("Video approved");
+
+    expect(summary.workflowStatus).toBe("approved");
+    expect(summary.isAutoApproved).toBe(false);
+  });
+
+  it("marks an approval the worker made as automatic", async () => {
+    const video = await videoAt("client");
+
+    const requests = await reviewRequestsCollection();
+    await requests.updateOne(
+      { videoId: video._id, status: "pending" },
+      { $set: { dueAt: new Date(Date.now() - 60_000) } },
+    );
+
+    // The real worker pass, not a hand-written status.
+    const result = await runDeadlinePass();
+    expect(result.autoApproved).toBe(1);
+
+    const summary = await summaryFor("Video client");
+    expect(summary.workflowStatus).toBe("approved");
+    // The difference between "the client approved this" and "nobody looked".
+    expect(summary.isAutoApproved).toBe(true);
+    expect(summary.clientReview).toBeNull();
+  });
+});

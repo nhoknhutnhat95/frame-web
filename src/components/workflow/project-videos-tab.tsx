@@ -51,6 +51,7 @@ interface ProjectVideosTabProps {
   projectId: string;
   videos: VideoSummaryDto[];
   tags: TagSummaryDto[];
+  viewerId: string | null;
   canCreate: boolean;
   canEditVideos: boolean;
   canAdministerVideos: boolean;
@@ -62,6 +63,7 @@ export function ProjectVideosTab({
   projectId,
   videos,
   tags,
+  viewerId,
   canCreate,
   canEditVideos,
   canAdministerVideos,
@@ -289,7 +291,7 @@ export function ProjectVideosTab({
                     <span className="ml-1.5">{group.videos.length}</span>
                   </h3>
                 ) : null}
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-5">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(248px,1fr))] items-stretch gap-5">
                   {group.videos.map((video) => (
                     <VideoCard
                       key={`${group.key}-${video.id}`}
@@ -297,6 +299,7 @@ export function ProjectVideosTab({
                       tags={tags}
                       href={href(video)}
                       projectId={projectId}
+                      viewerId={viewerId}
                       canEdit={canEditVideos}
                       canAdminister={canAdministerVideos}
                     />

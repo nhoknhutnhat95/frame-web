@@ -193,7 +193,8 @@ pnpm exec next start --port 3210
 | `sign-in-1440x900`                  | Signed-out entry                                                                     |
 | `dashboard-1440x900`                | Admin workspace overview, with live counts                                           |
 | `dashboard-reviewer-1440x900`       | "My work" for someone with a review waiting                                          |
-| `project-1440x900`                  | Videos tab: cards, tags, status, filters, grouping                                   |
+| `project-1440x900`                  | Videos tab: cards, tags, filters, grouping                                           |
+| `project-statuses-1440x900`         | The same grid with a version in flight: stage track, and who it waits on             |
 | `project-queue-1440x900`            | Review queue by workflow status                                                      |
 | `project-activity-1440x900`         | Activity feed with actor and action                                                  |
 | `project-members-1440x900`          | Members and their roles                                                              |

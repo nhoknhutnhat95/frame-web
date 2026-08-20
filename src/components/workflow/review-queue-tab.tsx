@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { AlarmClock, Check, RotateCcw, Send, Users } from "lucide-react";
+import { Check, MessageSquare, RotateCcw, Send, TriangleAlert, Users } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
+import { WorkflowStageTrack } from "@/components/workflow/workflow-stage-track";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -47,13 +48,33 @@ const GROUPS: Array<{
   },
 ];
 
+/** Hours and minutes left, or how overdue it is. */
+function remainingLabel(dueAt: string): { text: string; isOverdue: boolean } {
+  const ms = new Date(dueAt).getTime() - Date.now();
+  if (ms <= 0) return { text: "Deadline passed", isOverdue: true };
+
+  const minutes = Math.floor(ms / 60_000);
+  const days = Math.floor(minutes / (60 * 24));
+  const hours = Math.floor((minutes % (60 * 24)) / 60);
+  if (days > 0) return { text: `${days}d ${hours}h left`, isOverdue: false };
+  if (hours > 0) return { text: `${hours}h ${minutes % 60}m left`, isOverdue: false };
+  return { text: `${minutes}m left`, isOverdue: false };
+}
+
 interface ReviewQueueTabProps {
   workspaceSlug: string;
   projectId: string;
   videos: VideoSummaryDto[];
+  /** The signed-in user, so a row can say it is waiting on them. */
+  viewerId: string | null;
 }
 
-export function ReviewQueueTab({ workspaceSlug, projectId, videos }: ReviewQueueTabProps) {
+export function ReviewQueueTab({
+  workspaceSlug,
+  projectId,
+  videos,
+  viewerId,
+}: ReviewQueueTabProps) {
   const inFlight = videos.filter((video) => video.workflowStatus != null);
 
   if (inFlight.length === 0) {
@@ -83,35 +104,77 @@ export function ReviewQueueTab({ workspaceSlug, projectId, videos }: ReviewQueue
             </h3>
 
             <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-              {items.map((video) => (
-                <Link
-                  key={video.id}
-                  href={`/w/${workspaceSlug}/projects/${projectId}/videos/${video.id}`}
-                  className={cn(
-                    "flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-panel",
-                    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                  )}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{video.title}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      v{video.currentVersionNumber} · {video.createdByName ?? "Unknown"} ·{" "}
-                      {formatRelativeTime(video.updatedAt)}
-                    </span>
-                  </span>
+              {items.map((video) => {
+                const isWaitingOnViewer = viewerId != null && video.waitingOnIds.includes(viewerId);
+                const deadline = video.clientReview
+                  ? remainingLabel(video.clientReview.dueAt)
+                  : null;
 
-                  {video.unresolvedFeedbackCount > 0 ? (
-                    <span className="hidden shrink-0 items-center gap-1 text-xs text-warning sm:flex">
-                      <AlarmClock className="size-3" aria-hidden />
-                      {video.unresolvedFeedbackCount} open
+                return (
+                  <Link
+                    key={video.id}
+                    href={`/w/${workspaceSlug}/projects/${projectId}/videos/${video.id}`}
+                    data-testid="queue-row"
+                    data-waiting-on-viewer={isWaitingOnViewer ? "true" : "false"}
+                    className={cn(
+                      "flex items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-panel",
+                      "focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      // A row this person has to act on earns a marked edge.
+                      isWaitingOnViewer && "border-l-2 border-l-primary bg-primary/5",
+                    )}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium">{video.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        v{video.currentVersionNumber} · {video.createdByName ?? "Unknown"} ·{" "}
+                        {formatRelativeTime(video.updatedAt)}
+                        {video.waitingOnNames.length > 0 ? (
+                          <>
+                            {" · "}
+                            <span className={cn(isWaitingOnViewer && "font-medium text-primary")}>
+                              waiting on {isWaitingOnViewer ? "you" : video.waitingOnNames[0]}
+                            </span>
+                          </>
+                        ) : null}
+                      </span>
                     </span>
-                  ) : null}
 
-                  {video.workflowStatus ? (
-                    <WorkflowStatusBadge status={video.workflowStatus} />
-                  ) : null}
-                </Link>
-              ))}
+                    <WorkflowStageTrack
+                      status={video.workflowStatus}
+                      className="hidden w-24 shrink-0 lg:flex"
+                    />
+
+                    {deadline ? (
+                      <span
+                        className={cn(
+                          "hidden shrink-0 items-center gap-1 text-xs tabular-nums sm:flex",
+                          deadline.isOverdue ? "text-destructive" : "text-muted-foreground",
+                        )}
+                      >
+                        <TriangleAlert
+                          className={cn("size-3", !deadline.isOverdue && "hidden")}
+                          aria-hidden
+                        />
+                        {deadline.text}
+                      </span>
+                    ) : null}
+
+                    {video.unresolvedFeedbackCount > 0 ? (
+                      <span className="hidden shrink-0 items-center gap-1 text-xs text-warning sm:flex">
+                        <MessageSquare className="size-3" aria-hidden />
+                        {video.unresolvedFeedbackCount}
+                      </span>
+                    ) : null}
+
+                    {video.workflowStatus ? (
+                      <WorkflowStatusBadge
+                        status={video.workflowStatus}
+                        isAutoApproved={video.isAutoApproved}
+                      />
+                    ) : null}
+                  </Link>
+                );
+              })}
             </div>
           </section>
         );

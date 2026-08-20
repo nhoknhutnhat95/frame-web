@@ -7,11 +7,13 @@ import Image from "next/image";
 import {
   AlertTriangle,
   Archive,
+  Check,
   Film,
   Loader2,
   MessageSquare,
   MoreHorizontal,
   Pencil,
+  Sparkles,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,9 +36,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { VideoSettingsDialog } from "@/components/workflow/video-settings-dialog";
+import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { formatDuration, formatRelativeTime } from "@/lib/format";
+import { stageProgressFor } from "@/lib/workflow-stage";
 import { cn } from "@/lib/utils";
 import type { TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
 
@@ -55,6 +58,8 @@ interface VideoCardProps {
   tags: TagSummaryDto[];
   href: string;
   projectId: string;
+  /** The signed-in user, so the card can say a stage is waiting on them. */
+  viewerId: string | null;
   /** Title, description and tags. */
   canEdit: boolean;
   /** Reviewer assignment, archive and delete. */
@@ -67,6 +72,7 @@ export function VideoCard({
   tags,
   href,
   projectId,
+  viewerId,
   canEdit,
   canAdminister,
 }: VideoCardProps) {
@@ -79,9 +85,11 @@ export function VideoCard({
   // A card links out only once the file is playable. Until ffprobe and the
   // poster job finish there is nothing to review, so the card says so
   // instead of opening a player that cannot start.
-  const status = video.processingStatus;
-  const isReady = status === "ready";
-  const hasFailed = status === "error";
+  const processing = video.processingStatus;
+  const isReady = processing === "ready";
+  const hasFailed = processing === "error";
+
+  const isApproved = stageProgressFor(video.workflowStatus).isComplete;
 
   async function runAction(kind: "archive" | "delete") {
     setIsBusy(true);
@@ -109,10 +117,17 @@ export function VideoCard({
     <article
       className="group flex flex-col gap-2"
       data-testid="video-card"
-      data-processing={status ?? "unknown"}
+      data-processing={processing ?? "unknown"}
+      data-approved={isApproved ? "true" : "false"}
     >
       <CardMedia href={isReady ? href : null}>
-        <div className="relative aspect-video w-full overflow-hidden rounded-lg bg-panel">
+        <div
+          className={cn(
+            "relative aspect-video w-full overflow-hidden rounded-lg bg-panel ring-offset-2 ring-offset-[var(--background)] transition-shadow duration-150",
+            // Approved work reads as finished before anything has been read.
+            isApproved && "ring-2 ring-success/60",
+          )}
+        >
           {video.posterUrl ? (
             <Image
               src={video.posterUrl}
@@ -132,6 +147,27 @@ export function VideoCard({
           <span className="absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
             v{video.currentVersionNumber}
           </span>
+
+          {isApproved ? (
+            <span
+              className="absolute top-1.5 right-1.5 flex items-center gap-1 rounded bg-success px-1.5 py-0.5 text-[10px] font-semibold text-[var(--background)]"
+              title={video.isAutoApproved ? "Approved automatically at the deadline" : "Approved"}
+            >
+              {video.isAutoApproved ? (
+                <Sparkles className="size-3" aria-hidden />
+              ) : (
+                <Check className="size-3" aria-hidden />
+              )}
+              Approved
+            </span>
+          ) : null}
+
+          {video.unresolvedFeedbackCount > 0 ? (
+            <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] font-medium">
+              <MessageSquare className="size-3 text-warning" aria-hidden />
+              {video.unresolvedFeedbackCount}
+            </span>
+          ) : null}
 
           {video.durationMs ? (
             <span className="absolute right-1.5 bottom-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
@@ -158,11 +194,10 @@ export function VideoCard({
       </CardMedia>
 
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-1">
           <p className="min-w-0 flex-1 truncate text-sm font-medium" title={video.title}>
             {video.title}
           </p>
-          {video.workflowStatus ? <WorkflowStatusBadge status={video.workflowStatus} /> : null}
 
           {canEdit || canAdminister ? (
             <DropdownMenu>
@@ -204,6 +239,12 @@ export function VideoCard({
           ) : null}
         </div>
 
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="truncate">{video.createdByName ?? "Unknown"}</span>
+          <span>·</span>
+          <span className="shrink-0">{formatRelativeTime(video.updatedAt)}</span>
+        </p>
+
         {videoTags.length > 0 ? (
           <div className="flex flex-wrap gap-1">
             {videoTags.slice(0, 4).map((tag) => (
@@ -222,22 +263,9 @@ export function VideoCard({
             ) : null}
           </div>
         ) : null}
-
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="truncate">{video.createdByName ?? "Unknown"}</span>
-          <span>·</span>
-          <span className="shrink-0">{formatRelativeTime(video.updatedAt)}</span>
-          {video.unresolvedFeedbackCount > 0 ? (
-            <>
-              <span>·</span>
-              <span className="flex shrink-0 items-center gap-0.5 text-warning">
-                <MessageSquare className="size-3" aria-hidden />
-                {video.unresolvedFeedbackCount}
-              </span>
-            </>
-          ) : null}
-        </p>
       </div>
+
+      <VideoStatusPanel video={video} viewerId={viewerId} className="mt-auto" />
 
       {canEdit ? (
         <VideoSettingsDialog
