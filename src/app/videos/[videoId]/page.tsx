@@ -19,7 +19,9 @@ export default async function VideoPermalinkPage({
   const { videoId } = await params;
   const query = await searchParams;
 
-  const context = await guardPage(() => requireVideoContext(videoId, "video.view"));
+  const context = await guardPage(() => requireVideoContext(videoId, "video.view"), {
+    returnTo: `/videos/${videoId}`,
+  });
 
   const version = typeof query.version === "string" ? `?version=${query.version}` : "";
   redirect(

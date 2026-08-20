@@ -1,6 +1,6 @@
 import "server-only";
 import { ObjectId } from "mongodb";
-import { badRequest, ERROR_CODES, forbidden, notFound } from "@/lib/errors";
+import { badRequest, ERROR_CODES, forbidden, notFound, AppError } from "@/lib/errors";
 import {
   projectMembersCollection,
   projectsCollection,
@@ -197,10 +197,12 @@ export async function requireVideoContext(
   const video = await videos.findOne({ _id: id, lifecycleStatus: { $ne: "deleted" } });
   if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
 
-  const context = await requireProjectContext(video.projectId).catch(() => {
-    // Hide the video behind the same 404 the project would give.
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
-  });
+  // Hide the video behind the same 404 the project would give.
+  const context = await hideBehindNotFound(
+    () => requireProjectContext(video.projectId),
+    ERROR_CODES.ASSET_NOT_FOUND,
+    "Video not found",
+  );
 
   if (capability) assertCan(context, capability);
   return { ...context, video };
@@ -242,4 +244,29 @@ export async function listClientOnlyProjectIds(
       .filter((membership) => isClientOnly(membership.roles))
       .map((membership) => membership.projectId.toHexString()),
   );
+}
+
+/**
+ * Hides "not yours" behind the same answer as "not there".
+ *
+ * A video in another tenant must look exactly like one that does not exist, or
+ * the difference between 403 and 404 becomes a way to enumerate ids. Only the
+ * authorization answers are folded together though: a `.catch()` that swallowed
+ * everything would also turn "you are not signed in" into "not found", which
+ * strands somebody at a dead end instead of sending them to sign in, and would
+ * report a database outage as a missing video.
+ */
+export async function hideBehindNotFound<T>(
+  load: () => Promise<T>,
+  code: (typeof ERROR_CODES)[keyof typeof ERROR_CODES],
+  message: string,
+): Promise<T> {
+  try {
+    return await load();
+  } catch (error) {
+    if (error instanceof AppError && (error.status === 403 || error.status === 404)) {
+      throw notFound(code, message);
+    }
+    throw error;
+  }
 }

@@ -16,8 +16,11 @@ export default async function WorkspaceLayout({
   if (!user) redirect("/sign-in");
 
   const { workspaceSlug } = await params;
-  const { workspace, role, capabilities } = await guardPage(() =>
-    requireWorkspaceBySlug(workspaceSlug),
+  const { workspace, role, capabilities } = await guardPage(
+    () => requireWorkspaceBySlug(workspaceSlug),
+    {
+      returnTo: `/w/${workspaceSlug}`,
+    },
   );
 
   // The rail upload action needs somewhere to put the file, and offering a

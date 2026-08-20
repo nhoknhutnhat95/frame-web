@@ -21,8 +21,11 @@ export default async function WorkspacePage({
   const { workspaceSlug } = await params;
   const query = await searchParams;
 
-  const { workspace, role, capabilities, user } = await guardPage(() =>
-    requireWorkspaceBySlug(workspaceSlug),
+  const { workspace, role, capabilities, user } = await guardPage(
+    () => requireWorkspaceBySlug(workspaceSlug),
+    {
+      returnTo: `/w/${workspaceSlug}`,
+    },
   );
 
   const status = projectStatusSchema.catch("active").parse(query.status);

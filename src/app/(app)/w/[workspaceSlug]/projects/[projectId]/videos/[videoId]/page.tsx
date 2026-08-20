@@ -38,8 +38,13 @@ export default async function VideoReviewPage({
   const { workspaceSlug, projectId, videoId } = await params;
   const query = await searchParams;
 
-  const { workspace } = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug));
-  const context = await guardPage(() => requireVideoContext(videoId, "video.view"));
+  const returnTo = `/w/${workspaceSlug}/projects/${projectId}/videos/${videoId}`;
+  const { workspace } = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug), {
+    returnTo,
+  });
+  const context = await guardPage(() => requireVideoContext(videoId, "video.view"), {
+    returnTo,
+  });
 
   // The URL must describe the real hierarchy.
   if (

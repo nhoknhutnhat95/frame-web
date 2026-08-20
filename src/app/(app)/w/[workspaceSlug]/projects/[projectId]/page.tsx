@@ -37,8 +37,11 @@ export default async function ProjectPage({
   const { workspaceSlug, projectId } = await params;
   const query = await searchParams;
 
-  const { workspace } = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug));
-  const context = await guardPage(() => requireProjectContext(projectId));
+  const returnTo = `/w/${workspaceSlug}/projects/${projectId}`;
+  const { workspace } = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug), {
+    returnTo,
+  });
+  const context = await guardPage(() => requireProjectContext(projectId), { returnTo });
 
   if (!context.project.workspaceId.equals(workspace._id)) notFound();
 

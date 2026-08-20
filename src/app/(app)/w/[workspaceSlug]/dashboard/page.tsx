@@ -10,7 +10,9 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage({ params }: PageProps<"/w/[workspaceSlug]/dashboard">) {
   const { workspaceSlug } = await params;
-  const context = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug));
+  const context = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug), {
+    returnTo: `/w/${workspaceSlug}/dashboard`,
+  });
 
   const [myWork, overview] = await Promise.all([
     getMyWorkDashboard(context),

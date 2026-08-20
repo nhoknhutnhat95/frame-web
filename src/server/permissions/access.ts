@@ -15,6 +15,7 @@ import {
 import { requireSession, type SessionUser } from "@/server/auth/session";
 import {
   assertCan,
+  hideBehindNotFound,
   listAccessibleProjectIds,
   requireProjectContext,
   requireWorkspaceContext,
@@ -110,9 +111,11 @@ export async function requireAssetAccess(
   const asset = await assets.findOne({ _id: id, status: { $ne: "deleted" } });
   if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
 
-  const context = await requireProjectContext(asset.projectId).catch(() => {
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
-  });
+  const context = await hideBehindNotFound(
+    () => requireProjectContext(asset.projectId),
+    ERROR_CODES.ASSET_NOT_FOUND,
+    "Video not found",
+  );
   assertCan(context, capability);
 
   // Every /api/assets route comes through here, so the client-privacy rule is

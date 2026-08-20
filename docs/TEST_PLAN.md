@@ -165,6 +165,11 @@ interleave.
       dashboard figure by exactly one; the activity feed names the actor and
       the action; the reviewer's unread badge clears on mark-all-read and stays
       cleared after a reload.
+- [x] **Signed-out and bad-URL routing** (`auth-routing.spec.ts`). A deep link
+      followed while signed out lands on sign-in carrying that exact path, and
+      returns to it afterwards. A malformed id anywhere in a URL is a missing
+      page, and never mentions MongoDB. Share links, invitation links and the
+      auth pages stay reachable signed out.
 - [x] **Invitations, in the app** (`invitation-flow.spec.ts`). Invited into a
       workspace they do not belong to yet, the person finds the invitation
       waiting on their own projects page and accepts it there, never seeing the

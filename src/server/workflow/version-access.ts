@@ -7,6 +7,7 @@ import {
   type VideoDocument,
 } from "@/server/db/collections";
 import {
+  hideBehindNotFound,
   requireProjectContext,
   type ProjectContext,
 } from "@/server/permissions/permission-service";
@@ -37,9 +38,11 @@ export async function requireVersionAccess(assetId: string | ObjectId): Promise<
   });
   if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
 
-  const context = await requireProjectContext(video.projectId).catch(() => {
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
-  });
+  const context = await hideBehindNotFound(
+    () => requireProjectContext(video.projectId),
+    ERROR_CODES.ASSET_NOT_FOUND,
+    "Video not found",
+  );
 
   // A client reviewer may only reach versions that got past internal review.
   if (context.isClientReviewerOnly && !isClientVisibleStatus(version.workflowStatus)) {
