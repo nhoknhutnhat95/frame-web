@@ -93,6 +93,7 @@ Also part of P2.7:
 | Check                                                     | Result                                                                                                                    |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | Security sweep: every API route has an authorization gate | ✅ 41 routes; the only two without one are Better Auth's own handler and `/api/health`, which reports states and no paths |
+| Page-level visibility sweep                               | ✅ project listings scoped to membership; a 404 renders not-found, not an error                                           |
 | Accessibility pass                                        | ✅ `pnpm a11y`, 14/14 screens clean                                                                                       |
 | Responsive pass                                           | ✅ review screen captured and swept at 390 px                                                                             |
 | Migration rehearsal on a copy of an MVP database          | ✅ found and fixed one real bug                                                                                           |

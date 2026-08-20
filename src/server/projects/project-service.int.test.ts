@@ -13,6 +13,7 @@ import {
 import { closeMongoClient } from "@/server/db/mongodb";
 import {
   commentsCollection,
+  projectMembersCollection,
   projectsCollection,
   shareLinksCollection,
 } from "@/server/db/collections";
@@ -61,7 +62,10 @@ describe("project service", () => {
     expect(typeof created.id).toBe("string");
     expect(created.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
 
-    const page = await listProjects({ workspaceId: workspace.workspaceId });
+    const page = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
+    });
     expect(page.items).toHaveLength(1);
     expect(page.items[0].id).toBe(created.id);
   });
@@ -82,10 +86,16 @@ describe("project service", () => {
       createdBy: otherWorkspace.userId,
     });
 
-    const mine = await listProjects({ workspaceId: workspace.workspaceId });
+    const mine = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
+    });
     expect(mine.items.map((project) => project.name)).toEqual(["Mine"]);
 
-    const theirs = await listProjects({ workspaceId: otherWorkspace.workspaceId });
+    const theirs = await listProjects({
+      workspaceId: otherWorkspace.workspaceId,
+      visibleProjectIds: "all",
+    });
     expect(theirs.items.map((project) => project.name)).toEqual(["Theirs"]);
   });
 
@@ -107,11 +117,16 @@ describe("project service", () => {
     expect(archived.archivedAt).not.toBeNull();
 
     // Archived projects drop out of the active filter but are still listed.
-    const active = await listProjects({ workspaceId: workspace.workspaceId, status: "active" });
+    const active = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
+      status: "active",
+    });
     expect(active.items).toHaveLength(0);
 
     const archivedList = await listProjects({
       workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
       status: "archived",
     });
     expect(archivedList.items).toHaveLength(1);
@@ -132,11 +147,16 @@ describe("project service", () => {
       });
     }
 
-    const byName = await listProjects({ workspaceId: workspace.workspaceId, sort: "name-asc" });
+    const byName = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
+      sort: "name-asc",
+    });
     expect(byName.items.map((project) => project.name)).toEqual(["Alpha", "Bravo", "Charlie"]);
 
     const byNameDesc = await listProjects({
       workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
       sort: "name-desc",
     });
     expect(byNameDesc.items.map((project) => project.name)).toEqual(["Charlie", "Bravo", "Alpha"]);
@@ -148,7 +168,10 @@ describe("project service", () => {
     await makeAsset(project, workspace.userId);
     await makeAsset(project, workspace.userId, { status: "deleted" });
 
-    const page = await listProjects({ workspaceId: workspace.workspaceId });
+    const page = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
+    });
     // Deleted assets are not counted.
     expect(page.items[0].assetCount).toBe(2);
   });
@@ -222,6 +245,7 @@ describe("project service", () => {
     do {
       const page = await listProjects({
         workspaceId: workspace.workspaceId,
+        visibleProjectIds: "all",
         sort: "name-asc",
         limit: 2,
         cursor: cursor ?? undefined,
@@ -249,6 +273,7 @@ describe("project service", () => {
 
     const first = await listProjects({
       workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
       sort: "updated-desc",
       limit: 2,
     });
@@ -257,6 +282,7 @@ describe("project service", () => {
 
     const second = await listProjects({
       workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
       sort: "updated-desc",
       limit: 2,
       cursor: first.nextCursor!,
@@ -280,6 +306,7 @@ describe("project service", () => {
 
     const page = await listProjects({
       workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
       cursor: "not-a-real-cursor",
     });
     expect(page.items).toHaveLength(1);
@@ -294,8 +321,102 @@ describe("project service", () => {
       createdBy: workspace.userId,
     });
 
-    const page = await listProjects({ workspaceId: workspace.workspaceId, limit: 50 });
+    const page = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
+      limit: 50,
+    });
     expect(page.items).toHaveLength(1);
     expect(page.nextCursor).toBeNull();
+  });
+  /* --- Membership and visibility ----------------------------------------- */
+
+  it("makes whoever created a project its admin", async () => {
+    // Otherwise the project has no members at all: workspace admins reach it by
+    // bypassing membership, and everyone else gets a 404 on a project they can
+    // see listed.
+    const created = await createProject({
+      workspaceId: workspace.workspaceId,
+      name: "Owned",
+      description: "",
+      accent: "violet",
+      createdBy: workspace.userId,
+    });
+
+    const members = await projectMembersCollection();
+    const membership = await members.findOne({
+      projectId: ObjectId.createFromHexString(created.id),
+      userId: workspace.userId,
+    });
+
+    expect(membership).not.toBeNull();
+    expect(membership?.roles).toEqual(["project_admin"]);
+    expect(membership?.status).toBe("active");
+  });
+
+  it("lists only the projects the viewer may open", async () => {
+    const mine = await createProject({
+      workspaceId: workspace.workspaceId,
+      name: "Mine",
+      description: "",
+      accent: "violet",
+      createdBy: workspace.userId,
+    });
+    await createProject({
+      workspaceId: workspace.workspaceId,
+      name: "Somebody else's",
+      description: "",
+      accent: "blue",
+      createdBy: "another-user",
+    });
+
+    const page = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: [ObjectId.createFromHexString(mine.id)],
+    });
+
+    expect(page.items.map((project) => project.name)).toEqual(["Mine"]);
+  });
+
+  it("returns nothing when the viewer belongs to no project in the workspace", async () => {
+    await createProject({
+      workspaceId: workspace.workspaceId,
+      name: "Not for them",
+      description: "",
+      accent: "violet",
+      createdBy: workspace.userId,
+    });
+
+    const page = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: [],
+    });
+
+    expect(page.items).toEqual([]);
+    expect(page.nextCursor).toBeNull();
+  });
+
+  it("still shows everything to a workspace admin", async () => {
+    await createProject({
+      workspaceId: workspace.workspaceId,
+      name: "One",
+      description: "",
+      accent: "violet",
+      createdBy: workspace.userId,
+    });
+    await createProject({
+      workspaceId: workspace.workspaceId,
+      name: "Two",
+      description: "",
+      accent: "blue",
+      createdBy: "another-user",
+    });
+
+    const page = await listProjects({
+      workspaceId: workspace.workspaceId,
+      visibleProjectIds: "all",
+    });
+
+    expect(page.items).toHaveLength(2);
   });
 });

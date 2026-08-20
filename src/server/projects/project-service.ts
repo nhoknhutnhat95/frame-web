@@ -6,6 +6,7 @@ import { logger } from "@/lib/logger";
 import {
   assetsCollection,
   commentsCollection,
+  projectMembersCollection,
   projectsCollection,
   shareLinksCollection,
   uploadSessionsCollection,
@@ -38,6 +39,14 @@ const SORT_FIELDS: Record<ProjectSort, CursorField> = {
 
 export interface ListProjectsInput {
   workspaceId: ObjectId;
+  /**
+   * Projects the viewer may open, or "all" for a workspace admin.
+   *
+   * Required rather than optional: workspace membership is not permission to
+   * see every project in it, and a caller that forgets this would leak names,
+   * descriptions and cover frames to someone with no role in the project.
+   */
+  visibleProjectIds: ObjectId[] | "all";
   status?: ProjectStatus;
   sort?: ProjectSort;
   limit?: number;
@@ -84,6 +93,10 @@ async function decorateProjects(projects: ProjectDocument[]): Promise<ProjectDto
 }
 
 export async function listProjects(input: ListProjectsInput): Promise<PaginatedDto<ProjectDto>> {
+  if (input.visibleProjectIds !== "all" && input.visibleProjectIds.length === 0) {
+    return { items: [], nextCursor: null };
+  }
+
   const projects = await projectsCollection();
   const limit = Math.min(input.limit ?? LIST_PAGE_SIZE, 100);
   const sortField = SORT_FIELDS[input.sort ?? "updated-desc"];
@@ -91,6 +104,7 @@ export async function listProjects(input: ListProjectsInput): Promise<PaginatedD
 
   const filter: Filter<ProjectDocument> = {
     workspaceId: input.workspaceId,
+    ...(input.visibleProjectIds === "all" ? {} : { _id: { $in: input.visibleProjectIds } }),
     ...(input.status ? { status: input.status } : {}),
     ...cursorFilter<ProjectDocument>(cursor, sortField),
   };
@@ -149,6 +163,24 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectD
   };
 
   await projects.insertOne(document);
+
+  // Whoever creates a project administers it. Without this the project has no
+  // members at all: only workspace admins can reach it, because they bypass
+  // project membership, and everyone else gets a 404 on a project they can
+  // see listed. Nobody would think to add themselves to their own project.
+  const members = await projectMembersCollection();
+  await members.insertOne({
+    _id: new ObjectId(),
+    workspaceId: input.workspaceId,
+    projectId: document._id,
+    userId: input.createdBy,
+    roles: ["project_admin"],
+    status: "active",
+    invitedBy: input.createdBy,
+    createdAt: now,
+    updatedAt: now,
+  });
+
   logger.info({
     action: "project.create",
     resourceId: idToString(document._id),

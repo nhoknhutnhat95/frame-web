@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import { VideoReviewScreen } from "@/components/workflow/video-review-screen";
 import { env } from "@/lib/env";
 import { requireWorkspaceContextBySlug } from "@/server/permissions/permission-service";
+import { guardPage } from "@/server/http/page-guard";
 import { requireVideoContext } from "@/server/permissions/permission-service";
 import { commentViewerFor } from "@/server/db/serialize";
 import { listComments } from "@/server/comments/comment-service";
@@ -37,8 +38,8 @@ export default async function VideoReviewPage({
   const { workspaceSlug, projectId, videoId } = await params;
   const query = await searchParams;
 
-  const { workspace } = await requireWorkspaceContextBySlug(workspaceSlug);
-  const context = await requireVideoContext(videoId, "video.view");
+  const { workspace } = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug));
+  const context = await guardPage(() => requireVideoContext(videoId, "video.view"));
 
   // The URL must describe the real hierarchy.
   if (

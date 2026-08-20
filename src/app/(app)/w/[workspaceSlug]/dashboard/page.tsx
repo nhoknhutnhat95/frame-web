@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { DashboardView } from "@/components/workflow/dashboard-view";
 import { WorkspaceTopBar } from "@/components/app-shell/workspace-top-bar";
 import { requireWorkspaceContextBySlug } from "@/server/permissions/permission-service";
+import { guardPage } from "@/server/http/page-guard";
 import { getAdminOverview, getMyWorkDashboard } from "@/server/dashboard/dashboard-service";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage({ params }: PageProps<"/w/[workspaceSlug]/dashboard">) {
   const { workspaceSlug } = await params;
-  const context = await requireWorkspaceContextBySlug(workspaceSlug);
+  const context = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug));
 
   const [myWork, overview] = await Promise.all([
     getMyWorkDashboard(context),

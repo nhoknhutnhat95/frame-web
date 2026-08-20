@@ -1,5 +1,6 @@
 import { createProjectSchema, listProjectsQuerySchema } from "@/schemas/project";
 import { requireWorkspaceAction } from "@/server/permissions/access";
+import { listAccessibleProjectIds } from "@/server/permissions/permission-service";
 import { createProject, listProjects } from "@/server/projects/project-service";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
@@ -17,9 +18,13 @@ export async function GET(request: Request) {
       cursor: url.searchParams.get("cursor") ?? undefined,
     });
 
-    const { workspace } = await requireWorkspaceAction(query.workspaceId, "project.view");
+    const { workspace, user, role } = await requireWorkspaceAction(
+      query.workspaceId,
+      "project.view",
+    );
     const page = await listProjects({
       workspaceId: workspace._id,
+      visibleProjectIds: await listAccessibleProjectIds(workspace._id, user.id, role),
       status: query.status,
       sort: query.sort,
       limit: query.limit,

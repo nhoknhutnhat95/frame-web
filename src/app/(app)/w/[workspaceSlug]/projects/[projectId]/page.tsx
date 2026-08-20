@@ -7,6 +7,7 @@ import {
   requireWorkspaceContextBySlug,
 } from "@/server/permissions/permission-service";
 import { listVideos } from "@/server/videos/video-service";
+import { guardPage } from "@/server/http/page-guard";
 import { listTags } from "@/server/tags/tag-service";
 import { listActivity } from "@/server/activity/activity-service";
 import { listInvitations, listProjectMembers } from "@/server/projects/project-member-service";
@@ -36,8 +37,8 @@ export default async function ProjectPage({
   const { workspaceSlug, projectId } = await params;
   const query = await searchParams;
 
-  const { workspace } = await requireWorkspaceContextBySlug(workspaceSlug);
-  const context = await requireProjectContext(projectId);
+  const { workspace } = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug));
+  const context = await guardPage(() => requireProjectContext(projectId));
 
   if (!context.project.workspaceId.equals(workspace._id)) notFound();
 

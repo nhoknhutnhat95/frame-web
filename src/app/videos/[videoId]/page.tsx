@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { requireVideoContext } from "@/server/permissions/permission-service";
+import { guardPage } from "@/server/http/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function VideoPermalinkPage({
   const { videoId } = await params;
   const query = await searchParams;
 
-  const context = await requireVideoContext(videoId, "video.view");
+  const context = await guardPage(() => requireVideoContext(videoId, "video.view"));
 
   const version = typeof query.version === "string" ? `?version=${query.version}` : "";
   redirect(
