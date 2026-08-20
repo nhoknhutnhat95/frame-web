@@ -13,7 +13,7 @@ import { listVersions, listFeedbackResolutions } from "@/server/videos/version-s
 import { serializeVersion } from "@/server/videos/video-service";
 import { listDecisions, serializeDecisions } from "@/server/workflow/decision-service";
 import { getLatestRequest, serializeReviewRequest } from "@/server/workflow/review-request-service";
-import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { isClientVisibleStatus, mayDecideAtStage } from "@/server/workflow/transition-policy";
 import { listVideos } from "@/server/videos/video-service";
 import { resolveUserNames } from "@/server/db/users";
 
@@ -133,18 +133,29 @@ export default async function VideoReviewPage({
         canSubmitInternal: context.capabilities.has("review.submitInternal"),
         canDecideInternal:
           context.capabilities.has("review.internalDecision") &&
-          (context.isWorkspaceAdmin ||
-            context.video.internalReviewerIds.includes(context.user.id)) &&
+          // The same predicate the server applies. Reading the assignment list
+          // directly here meant a video that named nobody hid the buttons from
+          // everybody, while the API would have accepted the decision.
+          mayDecideAtStage({
+            assignedReviewerIds: context.video.internalReviewerIds,
+            actorUserId: context.user.id,
+            isWorkspaceAdmin: context.isWorkspaceAdmin,
+          }) &&
           // The person who uploaded it can never be its internal reviewer.
           selected.uploadedBy !== context.user.id,
         canDecideClient:
           context.capabilities.has("review.clientDecision") &&
-          (context.isWorkspaceAdmin || context.video.clientReviewerIds.includes(context.user.id)),
+          mayDecideAtStage({
+            assignedReviewerIds: context.video.clientReviewerIds,
+            actorUserId: context.user.id,
+            isWorkspaceAdmin: context.isWorkspaceAdmin,
+          }),
         canUploadVersion: context.capabilities.has("version.upload"),
         canOverride: context.capabilities.has("review.override"),
         canManageMembers: context.capabilities.has("project.members.manage"),
         canManageTags: context.capabilities.has("tag.manage"),
         isClientReviewer: context.isClientReviewerOnly,
+        isUploader: selected.uploadedBy === context.user.id,
         isViewingOldVersion: !isCurrent,
       }}
       canComment={

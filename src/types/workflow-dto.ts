@@ -77,6 +77,8 @@ export interface WorkflowCapabilitiesDto {
   canManageTags: boolean;
   isClientReviewer: boolean;
   /** True when viewing anything other than the newest version. */
+  /** True when the viewer uploaded the version they are looking at. */
+  isUploader: boolean;
   isViewingOldVersion: boolean;
 }
 

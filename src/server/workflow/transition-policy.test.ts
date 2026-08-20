@@ -8,6 +8,7 @@ import {
   isClientVisibleStatus,
   isStatusTransitionAllowed,
   isVersionLocked,
+  mayDecideAtStage,
   isOverdue,
   transitionTarget,
   type TransitionCheck,
@@ -528,6 +529,46 @@ describe("an unplayable version", () => {
         }),
       );
       expect(verdict, String(playable)).toEqual({ allowed: true, isOverride: false });
+    }
+  });
+});
+
+describe("who may decide at a stage", () => {
+  // The review screen draws its buttons from this, so anything it says yes to
+  // must be something evaluateTransition would also allow. The screen used to
+  // apply its own rule and hid the buttons on every video that named nobody.
+  const may = (assignedReviewerIds: string[], actorUserId: string, isWorkspaceAdmin = false) =>
+    mayDecideAtStage({ assignedReviewerIds, actorUserId, isWorkspaceAdmin });
+
+  it("opens an unassigned stage to anyone holding the role", () => {
+    expect(may([], REVIEWER)).toBe(true);
+  });
+
+  it("restricts an assigned stage to the people named", () => {
+    expect(may([REVIEWER], REVIEWER)).toBe(true);
+    expect(may([REVIEWER], "somebody-else")).toBe(false);
+  });
+
+  it("lets a workspace admin in either way", () => {
+    expect(may([REVIEWER], "user-admin", true)).toBe(true);
+    expect(may([], "user-admin", true)).toBe(true);
+  });
+
+  it("agrees with the policy on every combination", () => {
+    const cases: Array<[string[], string]> = [
+      [[], REVIEWER],
+      [[REVIEWER], REVIEWER],
+      [[REVIEWER], "outsider"],
+      [[REVIEWER, "other"], "other"],
+    ];
+
+    for (const [assigned, actor] of cases) {
+      const screenSaysYes = may(assigned, actor);
+      const policySaysYes = evaluateTransition(
+        check({ actorUserId: actor, assignedReviewerIds: assigned }),
+      ).allowed;
+
+      expect(screenSaysYes, `${JSON.stringify(assigned)} / ${actor}`).toBe(policySaysYes);
     }
   });
 });

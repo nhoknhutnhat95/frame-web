@@ -117,6 +117,26 @@ export function isStatusTransitionAllowed(
   return TRANSITIONS[action].from.includes(from);
 }
 
+/**
+ * Whether this person may make a decision at a stage.
+ *
+ * Assignment narrows the field, it does not create the permission: a video
+ * that names nobody is open to anyone holding the role, which is the state
+ * every video is in until somebody sets reviewers. The review screen decides
+ * whether to draw the buttons from this same function, because a screen that
+ * hid a button the server would have honoured is indistinguishable from not
+ * having the permission at all.
+ */
+export function mayDecideAtStage(input: {
+  assignedReviewerIds: readonly string[];
+  actorUserId: string | null;
+  isWorkspaceAdmin: boolean;
+}): boolean {
+  if (input.assignedReviewerIds.length === 0) return true;
+  if (input.isWorkspaceAdmin) return true;
+  return input.actorUserId != null && input.assignedReviewerIds.includes(input.actorUserId);
+}
+
 export interface TransitionCheck {
   action: WorkflowAction;
   currentStatus: VideoVersionWorkflowStatus;
@@ -265,9 +285,11 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
   const assignees = check.assignedReviewerIds ?? [];
   const isUnassigned =
     isDecision &&
-    assignees.length > 0 &&
-    check.actorUserId != null &&
-    !assignees.includes(check.actorUserId);
+    !mayDecideAtStage({
+      assignedReviewerIds: assignees,
+      actorUserId: check.actorUserId,
+      isWorkspaceAdmin: false,
+    });
 
   if (isUnassigned && !check.isWorkspaceAdmin) {
     return {

@@ -31,6 +31,7 @@ import type {
   ClientReviewTypeDto,
   VersionSummaryDto,
   WorkflowCapabilitiesDto,
+  WorkflowStatusDto,
 } from "@/types/workflow-dto";
 
 /**
@@ -40,6 +41,48 @@ import type {
  * An old version shows a banner and no actions at all: decisions belong to the
  * version the reviewer is actually looking at.
  */
+
+/**
+ * Why there is nothing to press.
+ *
+ * A stage waiting on a decision with no buttons on it looks like the screen is
+ * broken. Most of the time the reason is one the reader can act on — hand it to
+ * a colleague, or wait — and saying so costs one line.
+ */
+function NoActions({
+  status,
+  capabilities,
+}: {
+  status: WorkflowStatusDto;
+  capabilities: WorkflowCapabilitiesDto;
+}) {
+  const message = (() => {
+    if (capabilities.isViewingOldVersion) return null;
+
+    if (status === "pending_internal_review") {
+      // Whether they uploaded it is the fact; holding the upload capability is
+      // merely correlated with it, and told every creator the same wrong thing.
+      return capabilities.isUploader
+        ? "You uploaded this version, so somebody else has to review it."
+        : "Waiting on an internal reviewer.";
+    }
+
+    if (status === "pending_client_review") {
+      return capabilities.isClientReviewer
+        ? null
+        : "With the client. Internal review is finished for this version.";
+    }
+
+    if (status === "draft" || status === "internal_changes_requested") {
+      return "Waiting on a new version from whoever is making it.";
+    }
+
+    return null;
+  })();
+
+  if (!message) return null;
+  return <span className="text-xs text-muted-foreground">{message}</span>;
+}
 
 type PendingAction =
   | { kind: "submit" }
@@ -169,7 +212,9 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           />
         ) : null}
 
-        <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {actions.length > 0 ? actions : <NoActions status={status} capabilities={capabilities} />}
+        </div>
       </div>
 
       {capabilities.isViewingOldVersion ? (
