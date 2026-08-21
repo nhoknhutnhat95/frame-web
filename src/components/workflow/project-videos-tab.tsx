@@ -9,9 +9,11 @@ import {
   FolderPlus,
   Layers,
   ListFilter,
+  FolderUp,
   MoveRight,
   Plus,
   Tag as TagIcon,
+  Upload,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +29,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { VideoCard } from "@/components/workflow/video-card";
 import { FolderCard } from "@/components/workflow/folder-card";
 import { FolderDialog } from "@/components/workflow/folder-dialog";
@@ -98,6 +102,8 @@ interface ProjectVideosTabProps {
   canAdministerVideos: boolean;
   canManageFolders: boolean;
   onCreate?: () => void;
+  onUploadAsset?: () => void;
+  onUploadDirectory?: () => void;
 }
 
 export function ProjectVideosTab({
@@ -115,6 +121,8 @@ export function ProjectVideosTab({
   canAdministerVideos,
   canManageFolders,
   onCreate,
+  onUploadAsset,
+  onUploadDirectory,
 }: ProjectVideosTabProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -461,130 +469,138 @@ export function ProjectVideosTab({
         </div>
       ) : null}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
-        {videos.length === 0 && folders.length === 0 ? (
-          <EmptyState
-            title={currentFolderId ? "This folder is empty" : "No videos here"}
-            description={
-              selectedTagIds.size > 0 || selectedStatuses.size > 0 || search
-                ? "No video matches these filters."
-                : canCreate
-                  ? "Upload your first video to start the review workflow."
-                  : "Nothing has been shared with you in this project yet."
-            }
-            action={
-              canCreate && !search && selectedTagIds.size === 0 ? (
-                <Button onClick={onCreate}>
-                  <Plus aria-hidden />
-                  New video
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <div className="flex flex-col gap-6">
-            {folders.length > 0 ? (
-              <section className="pt-4">
-                <SectionHeading
-                  label={`${folders.length} ${pluralize(folders.length, "Folder")}`}
-                  byteSize={folders.reduce((sum, folder) => sum + folder.byteSize, 0)}
-                  selectable={selectable}
-                  allSelected={
-                    folders.length > 0 && folders.every((f) => selectedFolderIds.has(f.id))
-                  }
-                  onToggleAll={(on) =>
-                    setSelectedFolderIds(on ? new Set(folders.map((f) => f.id)) : new Set())
-                  }
-                />
-                <div className="grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))] items-stretch gap-5">
-                  {folders.map((folder) => (
-                    <FolderCard
-                      key={folder.id}
-                      folder={folder}
-                      href={folderHref(folder.id)}
-                      selected={selectedFolderIds.has(folder.id)}
-                      selectable={selectable}
-                      onSelectedChange={(on) =>
-                        toggleId(selectedFolderIds, setSelectedFolderIds, folder.id, on)
-                      }
-                      canManage={canManageFolders}
-                      onRename={() => setFolderDialog({ editing: folder })}
-                      onMove={() =>
-                        setMoving({ videoIds: [], folderIds: [folder.id], label: folder.name })
-                      }
-                      onDelete={() => setDeletingFolder(folder)}
-                      onDragStart={(dataTransfer) =>
-                        writeBoardDrag(
-                          dataTransfer,
-                          dragPayloadFor("folder", folder.id, folder.name),
-                        )
-                      }
-                      onDropItems={(payload) => void dropInto(folder.id, payload)}
-                    />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            {groups
-              .filter((group) => group.videos.length > 0 || folders.length === 0)
-              .map((group) => (
-                <section key={group.key} className="pt-4">
-                  {group.label ? (
-                    <h3 className="mb-3 text-xs font-medium text-muted-foreground">
-                      {group.label}
-                      <span className="ml-1.5">{group.videos.length}</span>
-                    </h3>
-                  ) : (
-                    <SectionHeading
-                      label={`${group.videos.length} ${pluralize(group.videos.length, "Asset")}`}
-                      byteSize={group.videos.reduce((sum, video) => sum + video.byteSize, 0)}
-                      selectable={selectable}
-                      allSelected={
-                        group.videos.length > 0 &&
-                        group.videos.every((video) => selectedVideoIds.has(video.id))
-                      }
-                      onToggleAll={(on) =>
-                        setSelectedVideoIds(
-                          on ? new Set(group.videos.map((video) => video.id)) : new Set(),
-                        )
-                      }
-                    />
-                  )}
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(248px,1fr))] items-stretch gap-5">
-                    {group.videos.map((video) => (
-                      <VideoCard
-                        key={`${group.key}-${video.id}`}
-                        video={video}
-                        tags={tags}
-                        href={href(video)}
-                        projectId={projectId}
-                        viewerId={viewerId}
-                        canEdit={canEditVideos}
-                        canAdminister={canAdministerVideos}
-                        canManageFolders={canManageFolders}
-                        selected={selectedVideoIds.has(video.id)}
+      <BoardContextMenu
+        canUpload={Boolean(onUploadAsset)}
+        canManageFolders={canManageFolders}
+        onUploadAsset={onUploadAsset}
+        onUploadDirectory={onUploadDirectory}
+        onNewFolder={() => setFolderDialog({ editing: null })}
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
+          {videos.length === 0 && folders.length === 0 ? (
+            <EmptyState
+              title={currentFolderId ? "This folder is empty" : "No videos here"}
+              description={
+                selectedTagIds.size > 0 || selectedStatuses.size > 0 || search
+                  ? "No video matches these filters."
+                  : canCreate
+                    ? "Upload your first video to start the review workflow."
+                    : "Nothing has been shared with you in this project yet."
+              }
+              action={
+                canCreate && !search && selectedTagIds.size === 0 ? (
+                  <Button onClick={onCreate}>
+                    <Plus aria-hidden />
+                    New video
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="flex flex-col gap-6">
+              {folders.length > 0 ? (
+                <section className="pt-4">
+                  <SectionHeading
+                    label={`${folders.length} ${pluralize(folders.length, "Folder")}`}
+                    byteSize={folders.reduce((sum, folder) => sum + folder.byteSize, 0)}
+                    selectable={selectable}
+                    allSelected={
+                      folders.length > 0 && folders.every((f) => selectedFolderIds.has(f.id))
+                    }
+                    onToggleAll={(on) =>
+                      setSelectedFolderIds(on ? new Set(folders.map((f) => f.id)) : new Set())
+                    }
+                  />
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))] items-stretch gap-5">
+                    {folders.map((folder) => (
+                      <FolderCard
+                        key={folder.id}
+                        folder={folder}
+                        href={folderHref(folder.id)}
+                        selected={selectedFolderIds.has(folder.id)}
                         selectable={selectable}
                         onSelectedChange={(on) =>
-                          toggleId(selectedVideoIds, setSelectedVideoIds, video.id, on)
+                          toggleId(selectedFolderIds, setSelectedFolderIds, folder.id, on)
                         }
+                        canManage={canManageFolders}
+                        onRename={() => setFolderDialog({ editing: folder })}
                         onMove={() =>
-                          setMoving({ videoIds: [video.id], folderIds: [], label: video.title })
+                          setMoving({ videoIds: [], folderIds: [folder.id], label: folder.name })
                         }
+                        onDelete={() => setDeletingFolder(folder)}
                         onDragStart={(dataTransfer) =>
                           writeBoardDrag(
                             dataTransfer,
-                            dragPayloadFor("video", video.id, video.title),
+                            dragPayloadFor("folder", folder.id, folder.name),
                           )
                         }
+                        onDropItems={(payload) => void dropInto(folder.id, payload)}
                       />
                     ))}
                   </div>
                 </section>
-              ))}
-          </div>
-        )}
-      </div>
+              ) : null}
+
+              {groups
+                .filter((group) => group.videos.length > 0 || folders.length === 0)
+                .map((group) => (
+                  <section key={group.key} className="pt-4">
+                    {group.label ? (
+                      <h3 className="mb-3 text-xs font-medium text-muted-foreground">
+                        {group.label}
+                        <span className="ml-1.5">{group.videos.length}</span>
+                      </h3>
+                    ) : (
+                      <SectionHeading
+                        label={`${group.videos.length} ${pluralize(group.videos.length, "Asset")}`}
+                        byteSize={group.videos.reduce((sum, video) => sum + video.byteSize, 0)}
+                        selectable={selectable}
+                        allSelected={
+                          group.videos.length > 0 &&
+                          group.videos.every((video) => selectedVideoIds.has(video.id))
+                        }
+                        onToggleAll={(on) =>
+                          setSelectedVideoIds(
+                            on ? new Set(group.videos.map((video) => video.id)) : new Set(),
+                          )
+                        }
+                      />
+                    )}
+                    <div className="grid grid-cols-[repeat(auto-fill,minmax(248px,1fr))] items-stretch gap-5">
+                      {group.videos.map((video) => (
+                        <VideoCard
+                          key={`${group.key}-${video.id}`}
+                          video={video}
+                          tags={tags}
+                          href={href(video)}
+                          projectId={projectId}
+                          viewerId={viewerId}
+                          canEdit={canEditVideos}
+                          canAdminister={canAdministerVideos}
+                          canManageFolders={canManageFolders}
+                          selected={selectedVideoIds.has(video.id)}
+                          selectable={selectable}
+                          onSelectedChange={(on) =>
+                            toggleId(selectedVideoIds, setSelectedVideoIds, video.id, on)
+                          }
+                          onMove={() =>
+                            setMoving({ videoIds: [video.id], folderIds: [], label: video.title })
+                          }
+                          onDragStart={(dataTransfer) =>
+                            writeBoardDrag(
+                              dataTransfer,
+                              dragPayloadFor("video", video.id, video.title),
+                            )
+                          }
+                        />
+                      ))}
+                    </div>
+                  </section>
+                ))}
+            </div>
+          )}
+        </div>
+      </BoardContextMenu>
 
       {folderDialog != null ? (
         <FolderDialog
@@ -615,6 +631,64 @@ export function ProjectVideosTab({
         onOpenChange={(open) => !open && setDeletingFolder(null)}
       />
     </div>
+  );
+}
+
+/**
+ * The right-click menu for the board itself.
+ *
+ * Only wraps the empty area: right-clicking a card has to keep giving that
+ * card's menu, so the card stops the event before it reaches here.
+ */
+function BoardContextMenu({
+  canUpload,
+  canManageFolders,
+  onUploadAsset,
+  onUploadDirectory,
+  onNewFolder,
+  children,
+}: {
+  canUpload: boolean;
+  canManageFolders: boolean;
+  onUploadAsset?: () => void;
+  onUploadDirectory?: () => void;
+  onNewFolder: () => void;
+  children: React.ReactNode;
+}) {
+  const actions: CardAction[] = [
+    ...(canUpload
+      ? ([
+          { key: "upload", label: "Upload asset", icon: Upload, onSelect: () => onUploadAsset?.() },
+          {
+            key: "upload-folder",
+            label: "Upload folder",
+            icon: FolderUp,
+            onSelect: () => onUploadDirectory?.(),
+          },
+        ] as CardAction[])
+      : []),
+    ...(canManageFolders
+      ? ([
+          {
+            key: "new-folder",
+            label: "New folder",
+            icon: FolderPlus,
+            separatorBefore: true,
+            onSelect: onNewFolder,
+          },
+        ] as CardAction[])
+      : []),
+  ];
+
+  if (actions.length === 0) return <>{children}</>;
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <CardActionList actions={actions} surface="context" />
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

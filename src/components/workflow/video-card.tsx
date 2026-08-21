@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Archive,
   Check,
+  Download,
   ExternalLink,
   Film,
   Link2,
@@ -16,6 +17,7 @@ import {
   MoreHorizontal,
   MoveRight,
   Pencil,
+  Play,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -151,10 +153,36 @@ export function VideoCard({
   // Defined once, rendered by both the ⋯ button and the right-click menu.
   const actions: CardAction[] = [
     ...(isReady
-      ? [
-          { key: "open", label: "Open", icon: ExternalLink, onSelect: () => router.push(href) },
+      ? ([
+          { key: "open", label: "Open", icon: Play, onSelect: () => router.push(href) },
+          {
+            key: "new-tab",
+            label: "Open in new tab",
+            icon: ExternalLink,
+            onSelect: () => window.open(href, "_blank", "noopener,noreferrer"),
+          },
           { key: "copy", label: "Copy link", icon: Link2, onSelect: () => void copyLink() },
-        ]
+          {
+            key: "download",
+            label: "Download",
+            icon: Download,
+            separatorBefore: true,
+            // An anchor click, not a fetch and not the router: the response is
+            // a file, so the browser saves it straight to disk without the page
+            // holding it in memory or trying to render it as a route. An empty
+            // `download` says "save this" and leaves the name to the server.
+            onSelect: () => {
+              if (!video.currentVersionId) return;
+              const link = document.createElement("a");
+              link.href = `/api/assets/${video.currentVersionId}/download`;
+              link.download = "";
+              link.rel = "noopener";
+              document.body.append(link);
+              link.click();
+              link.remove();
+            },
+          },
+        ] as CardAction[])
       : []),
     ...(canEdit
       ? [

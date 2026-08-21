@@ -31,6 +31,26 @@ export interface StreamOptions {
   cacheControl?: string;
   /** HEAD returns headers only. */
   headOnly?: boolean;
+  /**
+   * Set to turn the response into a download rather than something the browser
+   * plays inline. Pass the name the file should be saved as.
+   */
+  downloadAs?: string;
+}
+
+/**
+ * A `Content-Disposition` a browser will accept whatever the name contains.
+ *
+ * The header is Latin-1, so a title with diacritics — which most of them have
+ * here — cannot go in the plain `filename`. RFC 5987's `filename*` carries the
+ * real name, and the quoted fallback is there for anything that ignores it.
+ */
+export function attachmentDisposition(fileName: string): string {
+  // Printable ASCII only, and neither a quote nor a backslash, or the quoted
+  // form terminates early and the rest of the name becomes header syntax.
+  const ascii = fileName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+  const encoded = encodeURIComponent(fileName);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
 export function contentTypeForExtension(extension: string): string {
@@ -71,6 +91,9 @@ export async function streamMedia(options: StreamOptions): Promise<Response> {
     "Content-Type": contentType,
     "Cache-Control": cacheControl,
     "X-Content-Type-Options": "nosniff",
+    ...(options.downloadAs
+      ? { "Content-Disposition": attachmentDisposition(options.downloadAs) }
+      : {}),
   };
 
   if (parsed.kind === "unsatisfiable") {

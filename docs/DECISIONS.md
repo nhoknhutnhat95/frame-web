@@ -515,3 +515,50 @@ is worse than one test fewer.
 
 **Trade-off.** A couple of seconds per run, against a class of false green that
 is hard to notice and impossible to trust once you have seen it once.
+
+---
+
+## D032 — Uploading a folder rebuilds the folders that held something
+
+**Context.** "Upload folder" hands back a flat list of files, each carrying the
+path it had on disk. Rebuilding the shape is the whole feature, and the obvious
+reading — mirror every directory — creates folders for the stills, the project
+files and the scratch directories that came along for the ride.
+
+**Decision.** Only directories that end up holding a video, at any depth,
+become folders. `Rushes/Stills/notes.txt` contributes nothing;
+`A/B/C/deep.mp4` creates all three. Folders are created shallowest first so a
+parent always exists before its child, and one that already exists is reused
+rather than reported as a clash — the person asked for this shape to exist, not
+for it to be new. The count of skipped files is reported rather than hidden.
+
+**Trade-off.** An empty directory the person deliberately made will not appear,
+and they have to create it by hand. Better than the reverse: a tree of folders
+nobody wanted, which has to be deleted one at a time.
+
+The planning is a pure function over the file list, tested directly, because
+putting a file in the wrong folder is a failure that looks exactly like success.
+
+---
+
+## D033 — Download is the same access check as playing
+
+**Context.** The card menu needed a download. The bytes are already served for
+playback, so the only real question is who may save them.
+
+**Decision.** The download route runs `requireAssetAccess(id, "video.view")` —
+the identical check the stream uses. A version somebody may not watch is one
+they may not download, and a client reviewer still only reaches what reached
+the client stage. The response is the same stream with a `Content-Disposition`,
+delivered by an anchor click rather than a router navigation, so the browser
+saves it instead of trying to render it as a page.
+
+**Trade-off.** No separate "download" permission, so anyone who can review can
+keep a copy. That matches what the product already allows — they can play it,
+and a screen recorder is not a meaningful obstacle — and inventing a second
+permission would imply a protection that does not exist.
+
+The filename header is its own hazard: `Content-Disposition` is Latin-1 and
+almost every title here has diacritics, so the real name goes in RFC 5987's
+`filename*` with an ASCII fallback beside it, and quotes, backslashes and
+newlines are folded so a title cannot become header syntax.

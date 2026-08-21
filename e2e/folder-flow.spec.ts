@@ -1,7 +1,11 @@
+import os from "node:os";
+import path from "node:path";
+import { copyFileSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { expect, test, type Locator } from "@playwright/test";
 import {
   createActor,
   createProject,
+  FIXTURE,
   grantRoles,
   uploadVideo,
   waitForUploadsToSettle,
@@ -162,6 +166,98 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
   await admin.page.goto(board);
   await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
   await expect(admin.page.getByTestId("folder-card")).toContainText("0 Items");
+});
+
+test("the board has its own menu, and a card's menu wins on a card", async ({ browser }) => {
+  const admin = await createActor(browser, "foldboard");
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Board Menu");
+
+  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  // Empty space below the cards.
+  await admin.page.mouse.click(1000, 700, { button: "right" });
+  await expect(admin.page.getByRole("menuitem")).toHaveText([
+    "Upload asset",
+    "Upload folder",
+    "New folder",
+  ]);
+  await admin.page.keyboard.press("Escape");
+
+  // On a card the two menus must not both open, and the card's must be the one.
+  await admin.page.getByTestId("video-card").first().click({ button: "right" });
+  const items = await admin.page.getByRole("menuitem").allInnerTexts();
+  expect(items).toContain("Download");
+  expect(items).not.toContain("Upload asset");
+  await expect(admin.page.locator('[data-slot="context-menu-content"]')).toHaveCount(1);
+});
+
+test("a card downloads the file it is showing", async ({ browser }) => {
+  const admin = await createActor(browser, "folddl");
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Download");
+
+  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  await admin.page.getByTestId("video-card").first().click({ button: "right" });
+  const [download] = await Promise.all([
+    admin.page.waitForEvent("download", { timeout: 30_000 }),
+    admin.page.getByRole("menuitem", { name: "Download" }).click(),
+  ]);
+
+  expect(download.suggestedFilename()).toBe("sample-5s.mp4");
+  const saved = await download.path();
+  expect(statSync(saved).size).toBe(statSync(FIXTURE).size);
+});
+
+test("uploading a folder rebuilds the folders it found", async ({ browser }) => {
+  const admin = await createActor(browser, "folddir");
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Directory Upload");
+
+  // A shape worth rebuilding: nested, plus a directory holding nothing to
+  // upload, which must not become a folder of its own.
+  const root = path.join(os.tmpdir(), `frame-dir-${Date.now()}`);
+  const deep = path.join(root, "Rushes", "Day 2", "Cam B");
+  mkdirSync(deep, { recursive: true });
+  mkdirSync(path.join(root, "Rushes", "Stills"), { recursive: true });
+  copyFileSync(FIXTURE, path.join(root, "Rushes", "wide.mp4"));
+  copyFileSync(FIXTURE, path.join(deep, "close.mp4"));
+  writeFileSync(path.join(root, "Rushes", "Stills", "notes.txt"), "not a video");
+
+  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page
+    .locator('[data-testid="upload-directory-input"]')
+    .setInputFiles(path.join(root, "Rushes"));
+  await waitForUploadsToSettle(admin.page);
+  await admin.page.reload();
+
+  // One folder at the top, holding the loose video and the next level down.
+  const folder = admin.page.getByTestId("folder-card");
+  await expect(folder).toHaveCount(1, { timeout: 30_000 });
+  await expect(folder).toContainText("Rushes");
+  await expect(folder).toContainText("2 Items");
+
+  await folder.click();
+  await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
+  await expect(admin.page.getByTestId("video-card")).toContainText("wide.mp4");
+
+  // Stills held only a text file, so it is not here.
+  const inside = admin.page.getByTestId("folder-card");
+  await expect(inside).toHaveCount(1);
+  await expect(inside).toContainText("Day 2");
+
+  await inside.click();
+  await admin.page.getByTestId("folder-card").click();
+  await expect(admin.page.getByTestId("video-card")).toContainText("close.mp4", {
+    timeout: 20_000,
+  });
+
+  rmSync(root, { recursive: true, force: true });
 });
 
 test("deleting a folder keeps the videos it held", async ({ browser }) => {
