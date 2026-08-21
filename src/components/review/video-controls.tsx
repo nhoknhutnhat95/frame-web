@@ -25,8 +25,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Timeline } from "@/components/review/timeline";
-import { QualityMenu } from "@/components/review/quality-menu";
-import { PLAYBACK_RATES, TIME_FORMATS, type TimeFormat } from "@/lib/constants";
+import { PlayerSettingsMenu } from "@/components/review/player-settings-menu";
+import type { Zoom } from "@/lib/player-zoom";
+import type { GuideMode } from "@/components/review/stage-guides";
+import { TIME_FORMATS, type TimeFormat } from "@/lib/constants";
 import { formatTimeByFormat, normalizeFps } from "@/lib/timecode";
 import { cn } from "@/lib/utils";
 import type { AssetDto, CommentDto } from "@/types/dto";
@@ -44,6 +46,14 @@ interface VideoControlsProps {
   /** Height being played, or null for the master. */
   quality: number | null;
   onQualityChange: (height: number | null) => void;
+  zoom: Zoom;
+  onZoomChange: (zoom: Zoom) => void;
+  guides: GuideMode;
+  onGuidesChange: (mode: GuideMode) => void;
+  onDownloadStill: () => void;
+  onSetThumbnail: () => void;
+  isSavingThumbnail: boolean;
+  canSetThumbnail: boolean;
   asset: AssetDto;
   currentTimeMs: number;
   durationMs: number;
@@ -71,6 +81,14 @@ interface VideoControlsProps {
 export function VideoControls({
   quality,
   onQualityChange,
+  zoom,
+  onZoomChange,
+  guides,
+  onGuidesChange,
+  onDownloadStill,
+  onSetThumbnail,
+  isSavingThumbnail,
+  canSetThumbnail,
   asset,
   currentTimeMs,
   durationMs,
@@ -145,33 +163,6 @@ export function VideoControls({
           </TooltipTrigger>
           <TooltipContent>Loop</TooltipContent>
         </Tooltip>
-
-        <DropdownMenu>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <DropdownMenuTrigger
-                className={cn(CONTROL_BUTTON, "w-auto px-2 font-mono text-xs")}
-                aria-label={`Playback speed ${playbackRate}x`}
-              >
-                {playbackRate}x
-              </DropdownMenuTrigger>
-            </TooltipTrigger>
-            <TooltipContent>Playback speed</TooltipContent>
-          </Tooltip>
-          <DropdownMenuContent align="start" side="top">
-            <DropdownMenuLabel>Playback Speed</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {PLAYBACK_RATES.map((rate) => (
-              <DropdownMenuItem key={rate} onSelect={() => onRateChange(rate)}>
-                <Check
-                  className={cn("size-4", playbackRate === rate ? "opacity-100" : "opacity-0")}
-                  aria-hidden
-                />
-                {rate}x
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
 
         <Popover open={volumeOpen} onOpenChange={setVolumeOpen}>
           <Tooltip>
@@ -249,10 +240,20 @@ export function VideoControls({
           ) : null}
         </div>
 
-        <QualityMenu
+        <PlayerSettingsMenu
           asset={asset}
           quality={quality}
-          onChange={onQualityChange}
+          onQualityChange={onQualityChange}
+          playbackRate={playbackRate}
+          onRateChange={onRateChange}
+          zoom={zoom}
+          onZoomChange={onZoomChange}
+          guides={guides}
+          onGuidesChange={onGuidesChange}
+          onDownloadStill={onDownloadStill}
+          onSetThumbnail={onSetThumbnail}
+          isSavingThumbnail={isSavingThumbnail}
+          canSetThumbnail={canSetThumbnail}
           className={CONTROL_BUTTON}
         />
 

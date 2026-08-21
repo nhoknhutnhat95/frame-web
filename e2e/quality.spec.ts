@@ -1,5 +1,5 @@
 import { ObjectId } from "mongodb";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import {
   createActor,
   createProject,
@@ -22,6 +22,32 @@ import {
  */
 
 test.describe.configure({ mode: "serial" });
+
+/** Opens the gear and steps into its Quality submenu. */
+async function openQuality(page: Page) {
+  await expect(page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
+  await page.getByTestId("player-settings").click();
+  // Hover puts the menu's focus on the row; the keyboard opens it. A pointer
+  // travelling to a row opens every submenu it passes on the way.
+  await page.getByRole("menuitem", { name: /^Quality/ }).hover();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("menuitem", { name: /^Original/ })).toBeVisible({
+    timeout: 15_000,
+  });
+}
+
+async function closeMenus(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
+}
+
+/** What the Quality submenu is currently offering. */
+async function qualityOptions(page: Page): Promise<string[]> {
+  await openQuality(page);
+  const items = await page.getByRole("menuitem").allInnerTexts();
+  await closeMenus(page);
+  return items;
+}
 
 test("a worker makes smaller copies and the player can choose one", async ({ browser }) => {
   const admin = await createActor(browser, "quality");
@@ -63,15 +89,14 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
   const video = admin.page.getByTestId("review-video");
   await expect(video).toBeVisible({ timeout: 30_000 });
 
-  const picker = admin.page.getByTestId("quality-menu");
-  await expect(picker).toHaveText(/Original/);
+  await expect(admin.page.getByTestId("player-settings")).toBeVisible({ timeout: 30_000 });
 
   await video.evaluate((element: HTMLVideoElement) => {
     element.pause();
     element.currentTime = 2.5;
   });
 
-  await picker.click();
+  await openQuality(admin.page);
   await admin.page.getByRole("menuitem", { name: /^480p/ }).click();
 
   await expect
@@ -87,14 +112,12 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
   }));
   expect(state.time).toBeCloseTo(2.5, 1);
   expect(state.paused).toBe(true);
-  await expect(picker).toHaveText(/480p/);
+  // The gear names what is playing without being opened.
+  expect(await qualityOptions(admin.page)).toContainEqual(expect.stringMatching(/^480p/));
 
-  // And back to the master. The previous menu has to have finished closing
-  // first: clicking the trigger while it is still open toggles it shut, and
-  // under load that is exactly what happened.
-  await expect(admin.page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
-  await picker.click();
-  await admin.page.getByRole("menuitem", { name: "Original" }).click();
+  // And back to the master.
+  await openQuality(admin.page);
+  await admin.page.getByRole("menuitem", { name: /^Original/ }).click();
   await expect
     .poll(async () => video.evaluate((element: HTMLVideoElement) => element.videoHeight), {
       timeout: 30_000,
@@ -122,29 +145,21 @@ test("an open page picks the copies up without being reloaded", async ({ browser
 
   // Opened while the encode is still queued.
   await admin.page.goto(reviewUrl(slug, projectId, videoId));
-  const picker = admin.page.getByTestId("quality-menu");
-  await expect(picker).toBeVisible({ timeout: 30_000 });
+  await expect(admin.page.getByTestId("player-settings")).toBeVisible({ timeout: 30_000 });
 
-  await picker.click();
+  await openQuality(admin.page);
   await expect(admin.page.getByRole("menuitem", { name: /Making smaller versions/ })).toBeVisible();
-  await admin.page.keyboard.press("Escape");
-  await expect(admin.page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
+  await closeMenus(admin.page);
 
   // The worker finishes behind its back. Nothing here reloads the page — that
   // is the whole point: before this, the copies only appeared on an F5.
   await runTranscodeOnce();
 
   await expect
-    .poll(
-      async () => {
-        await picker.click();
-        const items = await admin.page.getByRole("menuitem").allInnerTexts();
-        await admin.page.keyboard.press("Escape");
-        await expect(admin.page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
-        return items.some((item) => item.startsWith("480p"));
-      },
-      { timeout: 45_000, intervals: [3_000] },
-    )
+    .poll(async () => (await qualityOptions(admin.page)).some((item) => item.startsWith("480p")), {
+      timeout: 45_000,
+      intervals: [3_000],
+    })
     .toBe(true);
 });
 
@@ -188,8 +203,7 @@ test("a queue nothing is working on stops claiming to be working", async ({ brow
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
 
   // A spinner here would promise something that is not coming.
-  const picker = admin.page.getByTestId("quality-menu");
-  await picker.click();
+  await openQuality(admin.page);
   await expect(admin.page.getByRole("menuitem", { name: /No smaller versions yet/ })).toBeVisible();
   await expect(admin.page.getByRole("menuitem", { name: /Making smaller versions/ })).toHaveCount(
     0,
@@ -197,7 +211,7 @@ test("a queue nothing is working on stops claiming to be working", async ({ brow
 
   // The master is still there to play, which is the whole reason this is only
   // a disappointment and not a failure.
-  await expect(admin.page.getByRole("menuitem", { name: "Original" })).toBeVisible();
+  await expect(admin.page.getByRole("menuitem", { name: /^Original/ })).toBeVisible();
 });
 
 test("a source too small to shrink offers no choice at all", async ({ browser }) => {
@@ -225,6 +239,12 @@ test("a source too small to shrink offers no choice at all", async ({ browser })
   await admin.page.goto(reviewUrl(slug, projectId, videoId));
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
 
-  // A control with one option is a dead end, so it is not drawn.
-  await expect(admin.page.getByTestId("quality-menu")).toHaveCount(0);
+  // The row still names what is playing, but there is nothing else to pick and
+  // nothing on its way, so it does not pretend otherwise.
+  const options = await qualityOptions(admin.page);
+  // Each row reads as "label" then its detail on a second line; only the
+  // labels matter here.
+  const labels = options.map((item) => item.split("\n")[0]);
+  expect(labels.filter((label) => /^\d+p$|^Original$/.test(label))).toEqual(["Original"]);
+  expect(labels.some((label) => /smaller versions/i.test(label))).toBe(false);
 });

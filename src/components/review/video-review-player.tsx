@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { MessageSquare, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { toast } from "sonner";
@@ -16,11 +17,13 @@ import { CommentComposer, type ComposerHandle } from "@/components/comments/comm
 import { DrawingToolbar } from "@/components/annotations/drawing-toolbar";
 import { useDrawing } from "@/hooks/use-drawing";
 import { useVideoClock } from "@/hooks/use-video-clock";
+import { ACTUAL_SIZE, FILL, FIT, scaleOf, zoomIn, zoomOut, type Zoom } from "@/lib/player-zoom";
+import type { GuideMode } from "@/components/review/stage-guides";
 import { useRenditionWatch } from "@/hooks/use-rendition-watch";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { STORAGE_KEYS, type TimeFormat } from "@/lib/constants";
-import { msAtFrame, normalizeFps } from "@/lib/timecode";
+import { formatStandardTime, msAtFrame, normalizeFps } from "@/lib/timecode";
 import { cn } from "@/lib/utils";
 import type { CommentAudience, CommentFilter, CommentSort } from "@/schemas/comment";
 import type { AssetDto, CommentDto } from "@/types/dto";
@@ -48,6 +51,8 @@ interface VideoReviewPlayerProps {
   api: ReviewApi;
   pollIntervalMs: number;
   canComment: boolean;
+  /** May replace the video's thumbnail with the frame on screen. */
+  canSetThumbnail?: boolean;
   /** Public guests choose a display name; team members are already known. */
   guestMode?: boolean;
   showVisibilitySelector?: boolean;
@@ -65,6 +70,7 @@ export function VideoReviewPlayer({
   api,
   pollIntervalMs,
   canComment,
+  canSetThumbnail = false,
   guestMode = false,
   showVisibilitySelector = true,
   defaultAudience = "internal",
@@ -72,6 +78,7 @@ export function VideoReviewPlayer({
   onPreviousAsset,
   onNextAsset,
 }: VideoReviewPlayerProps) {
+  const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
   const composerRef = useRef<ComposerHandle>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -397,6 +404,88 @@ export function VideoReviewPlayer({
     }
   }
 
+  const [zoom, setZoom] = useState<Zoom>(FIT);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const [guides, setGuides] = useState<GuideMode>("off");
+  const [isSavingThumbnail, setIsSavingThumbnail] = useState(false);
+
+  function changeZoom(next: Zoom) {
+    setZoom(next);
+    // Leaving a magnification puts the frame back in the middle rather than
+    // wherever it was dragged to, which would otherwise be off screen.
+    if (scaleOf(next) <= 1) setPan({ x: 0, y: 0 });
+  }
+
+  // --- The frame on screen -----------------------------------------------
+
+  /**
+   * Saves the current frame as a picture.
+   *
+   * Drawn from the video element rather than fetched, so it is exactly what is
+   * on screen — including the quality being played. Same-origin, so the canvas
+   * is not tainted and can be read back.
+   */
+  function downloadStill() {
+    const video = videoRef.current;
+    if (!video || !video.videoWidth) {
+      toast.error("There is no frame to save yet");
+      return;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      toast.error("This browser would not let the page read the frame");
+      return;
+    }
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        toast.error("This browser would not let the page read the frame");
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${asset.displayName.replace(/\.[^.]+$/, "")} ${formatStandardTime(
+        clock.currentTimeMs,
+      ).replace(/:/g, "-")}.png`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    }, "image/png");
+  }
+
+  /**
+   * Makes the current frame the picture on the card.
+   *
+   * Only the timestamp is sent: the server cuts the frame from the master, so
+   * the card gets it at full quality rather than a still lifted from whatever
+   * copy happened to be streaming.
+   */
+  async function setFrameAsThumbnail() {
+    const video = videoRef.current;
+    if (!video) return;
+
+    setIsSavingThumbnail(true);
+    try {
+      await apiFetch(`/api/assets/${asset.id}/thumbnail`, {
+        method: "PATCH",
+        body: { atSeconds: video.currentTime },
+      });
+      toast.success("Thumbnail updated");
+      router.refresh();
+    } catch (error) {
+      toast.error(messageFor(error, "Could not set that frame as the thumbnail"));
+    } finally {
+      setIsSavingThumbnail(false);
+    }
+  }
+
   // --- Keyboard shortcuts ------------------------------------------------
 
   useEffect(() => {
@@ -406,6 +495,11 @@ export function VideoReviewPlayer({
         target instanceof HTMLInputElement ||
         target instanceof HTMLTextAreaElement ||
         target?.isContentEditable === true;
+
+      // A menu or dialog owns the keyboard while it is open. Without this,
+      // arrowing through the settings menu also seeks the video, and typing a
+      // number in a dialog changes the zoom behind it.
+      if (target?.closest('[role="menu"], [role="dialog"], [role="listbox"]')) return;
 
       // Esc must work from anywhere, including while typing.
       if (event.key === "Escape") {
@@ -459,6 +553,30 @@ export function VideoReviewPlayer({
           event.preventDefault();
           toggleDrawing();
           break;
+        case "t":
+        case "T":
+          event.preventDefault();
+          changeZoom(FIT);
+          break;
+        case "y":
+        case "Y":
+          event.preventDefault();
+          changeZoom(FILL);
+          break;
+        case "+":
+        case "=":
+          event.preventDefault();
+          changeZoom(zoomIn(zoom));
+          break;
+        case "-":
+        case "_":
+          event.preventDefault();
+          changeZoom(zoomOut(zoom));
+          break;
+        case "0":
+          event.preventDefault();
+          changeZoom(ACTUAL_SIZE);
+          break;
         case "[":
           event.preventDefault();
           onPreviousAsset?.();
@@ -475,6 +593,7 @@ export function VideoReviewPlayer({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [
+    zoom,
     isDrawing,
     selectedId,
     canComment,
@@ -615,6 +734,10 @@ export function VideoReviewPlayer({
         <div className="relative flex min-w-0 flex-1 flex-col">
           <VideoStage
             asset={asset}
+            zoom={zoom}
+            pan={pan}
+            onPanChange={setPan}
+            guides={guides}
             streamUrl={streamUrl}
             onLoadedMetadata={resumeAfterQualityChange}
             posterUrl={api.posterUrl}
@@ -652,6 +775,14 @@ export function VideoReviewPlayer({
             asset={asset}
             quality={quality}
             onQualityChange={changeQuality}
+            zoom={zoom}
+            onZoomChange={changeZoom}
+            guides={guides}
+            onGuidesChange={setGuides}
+            onDownloadStill={downloadStill}
+            onSetThumbnail={() => void setFrameAsThumbnail()}
+            isSavingThumbnail={isSavingThumbnail}
+            canSetThumbnail={canSetThumbnail}
             currentTimeMs={clock.currentTimeMs}
             durationMs={durationMs}
             bufferedEndMs={clock.bufferedEndMs}

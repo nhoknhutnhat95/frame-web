@@ -182,6 +182,10 @@ function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"spa
   return (
     <span
       data-slot="dropdown-menu-shortcut"
+      // Decorative: it repeats what the item already does. Left readable it
+      // becomes part of the item's name, so a screen reader announces
+      // "Zoom in plus" — the binding belongs in aria-keyshortcuts instead.
+      aria-hidden
       className={cn(
         "ml-auto text-xs tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground",
         className,

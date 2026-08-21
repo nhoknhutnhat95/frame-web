@@ -962,3 +962,56 @@ all. There is now a `renditionQueuedAt`, and the wait is measured from it.
 "Making smaller versions…" after the worker has finished, which is the reported
 bug exactly; with it enabled the copies appear on their own. The E2E asserts the
 second and fails when the watcher is removed.
+
+---
+
+## D046 — One gear for how the video is shown
+
+**Context.** Quality had its own button, speed had another, and zoom and guides
+did not exist. Four questions of the same kind — "how am I watching this" —
+spread across a control bar that is otherwise about playing.
+
+**Decision.** One settings menu: Quality, Speed, Guides, Zoom, plus saving the
+frame on screen. The bar keeps play, loop, volume, time and fullscreen, which
+are about the playing itself. The standalone speed button is gone rather than
+duplicated: two controls for one setting is worse than either alone.
+
+Every row does something. "View on Asset" from the reference is not here,
+because there is nothing in this product it would mean — the version selector
+already covers moving between cuts.
+
+**On zoom and the drawings.** The transform wraps the picture _and_ the
+annotation overlay, so a comment's drawing stays pinned to the frame rather than
+sliding off it. That makes the overlay's box twice its own coordinate space at
+2×, so every pointer position is divided back down — without which a stroke made
+at the centre of a magnified frame is recorded near the corner. Nothing on
+screen shows that at the time; it surfaces when somebody opens the comment.
+
+**On the still and the thumbnail.** Downloading a still reads the video element,
+so it is exactly what is on screen, at the quality being played. Setting the
+thumbnail sends only a timestamp and lets the server cut the frame from the
+master — a card should not show a still lifted from a 480p copy. Only somebody
+who may edit the video may change its card, and the row is absent rather than
+disabled for everybody else.
+
+---
+
+## D047 — Two defects the settings menu turned up
+
+**A menu did not own the keyboard.** Arrowing through the settings menu also ran
+the player's shortcuts, so opening a submenu with ArrowRight seeked the video
+five seconds. The player's handler now ignores keys whose target is inside a
+menu, dialog or listbox. Found because the E2E drove the menu by keyboard and
+the video ended up at its last frame.
+
+**A shortcut hint was part of an item's name.** `DropdownMenuShortcut` rendered
+inside the item, so "Zoom in" was announced as "Zoom in plus". It is now
+`aria-hidden`, with the binding on the item as `aria-keyshortcuts` where it
+belongs.
+
+**And a test that tested nothing.** The first version of the zoom-drawing check
+re-implemented the coordinate arithmetic inside `page.evaluate` and asserted the
+formula against itself — it passed with the component's own division removed.
+It now draws a real rectangle at 2× and reads the stored annotation back out of
+the database, which is the number a reviewer sees tomorrow. That version fails
+when the division is removed.

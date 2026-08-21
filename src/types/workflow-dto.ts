@@ -72,6 +72,8 @@ export interface WorkflowCapabilitiesDto {
   canDecideInternal: boolean;
   canDecideClient: boolean;
   canUploadVersion: boolean;
+  /** May change the video's details, which includes the frame on its card. */
+  canEditMetadata: boolean;
   canOverride: boolean;
   canManageMembers: boolean;
   canManageTags: boolean;

@@ -151,6 +151,7 @@ export default async function VideoReviewPage({
             isWorkspaceAdmin: context.isWorkspaceAdmin,
           }),
         canUploadVersion: context.capabilities.has("version.upload"),
+        canEditMetadata: context.capabilities.has("video.updateMetadata"),
         canOverride: context.capabilities.has("review.override"),
         canManageMembers: context.capabilities.has("project.members.manage"),
         canManageTags: context.capabilities.has("tag.manage"),

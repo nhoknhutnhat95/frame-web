@@ -167,6 +167,9 @@ export function VideoReviewScreen({
             initialComments={comments}
             pollIntervalMs={pollIntervalMs}
             canComment={canComment && !capabilities.isViewingOldVersion}
+            // Only on the current version: replacing the card's frame from an
+            // old cut would show something nobody is looking at any more.
+            canSetThumbnail={capabilities.canEditMetadata && !capabilities.isViewingOldVersion}
             showVisibilitySelector={!capabilities.isClientReviewer}
             defaultAudience={defaultAudience}
             api={{

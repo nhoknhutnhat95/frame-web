@@ -6,6 +6,8 @@ import { AnnotationShapes } from "@/components/annotations/annotation-shapes";
 import { useElementSize } from "@/hooks/use-element-size";
 import { computeRenderedRect } from "@/lib/annotation";
 import { cn } from "@/lib/utils";
+import { clampPan, isZoomed, scaleOf, type Zoom } from "@/lib/player-zoom";
+import { StageGuides, type GuideMode } from "@/components/review/stage-guides";
 import { assessCodec } from "@/lib/media-probe";
 import { RISKY_CODEC_WARNING } from "@/lib/constants";
 import type { DrawingState } from "@/hooks/use-drawing";
@@ -27,6 +29,12 @@ interface VideoStageProps {
   /** Fired whenever a source is ready, including after a quality change. */
   onLoadedMetadata?: () => void;
   hasError: boolean;
+  zoom: Zoom;
+  /** Dragging a magnified picture around. Ignored at fit, fill and 100%. */
+  pan: { x: number; y: number };
+  onPanChange: (pan: { x: number; y: number }) => void;
+  /** Safe-area overlay, off by default. */
+  guides: GuideMode;
 }
 
 /**
@@ -49,6 +57,10 @@ export function VideoStage({
   onVideoError,
   onLoadedMetadata,
   hasError,
+  zoom,
+  pan,
+  onPanChange,
+  guides,
 }: VideoStageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(containerRef);
@@ -68,19 +80,84 @@ export function VideoStage({
 
   const rect = useMemo(() => computeRenderedRect(size, intrinsic), [size, intrinsic]);
 
+  /**
+   * A pointer position in the overlay's own coordinates.
+   *
+   * The overlay is drawn inside the zoom transform, so its bounding box is the
+   * scaled one while its viewBox is not. Dividing by that ratio is what keeps a
+   * stroke landing under the cursor at any magnification — without it, drawing
+   * while zoomed puts the line somewhere else entirely.
+   */
   const pointFromEvent = (event: React.PointerEvent<SVGSVGElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
-    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    const ratioX = bounds.width > 0 ? size.width / bounds.width : 1;
+    const ratioY = bounds.height > 0 ? size.height / bounds.height : 1;
+    return {
+      x: (event.clientX - bounds.left) * ratioX,
+      y: (event.clientY - bounds.top) * ratioY,
+    };
   };
+
+  // Dragging the picture, only where there is somewhere to drag it to.
+  const canPan = isZoomed(zoom) && scaleOf(zoom) > 1 && !isDrawing;
+  const dragFrom = useRef<{ x: number; y: number; pan: { x: number; y: number } } | null>(null);
 
   const overlayShapes = isDrawing ? drawing.shapes : selectedShapes;
 
   return (
     <div
       ref={containerRef}
-      className="relative min-h-0 flex-1 overflow-hidden bg-stage"
+      className={cn(
+        "relative min-h-0 flex-1 overflow-hidden bg-stage",
+        canPan && "cursor-grab active:cursor-grabbing",
+      )}
       data-testid="video-stage"
+      data-zoom={zoom.kind === "scale" ? String(zoom.value) : zoom.kind}
+      onPointerDown={
+        canPan
+          ? (event) => {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              dragFrom.current = { x: event.clientX, y: event.clientY, pan };
+            }
+          : undefined
+      }
+      onPointerMove={
+        canPan
+          ? (event) => {
+              const from = dragFrom.current;
+              if (!from) return;
+              onPanChange(
+                clampPan(
+                  {
+                    x: from.pan.x + (event.clientX - from.x),
+                    y: from.pan.y + (event.clientY - from.y),
+                  },
+                  zoom,
+                  size,
+                ),
+              );
+            }
+          : undefined
+      }
+      onPointerUp={
+        canPan
+          ? (event) => {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+              dragFrom.current = null;
+            }
+          : undefined
+      }
     >
+      {/* One transform over both the picture and the overlay, so a drawing
+          stays pinned to the frame it was made on rather than sliding off it
+          the moment somebody zooms. */}
+      <div
+        className="absolute inset-0"
+        style={{
+          transform: `translate(${pan.x}px, ${pan.y}px) scale(${scaleOf(zoom)})`,
+          transformOrigin: "center",
+        }}
+      >
       <video
         ref={videoRef}
         src={streamUrl}
@@ -96,7 +173,10 @@ export function VideoStage({
           onLoadedMetadata?.();
         }}
         onError={onVideoError}
-        className="absolute inset-0 size-full object-contain"
+        className={cn(
+          "absolute inset-0 size-full",
+          zoom.kind === "fill" ? "object-cover" : "object-contain",
+        )}
         data-testid="review-video"
       />
 
@@ -152,6 +232,9 @@ export function VideoStage({
           <AnnotationShapes shapes={[drawing.draft]} rect={rect} idPrefix="draft" opacity={0.85} />
         ) : null}
       </svg>
+
+      <StageGuides mode={guides} rect={rect} />
+      </div>
 
       {hasError ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95 px-6 text-center">

@@ -26,10 +26,19 @@ export interface GeneratePosterInput {
   sourcePath: string;
   outputPath: string;
   durationMs: number | null;
+  /**
+   * A frame somebody chose, in seconds. Without it the automatic guess is
+   * used — the difference between "whatever avoided the black lead-in" and
+   * "the shot they wanted on the card".
+   */
+  atSeconds?: number;
 }
 
 export async function generatePoster(input: GeneratePosterInput): Promise<boolean> {
-  const timestamp = posterTimestampSeconds(input.durationMs);
+  const timestamp =
+    input.atSeconds != null && Number.isFinite(input.atSeconds) && input.atSeconds >= 0
+      ? input.atSeconds
+      : posterTimestampSeconds(input.durationMs);
 
   const attempts = [timestamp, 0].filter((value, index, all) => all.indexOf(value) === index);
 
