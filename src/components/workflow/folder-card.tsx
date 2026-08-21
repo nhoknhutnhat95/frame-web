@@ -100,7 +100,7 @@ export function FolderCard({
         if (payload) onDropItems(payload);
       }}
       className={cn(
-        "group/folder relative rounded-xl bg-panel transition-colors duration-150 hover:bg-panel-elevated",
+        "group/folder relative rounded-xl rounded-tl-none bg-panel transition-colors duration-150 hover:bg-panel-elevated",
         (selected || menuOpen) && "bg-panel-elevated ring-2 ring-primary",
         isOver && "bg-panel-elevated ring-2 ring-primary",
         canManage && "cursor-grab active:cursor-grabbing",
@@ -120,7 +120,7 @@ export function FolderCard({
 
       <Link
         href={href}
-        className="relative block rounded-xl p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="relative block p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <FolderMosaic posters={folder.previewPosterUrls} />
 

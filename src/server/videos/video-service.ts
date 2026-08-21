@@ -56,6 +56,8 @@ export interface VideoDto {
   /** Why processing failed, in words, when it did. */
   processingError: string | null;
   createdByName: string | null;
+  /** Who uploaded it, so the delete rule can ask whether it is theirs. */
+  createdById: string;
   internalReviewerIds: string[];
   clientReviewerIds: string[];
   unresolvedFeedbackCount: number;
@@ -323,6 +325,7 @@ async function decorateVideos(
       // rejected codec looked exactly like a slow upload.
       processingError: current?.status === "error" ? (current.errorMessage ?? null) : null,
       createdByName: names.get(video.createdBy) ?? null,
+      createdById: video.createdBy,
       internalReviewerIds: video.internalReviewerIds,
       clientReviewerIds: video.clientReviewerIds,
       unresolvedFeedbackCount: current ? (openByAsset.get(current._id.toHexString()) ?? 0) : 0,

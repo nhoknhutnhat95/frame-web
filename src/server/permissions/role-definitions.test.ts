@@ -49,6 +49,7 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
   ],
   "video.updateMetadata": ["project_admin", "content_creator"],
   "video.archive": ["project_admin"],
+  "video.deleteOwnDraft": ["project_admin", "content_creator"],
   "version.upload": ["project_admin", "content_creator"],
   "version.viewInternal": ["project_admin", "content_creator", "internal_reviewer", "viewer"],
   "version.viewClientVisible": [

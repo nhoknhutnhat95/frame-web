@@ -1,0 +1,59 @@
+import type { WorkflowStatusDto } from "@/types/workflow-dto";
+
+/**
+ * Who may delete a video.
+ *
+ * Deliberately one function, imported by both the route that enforces it and
+ * the card that decides whether to draw the button. The last time a rule like
+ * this lived in two places they drifted, and the screen offered an action the
+ * server then refused — which reads as a broken app rather than a rule.
+ *
+ * Role alone cannot answer this. A project admin may delete anything; a content
+ * creator may only delete their own work, and only while it is still theirs to
+ * change. Once something is in front of a reviewer or a client, removing it
+ * takes the discussion and the decisions with it, and that is an admin's call.
+ */
+
+/** Statuses a creator may still delete their own video at. */
+const CREATOR_DELETABLE: readonly (WorkflowStatusDto | null)[] = [
+  // No version at all: an upload that never finished. Nobody has seen it.
+  null,
+  "draft",
+  "internal_changes_requested",
+  "client_changes_requested",
+];
+
+export interface DeleteVideoFacts {
+  /** Holds `video.archive`: a project admin, who may delete anything here. */
+  canArchiveAny: boolean;
+  /** Holds `video.deleteOwnDraft`: a content creator. */
+  canDeleteOwnDraft: boolean;
+  /** The signed-in user, or null when nobody is. */
+  actorUserId: string | null;
+  /** Who created the video. */
+  createdById: string | null;
+  /** Workflow status of the current version, or null when there is none. */
+  status: WorkflowStatusDto | null;
+}
+
+export function mayDeleteVideo(facts: DeleteVideoFacts): boolean {
+  if (facts.canArchiveAny) return true;
+  if (!facts.canDeleteOwnDraft) return false;
+
+  // Own work only. A missing id on either side is not a match.
+  if (!facts.actorUserId || !facts.createdById) return false;
+  if (facts.actorUserId !== facts.createdById) return false;
+
+  return CREATOR_DELETABLE.includes(facts.status);
+}
+
+/** Why the delete was refused, in words a person can act on. */
+export function deleteRefusalReason(facts: DeleteVideoFacts): string {
+  if (facts.canDeleteOwnDraft && facts.actorUserId !== facts.createdById) {
+    return "Only an admin can delete a video somebody else uploaded";
+  }
+  if (facts.canDeleteOwnDraft) {
+    return "This version is with a reviewer. Only an admin can delete it now.";
+  }
+  return "You do not have permission to delete this video";
+}

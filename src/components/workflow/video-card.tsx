@@ -46,6 +46,7 @@ import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatDuration, formatRelativeTime } from "@/lib/format";
 import { stageProgressFor } from "@/lib/workflow-stage";
+import { mayDeleteVideo } from "@/lib/video-deletion";
 import { cn } from "@/lib/utils";
 import type { TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
 
@@ -68,8 +69,10 @@ interface VideoCardProps {
   viewerId: string | null;
   /** Title, description and tags. */
   canEdit: boolean;
-  /** Reviewer assignment, archive and delete. */
+  /** Reviewer assignment, and archiving or deleting anybody's video. */
   canAdminister: boolean;
+  /** Deleting your own work, while it is still yours to change. */
+  canDeleteOwnDraft: boolean;
   /** Moving between folders. */
   canManageFolders: boolean;
   selected: boolean;
@@ -91,6 +94,7 @@ export function VideoCard({
   viewerId,
   canEdit,
   canAdminister,
+  canDeleteOwnDraft,
   canManageFolders,
   selected,
   selectable,
@@ -116,6 +120,14 @@ export function VideoCard({
   const isEmpty = processing == null;
 
   const isApproved = stageProgressFor(video.workflowStatus).isComplete;
+
+  const canDelete = mayDeleteVideo({
+    canArchiveAny: canAdminister,
+    canDeleteOwnDraft,
+    actorUserId: viewerId,
+    createdById: video.createdById,
+    status: video.workflowStatus,
+  });
 
   async function runAction(kind: "archive" | "delete") {
     setIsBusy(true);
@@ -207,11 +219,18 @@ export function VideoCard({
             separatorBefore: true,
             onSelect: () => setConfirming("archive"),
           },
+        ] as CardAction[])
+      : []),
+    // Read from the same function the server enforces, so the button is never
+    // offered for something the request would then refuse.
+    ...(canDelete
+      ? ([
           {
             key: "delete",
             label: "Delete",
             icon: Trash2,
             variant: "destructive",
+            separatorBefore: !canAdminister,
             onSelect: () => setConfirming("delete"),
           },
         ] as CardAction[])

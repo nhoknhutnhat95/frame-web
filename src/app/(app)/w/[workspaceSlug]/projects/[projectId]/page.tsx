@@ -155,6 +155,7 @@ export default async function ProjectPage({
       viewerId={context.user.id}
       canEditVideos={context.capabilities.has("video.updateMetadata")}
       canAdministerVideos={context.capabilities.has("video.archive")}
+      canDeleteOwnDraft={context.capabilities.has("video.deleteOwnDraft")}
       defaultInternalReviewerIds={context.project.defaultInternalReviewerIds ?? []}
       defaultClientReviewerIds={context.project.defaultClientReviewerIds ?? []}
     />

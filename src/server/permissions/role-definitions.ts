@@ -30,6 +30,10 @@ export type Capability =
   | "video.view"
   | "video.updateMetadata"
   | "video.archive"
+  // Removing your own work while it is still yours to change. The state half of
+  // that rule -- whose it is, and how far it has gone -- lives in
+  // `video-deletion.ts`, because it depends on the record and not the role.
+  | "video.deleteOwnDraft"
   | "version.upload"
   | "version.viewInternal"
   | "version.viewClientVisible"
@@ -83,6 +87,7 @@ const CONTENT_CREATOR: Capability[] = [
   "video.create",
   "video.updateMetadata",
   "version.upload",
+  "video.deleteOwnDraft",
   "tag.assign",
   // Whoever puts the content in the project is who arranges it.
   "folder.manage",

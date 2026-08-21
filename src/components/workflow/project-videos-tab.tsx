@@ -100,6 +100,7 @@ interface ProjectVideosTabProps {
   canCreate: boolean;
   canEditVideos: boolean;
   canAdministerVideos: boolean;
+  canDeleteOwnDraft: boolean;
   canManageFolders: boolean;
   onCreate?: () => void;
   onUploadAsset?: () => void;
@@ -119,6 +120,7 @@ export function ProjectVideosTab({
   canCreate,
   canEditVideos,
   canAdministerVideos,
+  canDeleteOwnDraft,
   canManageFolders,
   onCreate,
   onUploadAsset,
@@ -511,7 +513,7 @@ export function ProjectVideosTab({
                       setSelectedFolderIds(on ? new Set(folders.map((f) => f.id)) : new Set())
                     }
                   />
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))] items-stretch gap-5">
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))] items-stretch gap-5 pt-3">
                     {folders.map((folder) => (
                       <FolderCard
                         key={folder.id}
@@ -577,6 +579,7 @@ export function ProjectVideosTab({
                           viewerId={viewerId}
                           canEdit={canEditVideos}
                           canAdminister={canAdministerVideos}
+                        canDeleteOwnDraft={canDeleteOwnDraft}
                           canManageFolders={canManageFolders}
                           selected={selectedVideoIds.has(video.id)}
                           selectable={selectable}

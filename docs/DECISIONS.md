@@ -562,3 +562,33 @@ The filename header is its own hazard: `Content-Disposition` is Latin-1 and
 almost every title here has diacritics, so the real name goes in RFC 5987's
 `filename*` with an ASCII fallback beside it, and quotes, backslashes and
 newlines are folded so a title cannot become header syntax.
+
+---
+
+## D034 — A creator may delete their own work, until somebody else is holding it
+
+**Context.** Delete was project-admin only, so a content creator could not
+remove a file they had just uploaded by mistake. Loosening it wholesale would
+let anyone who can upload destroy an approved deliverable along with its
+comments and decisions.
+
+**Decision.** A new capability, `video.deleteOwnDraft`, on content creator and
+above. The capability alone does not decide it: `mayDeleteVideo` in
+`src/lib/video-deletion.ts` also asks whose video it is and how far it has
+gone. A creator may delete a video they uploaded while it is at draft, at
+either changes-requested, or has no finished version at all. Anything with a
+reviewer or a client on it, anything approved, and anything somebody else
+uploaded stays an admin's call. Archive is untouched and remains admin-only.
+
+The rule is one client-safe function that the route enforces and the card reads
+before drawing the button, on the pattern of `workflow-stage.ts`. The last time
+a rule like this lived in two places they drifted, and the screen offered an
+action the server refused, which reads as a broken app rather than a rule.
+
+**Trade-off.** A creator can still destroy their own unreviewed work with no
+undo beyond the soft-delete flag. That is the point of the exception, and the
+window closes the moment anybody else is involved.
+
+**Verified both halves.** The menu hides it, and the DELETE route refuses it
+with a reason naming the actual obstacle — tested by calling the endpoint
+directly, because a check that only drives the menu would miss a bypass.

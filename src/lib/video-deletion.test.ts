@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { deleteRefusalReason, mayDeleteVideo, type DeleteVideoFacts } from "@/lib/video-deletion";
+
+/**
+ * The delete rule, which the route and the card both read.
+ *
+ * Worth testing on its own precisely because two callers depend on it: a change
+ * that loosens the screen without loosening the server offers a button that
+ * fails, and the reverse hides an action somebody is entitled to.
+ */
+
+const CREATOR = "user-creator";
+
+function facts(overrides: Partial<DeleteVideoFacts> = {}): DeleteVideoFacts {
+  return {
+    canArchiveAny: false,
+    canDeleteOwnDraft: true,
+    actorUserId: CREATOR,
+    createdById: CREATOR,
+    status: "draft",
+    ...overrides,
+  };
+}
+
+describe("who may delete a video", () => {
+  it("lets an admin delete anything, at any stage", () => {
+    for (const status of ["draft", "pending_client_review", "approved"] as const) {
+      expect(
+        mayDeleteVideo(
+          facts({ canArchiveAny: true, canDeleteOwnDraft: false, createdById: "someone", status }),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it("lets a creator delete their own draft", () => {
+    expect(mayDeleteVideo(facts())).toBe(true);
+  });
+
+  it("lets a creator delete their own work that came back for changes", () => {
+    // The ball is with them, so removing it takes nothing from anybody else.
+    expect(mayDeleteVideo(facts({ status: "internal_changes_requested" }))).toBe(true);
+    expect(mayDeleteVideo(facts({ status: "client_changes_requested" }))).toBe(true);
+  });
+
+  it("lets a creator delete an upload that never produced a version", () => {
+    expect(mayDeleteVideo(facts({ status: null }))).toBe(true);
+  });
+
+  it("stops a creator deleting work that is with a reviewer", () => {
+    // Deleting here takes the review and its comments with it.
+    expect(mayDeleteVideo(facts({ status: "pending_internal_review" }))).toBe(false);
+    expect(mayDeleteVideo(facts({ status: "pending_client_review" }))).toBe(false);
+  });
+
+  it("stops a creator deleting work the client signed off", () => {
+    expect(mayDeleteVideo(facts({ status: "approved" }))).toBe(false);
+  });
+
+  it("stops a creator deleting somebody else's video", () => {
+    expect(mayDeleteVideo(facts({ createdById: "somebody-else" }))).toBe(false);
+  });
+
+  it("refuses when either identity is missing rather than treating it as a match", () => {
+    expect(mayDeleteVideo(facts({ actorUserId: null }))).toBe(false);
+    expect(mayDeleteVideo(facts({ createdById: null }))).toBe(false);
+    expect(mayDeleteVideo(facts({ actorUserId: null, createdById: null }))).toBe(false);
+  });
+
+  it("refuses a reviewer or a client outright", () => {
+    expect(mayDeleteVideo(facts({ canDeleteOwnDraft: false, createdById: CREATOR }))).toBe(false);
+  });
+});
+
+describe("saying why not", () => {
+  it("names the real obstacle", () => {
+    expect(deleteRefusalReason(facts({ createdById: "somebody-else" }))).toMatch(/somebody else/i);
+    expect(deleteRefusalReason(facts({ status: "pending_client_review" }))).toMatch(/reviewer/i);
+    expect(deleteRefusalReason(facts({ canDeleteOwnDraft: false }))).toMatch(/permission/i);
+  });
+});

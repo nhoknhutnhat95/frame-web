@@ -64,6 +64,7 @@ interface ProjectTabsProps {
   canManageFolders: boolean;
   canEditVideos: boolean;
   canAdministerVideos: boolean;
+  canDeleteOwnDraft: boolean;
   viewerId: string | null;
   defaultInternalReviewerIds: string[];
   defaultClientReviewerIds: string[];
@@ -212,6 +213,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
           canManageFolders={props.canManageFolders}
           canEditVideos={props.canEditVideos}
           canAdministerVideos={props.canAdministerVideos}
+          canDeleteOwnDraft={props.canDeleteOwnDraft}
           onCreate={props.onCreateVideo}
           onUploadAsset={props.onUploadAsset}
           onUploadDirectory={props.onUploadDirectory}

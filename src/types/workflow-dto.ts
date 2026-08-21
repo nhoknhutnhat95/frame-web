@@ -135,6 +135,8 @@ export interface VideoSummaryDto {
   /** Why processing failed, in words, when it did. */
   processingError: string | null;
   createdByName: string | null;
+  /** Who uploaded it, so the delete rule can ask whether it is theirs. */
+  createdById: string;
   internalReviewerIds: string[];
   clientReviewerIds: string[];
   unresolvedFeedbackCount: number;

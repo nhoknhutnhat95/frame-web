@@ -1,6 +1,9 @@
 import { ObjectId } from "mongodb";
 import { updateVideoSchema } from "@/schemas/workflow";
 import { resolveFolder } from "@/server/folders/folder-service";
+import { getVersion } from "@/server/videos/version-service";
+import { deleteRefusalReason, mayDeleteVideo } from "@/lib/video-deletion";
+import { forbidden } from "@/lib/errors";
 import { requireVideoContext } from "@/server/permissions/permission-service";
 import { getVideoDto, softDeleteVideo, updateVideo } from "@/server/videos/video-service";
 import { recordActivity } from "@/server/activity/activity-service";
@@ -74,7 +77,24 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
 export async function DELETE(_request: Request, ctx: RouteContext<"/api/videos/[videoId]">) {
   try {
     const { videoId } = await ctx.params;
-    const context = await requireVideoContext(videoId, "video.archive");
+    // Viewing is the floor; the rest of the rule needs the record, so the
+    // capability alone cannot answer it.
+    const context = await requireVideoContext(videoId, "video.view");
+
+    const current = context.video.currentAssetId
+      ? await getVersion(context.video.currentAssetId)
+      : null;
+
+    const facts = {
+      canArchiveAny: context.capabilities.has("video.archive"),
+      canDeleteOwnDraft: context.capabilities.has("video.deleteOwnDraft"),
+      actorUserId: context.user.id,
+      createdById: context.video.createdBy,
+      status: current?.workflowStatus ?? null,
+    };
+    // The same function the card reads before drawing the button, so the screen
+    // and the server cannot disagree about who may do this.
+    if (!mayDeleteVideo(facts)) throw forbidden(deleteRefusalReason(facts));
 
     await softDeleteVideo(context.video, context.user.id);
 
