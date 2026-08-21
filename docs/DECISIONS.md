@@ -672,3 +672,34 @@ version. Generation is best-effort in the same way the poster is — a failure
 costs the preview, never the upload. `pnpm backfill:storyboards` builds them for
 versions uploaded before this existed; it is re-runnable and skips what it
 cannot read.
+
+---
+
+## D037 — Download asks which version only when there is a choice
+
+**Context.** A video can have several versions, and Download always took the
+current one. Somebody wanting the cut the client approved, or the one before
+the notes, had no way to reach it from the board.
+
+**Decision.** Download becomes a submenu listing every version the viewer may
+fetch, newest first, each with its size and a marker for the current and the
+approved one. With a single version it stays a single click: picking is only a
+question when there is something to pick between, and asking anyway would put a
+step in front of the common case.
+
+The version list is filtered by the same client-visibility rule as everything
+else. Listing an internal cut for a client reviewer would disclose it as surely
+as showing the cut itself — even the count is a disclosure.
+
+**On the query.** The list and the byte total come from one pass over the
+versions of everything on the page, replacing the aggregate that only summed
+sizes. Same cost, two answers.
+
+**On availability.** Download is no longer gated on the current version being
+playable. When a re-upload fails processing the older versions are still there
+and still worth saving, and hiding the action would strand them.
+
+**Verified per row.** A submenu that lists three versions and always fetches
+the newest looks entirely correct until somebody opens the file, so the E2E
+collects the URL each row actually requests and asserts they differ. Making
+every row fetch the current version fails it.

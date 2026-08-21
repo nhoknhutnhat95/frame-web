@@ -11,6 +11,7 @@ import {
   shareLinksCollection,
   tagsCollection,
   videosCollection,
+  type AssetDocument,
   type AssetStatus,
   type AssetVersionDocument,
   type ProjectDocument,
@@ -33,6 +34,15 @@ import type { AssetDto } from "@/types/dto";
 
 export const MAX_TAGS_PER_VIDEO = 20;
 
+export interface VideoVersionOptionDto {
+  id: string;
+  versionNumber: number;
+  byteSize: number;
+  createdAt: string;
+  isCurrent: boolean;
+  isApproved: boolean;
+}
+
 export interface VideoDto {
   id: string;
   projectId: string;
@@ -44,6 +54,8 @@ export interface VideoDto {
   folderId: string | null;
   /** Bytes across every version, for the size a folder reports. */
   byteSize: number;
+  /** Every version this viewer may download, newest first. */
+  versions: VideoVersionOptionDto[];
   currentVersionId: string | null;
   currentVersionNumber: number;
   approvedVersionId: string | null;
@@ -231,15 +243,40 @@ async function decorateVideos(
     .map((video) => video.currentAssetId)
     .filter((id): id is ObjectId => id != null);
 
-  // Every version counts towards what a video occupies, not just the current
-  // one: a folder's size is the disk it is actually holding.
-  const sizeRows = await assets
-    .aggregate<{ _id: ObjectId; bytes: number }>([
-      { $match: { videoId: { $in: videos.map((video) => video._id) }, status: { $ne: "deleted" } } },
-      { $group: { _id: "$videoId", bytes: { $sum: "$byteSize" } } },
-    ])
-    .toArray();
-  const bytesByVideo = new Map(sizeRows.map((row) => [row._id.toHexString(), row.bytes]));
+  // One pass over every version of everything on this page, doing two jobs:
+  // the disk a video occupies, and the list of versions a card can offer to
+  // download. Every version counts towards the size, not just the current one.
+  const versionRows = (await assets
+    .find(
+      { videoId: { $in: videos.map((video) => video._id) }, status: { $ne: "deleted" } },
+      {
+        projection: {
+          _id: 1,
+          videoId: 1,
+          versionNumber: 1,
+          byteSize: 1,
+          status: 1,
+          workflowStatus: 1,
+          createdAt: 1,
+        },
+      },
+    )
+    .sort({ versionNumber: -1 })
+    .toArray()) as unknown as Array<
+    Pick<AssetVersionDocument, "_id" | "videoId" | "versionNumber" | "workflowStatus"> & {
+      byteSize: number;
+      status: AssetDocument["status"];
+      createdAt: Date;
+    }
+  >;
+
+  const bytesByVideo = new Map<string, number>();
+  const versionsByVideo = new Map<string, typeof versionRows>();
+  for (const row of versionRows) {
+    const key = row.videoId.toHexString();
+    bytesByVideo.set(key, (bytesByVideo.get(key) ?? 0) + (row.byteSize ?? 0));
+    versionsByVideo.set(key, [...(versionsByVideo.get(key) ?? []), row]);
+  }
 
   // Counted in the query, not filtered after: a client-only member must not
   // learn how much internal discussion a version has, and a badge showing "3"
@@ -313,6 +350,24 @@ async function decorateVideos(
       tagIds: video.tagIds.map(idToString),
       folderId: video.folderId ? idToString(video.folderId) : null,
       byteSize: bytesByVideo.get(video._id.toHexString()) ?? 0,
+      versions: (versionsByVideo.get(video._id.toHexString()) ?? [])
+        // Only what can actually be fetched, and — for a client reviewer —
+        // only what reached the client stage. Listing an internal cut here
+        // would disclose it just as surely as showing the cut itself.
+        .filter(
+          (row) =>
+            row.status === "ready" &&
+            (!options.clientOnly ||
+              (row.workflowStatus != null && isClientVisibleStatus(row.workflowStatus))),
+        )
+        .map((row) => ({
+          id: idToString(row._id),
+          versionNumber: row.versionNumber,
+          byteSize: row.byteSize ?? 0,
+          createdAt: row.createdAt.toISOString(),
+          isCurrent: video.currentAssetId?.equals(row._id) ?? false,
+          isApproved: video.approvedAssetId?.equals(row._id) ?? false,
+        })),
       currentVersionId: current ? idToString(current._id) : null,
       currentVersionNumber: current?.versionNumber ?? video.latestVersionNumber,
       approvedVersionId: approved ? idToString(approved._id) : null,

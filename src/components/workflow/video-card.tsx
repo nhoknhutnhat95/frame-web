@@ -45,7 +45,7 @@ import { VideoSettingsDialog } from "@/components/workflow/video-settings-dialog
 import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { DragPreview } from "@/components/workflow/drag-preview";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import { formatDuration, formatRelativeTime } from "@/lib/format";
+import { formatBytes, formatDuration, formatRelativeTime } from "@/lib/format";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
 import { cn } from "@/lib/utils";
@@ -168,6 +168,52 @@ export function VideoCard({
     }
   }
 
+  /**
+   * An anchor click, not a fetch and not the router: the response is a file, so
+   * the browser saves it straight to disk without the page holding it in memory
+   * or trying to render it as a route. An empty `download` says "save this" and
+   * leaves the name to the server.
+   */
+  function downloadVersion(versionId: string) {
+    const link = document.createElement("a");
+    link.href = `/api/assets/${versionId}/download`;
+    link.download = "";
+    link.rel = "noopener";
+    document.body.append(link);
+    link.click();
+    link.remove();
+  }
+
+  /**
+   * One version is one click. Several become a submenu, because picking is
+   * only a question when there is something to pick between — and a card that
+   * always asked would put a step in front of the common case.
+   */
+  const downloadAction: CardAction = {
+    key: "download",
+    label: "Download",
+    icon: Download,
+    separatorBefore: true,
+    ...(video.versions.length > 1
+      ? {
+          items: video.versions.map((version) => ({
+            key: version.id,
+            label: `v${version.versionNumber}${
+              version.isApproved ? " · Approved" : version.isCurrent ? " · Current" : ""
+            }`,
+            icon: version.isApproved ? Check : Film,
+            hint: formatBytes(version.byteSize),
+            onSelect: () => downloadVersion(version.id),
+          })),
+        }
+      : {
+          onSelect: () => {
+            const only = video.versions[0]?.id ?? video.currentVersionId;
+            if (only) downloadVersion(only);
+          },
+        }),
+  };
+
   // Defined once, rendered by both the ⋯ button and the right-click menu.
   const actions: CardAction[] = [
     ...(isReady
@@ -180,28 +226,11 @@ export function VideoCard({
             onSelect: () => window.open(href, "_blank", "noopener,noreferrer"),
           },
           { key: "copy", label: "Copy link", icon: Link2, onSelect: () => void copyLink() },
-          {
-            key: "download",
-            label: "Download",
-            icon: Download,
-            separatorBefore: true,
-            // An anchor click, not a fetch and not the router: the response is
-            // a file, so the browser saves it straight to disk without the page
-            // holding it in memory or trying to render it as a route. An empty
-            // `download` says "save this" and leaves the name to the server.
-            onSelect: () => {
-              if (!video.currentVersionId) return;
-              const link = document.createElement("a");
-              link.href = `/api/assets/${video.currentVersionId}/download`;
-              link.download = "";
-              link.rel = "noopener";
-              document.body.append(link);
-              link.click();
-              link.remove();
-            },
-          },
         ] as CardAction[])
       : []),
+    // Not gated on the current version being playable: when a re-upload fails
+    // processing, the older versions are still there and still worth saving.
+    ...(video.versions.length > 0 ? [downloadAction] : []),
     ...(canEdit
       ? [
           {

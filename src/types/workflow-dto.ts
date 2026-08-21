@@ -112,6 +112,16 @@ export interface FolderOptionDto {
   ancestorIds: string[];
 }
 
+/** One downloadable version, as a card's menu lists it. */
+export interface VideoVersionOptionDto {
+  id: string;
+  versionNumber: number;
+  byteSize: number;
+  createdAt: string;
+  isCurrent: boolean;
+  isApproved: boolean;
+}
+
 export interface VideoSummaryDto {
   id: string;
   projectId: string;
@@ -123,6 +133,8 @@ export interface VideoSummaryDto {
   folderId: string | null;
   /** Bytes across every version, which is what a folder totals up. */
   byteSize: number;
+  /** Every version this viewer may download, newest first. */
+  versions: VideoVersionOptionDto[];
   currentVersionId: string | null;
   currentVersionNumber: number;
   approvedVersionId: string | null;
