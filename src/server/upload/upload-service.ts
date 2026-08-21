@@ -15,11 +15,15 @@ import {
 } from "@/server/db/collections";
 import { idToString, serializeAsset } from "@/server/db/serialize";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
-import { posterKey as buildPosterKey } from "@/server/storage/paths";
+import {
+  posterKey as buildPosterKey,
+  storyboardKey as buildStoryboardKey,
+} from "@/server/storage/paths";
 import { resolveExtension, sanitizeDisplayName } from "@/server/storage/sanitize";
 import { checkCompatibility } from "@/server/video/compatibility";
 import { probeVideo } from "@/server/video/metadata";
 import { generatePoster } from "@/server/video/poster";
+import { generateStoryboard } from "@/server/video/storyboard";
 import { claimAssetAsVersion } from "@/server/upload/version-upload";
 import type { UploadSessionResponse } from "@/schemas/upload";
 import type { AssetDto } from "@/types/dto";
@@ -440,12 +444,23 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     durationMs: metadata.durationMs,
   });
 
+  // The scrubber's frame strip. Best-effort in the same way the poster is: a
+  // failure costs the preview, never the upload.
+  const storyboardStorageKey = buildStoryboardKey(workspaceId, projectId, assetId);
+  const storyboard = await generateStoryboard({
+    sourcePath: absolutePath,
+    outputPath: storage.resolvePath(storyboardStorageKey),
+    durationMs: metadata.durationMs,
+  });
+
   const ready = await assets.findOneAndUpdate(
     { _id: session.assetId },
     {
       $set: {
         ...metadataFields,
         posterKey: posterCreated ? posterStorageKey : null,
+        storyboardKey: storyboard ? storyboardStorageKey : null,
+        storyboard,
         status: "ready",
         errorCode: null,
         errorMessage: null,

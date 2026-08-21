@@ -81,6 +81,21 @@ export interface AssetDocument {
   storageKey: string | null;
   posterKey: string | null;
 
+  /**
+   * The sprite sheet of frames the scrubber previews, and the geometry needed
+   * to index into it. Optional because nothing written before this existed has
+   * one, and a version without one simply shows no preview.
+   */
+  storyboardKey?: string | null;
+  storyboard?: {
+    columns: number;
+    rows: number;
+    count: number;
+    intervalMs: number;
+    tileWidth: number;
+    tileHeight: number;
+  } | null;
+
   status: AssetStatus;
   errorCode: string | null;
   errorMessage: string | null;

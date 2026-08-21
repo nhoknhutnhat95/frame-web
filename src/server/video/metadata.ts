@@ -46,6 +46,44 @@ function toMs(seconds: string | undefined): number | null {
   return Number.isFinite(value) && value > 0 ? Math.round(value * 1000) : null;
 }
 
+/**
+ * The pixel size of an image on disk.
+ *
+ * Used for the storyboard sheet, where the cell size has to be exact: ffmpeg
+ * rounds a scaled height to an even number, so measuring beats predicting.
+ * Returns null rather than throwing — a missing measurement costs a
+ * storyboard, not an upload.
+ */
+export async function probeImageSize(
+  absolutePath: string,
+): Promise<{ width: number; height: number } | null> {
+  try {
+    const { stdout } = await runCommand(
+      env().FFPROBE_PATH,
+      [
+        "-v",
+        "error",
+        "-select_streams",
+        "v:0",
+        "-show_entries",
+        "stream=width,height",
+        "-of",
+        "csv=p=0",
+        absolutePath,
+      ],
+      { timeoutMs: PROBE_TIMEOUT_MS },
+    );
+
+    const [width, height] = stdout.trim().split(",").map(Number);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+      return null;
+    }
+    return { width, height };
+  } catch {
+    return null;
+  }
+}
+
 export async function probeVideo(absolutePath: string): Promise<VideoMetadata> {
   let stdout: string;
   try {

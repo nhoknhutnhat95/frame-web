@@ -88,6 +88,10 @@ export function serializeAsset(
     hasAudio: asset.hasAudio,
 
     posterUrl: asset.posterKey ? `/api/assets/${id}/poster` : null,
+    storyboard:
+      asset.storyboardKey && asset.storyboard
+        ? { url: `/api/assets/${id}/storyboard`, ...asset.storyboard }
+        : null,
     streamUrl: asset.status === "ready" ? `/api/assets/${id}/stream` : null,
 
     uploadedBy: asset.uploadedBy,

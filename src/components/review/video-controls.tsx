@@ -98,6 +98,7 @@ export function VideoControls({
   return (
     <div className="flex shrink-0 flex-col gap-1 bg-stage px-3 pt-1 pb-2">
       <Timeline
+        storyboard={asset.storyboard}
         currentTimeMs={currentTimeMs}
         durationMs={effectiveDuration}
         bufferedEndMs={bufferedEndMs}

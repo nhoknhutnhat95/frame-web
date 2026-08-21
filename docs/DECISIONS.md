@@ -634,3 +634,41 @@ free of a duplicate title, which a folder card had picked up.
 label swap each fail the E2E, so neither assertion is decorative. The drag image
 itself is composited by the OS and cannot be screenshotted, so the test measures
 the node handed over instead.
+
+---
+
+## D036 — The scrubber previews frames from one sprite sheet
+
+**Context.** Hovering the timeline gave a timecode and nothing else, so finding
+a moment meant seeking repeatedly and waiting for each seek to land.
+
+**Decision.** Processing builds a storyboard: up to 100 frames, 160px wide,
+tiled into one JPEG, alongside the geometry needed to index into it. Hovering
+offsets the background to the right cell — no request per frame, so dragging
+along the bar is immediate. The sheet is fetched the first time somebody
+reaches for the timeline rather than on page load, because most visits never
+scrub and it is the largest thing this screen could ask for that nobody looks
+at. Until it arrives, and for any version without one, the timeline shows the
+timecode alone, exactly as it did before.
+
+**On the interval.** One frame per hundredth of the duration, with a floor of
+half a second — without the floor a five-second clip is sliced into a hundred
+near-identical frames for no benefit. A 23-minute video and a one-minute video
+both produce 100 tiles; a five-second one produces ten.
+
+**On the decode.** Sampling keyframes only is roughly thirty times faster — 0.5s
+against 17s for a 23-minute file — but the five-second fixture has exactly one
+keyframe, and every tile would be the same picture. So: full decode below three
+minutes, where it costs a second or two, and keyframes above it, where the file
+is long enough for its keyframes to be dense. Measured, not assumed.
+
+**On the cell size.** ffmpeg rounds a scaled height to an even number, so the
+sheet is probed after it is written rather than predicted. Predicting it wrongly
+does not fail loudly: the preview shows the seam between two frames, which reads
+as a rendering glitch rather than a wrong number.
+
+**Trade-off.** Roughly 250ms added to processing and a few hundred kilobytes per
+version. Generation is best-effort in the same way the poster is — a failure
+costs the preview, never the upload. `pnpm backfill:storyboards` builds them for
+versions uploaded before this existed; it is re-runnable and skips what it
+cannot read.

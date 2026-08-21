@@ -48,6 +48,18 @@ export interface ProjectDto {
 export type AssetStatusDto =
   "uploading" | "assembling" | "processing" | "ready" | "error" | "deleted";
 
+export interface StoryboardDto {
+  url: string;
+  columns: number;
+  rows: number;
+  /** Cells actually holding a frame; anything past this is blank. */
+  count: number;
+  /** Time between one tile and the next. */
+  intervalMs: number;
+  tileWidth: number;
+  tileHeight: number;
+}
+
 export interface AssetDto {
   id: string;
   projectId: string;
@@ -74,6 +86,12 @@ export interface AssetDto {
 
   posterUrl: string | null;
   streamUrl: string | null;
+  /**
+   * Frames for the scrubber, as one sprite sheet plus the geometry to index
+   * into it. Null for anything processed before storyboards existed, or where
+   * generation failed; the timeline then shows the timecode alone.
+   */
+  storyboard: StoryboardDto | null;
 
   uploadedBy: string;
   uploadedByName: string | null;

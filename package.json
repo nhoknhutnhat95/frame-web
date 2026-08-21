@@ -14,6 +14,7 @@
     "test:watch": "vitest",
     "test:e2e": "next build && playwright test",
     "db:indexes": "tsx --conditions react-server scripts/create-indexes.ts",
+    "backfill:storyboards": "tsx --conditions react-server scripts/backfill-storyboards.ts",
     "seed": "tsx --conditions react-server scripts/seed.ts",
     "cleanup:uploads": "tsx --conditions react-server scripts/cleanup-uploads.ts",
     "reconcile:storage": "tsx --conditions react-server scripts/reconcile-storage.ts",

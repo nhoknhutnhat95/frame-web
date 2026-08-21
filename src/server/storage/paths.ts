@@ -76,6 +76,10 @@ export function posterKey(workspaceId: string, projectId: string, assetId: strin
   return `${assetDirectoryKey(workspaceId, projectId, assetId)}/poster.jpg`;
 }
 
+export function storyboardKey(workspaceId: string, projectId: string, assetId: string): string {
+  return `${assetDirectoryKey(workspaceId, projectId, assetId)}/storyboard.jpg`;
+}
+
 export function uploadSessionKey(uploadId: string): string {
   return `tmp/uploads/${assertId(uploadId, "upload id", UPLOAD_ID_PATTERN)}`;
 }
