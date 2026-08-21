@@ -88,6 +88,13 @@ export function serializeAsset(
     hasAudio: asset.hasAudio,
 
     posterUrl: asset.posterKey ? `/api/assets/${id}/poster` : null,
+    renditions: (asset.renditions ?? []).map((rendition) => ({
+      height: rendition.height,
+      width: rendition.width,
+      byteSize: rendition.byteSize,
+      url: `/api/assets/${id}/stream?height=${rendition.height}`,
+    })),
+    renditionStatus: asset.renditionStatus ?? "done",
     storyboard:
       asset.storyboardKey && asset.storyboard
         ? { url: `/api/assets/${id}/storyboard`, ...asset.storyboard }

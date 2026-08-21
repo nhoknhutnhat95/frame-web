@@ -86,6 +86,23 @@ export interface AssetDocument {
    * to index into it. Optional because nothing written before this existed has
    * one, and a version without one simply shows no preview.
    */
+  /**
+   * Transcoded copies, and where the worker that makes them has got to.
+   *
+   * Absent on anything uploaded before this existed, and on anything the worker
+   * has not reached: the original is then the only thing to play, which is what
+   * happened before renditions existed at all.
+   */
+  renditionStatus?: "pending" | "running" | "done" | "error" | null;
+  /** Set while a worker holds it, so a second worker leaves it alone. */
+  renditionClaimedAt?: Date | null;
+  renditions?: Array<{
+    height: number;
+    width: number;
+    byteSize: number;
+    storageKey: string;
+  }> | null;
+
   storyboardKey?: string | null;
   storyboard?: {
     columns: number;

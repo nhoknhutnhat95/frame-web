@@ -1,0 +1,139 @@
+import "server-only";
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { logger } from "@/lib/logger";
+import { assetsCollection, type AssetDocument } from "@/server/db/collections";
+import { idToString } from "@/server/db/serialize";
+import { getMediaStorage } from "@/server/storage/local-media-storage";
+import { renditionKey } from "@/server/storage/paths";
+import { generateRenditions, planRenditions } from "@/server/video/renditions";
+
+/**
+ * Makes the smaller copies of a version, one asset at a time.
+ *
+ * Claimed with an atomic update, so two workers on the same database never
+ * encode the same file twice. Safe to kill mid-encode: a claim older than the
+ * stale window is taken back, and ffmpeg simply runs again over a part-written
+ * output it will overwrite.
+ *
+ * A failure is recorded on the asset rather than thrown. Renditions are a
+ * convenience — the original is always there to play — and one unencodable file
+ * must not stop the queue behind it.
+ */
+
+/** Long enough for a feature-length encode; short enough to recover from a kill. */
+const STALE_CLAIM_MS = 60 * 60_000;
+
+export interface TranscodePassResult {
+  claimed: number;
+  encoded: number;
+  failed: number;
+  skipped: number;
+}
+
+/** Takes one asset for this worker, or returns null when there is nothing to do. */
+async function claimNext(): Promise<AssetDocument | null> {
+  const assets = await assetsCollection();
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - STALE_CLAIM_MS);
+
+  return assets.findOneAndUpdate(
+    {
+      status: "ready",
+      storageKey: { $ne: null },
+      $or: [
+        { renditionStatus: "pending" },
+        // Abandoned by a worker that died holding it.
+        { renditionStatus: "running", renditionClaimedAt: { $lt: staleBefore } },
+      ],
+    },
+    { $set: { renditionStatus: "running", renditionClaimedAt: now } },
+    { returnDocument: "after", sort: { createdAt: 1 } },
+  );
+}
+
+/** Encodes up to `limit` assets. One pass; the script decides how often to run. */
+export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> {
+  const result: TranscodePassResult = { claimed: 0, encoded: 0, failed: 0, skipped: 0 };
+  const assets = await assetsCollection();
+  const storage = getMediaStorage();
+
+  for (let taken = 0; taken < limit; taken += 1) {
+    const asset = await claimNext();
+    if (!asset) break;
+    result.claimed += 1;
+
+    const assetId = idToString(asset._id);
+    const plans = planRenditions(asset.height);
+
+    if (plans.length === 0 || !asset.storageKey) {
+      // Nothing worth making: a source already smaller than the ladder.
+      await assets.updateOne(
+        { _id: asset._id },
+        { $set: { renditionStatus: "done", renditions: [], renditionClaimedAt: null } },
+      );
+      result.skipped += 1;
+      continue;
+    }
+
+    const startedAt = Date.now();
+    const keyFor = (height: number) =>
+      renditionKey(idToString(asset.workspaceId), idToString(asset.projectId), assetId, height);
+
+    try {
+      await mkdir(path.dirname(storage.resolvePath(keyFor(plans[0].height))), { recursive: true });
+
+      const produced = await generateRenditions({
+        sourcePath: storage.resolvePath(asset.storageKey),
+        outputPathFor: (height) => storage.resolvePath(keyFor(height)),
+        sourceHeight: asset.height,
+      });
+
+      if (produced.length === 0) {
+        await assets.updateOne(
+          { _id: asset._id },
+          { $set: { renditionStatus: "error", renditionClaimedAt: null } },
+        );
+        result.failed += 1;
+        logger.warn({ action: "rendition.pass", resourceId: assetId, resultCode: "EMPTY" });
+        continue;
+      }
+
+      await assets.updateOne(
+        { _id: asset._id },
+        {
+          $set: {
+            renditionStatus: "done",
+            renditionClaimedAt: null,
+            renditions: produced.map((rendition) => ({
+              ...rendition,
+              storageKey: keyFor(rendition.height),
+            })),
+            updatedAt: new Date(),
+          },
+        },
+      );
+
+      result.encoded += 1;
+      logger.info({
+        action: "rendition.pass",
+        resourceId: assetId,
+        heights: produced.map((rendition) => rendition.height).join(","),
+        durationMs: Date.now() - startedAt,
+      });
+    } catch (error) {
+      await assets.updateOne(
+        { _id: asset._id },
+        { $set: { renditionStatus: "error", renditionClaimedAt: null } },
+      );
+      result.failed += 1;
+      logger.error({
+        action: "rendition.pass",
+        resourceId: assetId,
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  return result;
+}

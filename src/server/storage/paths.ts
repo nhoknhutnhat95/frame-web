@@ -80,6 +80,19 @@ export function storyboardKey(workspaceId: string, projectId: string, assetId: s
   return `${assetDirectoryKey(workspaceId, projectId, assetId)}/storyboard.jpg`;
 }
 
+/** A transcoded copy. The height is the name, so the set is self-describing. */
+export function renditionKey(
+  workspaceId: string,
+  projectId: string,
+  assetId: string,
+  height: number,
+): string {
+  if (!Number.isInteger(height) || height < 120 || height > 4320) {
+    throw new UnsafePathError("Invalid rendition height");
+  }
+  return `${assetDirectoryKey(workspaceId, projectId, assetId)}/rendition-${height}.mp4`;
+}
+
 export function uploadSessionKey(uploadId: string): string {
   return `tmp/uploads/${assertId(uploadId, "upload id", UPLOAD_ID_PATTERN)}`;
 }

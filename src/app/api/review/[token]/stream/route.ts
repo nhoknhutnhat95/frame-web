@@ -2,6 +2,7 @@ import { ERROR_CODES, AppError } from "@/lib/errors";
 import { shareTokenSchema } from "@/schemas/share-link";
 import { resolvePublicReviewAccess } from "@/server/share/share-service";
 import { contentTypeForExtension, streamMedia } from "@/server/http/stream";
+import { pickRendition } from "@/server/video/pick-rendition";
 import { handleRouteError } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -16,10 +17,15 @@ async function handle(request: Request, rawToken: string) {
     throw new AppError(ERROR_CODES.ASSET_NOT_READY, "This video is not ready to play", 409);
   }
 
+  // The same parameter the signed-in route takes, resolved by the same
+  // function: a guest and a member must not get different bytes for the same
+  // request.
+  const rendition = pickRendition(asset, new URL(request.url).searchParams.get("height"));
+
   return streamMedia({
-    storageKey: asset.storageKey,
+    storageKey: rendition?.storageKey ?? asset.storageKey,
     request,
-    contentType: contentTypeForExtension(asset.safeExtension),
+    contentType: rendition ? "video/mp4" : contentTypeForExtension(asset.safeExtension),
   });
 }
 

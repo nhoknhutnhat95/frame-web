@@ -24,6 +24,8 @@ interface VideoStageProps {
   selectedShapes: AnnotationShape[];
   onTogglePlay: () => void;
   onVideoError: () => void;
+  /** Fired whenever a source is ready, including after a quality change. */
+  onLoadedMetadata?: () => void;
   hasError: boolean;
 }
 
@@ -45,6 +47,7 @@ export function VideoStage({
   selectedShapes,
   onTogglePlay,
   onVideoError,
+  onLoadedMetadata,
   hasError,
 }: VideoStageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -90,6 +93,7 @@ export function VideoStage({
           if (video.videoWidth > 0 && video.videoHeight > 0) {
             setMeasured({ width: video.videoWidth, height: video.videoHeight });
           }
+          onLoadedMetadata?.();
         }}
         onError={onVideoError}
         className="absolute inset-0 size-full object-contain"

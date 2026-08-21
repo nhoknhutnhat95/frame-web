@@ -549,6 +549,36 @@ export function VideoReviewPlayer({
     </div>
   );
 
+  /**
+   * Which copy is playing. `null` is the master, which is what everything gets
+   * until a worker has made the smaller ones.
+   */
+  const [quality, setQuality] = useState<number | null>(null);
+  const resume = useRef<{ timeMs: number; playing: boolean } | null>(null);
+
+  // Built from the base the page gave us rather than from the DTO, so a share
+  // link keeps its own public endpoint and its own token.
+  const streamUrl = quality == null ? api.streamUrl : `${api.streamUrl}?height=${quality}`;
+
+  function changeQuality(height: number | null) {
+    const video = videoRef.current;
+    // Swapping the source reloads the element from zero, paused. Nobody asked
+    // to go back to the beginning, so where they were is captured here and put
+    // back once the new file has enough to seek in.
+    resume.current = video ? { timeMs: video.currentTime * 1000, playing: !video.paused } : null;
+    setQuality(height);
+  }
+
+  function resumeAfterQualityChange() {
+    const pending = resume.current;
+    const video = videoRef.current;
+    if (!pending || !video) return;
+    resume.current = null;
+
+    video.currentTime = pending.timeMs / 1000;
+    if (pending.playing) void video.play().catch(() => undefined);
+  }
+
   return (
     <div ref={shellRef} className="flex min-h-0 flex-1 flex-col bg-background">
       {header ? (
@@ -579,7 +609,8 @@ export function VideoReviewPlayer({
         <div className="relative flex min-w-0 flex-1 flex-col">
           <VideoStage
             asset={asset}
-            streamUrl={api.streamUrl}
+            streamUrl={streamUrl}
+            onLoadedMetadata={resumeAfterQualityChange}
             posterUrl={api.posterUrl}
             videoRef={videoRef}
             isPlaying={clock.isPlaying}
@@ -613,6 +644,8 @@ export function VideoReviewPlayer({
 
           <VideoControls
             asset={asset}
+            quality={quality}
+            onQualityChange={changeQuality}
             currentTimeMs={clock.currentTimeMs}
             durationMs={durationMs}
             bufferedEndMs={clock.bufferedEndMs}

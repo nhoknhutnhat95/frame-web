@@ -25,6 +25,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Timeline } from "@/components/review/timeline";
+import { QualityMenu } from "@/components/review/quality-menu";
 import { PLAYBACK_RATES, TIME_FORMATS, type TimeFormat } from "@/lib/constants";
 import { formatTimeByFormat, normalizeFps } from "@/lib/timecode";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,9 @@ const TIME_FORMAT_LABEL: Record<TimeFormat, string> = {
 };
 
 interface VideoControlsProps {
+  /** Height being played, or null for the master. */
+  quality: number | null;
+  onQualityChange: (height: number | null) => void;
   asset: AssetDto;
   currentTimeMs: number;
   durationMs: number;
@@ -65,6 +69,8 @@ interface VideoControlsProps {
 }
 
 export function VideoControls({
+  quality,
+  onQualityChange,
   asset,
   currentTimeMs,
   durationMs,
@@ -93,8 +99,6 @@ export function VideoControls({
   const effectiveDuration = durationMs > 0 ? durationMs : (asset.durationMs ?? 0);
 
   const VolumeIcon = isMuted || volume === 0 ? VolumeX : volume < 0.5 ? Volume1 : Volume2;
-  const isHd = (asset.width ?? 0) >= 1280;
-
   return (
     <div className="flex shrink-0 flex-col gap-1 bg-stage px-3 pt-1 pb-2">
       <Timeline
@@ -245,18 +249,12 @@ export function VideoControls({
           ) : null}
         </div>
 
-        {isHd ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="rounded bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-white">
-                HD
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>
-              Streaming the original file. This MVP does not transcode alternative qualities.
-            </TooltipContent>
-          </Tooltip>
-        ) : null}
+        <QualityMenu
+          asset={asset}
+          quality={quality}
+          onChange={onQualityChange}
+          className={CONTROL_BUTTON}
+        />
 
         <Tooltip>
           <TooltipTrigger asChild>

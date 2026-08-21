@@ -24,6 +24,7 @@ import { checkCompatibility } from "@/server/video/compatibility";
 import { probeVideo } from "@/server/video/metadata";
 import { generatePoster } from "@/server/video/poster";
 import { generateStoryboard } from "@/server/video/storyboard";
+import { planRenditions } from "@/server/video/renditions";
 import { claimAssetAsVersion } from "@/server/upload/version-upload";
 import type { UploadSessionResponse } from "@/schemas/upload";
 import type { AssetDto } from "@/types/dto";
@@ -461,6 +462,10 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
         posterKey: posterCreated ? posterStorageKey : null,
         storyboardKey: storyboard ? storyboardStorageKey : null,
         storyboard,
+        // Queued, not done here: transcoding a long video takes minutes, and
+        // the version is playable from its original in the meantime.
+        renditionStatus: planRenditions(metadata.height).length > 0 ? "pending" : "done",
+        renditions: [],
         status: "ready",
         errorCode: null,
         errorMessage: null,

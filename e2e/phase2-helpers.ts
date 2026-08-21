@@ -15,6 +15,8 @@ import { makeAccount, signIn, signUp, type TestAccount } from "./helpers";
  */
 
 export const FIXTURE = path.resolve("src/test/fixtures/sample-5s.mp4");
+/** Tall enough that the rendition ladder has something below it to make. */
+export const FIXTURE_720P = path.resolve("src/test/fixtures/sample-720p.mp4");
 
 const execFileAsync = promisify(execFile);
 
@@ -60,6 +62,30 @@ export async function runWorkerOnce(): Promise<WorkerRunSummary> {
     autoApproved: read("auto-approved"),
     skipped: read("skipped"),
   };
+}
+
+/**
+ * Runs the real transcode worker as a subprocess.
+ *
+ * The same script a deployment runs, for the same reason the deadline worker is
+ * driven this way: importing the module would pull in `server-only`, and would
+ * be testing something other than what ships.
+ */
+export async function runTranscodeOnce(batch = 5): Promise<void> {
+  await execFileAsync(
+    "pnpm",
+    ["exec", "tsx", "--conditions", "react-server", "scripts/process-transcodes.ts"],
+    {
+      env: {
+        ...process.env,
+        MONGODB_DB: MONGO_DB,
+        STORAGE_ROOT: "./storage-e2e",
+        TRANSCODE_BATCH: String(batch),
+      },
+      shell: process.platform === "win32",
+      timeout: 300_000,
+    },
+  );
 }
 
 export async function withDb<T>(run: (db: import("mongodb").Db) => Promise<T>): Promise<T> {

@@ -803,3 +803,49 @@ instead of disappearing.
 in D025: a thumbnail that crops is misstating the framing. `fitTile` now takes
 the card's aspect rather than assuming 16:9, and inverts its comparison for
 fill — both modes out of one decision, with tests for each.
+
+---
+
+## D041 — Renditions are made by a worker, and the original is never replaced
+
+**Context.** Reviewers on poor connections had only the master to stream, and an
+AV1 master does not play on a Mac without hardware support at all.
+
+**Decision.** After processing, a version is queued for a worker that encodes
+every ladder step strictly below the source height — 1080/720/480 — in one
+ffmpeg pass, and the player gets a quality picker. Measured on a twenty-three
+minute 1080p AV1 master: **1m45s** for 720p and 480p together, one decode
+feeding both scalers. Far too long to sit inside an upload, which is why it is
+a worker and why a version is playable from its master the whole time.
+
+Every rendition is H.264 in MP4 whatever the source was. That matters as much as
+the size: a reviewer should not have to care what the master was mastered in.
+
+**Strictly below the source.** A rendition at or above the source height is
+either an upscale, which invents detail, or a re-encode of the same frame that
+spends a minute of CPU and some quality to produce nothing better. A 360p source
+gets nothing and the picker is not drawn at all — a control with one option is a
+dead end.
+
+**On the queue.** Claimed with an atomic `findOneAndUpdate`, so two workers
+never encode the same file; a claim older than an hour is taken back, so a
+worker killed mid-encode does not strand its asset. A failure is written to the
+asset and the queue moves on — renditions are a convenience, and one unencodable
+file must not block the rest.
+
+**On switching.** Changing the source reloads the element from zero, paused.
+Nobody asked to go back to the beginning, so the position and play state are
+captured before the swap and restored once the new file can seek. The E2E
+asserts a reviewer paused at 2.5s is still at 2.5s afterwards; removing the
+restore fails it.
+
+**Measured, and worth saying plainly.** On this AV1 master the 720p H.264 copy
+is _larger_ than the original (137 MB against 126 MB), because AV1 at 714 kbps
+is extremely efficient. Renditions save bandwidth against a high-bitrate camera
+or NLE master, which is the normal case here; against an already-squeezed AV1
+download they buy compatibility and cheaper decoding, not smaller bytes. They
+are kept anyway: discarding one for being large would remove the compatibility
+exactly where it is needed.
+
+**Trade-off.** Storage on this file went from 126 MB to 335 MB, 2.7×. That is
+the price of the feature and it should be budgeted for, not discovered.

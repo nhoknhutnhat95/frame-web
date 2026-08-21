@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MAX_STORYBOARD_TILES, planStoryboard, STORYBOARD_COLUMNS } from "@/server/video/storyboard";
+import {
+  MAX_STORYBOARD_TILES,
+  planStoryboard,
+  STORYBOARD_COLUMNS,
+} from "@/server/video/storyboard";
 
 /**
  * How many frames to take from a clip, and how far apart.

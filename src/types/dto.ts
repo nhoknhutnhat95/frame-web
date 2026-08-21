@@ -48,6 +48,14 @@ export interface ProjectDto {
 export type AssetStatusDto =
   "uploading" | "assembling" | "processing" | "ready" | "error" | "deleted";
 
+export interface RenditionDto {
+  height: number;
+  width: number;
+  byteSize: number;
+  /** The stream URL for this height. */
+  url: string;
+}
+
 export interface StoryboardDto {
   url: string;
   columns: number;
@@ -92,6 +100,13 @@ export interface AssetDto {
    * generation failed; the timeline then shows the timecode alone.
    */
   storyboard: StoryboardDto | null;
+  /**
+   * Smaller copies to play instead of the master, largest first. Empty until a
+   * worker has made them, and for a source too small to be worth shrinking.
+   */
+  renditions: RenditionDto[];
+  /** Where the encode has got to, so the player can say it is still working. */
+  renditionStatus: "pending" | "running" | "done" | "error";
 
   uploadedBy: string;
   uploadedByName: string | null;
