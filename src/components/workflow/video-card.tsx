@@ -16,6 +16,7 @@ import {
   MoreHorizontal,
   MoveRight,
   Pencil,
+  Upload,
   Play,
   Sparkles,
   Trash2,
@@ -48,6 +49,7 @@ import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatBytes, formatDuration, formatRelativeTime } from "@/lib/format";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
+import { mayUploadNewVersion, versionRefusalHint } from "@/lib/video-versioning";
 import { cn } from "@/lib/utils";
 import type { TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
 
@@ -86,6 +88,8 @@ interface VideoCardProps {
   onDragStart: (dataTransfer: DataTransfer) => void;
   /** How many things are selected, so a group drag says so on the chip. */
   selectedCount: number;
+  /** Opens the upload dialog aimed at this video. Absent without the right. */
+  onUploadVersion?: () => void;
 }
 
 /** One card per logical video, whatever its version count. */
@@ -105,6 +109,7 @@ export function VideoCard({
   onMove,
   onDragStart,
   selectedCount,
+  onUploadVersion,
 }: VideoCardProps) {
   const router = useRouter();
   const [showSettings, setShowSettings] = useState(false);
@@ -126,6 +131,7 @@ export function VideoCard({
   const isEmpty = processing == null;
 
   const isApproved = stageProgressFor(video.workflowStatus).isComplete;
+  const canRevise = mayUploadNewVersion(video.workflowStatus);
 
   const canDelete = mayDeleteVideo({
     canArchiveAny: canAdminister,
@@ -231,13 +237,29 @@ export function VideoCard({
     // Not gated on the current version being playable: when a re-upload fails
     // processing, the older versions are still there and still worth saving.
     ...(video.versions.length > 0 ? [downloadAction] : []),
+    ...(onUploadVersion
+      ? ([
+          {
+            key: "new-version",
+            label: `Upload v${video.currentVersionNumber + 1}`,
+            icon: Upload,
+            separatorBefore: true,
+            // Offered only when the video can actually take one, by the rule
+            // the server enforces — and when it cannot, the reason is on the
+            // item rather than left to be discovered by trying.
+            disabled: !canRevise,
+            hint: versionRefusalHint(video.workflowStatus) ?? undefined,
+            onSelect: onUploadVersion,
+          },
+        ] as CardAction[])
+      : []),
     ...(canEdit
       ? [
           {
             key: "edit",
             label: "Edit details",
             icon: Pencil,
-            separatorBefore: true,
+            separatorBefore: !onUploadVersion,
             onSelect: () => setShowSettings(true),
           } as CardAction,
         ]

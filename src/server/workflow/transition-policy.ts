@@ -3,6 +3,7 @@ import type {
   ProjectRole,
   VideoVersionWorkflowStatus,
 } from "@/server/db/collections";
+import { mayUploadNewVersion } from "@/lib/video-versioning";
 
 /**
  * The approval state machine, as pure functions.
@@ -340,18 +341,12 @@ export function isOverdue(dueAt: Date, now: Date): boolean {
 /**
  * Statuses a creator may build a new version from.
  *
- * Approved is deliberately not one of them. A version the client signed off is
- * a finished deliverable, and quietly uploading over it would move the video on
- * without anyone deciding to start another round. That decision has a name and
- * a gate already: an admin reopens it, with a written reason, which is exactly
- * the record you want when work resumes on something that was signed off.
+ * The rule itself lives in `@/lib/video-versioning`, where the dialog and the
+ * card menu read it too; this is the server's way in. Keeping a second copy
+ * here is how the screen ends up offering what the request then refuses.
  */
 export function canCreateNewVersionFrom(status: VideoVersionWorkflowStatus): boolean {
-  return (
-    status === "internal_changes_requested" ||
-    status === "client_changes_requested" ||
-    status === "draft"
-  );
+  return mayUploadNewVersion(status);
 }
 
 /** Versions a client reviewer is permitted to see at all. */

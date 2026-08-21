@@ -65,6 +65,8 @@ export function ProjectScreen(props: ProjectScreenProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [dialogOpen, setDialogOpen] = useState(false);
+  // Set when the dialog was opened from a card, which already names its target.
+  const [versionFor, setVersionFor] = useState<VideoSummaryDto | null>(null);
 
   const queue = useUploadQueue({ projectId: props.projectId });
 
@@ -244,7 +246,21 @@ export function ProjectScreen(props: ProjectScreenProps) {
         canDeleteOwnDraft={props.canDeleteOwnDraft}
         defaultInternalReviewerIds={props.defaultInternalReviewerIds}
         defaultClientReviewerIds={props.defaultClientReviewerIds}
-        onCreateVideo={() => setDialogOpen(true)}
+        onCreateVideo={() => {
+          setVersionFor(null);
+          setDialogOpen(true);
+        }}
+        // Gated on the capability, not merely on the handler existing: an
+        // internal reviewer may open a card's menu but may not upload at all,
+        // and the server refuses them either way.
+        onUploadVersion={
+          props.canUpload
+            ? (video) => {
+                setVersionFor(video);
+                setDialogOpen(true);
+              }
+            : undefined
+        }
         onUploadAsset={open}
         onUploadDirectory={() => directoryInput.current?.click()}
       />
@@ -269,9 +285,13 @@ export function ProjectScreen(props: ProjectScreenProps) {
 
       <NewVersionDialog
         open={dialogOpen}
-        onOpenChange={setDialogOpen}
+        onOpenChange={(open) => {
+          setDialogOpen(open);
+          if (!open) setVersionFor(null);
+        }}
         projectId={props.projectId}
         videos={props.videos}
+        forVideo={versionFor}
         onEnqueue={(files, options) => queue.enqueue(files, options)}
       />
     </div>

@@ -103,6 +103,7 @@ interface ProjectVideosTabProps {
   canDeleteOwnDraft: boolean;
   canManageFolders: boolean;
   onCreate?: () => void;
+  onUploadVersion?: (video: VideoSummaryDto) => void;
   onUploadAsset?: () => void;
   onUploadDirectory?: () => void;
 }
@@ -123,6 +124,7 @@ export function ProjectVideosTab({
   canDeleteOwnDraft,
   canManageFolders,
   onCreate,
+  onUploadVersion,
   onUploadAsset,
   onUploadDirectory,
 }: ProjectVideosTabProps) {
@@ -605,6 +607,9 @@ export function ProjectVideosTab({
                             )
                           }
                           selectedCount={selectedCount}
+                          onUploadVersion={
+                            onUploadVersion ? () => onUploadVersion(video) : undefined
+                          }
                         />
                       ))}
                     </div>

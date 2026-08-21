@@ -24,6 +24,7 @@ import {
 import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { assessCodec, readVideoCodec, type CodecVerdict } from "@/lib/media-probe";
 import { RISKY_CODEC_WARNING } from "@/lib/constants";
+import { mayUploadNewVersion } from "@/lib/video-versioning";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
 import type { ClientReviewTypeDto, VideoSummaryDto } from "@/types/workflow-dto";
@@ -41,10 +42,22 @@ interface NewVersionDialogProps {
   onOpenChange: (open: boolean) => void;
   projectId: string;
   videos: VideoSummaryDto[];
+  /**
+   * Opened from a card, so which video this is a version of is already
+   * answered. The two selects that ask it are then left out rather than shown
+   * disabled: a question with one possible answer is not a question.
+   */
+  forVideo?: VideoSummaryDto | null;
   onEnqueue: (files: File[], options: UploadOptions) => void;
 }
 
-export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewVersionDialogProps) {
+export function NewVersionDialog({
+  open,
+  onOpenChange,
+  videos,
+  forVideo,
+  onEnqueue,
+}: NewVersionDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<"new" | "existing">("new");
@@ -84,16 +97,13 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
     }
   }
 
-  // Only videos that can currently take a new version are offered. Approved is
-  // not among them: an admin reopens first, so that resuming work on signed-off
-  // content is a decision somebody made rather than a side effect of an upload.
-  const revisable = videos.filter(
-    (video) =>
-      video.workflowStatus == null ||
-      ["draft", "internal_changes_requested", "client_changes_requested"].includes(
-        video.workflowStatus,
-      ),
-  );
+  // Only videos that can currently take a new version are offered, by the same
+  // rule the server enforces.
+  const revisable = videos.filter((video) => mayUploadNewVersion(video.workflowStatus));
+
+  // A card names its own target; the general dialog asks for one.
+  const effectiveMode = forVideo ? "existing" : mode;
+  const effectiveVideoId = forVideo ? forVideo.id : videoId;
 
   function reset() {
     setFile(null);
@@ -109,18 +119,18 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
       setError("Choose a video file");
       return;
     }
-    if (mode === "existing" && !videoId) {
+    if (effectiveMode === "existing" && !effectiveVideoId) {
       setError("Choose which video this is a version of");
       return;
     }
-    if (mode === "existing" && changeSummary.trim().length === 0) {
+    if (effectiveMode === "existing" && changeSummary.trim().length === 0) {
       setError("Describe what changed in this version");
       return;
     }
 
     onEnqueue([file], {
-      videoId: mode === "existing" ? videoId : undefined,
-      videoTitle: mode === "new" ? title.trim() || file.name : undefined,
+      videoId: effectiveMode === "existing" ? effectiveVideoId : undefined,
+      videoTitle: effectiveMode === "new" ? title.trim() || file.name : undefined,
       changeSummary: changeSummary.trim(),
       clientReviewType: reviewType,
     });
@@ -139,9 +149,16 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Upload a video</DialogTitle>
+          <DialogTitle>{forVideo ? "Upload a new version" : "Upload a video"}</DialogTitle>
           <DialogDescription>
-            Start a new piece of content, or add a version to something already in the project.
+            {forVideo ? (
+              <>
+                This becomes v{forVideo.currentVersionNumber + 1} of{" "}
+                <span className="font-medium text-foreground">{forVideo.title}</span>.
+              </>
+            ) : (
+              "Start a new piece of content, or add a version to something already in the project."
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -192,7 +209,7 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
             ) : null}
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className={cn("flex flex-col gap-2", forVideo && "hidden")}>
             <Label htmlFor="version-mode">This upload is</Label>
             <Select value={mode} onValueChange={(value) => setMode(value as "new" | "existing")}>
               <SelectTrigger id="version-mode">
@@ -207,7 +224,7 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
             </Select>
           </div>
 
-          {mode === "new" ? (
+          {effectiveMode === "new" ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="version-title">Title</Label>
               <Input
@@ -219,7 +236,7 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
               />
             </div>
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className={cn("flex flex-col gap-2", forVideo && "hidden")}>
               <Label htmlFor="version-video">Video</Label>
               <Select value={videoId} onValueChange={setVideoId}>
                 {/* Titles run to 200 characters; without a cap the trigger
@@ -240,7 +257,7 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="version-summary">
-              {mode === "existing" ? "What changed" : "Notes (optional)"}
+              {effectiveMode === "existing" ? "What changed" : "Notes (optional)"}
             </Label>
             <Textarea
               id="version-summary"
@@ -249,7 +266,7 @@ export function NewVersionDialog({ open, onOpenChange, videos, onEnqueue }: NewV
               rows={3}
               maxLength={1000}
               placeholder={
-                mode === "existing"
+                effectiveMode === "existing"
                   ? "Trimmed the intro, moved the logo to 00:03"
                   : "Anything the reviewers should know"
               }

@@ -735,3 +735,36 @@ already careful about.
 hundred kilobytes each, cached afterwards. Loading them with the board would
 cost that for every card nobody looks at, so the fetch waits for the first
 approach.
+
+---
+
+## D039 — A card uploads its own next version
+
+**Context.** Adding a version meant going to "New video", switching a select to
+"a new version of an existing video", then finding the video in a list — from a
+card that already knew which video it was.
+
+**Decision.** The card menu offers `Upload v{n+1}`, opening the same dialog
+already aimed at that video. The two selects that ask which video are left out
+rather than shown disabled: a question with one possible answer is not a
+question. Everything else about the dialog is unchanged, including that a note
+is still required — a version with no note is one nobody can review against the
+last one.
+
+**On the rule.** When a video can take a new version now lives in
+`@/lib/video-versioning`, read by three callers: the server that enforces it,
+the dialog that lists what can be picked, and this menu. It was already in two
+places; a third copy is how a rule drifts until the screen offers what the
+request refuses. A test asserts the server's entry point agrees with it for
+every status there is.
+
+The row is shown disabled with the reason rather than hidden, where the video
+exists but cannot take one — "Approved", "In review". A greyed-out item with no
+reason is worse than no item: the reader is left guessing whether it is broken
+or forbidden.
+
+**Found by the test.** The first version of this offered the row to an internal
+reviewer, who may open a card's menu but may not upload at all — the server
+would have refused them. Gating on the handler existing is not the same as
+gating on the capability, and the E2E that checks a reviewer is never offered it
+is what caught the difference.

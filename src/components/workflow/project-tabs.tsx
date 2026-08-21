@@ -69,6 +69,8 @@ interface ProjectTabsProps {
   defaultInternalReviewerIds: string[];
   defaultClientReviewerIds: string[];
   onCreateVideo?: () => void;
+  /** Opens the upload dialog already aimed at one video. */
+  onUploadVersion?: (video: VideoSummaryDto) => void;
   /** Opens the file picker for one or more videos. */
   onUploadAsset?: () => void;
   /** Opens the directory picker, which rebuilds the folder tree it finds. */
@@ -215,6 +217,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
           canAdministerVideos={props.canAdministerVideos}
           canDeleteOwnDraft={props.canDeleteOwnDraft}
           onCreate={props.onCreateVideo}
+          onUploadVersion={props.onUploadVersion}
           onUploadAsset={props.onUploadAsset}
           onUploadDirectory={props.onUploadDirectory}
         />
