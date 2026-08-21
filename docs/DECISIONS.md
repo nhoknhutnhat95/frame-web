@@ -703,3 +703,35 @@ and still worth saving, and hiding the action would strand them.
 the newest looks entirely correct until somebody opens the file, so the E2E
 collects the URL each row actually requests and asserts they differ. Making
 every row fetch the current version fails it.
+
+---
+
+## D038 — A card thumbnail scrubs under the pointer
+
+**Context.** Finding which cut has the shot you remember meant opening cards one
+at a time. The storyboard built for the timeline already holds the frames; the
+board just was not using them.
+
+**Decision.** Moving across a card's thumbnail scrubs the video: the frame
+follows the horizontal position, with a playhead line under the cursor. Leaving
+puts the poster back rather than freezing on the last frame. A version without a
+storyboard, or one still processing, keeps its poster and does not pretend.
+
+**On what is state and what is not.** The playhead follows the pointer, and
+re-rendering per pixel would repaint the sprite underneath it, so its position
+is written straight to a CSS variable through a ref. The frame changes only when
+the tile does — a few times across a card — so that one is React state. Both in
+one component, kept out of the card, which is already long.
+
+**On the fit.** The poster is `object-contain`, for the reason in D025: a
+thumbnail that reshapes the picture is lying about the framing. A sprite cell is
+a background, where `object-fit` does not apply, so the same result is chosen
+rather than declared — the card's aspect is fixed, so a wider cell fills the
+width and a taller one fills the height. Getting this wrong stretches every
+frame of anything that is not 16:9, which is exactly the case the poster was
+already careful about.
+
+**Trade-off.** Sweeping across a grid fetches a sheet per card hovered — a few
+hundred kilobytes each, cached afterwards. Loading them with the board would
+cost that for every card nobody looks at, so the fetch waits for the first
+approach.

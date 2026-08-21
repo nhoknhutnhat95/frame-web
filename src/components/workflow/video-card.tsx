@@ -3,7 +3,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import {
   AlertTriangle,
   Archive,
@@ -44,6 +43,7 @@ import { CardActionList, type CardAction } from "@/components/workflow/card-acti
 import { VideoSettingsDialog } from "@/components/workflow/video-settings-dialog";
 import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { DragPreview } from "@/components/workflow/drag-preview";
+import { ThumbnailScrubber } from "@/components/workflow/thumbnail-scrubber";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatBytes, formatDuration, formatRelativeTime } from "@/lib/format";
 import { stageProgressFor } from "@/lib/workflow-stage";
@@ -329,22 +329,13 @@ export function VideoCard({
           ) : null}
 
           {video.posterUrl ? (
-            <Image
-              src={video.posterUrl}
+            <ThumbnailScrubber
+              posterUrl={video.posterUrl}
+              // Only once it is playable: a version still processing has a
+              // poster but nothing to scrub through yet.
+              storyboard={isReady ? video.storyboard : null}
               alt=""
-              fill
-              sizes="320px"
-              // Contain, not cover: a thumbnail that crops is lying about the
-              // framing, and for anything not 16:9 it crops savagely — a vertical
-              // cut would show a sliver of its middle. The player letterboxes
-              // too, so this is what the video actually looks like.
-              className="object-contain"
-              // Chrome turns a dragged image into a file, which the page's
-              // upload dropzone then reports as a skipped upload. The card
-              // starts its own drag instead.
-              draggable={false}
-              loading="lazy"
-              unoptimized
+              disabled={isDragging}
             />
           ) : (
             <div className="flex size-full items-center justify-center">

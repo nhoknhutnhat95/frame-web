@@ -1,4 +1,4 @@
-import type { AssetDto, AssetStatusDto } from "@/types/dto";
+import type { AssetDto, AssetStatusDto, StoryboardDto } from "@/types/dto";
 
 /** Wire types for the Phase 2 workflow, shared by the server and the browser. */
 
@@ -141,6 +141,8 @@ export interface VideoSummaryDto {
   approvedVersionNumber: number | null;
   workflowStatus: WorkflowStatusDto | null;
   posterUrl: string | null;
+  /** Frames for scrubbing the card's thumbnail, when the current version has them. */
+  storyboard: StoryboardDto | null;
   durationMs: number | null;
   /** Processing state of the current version, so a card can say it is not ready. */
   processingStatus: AssetStatusDto | null;

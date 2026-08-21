@@ -24,6 +24,7 @@ import { resolveUserNames } from "@/server/db/users";
 import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import type { StoryboardDto } from "@/types/dto";
 import type { AssetDto } from "@/types/dto";
 
 /**
@@ -62,6 +63,8 @@ export interface VideoDto {
   approvedVersionNumber: number | null;
   workflowStatus: VideoVersionWorkflowStatus | null;
   posterUrl: string | null;
+  /** Frames for scrubbing the card's thumbnail, when the current version has them. */
+  storyboard: StoryboardDto | null;
   durationMs: number | null;
   /** Processing state of the current version; a card is only openable at "ready". */
   processingStatus: AssetStatus | null;
@@ -374,6 +377,13 @@ async function decorateVideos(
       approvedVersionNumber: approved?.versionNumber ?? null,
       workflowStatus: status,
       posterUrl: current?.posterKey ? `/api/assets/${idToString(current._id)}/poster` : null,
+      storyboard:
+        current?.storyboardKey && current.storyboard
+          ? {
+              url: `/api/assets/${idToString(current._id)}/storyboard`,
+              ...current.storyboard,
+            }
+          : null,
       durationMs: current?.durationMs ?? null,
       processingStatus: current?.status ?? null,
       // The reason lives in the database and was never shown anywhere, so a

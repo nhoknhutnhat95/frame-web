@@ -111,6 +111,81 @@ test("the preview stays inside the player at either end", async ({ browser }) =>
   }
 });
 
+test("sweeping across a card thumbnail scrubs the video", async ({ browser }) => {
+  const admin = await createActor(browser, "scrubcard");
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Card Scrub");
+  const board = `/w/${slug}/projects/${projectId}`;
+
+  await admin.page.goto(board);
+  await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+  await admin.page.reload();
+
+  const card = admin.page.getByTestId("video-card").first();
+  const thumb = (await card.locator("img").first().boundingBox())!;
+  const frame = card.getByTestId("thumbnail-frame");
+
+  // The sheet is fetched on first approach, so the first frame takes a moment.
+  await admin.page.mouse.move(thumb.x + thumb.width * 0.1, thumb.y + thumb.height / 2);
+  await expect(frame).toBeVisible({ timeout: 30_000 });
+
+  // Moving across the card moves through the video.
+  const seen: number[] = [];
+  for (const ratio of [0.1, 0.5, 0.9]) {
+    await admin.page.mouse.move(thumb.x + thumb.width * ratio, thumb.y + thumb.height / 2);
+    await expect
+      .poll(async () => Number(await frame.getAttribute("data-tile")), { timeout: 10_000 })
+      .toBeGreaterThanOrEqual(seen.at(-1) ?? 0);
+    seen.push(Number(await frame.getAttribute("data-tile")));
+  }
+  expect(seen[0]).toBeLessThan(seen[2]);
+
+  // The playhead sits under the cursor rather than at a fixed spot.
+  const playhead = await card.evaluate((element) => {
+    const box = element.querySelector('[data-scrubbing="true"]')!.getBoundingClientRect();
+    const line = element.querySelector('[data-scrubbing="true"] span.bg-destructive')!;
+    const rect = line.getBoundingClientRect();
+    return Math.round(((rect.x + rect.width / 2 - box.x) / box.width) * 100);
+  });
+  expect(playhead).toBeGreaterThan(85);
+
+  // Leaving puts the poster back rather than freezing on the last frame.
+  await admin.page.mouse.move(5, 5);
+  await expect(frame).toHaveCount(0, { timeout: 10_000 });
+});
+
+test("a card with no storyboard keeps its poster", async ({ browser }) => {
+  const admin = await createActor(browser, "scrubcardnone");
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Card Scrub Fallback");
+
+  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  await withDb(async (db) => {
+    const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
+    await db
+      .collection("assets")
+      .updateOne(
+        { _id: video!.currentAssetId },
+        { $set: { storyboardKey: null, storyboard: null } },
+      );
+  });
+
+  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  const card = admin.page.getByTestId("video-card").first();
+  const thumb = (await card.locator("img").first().boundingBox())!;
+
+  await admin.page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+  await admin.page.waitForTimeout(1500);
+
+  // No frame, no playhead, and the poster is still there.
+  await expect(card.getByTestId("thumbnail-frame")).toHaveCount(0);
+  await expect(card.locator("img").first()).toBeVisible();
+});
+
 test("a version with no storyboard still shows the timecode", async ({ browser }) => {
   const admin = await createActor(browser, "scrubnone");
   const slug = workspaceSlugOf(admin.page);
