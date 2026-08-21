@@ -173,6 +173,7 @@ export function VideoReviewScreen({
               listComments: `/api/assets/${selectedVersion.id}/comments`,
               createComment: `/api/assets/${selectedVersion.id}/comments`,
               streamUrl: `/api/assets/${selectedVersion.id}/stream`,
+              renditionsUrl: `/api/assets/${selectedVersion.id}/renditions`,
               posterUrl: selectedVersion.posterUrl,
             }}
             header={null}

@@ -102,6 +102,52 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
     .toBe(720);
 });
 
+test("an open page picks the copies up without being reloaded", async ({ browser }) => {
+  const admin = await createActor(browser, "qualitylive");
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Quality Live");
+
+  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_720P);
+  await admin.page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
+    timeout: 180_000,
+  });
+  await waitForUploadsToSettle(admin.page);
+
+  const videoId = await admin.page
+    .locator('a[href*="/videos/"]')
+    .first()
+    .getAttribute("href")
+    .then((href) => href!.split("/videos/")[1].split(/[?#]/)[0]);
+
+  // Opened while the encode is still queued.
+  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  const picker = admin.page.getByTestId("quality-menu");
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+
+  await picker.click();
+  await expect(admin.page.getByRole("menuitem", { name: /Making smaller versions/ })).toBeVisible();
+  await admin.page.keyboard.press("Escape");
+  await expect(admin.page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
+
+  // The worker finishes behind its back. Nothing here reloads the page — that
+  // is the whole point: before this, the copies only appeared on an F5.
+  await runTranscodeOnce();
+
+  await expect
+    .poll(
+      async () => {
+        await picker.click();
+        const items = await admin.page.getByRole("menuitem").allInnerTexts();
+        await admin.page.keyboard.press("Escape");
+        await expect(admin.page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
+        return items.some((item) => item.startsWith("480p"));
+      },
+      { timeout: 45_000, intervals: [3_000] },
+    )
+    .toBe(true);
+});
+
 test("a queue nothing is working on stops claiming to be working", async ({ browser }) => {
   const admin = await createActor(browser, "qualitystalled");
   const slug = workspaceSlugOf(admin.page);
@@ -130,7 +176,9 @@ test("a queue nothing is working on stops claiming to be working", async ({ brow
         $set: {
           renditionStatus: "pending",
           renditions: [],
-          createdAt: new Date(Date.now() - 60 * 60_000),
+          // Queued an hour ago, not uploaded an hour ago: the wait is measured
+          // from when it joined the queue.
+          renditionQueuedAt: new Date(Date.now() - 60 * 60_000),
         },
       },
     );

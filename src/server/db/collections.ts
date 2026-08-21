@@ -96,6 +96,12 @@ export interface AssetDocument {
   renditionStatus?: "pending" | "running" | "done" | "error" | null;
   /** Set while a worker holds it, so a second worker leaves it alone. */
   renditionClaimedAt?: Date | null;
+  /**
+   * When it entered the queue — which is not when it was uploaded. A version
+   * re-queued after a fix, or picked up by a backfill, has waited since then
+   * and not since the day its bytes arrived.
+   */
+  renditionQueuedAt?: Date | null;
   renditions?: Array<{
     height: number;
     width: number;

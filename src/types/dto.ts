@@ -107,6 +107,8 @@ export interface AssetDto {
   renditions: RenditionDto[];
   /** Where the encode has got to, so the player can say it is still working. */
   renditionStatus: "pending" | "running" | "done" | "error";
+  /** When it entered the queue, which is not when it was uploaded. */
+  renditionQueuedAt: string | null;
 
   uploadedBy: string;
   uploadedByName: string | null;

@@ -465,6 +465,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
         // Queued, not done here: transcoding a long video takes minutes, and
         // the version is playable from its original in the meantime.
         renditionStatus: planRenditions(metadata.height).length > 0 ? "pending" : "done",
+        renditionQueuedAt: new Date(),
         renditions: [],
         status: "ready",
         errorCode: null,

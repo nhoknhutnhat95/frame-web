@@ -34,13 +34,16 @@ export type RenditionProgress =
 export const STALLED_AFTER_MS = 15 * 60_000;
 
 export function renditionProgress(
-  asset: Pick<AssetDto, "renditions" | "renditionStatus" | "createdAt">,
+  asset: Pick<AssetDto, "renditions" | "renditionStatus" | "renditionQueuedAt" | "createdAt">,
   now: Date = new Date(),
 ): RenditionProgress {
   if (asset.renditions.length > 0) return "ready";
   if (asset.renditionStatus === "done" || asset.renditionStatus === "error") return "none";
 
-  const queuedAt = Date.parse(asset.createdAt);
+  // When it joined the queue, not when it was uploaded. A version re-queued
+  // after a fix has waited since then; measuring from the upload would call it
+  // stalled the instant it was queued.
+  const queuedAt = Date.parse(asset.renditionQueuedAt ?? asset.createdAt);
   if (!Number.isFinite(queuedAt)) return "working";
   return now.getTime() - queuedAt > STALLED_AFTER_MS ? "stalled" : "working";
 }

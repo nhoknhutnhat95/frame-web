@@ -16,6 +16,7 @@ import { CommentComposer, type ComposerHandle } from "@/components/comments/comm
 import { DrawingToolbar } from "@/components/annotations/drawing-toolbar";
 import { useDrawing } from "@/hooks/use-drawing";
 import { useVideoClock } from "@/hooks/use-video-clock";
+import { useRenditionWatch } from "@/hooks/use-rendition-watch";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { STORAGE_KEYS, type TimeFormat } from "@/lib/constants";
@@ -37,6 +38,8 @@ export interface ReviewApi {
   createComment: string;
   streamUrl: string;
   posterUrl: string | null;
+  /** Polled while a worker is still making the smaller copies. */
+  renditionsUrl: string;
 }
 
 interface VideoReviewPlayerProps {
@@ -554,6 +557,9 @@ export function VideoReviewPlayer({
    * until a worker has made the smaller ones.
    */
   const [quality, setQuality] = useState<number | null>(null);
+  // Brings the smaller copies in when a worker finishes, instead of leaving
+  // them behind a reload nobody thinks to do.
+  useRenditionWatch(asset, api.renditionsUrl);
   const resume = useRef<{ timeMs: number; playing: boolean } | null>(null);
 
   // Built from the base the page gave us rather than from the DTO, so a share

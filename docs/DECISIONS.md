@@ -927,3 +927,38 @@ bug rather than a racing test. The test now waits for the menu to be gone first.
 **Worth recording because of how it was found.** Reasoning about it produced
 three wrong theories. One temporary diagnostic — print whether a menu is open
 just before clicking — settled it in a single run.
+
+---
+
+## D045 — The page asks, because there is nothing to push
+
+**Context.** A worker finishing left the open review page unaware: the quality
+picker kept the state it was rendered with, so the smaller copies only appeared
+after a reload — which nobody thinks to try.
+
+**Decision.** A five-second poll of one small endpoint while a version is
+waiting, and one `router.refresh()` when the answer changes. Asking stops the
+moment it is answered, and a hidden tab does not ask at all.
+
+**Why not SSE or long polling, which is what was asked for.** The database is a
+standalone rather than a replica set, so there are no change streams: the server
+cannot be told the worker wrote anything. An SSE endpoint would poll exactly
+these rows internally and hold a connection open per viewer to deliver, at most,
+one message per version — the same database work, plus connection lifetime,
+heartbeats, reconnection and proxies that buffer. The event here is rare,
+coarse, and expected within a couple of minutes of an upload, which is where a
+poll that stops beats a stream that waits.
+
+That reasoning would invert with a replica set and a live feed of events —
+comments arriving, presence, anything continuous. It is worth revisiting then.
+
+**Found while building it.** The stall threshold measured from the asset's
+`createdAt`, which is when it was _uploaded_. Anything re-queued after a fix, or
+picked up by a backfill, was therefore "stalled" the instant it was queued — and
+a stalled version does not poll, so it would never have noticed the worker at
+all. There is now a `renditionQueuedAt`, and the wait is measured from it.
+
+**Verified in both directions.** With the watcher disabled the page still says
+"Making smaller versions…" after the worker has finished, which is the reported
+bug exactly; with it enabled the copies appear on their own. The E2E asserts the
+second and fails when the watcher is removed.

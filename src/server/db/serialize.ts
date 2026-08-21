@@ -95,6 +95,7 @@ export function serializeAsset(
       url: `/api/assets/${id}/stream?height=${rendition.height}`,
     })),
     renditionStatus: asset.renditionStatus ?? "done",
+    renditionQueuedAt: asset.renditionQueuedAt ? dateToIso(asset.renditionQueuedAt) : null,
     storyboard:
       asset.storyboardKey && asset.storyboard
         ? { url: `/api/assets/${id}/storyboard`, ...asset.storyboard }

@@ -42,6 +42,7 @@ export function PublicReviewScreen({
         listComments: `/api/review/${token}/comments`,
         createComment: `/api/review/${token}/comments`,
         streamUrl: `/api/review/${token}/stream`,
+        renditionsUrl: `/api/review/${token}/renditions`,
         posterUrl: null,
       }}
       header={
