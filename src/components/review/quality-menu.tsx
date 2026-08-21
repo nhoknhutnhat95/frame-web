@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Loader2, Settings2 } from "lucide-react";
+import { Check, Loader2, Settings2, TriangleAlert } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatBytes } from "@/lib/format";
+import { renditionProgress } from "@/lib/rendition-progress";
 import { cn } from "@/lib/utils";
 import type { AssetDto } from "@/types/dto";
 
@@ -35,11 +36,12 @@ export function QualityMenu({
   className?: string;
 }) {
   const renditions = asset.renditions;
-  const isWorking = asset.renditionStatus === "pending" || asset.renditionStatus === "running";
+  const progress = renditionProgress(asset);
+  const isWorking = progress === "working";
 
   // Nothing to choose between and nothing coming: the control would be a
   // dead end, so it is not drawn at all.
-  if (renditions.length === 0 && !isWorking) return null;
+  if (progress === "none") return null;
 
   const current = renditions.find((rendition) => rendition.height === quality);
   const label = current ? `${current.height}p` : "Original";
@@ -58,6 +60,8 @@ export function QualityMenu({
           >
             {isWorking ? (
               <Loader2 className="size-3 animate-spin" aria-hidden />
+            ) : progress === "stalled" ? (
+              <TriangleAlert className="size-3 text-warning" aria-hidden />
             ) : (
               <Settings2 className="size-3" aria-hidden />
             )}
@@ -65,7 +69,11 @@ export function QualityMenu({
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent>
-          {isWorking ? "Smaller versions are still being made" : "Playback quality"}
+          {isWorking
+            ? "Smaller versions are still being made"
+            : progress === "stalled"
+              ? "Smaller versions have not been made for this video"
+              : "Playback quality"}
         </TooltipContent>
       </Tooltip>
 
@@ -101,6 +109,15 @@ export function QualityMenu({
           <DropdownMenuItem disabled>
             <Loader2 className="size-4 animate-spin" aria-hidden />
             Making smaller versions…
+          </DropdownMenuItem>
+        ) : null}
+
+        {/* Long past when the encode would have finished, so the spinner would
+            be promising something that is not coming. */}
+        {progress === "stalled" ? (
+          <DropdownMenuItem disabled>
+            <TriangleAlert className="size-4" aria-hidden />
+            No smaller versions yet
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

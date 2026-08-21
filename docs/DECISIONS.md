@@ -873,3 +873,57 @@ the right-click menu's heading — was already capped and truncated.
 
 **Regression covered.** The E2E measures item heights and fails on anything
 taller than a single line; restoring the old sizing fails it.
+
+---
+
+## D043 — A queue nobody is working on says so
+
+**Context.** Transcoding looked like it took forever. It did not: a 27-second
+1080p clip encodes in 1.9s and a twenty-three minute one in under two minutes.
+Nothing was running the worker, so versions sat `pending` indefinitely while the
+quality menu spun "Making smaller versions…" — a promise about something that
+was never going to happen.
+
+**Decision.** Three things, in order of importance.
+
+The menu stops claiming to work. A version queued for longer than fifteen
+minutes — generously long next to two seconds of actual encoding — reports "No
+smaller versions yet" instead of a spinner. It cannot tell "nobody started a
+worker" from "the worker is busy ahead of you", and it does not pretend to: it
+says the copies are not there, which is true either way. The master is still
+playable, which is why this is a disappointment rather than a failure.
+
+`pnpm dev` now runs the web server and both workers together, output prefixed
+per process. They stay separate processes in production, which is right; but a
+development setup that silently omits half the system teaches the wrong thing
+about how it works, and this one had also left review deadlines unswept — the
+first run auto-approved a request sixteen hours overdue.
+
+`pnpm dev:web` still runs the server alone.
+
+**Trade-off.** Fifteen minutes is a guess dressed as a threshold. Too short and
+a legitimately long queue reads as broken; too long and the lie persists. It is
+set from the measured work rather than from taste: nothing in the ladder takes
+minutes, so anything past a quarter of an hour is not progress.
+
+---
+
+## D044 — Two flaws the flake hunt turned up
+
+**Context.** After the above, one E2E hung for its full five-minute timeout in a
+full run while passing on its own.
+
+**The one that was found first and was not the cause.** Seven specs never closed
+their actors, so a full run ended holding around sixty browser contexts, each
+with a live page. `createActor` now registers every context and closes it after
+the test that opened it, so no spec can forget.
+
+**The actual cause.** The test clicked the quality trigger to reopen the menu
+without waiting for the previous menu to finish closing. Clicking a trigger
+while its menu is open toggles it shut — correct behaviour — so the item never
+appeared. It only showed under load, which is what made it look like a product
+bug rather than a racing test. The test now waits for the menu to be gone first.
+
+**Worth recording because of how it was found.** Reasoning about it produced
+three wrong theories. One temporary diagnostic — print whether a menu is open
+just before clicking — settled it in a single run.

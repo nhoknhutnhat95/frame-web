@@ -89,7 +89,10 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
   expect(state.paused).toBe(true);
   await expect(picker).toHaveText(/480p/);
 
-  // And back to the master.
+  // And back to the master. The previous menu has to have finished closing
+  // first: clicking the trigger while it is still open toggles it shut, and
+  // under load that is exactly what happened.
+  await expect(admin.page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
   await picker.click();
   await admin.page.getByRole("menuitem", { name: "Original" }).click();
   await expect
@@ -97,6 +100,56 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
       timeout: 30_000,
     })
     .toBe(720);
+});
+
+test("a queue nothing is working on stops claiming to be working", async ({ browser }) => {
+  const admin = await createActor(browser, "qualitystalled");
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Quality Stalled");
+
+  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_720P);
+  await admin.page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
+    timeout: 180_000,
+  });
+  await waitForUploadsToSettle(admin.page);
+
+  const videoId = await admin.page
+    .locator('a[href*="/videos/"]')
+    .first()
+    .getAttribute("href")
+    .then((href) => href!.split("/videos/")[1].split(/[?#]/)[0]);
+
+  // Queued long ago and never picked up: what a project looks like when nobody
+  // is running a worker. Deliberately not running one here.
+  await withDb(async (db) => {
+    const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
+    await db.collection("assets").updateOne(
+      { _id: video!.currentAssetId },
+      {
+        $set: {
+          renditionStatus: "pending",
+          renditions: [],
+          createdAt: new Date(Date.now() - 60 * 60_000),
+        },
+      },
+    );
+  });
+
+  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
+
+  // A spinner here would promise something that is not coming.
+  const picker = admin.page.getByTestId("quality-menu");
+  await picker.click();
+  await expect(admin.page.getByRole("menuitem", { name: /No smaller versions yet/ })).toBeVisible();
+  await expect(admin.page.getByRole("menuitem", { name: /Making smaller versions/ })).toHaveCount(
+    0,
+  );
+
+  // The master is still there to play, which is the whole reason this is only
+  // a disappointment and not a failure.
+  await expect(admin.page.getByRole("menuitem", { name: "Original" })).toBeVisible();
 });
 
 test("a source too small to shrink offers no choice at all", async ({ browser }) => {

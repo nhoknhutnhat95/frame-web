@@ -1,7 +1,7 @@
 import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { MongoClient, ObjectId } from "mongodb";
 import { makeAccount, signIn, signUp, type TestAccount } from "./helpers";
 
@@ -98,6 +98,23 @@ export async function withDb<T>(run: (db: import("mongodb").Db) => Promise<T>): 
   }
 }
 
+/**
+ * Every context opened by `createActor`, closed after the test that opened it.
+ *
+ * Registered here rather than left to each spec: several specs forgot, and by
+ * the end of a full run the browser was holding sixty contexts, each with a
+ * live page and some with a `<video>` element. That is not free — Chromium
+ * limits concurrent decoders — and it made a late spec hang for its whole
+ * five-minute timeout while passing on its own.
+ */
+const openContexts = new Set<BrowserContext>();
+
+test.afterEach(async () => {
+  const contexts = [...openContexts];
+  openContexts.clear();
+  await Promise.all(contexts.map((context) => context.close().catch(() => undefined)));
+});
+
 export interface Actor {
   account: TestAccount;
   userId: string;
@@ -118,11 +135,21 @@ export async function createActor(browser: Browser, prefix: string): Promise<Act
     return String(user._id);
   });
 
-  return { account, userId, page, close: () => context.close() };
+  openContexts.add(context);
+  return {
+    account,
+    userId,
+    page,
+    close: async () => {
+      openContexts.delete(context);
+      await context.close();
+    },
+  };
 }
 
 export async function signInAs(browser: Browser, account: TestAccount): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  openContexts.add(context);
   const page = await context.newPage();
   await signIn(page, account);
   return page;
