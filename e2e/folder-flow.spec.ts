@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import {
   createActor,
   createProject,
@@ -13,8 +13,9 @@ import {
  *
  * The parts worth driving through the browser rather than the service tests:
  * that a folder is reachable and leavable, that a move survives a reload, that
- * the two menus on a card agree, and that a client reviewer is not told how
- * much is inside a folder they cannot open.
+ * the two menus on a card agree, that dragging a card is a move rather than an
+ * upload, and that a client reviewer is not told how much is inside a folder
+ * they cannot open.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -101,6 +102,66 @@ test("folders hold videos, and both menus offer the same actions", async ({ brow
   await admin.page.getByRole("button", { name: "All files" }).click();
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(1, { timeout: 20_000 });
   await expect(admin.page.getByTestId("video-card")).toHaveCount(0);
+});
+
+test("dragging a card into a folder moves it, and is never read as an upload", async ({
+  browser,
+}) => {
+  const admin = await createActor(browser, "folddrag");
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, "Folder Drag");
+  const board = `/w/${slug}/projects/${projectId}`;
+
+  await admin.page.goto(board);
+  await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  await admin.page.getByRole("button", { name: "New folder" }).click();
+  await admin.page.getByLabel("Name").fill("Rushes");
+  await admin.page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(admin.page.getByTestId("folder-card")).toHaveCount(1, { timeout: 20_000 });
+
+  /** A real mouse drag, so the browser's own drag machinery runs. */
+  async function dragOnto(source: Locator, target: Locator) {
+    const box = await target.boundingBox();
+    if (!box) throw new Error("drop target has no box");
+    await source.hover();
+    await admin.page.mouse.down();
+    await admin.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 25 });
+    await admin.page.mouse.move(box.x + box.width / 2 + 1, box.y + box.height / 2, { steps: 5 });
+    return async () => {
+      await admin.page.mouse.up();
+    };
+  }
+
+  // --- Into the folder -----------------------------------------------------
+  const folder = admin.page.getByTestId("folder-card").first();
+  const drop = await dragOnto(admin.page.getByTestId("video-card").first(), folder);
+
+  // The folder says it will take it, and the upload overlay stays away: a card
+  // is not a file, and Chrome hands a dragged thumbnail over as an image.
+  await expect(folder).toHaveAttribute("data-drop-target", "true");
+  await expect(admin.page.getByText("Drop to create a new video")).toHaveCount(0);
+  await drop();
+
+  await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
+  await expect(folder).toContainText("1 Item");
+  // The bug this replaced: dragging a card reported a skipped upload.
+  await expect(admin.page.getByText(/file skipped/i)).toHaveCount(0);
+
+  // --- And back out, by way of the breadcrumb ------------------------------
+  await folder.click();
+  await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
+
+  const leave = await dragOnto(
+    admin.page.getByTestId("video-card").first(),
+    admin.page.getByRole("button", { name: "All files" }),
+  );
+  await leave();
+
+  await admin.page.goto(board);
+  await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
+  await expect(admin.page.getByTestId("folder-card")).toContainText("0 Items");
 });
 
 test("deleting a folder keeps the videos it held", async ({ browser }) => {

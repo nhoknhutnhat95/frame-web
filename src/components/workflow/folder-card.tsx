@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
+import { isBoardDrag, readBoardDrag, type BoardDragPayload } from "@/lib/board-drag";
 import { formatBytes, pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FolderSummaryDto } from "@/types/workflow-dto";
@@ -35,6 +36,8 @@ export function FolderCard({
   onRename,
   onMove,
   onDelete,
+  onDragStart,
+  onDropItems,
 }: {
   folder: FolderSummaryDto;
   href: string;
@@ -45,8 +48,18 @@ export function FolderCard({
   onRename: () => void;
   onMove: () => void;
   onDelete: () => void;
+  /** Writes what this drag carries — this folder, or the whole selection. */
+  onDragStart: (dataTransfer: DataTransfer) => void;
+  /** Something from the board was dropped on this folder. */
+  onDropItems: (payload: BoardDragPayload) => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isOver, setIsOver] = useState(false);
+
+  // During dragover the payload is unreadable, so the decision to accept has
+  // to come from the type alone. A folder cannot take itself, and that check
+  // waits for the drop, where the ids are finally legible.
+  const canAccept = (event: React.DragEvent) => canManage && isBoardDrag(event);
 
   const actions: CardAction[] = canManage
     ? [
@@ -65,12 +78,36 @@ export function FolderCard({
 
   const card = (
     <div
+      draggable={canManage}
+      onDragStart={(event) => {
+        if (!canManage || !event.dataTransfer) return;
+        onDragStart(event.dataTransfer);
+      }}
+      onDragOver={(event) => {
+        if (!canAccept(event)) return;
+        // Without this the browser refuses the drop and animates it back.
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setIsOver(true);
+      }}
+      onDragLeave={() => setIsOver(false)}
+      onDrop={(event) => {
+        if (!canAccept(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOver(false);
+        const payload = readBoardDrag(event.dataTransfer);
+        if (payload) onDropItems(payload);
+      }}
       className={cn(
         "group/folder relative rounded-xl bg-panel transition-colors duration-150 hover:bg-panel-elevated",
         (selected || menuOpen) && "bg-panel-elevated ring-2 ring-primary",
+        isOver && "bg-panel-elevated ring-2 ring-primary",
+        canManage && "cursor-grab active:cursor-grabbing",
       )}
       data-testid="folder-card"
       data-folder-id={folder.id}
+      data-drop-target={isOver ? "true" : "false"}
     >
       {/* The tab that makes the shape read as a folder before anything is read. */}
       <span
@@ -170,7 +207,15 @@ function Tile({ src, empty }: { src?: string; empty?: React.ReactNode }) {
   return (
     <span className="relative flex items-center justify-center overflow-hidden rounded bg-panel-elevated">
       {src ? (
-        <Image src={src} alt="" fill sizes="160px" className="object-cover" unoptimized />
+        <Image
+          src={src}
+          alt=""
+          fill
+          sizes="160px"
+          className="object-cover"
+          unoptimized
+          draggable={false}
+        />
       ) : (
         empty
       )}

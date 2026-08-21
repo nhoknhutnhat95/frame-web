@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "next build && playwright test",
     "db:indexes": "tsx --conditions react-server scripts/create-indexes.ts",
     "seed": "tsx --conditions react-server scripts/seed.ts",
     "cleanup:uploads": "tsx --conditions react-server scripts/cleanup-uploads.ts",

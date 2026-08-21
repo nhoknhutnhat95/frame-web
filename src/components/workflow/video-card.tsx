@@ -76,6 +76,8 @@ interface VideoCardProps {
   selectable: boolean;
   onSelectedChange: (selected: boolean) => void;
   onMove: () => void;
+  /** Writes what this drag carries — this card, or the whole selection. */
+  onDragStart: (dataTransfer: DataTransfer) => void;
 }
 
 /** One card per logical video, whatever its version count. */
@@ -92,6 +94,7 @@ export function VideoCard({
   selectable,
   onSelectedChange,
   onMove,
+  onDragStart,
 }: VideoCardProps) {
   const router = useRouter();
   const [showSettings, setShowSettings] = useState(false);
@@ -189,9 +192,15 @@ export function VideoCard({
 
   const card = (
     <article
+      draggable={canManageFolders}
+      onDragStart={(event) => {
+        if (!canManageFolders || !event.dataTransfer) return;
+        onDragStart(event.dataTransfer);
+      }}
       className={cn(
         "group flex flex-col gap-2 rounded-xl p-1 transition-colors duration-150",
         (selected || menuOpen) && "bg-panel-elevated",
+        canManageFolders && "cursor-grab active:cursor-grabbing",
       )}
       data-testid="video-card"
       data-selected={selected ? "true" : "false"}
@@ -238,6 +247,10 @@ export function VideoCard({
               // cut would show a sliver of its middle. The player letterboxes
               // too, so this is what the video actually looks like.
               className="object-contain"
+              // Chrome turns a dragged image into a file, which the page's
+              // upload dropzone then reports as a skipped upload. The card
+              // starts its own drag instead.
+              draggable={false}
               loading="lazy"
               unoptimized
             />
@@ -421,6 +434,9 @@ function CardMedia({ href, children }: { href: string | null; children: ReactNod
   return (
     <Link
       href={href}
+      // The card owns the drag. Left to itself the browser would start a link
+      // drag from here, which carries a URL nobody on this page can use.
+      draggable={false}
       className="rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none"
     >
       {children}

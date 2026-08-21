@@ -473,3 +473,45 @@ unique index remains the authority under a race.
 
 **Trade-off.** A read before each folder write, and a few seconds added to the
 suite. Both are cheap next to a constraint that only exists in one environment.
+
+---
+
+## D030 — A card drag is a move; only files are an upload
+
+**Context.** Dragging a video card produced "1 file skipped. Only MP4 and WebM
+video can be uploaded." The card's poster and its link were both draggable, so
+the browser started a drag of its own, and Chrome hands a dragged image over as
+an image file — which the page's upload dropzone accepted as a real drop and
+then rejected for its type. Nothing distinguished a card leaving its place from
+a picture arriving from the desktop.
+
+**Decision.** Cards carry a MIME type of their own,
+`application/x-frame-board-items`. The poster and the link are no longer
+draggable, so the card is the only drag source and the payload is exactly what
+it writes. The upload dropzone ignores any drag that does not announce `Files`,
+and the file picker — which fires a change event with no `dataTransfer` at all
+— is still treated as an upload.
+
+Since the gesture now starts cleanly, it does something: dropping a card on a
+folder moves it there, and dropping it on a breadcrumb moves it out, which is
+otherwise impossible by dragging. Dragging a card that is part of a selection
+takes the whole selection.
+
+**Trade-off.** A custom MIME type means the drag is meaningless outside this
+page — dropping a card into another window does nothing. That is the right
+outcome: the alternative was a URL that only the app can interpret anyway.
+
+---
+
+## D031 — The E2E suite builds before it runs
+
+**Context.** `test:e2e` was `playwright test`, and the web server is
+`next start`, which serves whatever was last built. Verifying that a new test
+actually fails when the code under it is broken gave a pass, because the
+mutation was never compiled. A suite that can silently test yesterday's build
+is worse than one test fewer.
+
+**Decision.** `test:e2e` is now `next build && playwright test`.
+
+**Trade-off.** A couple of seconds per run, against a class of false green that
+is hard to notice and impossible to trust once you have seen it once.

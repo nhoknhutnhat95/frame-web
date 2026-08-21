@@ -14,6 +14,7 @@ import {
   Tag as TagIcon,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -32,6 +33,13 @@ import { FolderDialog } from "@/components/workflow/folder-dialog";
 import { MoveToDialog, type MoveSelection } from "@/components/workflow/move-to-dialog";
 import { DeleteFolderDialog } from "@/components/workflow/delete-folder-dialog";
 import { formatBytes, pluralize } from "@/lib/format";
+import { apiFetch, messageFor } from "@/lib/api-client";
+import {
+  isBoardDrag,
+  readBoardDrag,
+  writeBoardDrag,
+  type BoardDragPayload,
+} from "@/lib/board-drag";
 import { EmptyState } from "@/components/common/empty-state";
 import { workflowStatusLabel } from "@/components/workflow/workflow-status-badge";
 import { cn } from "@/lib/utils";
@@ -176,6 +184,62 @@ export function ProjectVideosTab({
     setSelectedFolderIds(new Set());
   }, []);
 
+  /**
+   * What a drag carries.
+   *
+   * Dragging a card that is part of the selection takes the whole selection
+   * with it, which is what someone who just ticked six boxes expects. Dragging
+   * an unselected card takes only that one and leaves the selection alone.
+   */
+  function dragPayloadFor(kind: "video" | "folder", id: string, label: string): BoardDragPayload {
+    const inSelection = kind === "video" ? selectedVideoIds.has(id) : selectedFolderIds.has(id);
+
+    if (inSelection && selectedCount > 1) {
+      return {
+        videoIds: [...selectedVideoIds],
+        folderIds: [...selectedFolderIds],
+        label: `${selectedCount} ${pluralize(selectedCount, "item")}`,
+        fromFolderId: currentFolderId,
+      };
+    }
+
+    return {
+      videoIds: kind === "video" ? [id] : [],
+      folderIds: kind === "folder" ? [id] : [],
+      label,
+      fromFolderId: currentFolderId,
+    };
+  }
+
+  async function dropInto(destinationFolderId: string | null, payload: BoardDragPayload) {
+    // Dropping something back where it already is is a no-op, not a request.
+    if (payload.fromFolderId === destinationFolderId) return;
+    if (destinationFolderId && payload.folderIds.includes(destinationFolderId)) return;
+
+    try {
+      const result = await apiFetch<{ movedVideos: number; movedFolders: number }>(
+        `/api/projects/${projectId}/move`,
+        {
+          method: "POST",
+          body: {
+            videoIds: payload.videoIds,
+            folderIds: payload.folderIds,
+            destinationFolderId: destinationFolderId ?? "root",
+          },
+        },
+      );
+      if (result.movedVideos + result.movedFolders === 0) return;
+      const where = destinationFolderId
+        ? (folderOptions.find((folder) => folder.id === destinationFolderId)?.name ?? "that folder")
+        : "the top level";
+      toast.success(`Moved ${payload.label} to ${where}`);
+      clearSelection();
+      router.refresh();
+    } catch (error) {
+      toast.error(messageFor(error, "Could not move that"));
+    }
+  }
+
   function toggleId(set: Set<string>, apply: (next: Set<string>) => void, id: string, on: boolean) {
     const next = new Set(set);
     if (on) next.add(id);
@@ -215,31 +279,25 @@ export function ProjectVideosTab({
           aria-label="Folder path"
           className="flex flex-wrap items-center gap-1 px-6 pt-4 text-sm"
         >
-          <button
-            type="button"
-            onClick={() => router.push(folderHref(null))}
-            className="rounded px-1 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            All files
-          </button>
+          <Crumb
+            label="All files"
+            onOpen={() => router.push(folderHref(null))}
+            onDropItems={(payload) => void dropInto(null, payload)}
+            acceptsDrops={canManageFolders}
+          />
           {folderBreadcrumb.map((crumb, index) => {
             const isLast = index === folderBreadcrumb.length - 1;
             return (
               <span key={crumb.id} className="flex items-center gap-1">
                 <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden />
-                {isLast ? (
-                  <span className="px-1 font-medium" aria-current="page">
-                    {crumb.name}
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => router.push(folderHref(crumb.id))}
-                    className="rounded px-1 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    {crumb.name}
-                  </button>
-                )}
+                <Crumb
+                  label={crumb.name}
+                  // The folder you are already in is where things already are.
+                  isCurrent={isLast}
+                  onOpen={() => router.push(folderHref(crumb.id))}
+                  onDropItems={(payload) => void dropInto(crumb.id, payload)}
+                  acceptsDrops={canManageFolders && !isLast}
+                />
               </span>
             );
           })}
@@ -455,6 +513,13 @@ export function ProjectVideosTab({
                         setMoving({ videoIds: [], folderIds: [folder.id], label: folder.name })
                       }
                       onDelete={() => setDeletingFolder(folder)}
+                      onDragStart={(dataTransfer) =>
+                        writeBoardDrag(
+                          dataTransfer,
+                          dragPayloadFor("folder", folder.id, folder.name),
+                        )
+                      }
+                      onDropItems={(payload) => void dropInto(folder.id, payload)}
                     />
                   ))}
                 </div>
@@ -506,6 +571,12 @@ export function ProjectVideosTab({
                         onMove={() =>
                           setMoving({ videoIds: [video.id], folderIds: [], label: video.title })
                         }
+                        onDragStart={(dataTransfer) =>
+                          writeBoardDrag(
+                            dataTransfer,
+                            dragPayloadFor("video", video.id, video.title),
+                          )
+                        }
                       />
                     ))}
                   </div>
@@ -544,6 +615,66 @@ export function ProjectVideosTab({
         onOpenChange={(open) => !open && setDeletingFolder(null)}
       />
     </div>
+  );
+}
+
+/**
+ * One step of the folder path, and a place to drop things.
+ *
+ * Dragging onto a crumb is the only way out of a folder: every other target on
+ * the board is somewhere further in.
+ */
+function Crumb({
+  label,
+  isCurrent,
+  onOpen,
+  onDropItems,
+  acceptsDrops,
+}: {
+  label: string;
+  isCurrent?: boolean;
+  onOpen: () => void;
+  onDropItems: (payload: BoardDragPayload) => void;
+  acceptsDrops: boolean;
+}) {
+  const [isOver, setIsOver] = useState(false);
+
+  if (isCurrent && !acceptsDrops) {
+    return (
+      <span className="px-1 font-medium" aria-current="page">
+        {label}
+      </span>
+    );
+  }
+
+  const canAccept = (event: React.DragEvent) => acceptsDrops && isBoardDrag(event);
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      onDragOver={(event) => {
+        if (!canAccept(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        setIsOver(true);
+      }}
+      onDragLeave={() => setIsOver(false)}
+      onDrop={(event) => {
+        if (!canAccept(event)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOver(false);
+        const payload = readBoardDrag(event.dataTransfer);
+        if (payload) onDropItems(payload);
+      }}
+      className={cn(
+        "rounded px-1 text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+        isOver && "bg-panel-elevated text-foreground ring-2 ring-primary",
+      )}
+    >
+      {label}
+    </button>
   );
 }
 

@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CloudUpload } from "lucide-react";
-import { useDropzone } from "react-dropzone";
+import { useDropzone, type DropEvent } from "react-dropzone";
 import { toast } from "sonner";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
+import { isFileDrag, isUploadSource } from "@/lib/board-drag";
 import type {
   ActivitySummaryDto,
   FolderCrumbDto,
@@ -64,8 +65,17 @@ export function ProjectScreen(props: ProjectScreenProps) {
 
   const queue = useUploadQueue({ projectId: props.projectId });
 
+  // react-dropzone lights the overlay for any drag, including one that started
+  // on this page, so the same question is asked before drawing it.
+  const [isFileDragActive, setIsFileDragActive] = useState(false);
+
   const onDrop = useCallback(
-    (accepted: File[], rejected: readonly { file: File }[]) => {
+    (accepted: File[], rejected: readonly { file: File }[], event: DropEvent) => {
+      // Only an external file drag is an upload. Dragging a card around the
+      // board is a move, and Chrome hands a dragged thumbnail over as an image
+      // file — which arrived here and was reported as a skipped upload.
+      if (!isUploadSource(event)) return;
+
       if (rejected.length > 0) {
         toast.error(
           `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. Only MP4 and WebM video can be uploaded.`,
@@ -76,11 +86,14 @@ export function ProjectScreen(props: ProjectScreenProps) {
       if (accepted.length > 0) {
         queue.enqueue(accepted, { folderId: props.currentFolderId ?? undefined });
       }
+      setIsFileDragActive(false);
     },
     [queue, props.currentFolderId],
   );
 
-  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+  const { getRootProps, getInputProps, open } = useDropzone({
+    onDragEnter: (event) => setIsFileDragActive(isFileDrag(event)),
+    onDragLeave: () => setIsFileDragActive(false),
     onDrop,
     accept: ACCEPT,
     noClick: true,
@@ -150,7 +163,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
         onCreateVideo={() => setDialogOpen(true)}
       />
 
-      {isDragActive && props.canUpload ? (
+      {isFileDragActive && props.canUpload ? (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-panel px-16 py-12">
             <CloudUpload className="size-8 text-primary" aria-hidden />
