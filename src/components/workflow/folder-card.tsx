@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { Folder, MoreHorizontal, MoveRight, Pencil, Trash2 } from "lucide-react";
@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
+import { DragPreview } from "@/components/workflow/drag-preview";
 import { isBoardDrag, readBoardDrag, type BoardDragPayload } from "@/lib/board-drag";
 import { formatBytes, pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,24 @@ import type { FolderSummaryDto } from "@/types/workflow-dto";
  * without opening it. Both are empty until there is something to show, which is
  * itself the useful signal for a folder nobody has filled yet.
  */
+/**
+ * An outline that hugs the folder shape rather than boxing it.
+ *
+ * `ring` draws on an element's box, and the tab lives outside the card's box —
+ * so a ring leaves the tab hanging outside the highlight, which reads as a bug.
+ * Four offset drop-shadows follow the alpha silhouette of everything inside
+ * instead, so the line goes up and over the tab the way the eye expects. Only
+ * the outer edge is drawn: interior elements sit on opaque pixels.
+ *
+ * The fill has to be opaque for this to work; a translucent tint would let the
+ * shadow show through the middle.
+ */
+const FOLDER_OUTLINE =
+  "[filter:drop-shadow(2px_0_0_var(--primary))_drop-shadow(-2px_0_0_var(--primary))_drop-shadow(0_2px_0_var(--primary))_drop-shadow(0_-2px_0_var(--primary))]";
+
+/** Solid, because the outline above is drawn from this shape's alpha. */
+const FOLDER_TINT = "bg-[color-mix(in_oklab,var(--primary)_18%,var(--panel))]";
+
 export function FolderCard({
   folder,
   href,
@@ -38,6 +57,7 @@ export function FolderCard({
   onDelete,
   onDragStart,
   onDropItems,
+  selectedCount,
 }: {
   folder: FolderSummaryDto;
   href: string;
@@ -52,9 +72,13 @@ export function FolderCard({
   onDragStart: (dataTransfer: DataTransfer) => void;
   /** Something from the board was dropped on this folder. */
   onDropItems: (payload: BoardDragPayload) => void;
+  /** How many things are selected, so a group drag says so on the chip. */
+  selectedCount: number;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isOver, setIsOver] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const preview = useRef<HTMLDivElement>(null);
 
   // During dragover the payload is unreadable, so the decision to accept has
   // to come from the type alone. A folder cannot take itself, and that check
@@ -82,7 +106,10 @@ export function FolderCard({
       onDragStart={(event) => {
         if (!canManage || !event.dataTransfer) return;
         onDragStart(event.dataTransfer);
+        if (preview.current) event.dataTransfer.setDragImage(preview.current, 24, 24);
+        setIsDragging(true);
       }}
+      onDragEnd={() => setIsDragging(false)}
       onDragOver={(event) => {
         if (!canAccept(event)) return;
         // Without this the browser refuses the drop and animates it back.
@@ -101,9 +128,13 @@ export function FolderCard({
       }}
       className={cn(
         "group/folder relative rounded-xl rounded-tl-none bg-panel transition-colors duration-150 hover:bg-panel-elevated",
-        (selected || menuOpen) && "bg-panel-elevated ring-2 ring-primary",
-        isOver && "bg-panel-elevated ring-2 ring-primary",
+        (selected || menuOpen) && "bg-panel-elevated",
+        // A drop target says yes with colour across the whole shape, not only
+        // an outline: the eye lands on the fill before it reads the edge.
+        isOver && `${FOLDER_TINT} hover:${FOLDER_TINT} ${FOLDER_OUTLINE}`,
+        (selected || menuOpen) && !isOver && FOLDER_OUTLINE,
         canManage && "cursor-grab active:cursor-grabbing",
+        isDragging && "opacity-40",
       )}
       data-testid="folder-card"
       data-folder-id={folder.id}
@@ -112,8 +143,10 @@ export function FolderCard({
       {/* The tab that makes the shape read as a folder before anything is read. */}
       <span
         className={cn(
-          "absolute -top-2.5 left-0 h-3 w-16 rounded-t-lg bg-panel transition-colors duration-150 group-hover/folder:bg-panel-elevated",
+          // Overlaps the body so the two read as one piece of material.
+          "absolute -top-2.5 left-0 h-4 w-16 rounded-t-lg bg-panel transition-colors duration-150 group-hover/folder:bg-panel-elevated",
           (selected || menuOpen) && "bg-panel-elevated",
+          isOver && `${FOLDER_TINT} group-hover/folder:${FOLDER_TINT}`,
         )}
         aria-hidden
       />
@@ -127,9 +160,21 @@ export function FolderCard({
         <p className="mt-3 truncate text-sm font-medium" title={folder.name}>
           {folder.name}
         </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {folder.itemCount} {pluralize(folder.itemCount, "Item")}
-          {folder.byteSize > 0 ? ` • ${formatBytes(folder.byteSize)}` : ""}
+        {/* The count line becomes the promise while something hovers over it. */}
+        <p
+          className={cn(
+            "mt-0.5 text-xs",
+            isOver ? "font-medium text-primary" : "text-muted-foreground",
+          )}
+        >
+          {isOver ? (
+            "Move to folder"
+          ) : (
+            <>
+              {folder.itemCount} {pluralize(folder.itemCount, "Item")}
+              {folder.byteSize > 0 ? ` • ${formatBytes(folder.byteSize)}` : ""}
+            </>
+          )}
         </p>
       </Link>
 
@@ -169,15 +214,35 @@ export function FolderCard({
     </div>
   );
 
-  if (actions.length === 0) return card;
+  const chip = canManage ? (
+    <DragPreview
+      ref={preview}
+      isFolder
+      posterUrl={folder.previewPosterUrls[0] ?? null}
+      caption={folder.name}
+      count={selected ? selectedCount : 1}
+    />
+  ) : null;
+
+  if (actions.length === 0) {
+    return (
+      <>
+        {card}
+        {chip}
+      </>
+    );
+  }
 
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
-      <ContextMenuContent>
-        <CardActionList actions={actions} surface="context" heading={folder.name} />
-      </ContextMenuContent>
-    </ContextMenu>
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+        <ContextMenuContent>
+          <CardActionList actions={actions} surface="context" heading={folder.name} />
+        </ContextMenuContent>
+      </ContextMenu>
+      {chip}
+    </>
   );
 }
 

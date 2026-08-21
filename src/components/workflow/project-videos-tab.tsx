@@ -242,7 +242,15 @@ export function ProjectVideosTab({
       const where = destinationFolderId
         ? (folderOptions.find((folder) => folder.id === destinationFolderId)?.name ?? "that folder")
         : "the top level";
-      toast.success(`Moved ${payload.label} to ${where}`);
+
+      // Something that just left the screen is hard to find again, so the
+      // confirmation carries the way back to it.
+      toast.success(`Moved ${payload.label} to ${where}`, {
+        action: {
+          label: destinationFolderId ? "Go to folder" : "Go to top level",
+          onClick: () => router.push(folderHref(destinationFolderId)),
+        },
+      });
       clearSelection();
       router.refresh();
     } catch (error) {
@@ -537,6 +545,7 @@ export function ProjectVideosTab({
                           )
                         }
                         onDropItems={(payload) => void dropInto(folder.id, payload)}
+                        selectedCount={selectedCount}
                       />
                     ))}
                   </div>
@@ -579,7 +588,7 @@ export function ProjectVideosTab({
                           viewerId={viewerId}
                           canEdit={canEditVideos}
                           canAdminister={canAdministerVideos}
-                        canDeleteOwnDraft={canDeleteOwnDraft}
+                          canDeleteOwnDraft={canDeleteOwnDraft}
                           canManageFolders={canManageFolders}
                           selected={selectedVideoIds.has(video.id)}
                           selectable={selectable}
@@ -595,6 +604,7 @@ export function ProjectVideosTab({
                               dragPayloadFor("video", video.id, video.title),
                             )
                           }
+                          selectedCount={selectedCount}
                         />
                       ))}
                     </div>

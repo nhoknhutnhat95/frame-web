@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -43,6 +43,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { VideoSettingsDialog } from "@/components/workflow/video-settings-dialog";
 import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
+import { DragPreview } from "@/components/workflow/drag-preview";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatDuration, formatRelativeTime } from "@/lib/format";
 import { stageProgressFor } from "@/lib/workflow-stage";
@@ -83,6 +84,8 @@ interface VideoCardProps {
   onMove: () => void;
   /** Writes what this drag carries — this card, or the whole selection. */
   onDragStart: (dataTransfer: DataTransfer) => void;
+  /** How many things are selected, so a group drag says so on the chip. */
+  selectedCount: number;
 }
 
 /** One card per logical video, whatever its version count. */
@@ -101,12 +104,15 @@ export function VideoCard({
   onSelectedChange,
   onMove,
   onDragStart,
+  selectedCount,
 }: VideoCardProps) {
   const router = useRouter();
   const [showSettings, setShowSettings] = useState(false);
   const [confirming, setConfirming] = useState<"archive" | "delete" | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const preview = useRef<HTMLDivElement>(null);
   const videoTags = tags.filter((tag) => video.tagIds.includes(tag.id));
 
   // A card links out only once the file is playable. Until ffprobe and the
@@ -240,14 +246,24 @@ export function VideoCard({
   const card = (
     <article
       draggable={canManageFolders}
+      data-dragging={isDragging ? "true" : "false"}
       onDragStart={(event) => {
         if (!canManageFolders || !event.dataTransfer) return;
         onDragStart(event.dataTransfer);
+        if (preview.current) {
+          // Grabbed near the cursor, so the chip sits under the pointer rather
+          // than trailing off to one side.
+          event.dataTransfer.setDragImage(preview.current, 24, 24);
+        }
+        setIsDragging(true);
       }}
+      onDragEnd={() => setIsDragging(false)}
       className={cn(
-        "group flex flex-col gap-2 rounded-xl p-1 transition-colors duration-150",
+        "group flex flex-col gap-2 rounded-xl p-1 transition-[background-color,opacity] duration-150",
         (selected || menuOpen) && "bg-panel-elevated",
         canManageFolders && "cursor-grab active:cursor-grabbing",
+        // Faded while it is in flight, so the board shows where it came from.
+        isDragging && "opacity-40",
       )}
       data-testid="video-card"
       data-selected={selected ? "true" : "false"}
@@ -460,15 +476,36 @@ export function VideoCard({
     </article>
   );
 
-  if (actions.length === 0) return card;
+  // Outside the card, so its text does not double up in the card's own.
+  const chip = canManageFolders ? (
+    <DragPreview
+      ref={preview}
+      posterUrl={video.posterUrl}
+      badge={`v${video.currentVersionNumber}`}
+      caption={video.durationMs ? formatDuration(video.durationMs) : null}
+      count={selected ? selectedCount : 1}
+    />
+  ) : null;
+
+  if (actions.length === 0) {
+    return (
+      <>
+        {card}
+        {chip}
+      </>
+    );
+  }
 
   return (
-    <ContextMenu>
-      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
-      <ContextMenuContent>
-        <CardActionList actions={actions} surface="context" heading={video.title} />
-      </ContextMenuContent>
-    </ContextMenu>
+    <>
+      <ContextMenu>
+        <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+        <ContextMenuContent>
+          <CardActionList actions={actions} surface="context" heading={video.title} />
+        </ContextMenuContent>
+      </ContextMenu>
+      {chip}
+    </>
   );
 }
 

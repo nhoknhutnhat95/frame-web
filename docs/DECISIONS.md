@@ -592,3 +592,45 @@ window closes the moment anybody else is involved.
 **Verified both halves.** The menu hides it, and the DELETE route refuses it
 with a reason naming the actual obstacle — tested by calling the endpoint
 directly, because a check that only drives the menu would miss a bypass.
+
+---
+
+## D035 — Dragging says four things, not one
+
+**Context.** Dragging a card worked but read as nothing happening. The browser's
+default drag image is a translucent snapshot of the whole element — thumbnail,
+title, byline and status panel — a slab tall enough to cover the folder being
+aimed at. The board it left showed no sign anything had gone, the target lit up
+with a grey ring, and the confirmation named a folder that was now off screen.
+
+**Decision.** Four separate signals, each answering a different question.
+
+_What am I carrying_ — a 96px chip of the poster keeping the version badge and
+the duration, handed to `setDragImage`. It has to be a real laid-out node, so
+it is parked off-screen rather than hidden: `display:none` and `opacity:0` are
+both unpaintable and produce nothing. A multi-selection shows its count instead.
+
+_Where did it come from_ — the source card drops to 40% while it is in flight.
+
+_Will this take it_ — the folder fills with colour and its item count is
+replaced by the words "Move to folder". Colour alone would be the only signal,
+and the count line is the natural place to say what happens instead.
+
+_Where did it go_ — the confirmation carries a "Go to folder" action.
+
+**On the outline.** `ring` draws on an element's box, and a folder's tab lives
+outside the card's box, so a ring left the tab hanging outside the highlight —
+which reads as a rendering bug, not a style. Four offset drop-shadows follow the
+alpha silhouette of the card and its tab together, so the line goes up and over
+the tab. That requires an opaque fill, which is why the tint is a `color-mix`
+rather than `bg-primary/15`.
+
+**Trade-off.** `filter` makes an element the containing block for fixed-position
+descendants and pulls them into the silhouette, so the drag chip is rendered as
+a sibling of the card rather than inside it. That also keeps the card's own text
+free of a duplicate title, which a folder card had picked up.
+
+**Verified by mutation.** Removing the `setDragImage` call and removing the
+label swap each fail the E2E, so neither assertion is decorative. The drag image
+itself is composited by the OS and cannot be screenshotted, so the test measures
+the node handed over instead.

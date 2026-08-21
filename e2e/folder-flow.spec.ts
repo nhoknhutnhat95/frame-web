@@ -140,18 +140,50 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
 
   // --- Into the folder -----------------------------------------------------
   const folder = admin.page.getByTestId("folder-card").first();
-  const drop = await dragOnto(admin.page.getByTestId("video-card").first(), folder);
+  const source = admin.page.getByTestId("video-card").first();
 
-  // The folder says it will take it, and the upload overlay stays away: a card
-  // is not a file, and Chrome hands a dragged thumbnail over as an image.
+  // The cursor should carry a chip of the poster, not a snapshot of the whole
+  // card. The image itself is composited by the OS and cannot be screenshotted,
+  // so watch what the page hands over instead.
+  await admin.page.evaluate(() => {
+    (window as unknown as { __dragImage?: unknown }).__dragImage = null;
+    const original = DataTransfer.prototype.setDragImage;
+    DataTransfer.prototype.setDragImage = function (element, x, y) {
+      const box = element.getBoundingClientRect();
+      (window as unknown as { __dragImage?: unknown }).__dragImage = {
+        width: Math.round(box.width),
+        height: Math.round(box.height),
+        offscreen: box.left < -1000,
+      };
+      return original.call(this, element, x, y);
+    };
+  });
+
+  const drop = await dragOnto(source, folder);
+
+  // The folder says it will take it, and says so in words as well as colour.
   await expect(folder).toHaveAttribute("data-drop-target", "true");
+  await expect(folder).toContainText("Move to folder");
+  // The card it came from steps back so the board shows where it left.
+  await expect(source).toHaveAttribute("data-dragging", "true");
+  // And the upload overlay stays away: a card is not a file, even though
+  // Chrome hands a dragged thumbnail over as an image.
   await expect(admin.page.getByText("Drop to create a new video")).toHaveCount(0);
+
+  expect(
+    await admin.page.evaluate(() => (window as unknown as { __dragImage?: unknown }).__dragImage),
+  ).toEqual({ width: 96, height: 96, offscreen: true });
+
   await drop();
 
   await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
   await expect(folder).toContainText("1 Item");
   // The bug this replaced: dragging a card reported a skipped upload.
   await expect(admin.page.getByText(/file skipped/i)).toHaveCount(0);
+
+  // Something that just left the screen is hard to find again, so the
+  // confirmation carries the way back to it.
+  await expect(admin.page.getByRole("button", { name: "Go to folder" })).toBeVisible();
 
   // --- And back out, by way of the breadcrumb ------------------------------
   await folder.click();
