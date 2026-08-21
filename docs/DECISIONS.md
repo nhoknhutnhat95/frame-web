@@ -849,3 +849,27 @@ exactly where it is needed.
 
 **Trade-off.** Storage on this file went from 126 MB to 335 MB, 2.7×. That is
 the price of the feature and it should be budgeted for, not discovered.
+
+---
+
+## D042 — An action menu is as wide as its own labels
+
+**Context.** "Open in new tab" wrapped onto two lines in a card's menu. The
+dropdown primitive carried shadcn's default `w-(--radix-dropdown-menu-trigger-width)`,
+which sizes a menu to whatever opened it. That is right for a select, where the
+menu is the field. For a 24px `⋯` button it left the menu on its 128px
+min-width, and nine call sites had already worked around it by setting explicit
+widths — which is the smell that says the default is wrong rather than the
+callers.
+
+**Decision.** Menus size to their contents, with a 160px floor, and an item is
+one line whatever the menu. Fixed in the primitive rather than in the card, so
+every menu in the app is fixed at once and the next one added inherits it.
+
+**Trade-off.** A menu with an unusually long label now grows instead of
+wrapping. That is the better failure: a wide menu is readable, a wrapped one
+looks broken. The one label that could be arbitrarily long — the video title on
+the right-click menu's heading — was already capped and truncated.
+
+**Regression covered.** The E2E measures item heights and fails on anything
+taller than a single line; restoring the old sizing fails it.

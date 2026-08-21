@@ -24,6 +24,15 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
+/** Menu labels tall enough to be on more than one line. */
+async function wrappedItems(page: import("@playwright/test").Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[role="menuitem"]')]
+      .filter((item) => item.getBoundingClientRect().height > 30)
+      .map((item) => (item as HTMLElement).innerText),
+  );
+}
+
 test("folders hold videos, and both menus offer the same actions", async ({ browser }) => {
   const admin = await createActor(browser, "foldadmin");
   const slug = workspaceSlugOf(admin.page);
@@ -224,6 +233,16 @@ test("the board has its own menu, and a card's menu wins on a card", async ({ br
   expect(items).toContain("Download");
   expect(items).not.toContain("Upload asset");
   await expect(admin.page.locator('[data-slot="context-menu-content"]')).toHaveCount(1);
+
+  // No label wraps. The menu used to be sized to whatever opened it, which for
+  // a 24px ⋯ button meant a fixed 128px and "Open in new tab" on two lines.
+  expect(await wrappedItems(admin.page)).toEqual([]);
+  await admin.page.keyboard.press("Escape");
+
+  const card = admin.page.getByTestId("video-card").first();
+  await card.hover();
+  await card.getByRole("button", { name: /^Actions for/ }).click();
+  expect(await wrappedItems(admin.page)).toEqual([]);
 });
 
 test("a card downloads the file it is showing", async ({ browser }) => {
