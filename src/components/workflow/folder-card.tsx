@@ -1,0 +1,179 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { Folder, MoreHorizontal, MoveRight, Pencil, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
+import { formatBytes, pluralize } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { FolderSummaryDto } from "@/types/workflow-dto";
+
+/**
+ * A folder on the project board.
+ *
+ * The tab across the top is what makes it read as a folder at a glance rather
+ * than as a video with an odd thumbnail, and the mosaic shows what is inside
+ * without opening it. Both are empty until there is something to show, which is
+ * itself the useful signal for a folder nobody has filled yet.
+ */
+export function FolderCard({
+  folder,
+  href,
+  selected,
+  selectable,
+  onSelectedChange,
+  canManage,
+  onRename,
+  onMove,
+  onDelete,
+}: {
+  folder: FolderSummaryDto;
+  href: string;
+  selected: boolean;
+  selectable: boolean;
+  onSelectedChange: (selected: boolean) => void;
+  canManage: boolean;
+  onRename: () => void;
+  onMove: () => void;
+  onDelete: () => void;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const actions: CardAction[] = canManage
+    ? [
+        { key: "rename", label: "Rename", icon: Pencil, onSelect: onRename },
+        { key: "move", label: "Move to…", icon: MoveRight, onSelect: onMove },
+        {
+          key: "delete",
+          label: "Delete",
+          icon: Trash2,
+          variant: "destructive",
+          separatorBefore: true,
+          onSelect: onDelete,
+        },
+      ]
+    : [];
+
+  const card = (
+    <div
+      className={cn(
+        "group/folder relative rounded-xl bg-panel transition-colors duration-150 hover:bg-panel-elevated",
+        (selected || menuOpen) && "bg-panel-elevated ring-2 ring-primary",
+      )}
+      data-testid="folder-card"
+      data-folder-id={folder.id}
+    >
+      {/* The tab that makes the shape read as a folder before anything is read. */}
+      <span
+        className={cn(
+          "absolute -top-2.5 left-0 h-3 w-16 rounded-t-lg bg-panel transition-colors duration-150 group-hover/folder:bg-panel-elevated",
+          (selected || menuOpen) && "bg-panel-elevated",
+        )}
+        aria-hidden
+      />
+
+      <Link
+        href={href}
+        className="relative block rounded-xl p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <FolderMosaic posters={folder.previewPosterUrls} />
+
+        <p className="mt-3 truncate text-sm font-medium" title={folder.name}>
+          {folder.name}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {folder.itemCount} {pluralize(folder.itemCount, "Item")}
+          {folder.byteSize > 0 ? ` • ${formatBytes(folder.byteSize)}` : ""}
+        </p>
+      </Link>
+
+      {selectable ? (
+        <span
+          className={cn(
+            "absolute top-5 left-5 transition-opacity duration-150",
+            selected ? "opacity-100" : "opacity-0 group-hover/folder:opacity-100",
+          )}
+        >
+          <Checkbox
+            checked={selected}
+            onCheckedChange={(next) => onSelectedChange(next === true)}
+            aria-label={`Select ${folder.name}`}
+            className="bg-background/90"
+          />
+        </span>
+      ) : null}
+
+      {actions.length > 0 ? (
+        <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute right-2 bottom-2 size-6"
+              aria-label={`Actions for ${folder.name}`}
+            >
+              <MoreHorizontal className="size-4" aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <CardActionList actions={actions} surface="dropdown" />
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+    </div>
+  );
+
+  if (actions.length === 0) return card;
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <CardActionList actions={actions} surface="context" heading={folder.name} />
+      </ContextMenuContent>
+    </ContextMenu>
+  );
+}
+
+/**
+ * Up to three posters from inside, one large beside two stacked.
+ *
+ * Empty slots stay as panels rather than collapsing, so folders keep the same
+ * shape whether they hold one video or forty. These are identification
+ * thumbnails at 60-odd pixels, so they crop to fill rather than letterboxing
+ * the way the review grid does.
+ */
+function FolderMosaic({ posters }: { posters: string[] }) {
+  const [big, ...rest] = posters;
+
+  return (
+    <div className="grid aspect-[16/10] grid-cols-[1.9fr_1fr] gap-1 overflow-hidden rounded-lg">
+      <Tile src={big} empty={<Folder className="size-7 text-muted-foreground/40" aria-hidden />} />
+      <div className="grid grid-rows-2 gap-1">
+        <Tile src={rest[0]} />
+        <Tile src={rest[1]} />
+      </div>
+    </div>
+  );
+}
+
+function Tile({ src, empty }: { src?: string; empty?: React.ReactNode }) {
+  return (
+    <span className="relative flex items-center justify-center overflow-hidden rounded bg-panel-elevated">
+      {src ? (
+        <Image src={src} alt="" fill sizes="160px" className="object-cover" unoptimized />
+      ) : (
+        empty
+      )}
+    </span>
+  );
+}

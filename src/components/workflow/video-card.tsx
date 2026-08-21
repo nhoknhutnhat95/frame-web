@@ -8,10 +8,13 @@ import {
   AlertTriangle,
   Archive,
   Check,
+  ExternalLink,
   Film,
+  Link2,
   Loader2,
   MessageSquare,
   MoreHorizontal,
+  MoveRight,
   Pencil,
   Sparkles,
   Trash2,
@@ -31,10 +34,11 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { VideoSettingsDialog } from "@/components/workflow/video-settings-dialog";
 import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { apiFetch, messageFor } from "@/lib/api-client";
@@ -64,6 +68,14 @@ interface VideoCardProps {
   canEdit: boolean;
   /** Reviewer assignment, archive and delete. */
   canAdminister: boolean;
+  /** Moving between folders. */
+  canManageFolders: boolean;
+  selected: boolean;
+  /** False in a grouped or filtered view, where a selection has no folder to
+   *  move into and the checkboxes would only be noise. */
+  selectable: boolean;
+  onSelectedChange: (selected: boolean) => void;
+  onMove: () => void;
 }
 
 /** One card per logical video, whatever its version count. */
@@ -75,11 +87,17 @@ export function VideoCard({
   viewerId,
   canEdit,
   canAdminister,
+  canManageFolders,
+  selected,
+  selectable,
+  onSelectedChange,
+  onMove,
 }: VideoCardProps) {
   const router = useRouter();
   const [showSettings, setShowSettings] = useState(false);
   const [confirming, setConfirming] = useState<"archive" | "delete" | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const videoTags = tags.filter((tag) => video.tagIds.includes(tag.id));
 
   // A card links out only once the file is playable. Until ffprobe and the
@@ -116,10 +134,67 @@ export function VideoCard({
     }
   }
 
-  return (
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(new URL(href, window.location.origin).toString());
+      toast.success("Link copied");
+    } catch {
+      // Clipboard access is refused in some browsers and every insecure
+      // context. Saying so beats a menu item that silently does nothing.
+      toast.error("Your browser would not let the page copy that");
+    }
+  }
+
+  // Defined once, rendered by both the ⋯ button and the right-click menu.
+  const actions: CardAction[] = [
+    ...(isReady
+      ? [
+          { key: "open", label: "Open", icon: ExternalLink, onSelect: () => router.push(href) },
+          { key: "copy", label: "Copy link", icon: Link2, onSelect: () => void copyLink() },
+        ]
+      : []),
+    ...(canEdit
+      ? [
+          {
+            key: "edit",
+            label: "Edit details",
+            icon: Pencil,
+            separatorBefore: true,
+            onSelect: () => setShowSettings(true),
+          } as CardAction,
+        ]
+      : []),
+    ...(canManageFolders
+      ? [{ key: "move", label: "Move to…", icon: MoveRight, onSelect: onMove } as CardAction]
+      : []),
+    ...(canAdminister
+      ? ([
+          {
+            key: "archive",
+            label: "Archive",
+            icon: Archive,
+            separatorBefore: true,
+            onSelect: () => setConfirming("archive"),
+          },
+          {
+            key: "delete",
+            label: "Delete",
+            icon: Trash2,
+            variant: "destructive",
+            onSelect: () => setConfirming("delete"),
+          },
+        ] as CardAction[])
+      : []),
+  ];
+
+  const card = (
     <article
-      className="group flex flex-col gap-2"
+      className={cn(
+        "group flex flex-col gap-2 rounded-xl p-1 transition-colors duration-150",
+        (selected || menuOpen) && "bg-panel-elevated",
+      )}
       data-testid="video-card"
+      data-selected={selected ? "true" : "false"}
       data-processing={processing ?? "unknown"}
       data-approved={isApproved ? "true" : "false"}
     >
@@ -131,6 +206,27 @@ export function VideoCard({
             isApproved && "ring-2 ring-success/60",
           )}
         >
+          {selectable ? (
+            <span
+              className={cn(
+                "absolute top-1.5 left-1.5 z-10 transition-opacity duration-150",
+                selected ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+              )}
+              // The thumbnail is a link; the checkbox inside it is not.
+              onClick={(event) => {
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              <Checkbox
+                checked={selected}
+                onCheckedChange={(next) => onSelectedChange(next === true)}
+                aria-label={`Select ${video.title}`}
+                className="bg-background/90"
+              />
+            </span>
+          ) : null}
+
           {video.posterUrl ? (
             <Image
               src={video.posterUrl}
@@ -151,7 +247,14 @@ export function VideoCard({
             </div>
           )}
 
-          <span className="absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
+          {/* Yields the corner to the checkbox rather than sitting under it. */}
+          <span
+            className={cn(
+              "absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px] transition-opacity duration-150",
+              selectable && "group-hover:opacity-0",
+              selectable && selected && "opacity-0",
+            )}
+          >
             v{video.currentVersionNumber}
           </span>
 
@@ -208,8 +311,8 @@ export function VideoCard({
             {video.title}
           </p>
 
-          {canEdit || canAdminister ? (
-            <DropdownMenu>
+          {actions.length > 0 ? (
+            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <Button
                   variant="ghost"
@@ -221,28 +324,7 @@ export function VideoCard({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {canEdit ? (
-                  <DropdownMenuItem onSelect={() => setShowSettings(true)}>
-                    <Pencil aria-hidden />
-                    Edit details
-                  </DropdownMenuItem>
-                ) : null}
-                {canAdminister ? (
-                  <>
-                    {canEdit ? <DropdownMenuSeparator /> : null}
-                    <DropdownMenuItem onSelect={() => setConfirming("archive")}>
-                      <Archive aria-hidden />
-                      Archive
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onSelect={() => setConfirming("delete")}
-                    >
-                      <Trash2 aria-hidden />
-                      Delete
-                    </DropdownMenuItem>
-                  </>
-                ) : null}
+                <CardActionList actions={actions} surface="dropdown" />
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
@@ -316,6 +398,17 @@ export function VideoCard({
         </AlertDialogContent>
       </AlertDialog>
     </article>
+  );
+
+  if (actions.length === 0) return card;
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{card}</ContextMenuTrigger>
+      <ContextMenuContent>
+        <CardActionList actions={actions} surface="context" heading={video.title} />
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 

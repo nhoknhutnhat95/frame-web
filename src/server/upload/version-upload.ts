@@ -31,6 +31,8 @@ import {
 export interface ResolveTargetInput {
   project: ProjectDocument;
   videoId?: string;
+  /** Where a newly created video lands. Null is the project root. */
+  folderId?: ObjectId | null;
   videoTitle?: string;
   displayName: string;
   userId: string;
@@ -68,9 +70,11 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
     return { video, basedOn };
   }
 
-  // No video id: this upload starts a new piece of content.
+  // No video id: this upload starts a new piece of content, and it belongs in
+  // whichever folder the person was looking at when they dropped the file.
   const video = await createVideo({
     project: input.project,
+    folderId: input.folderId ?? null,
     title: (input.videoTitle ?? input.displayName).trim(),
     description: "",
     tagIds: [],

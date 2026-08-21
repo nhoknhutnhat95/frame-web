@@ -50,6 +50,7 @@ export async function clearTestDatabase(): Promise<void> {
       "activity_logs",
       "notifications",
       "notification_preferences",
+      "folders",
     ].map((name) => db.collection(name).deleteMany({})),
   );
 }

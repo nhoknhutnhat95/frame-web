@@ -62,6 +62,8 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
   "tag.assign": ["project_admin", "content_creator"],
   "tag.manage": ["project_admin"],
 
+  "folder.manage": ["project_admin", "content_creator"],
+
   "review.submitInternal": ["project_admin", "content_creator"],
   "review.internalDecision": ["project_admin", "internal_reviewer"],
   "review.clientDecision": ["client_reviewer"],

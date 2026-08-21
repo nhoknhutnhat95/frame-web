@@ -9,6 +9,13 @@ import {
 import { listVideos } from "@/server/videos/video-service";
 import { guardPage } from "@/server/http/page-guard";
 import { listTags } from "@/server/tags/tag-service";
+import {
+  breadcrumbFor,
+  folderTree,
+  listFolders,
+  resolveFolder,
+} from "@/server/folders/folder-service";
+import { visibleVideoIdsFor } from "@/server/folders/folder-visibility";
 import { listActivity } from "@/server/activity/activity-service";
 import { listInvitations, listProjectMembers } from "@/server/projects/project-member-service";
 import { resolveTagIds } from "@/server/tags/tag-service";
@@ -55,35 +62,73 @@ export default async function ProjectPage({
       : "videos";
 
   const tagFilter = typeof query.tagIds === "string" ? query.tagIds.split(",").filter(Boolean) : [];
+  const search = typeof query.search === "string" ? query.search : undefined;
   const statusFilter =
     typeof query.status === "string"
       ? (query.status.split(",").filter(Boolean) as VideoVersionWorkflowStatus[])
       : undefined;
 
-  const [tags, videos, members, invitations, activity] = await Promise.all([
-    listTags(context.project._id),
-    listVideos({
-      projectId: context.project._id,
-      tagIds:
-        tagFilter.length > 0 ? await resolveTagIds(context.project._id, tagFilter) : undefined,
-      workflowStatuses: statusFilter,
-      search: typeof query.search === "string" ? query.search : undefined,
-      sort: typeof query.sort === "string" ? query.sort : undefined,
-      // A client reviewer never sees drafts or internally reviewed versions.
-      clientVisibleOnly: context.isClientReviewerOnly,
-      limit: 60,
-    }),
-    canManageMembers ? listProjectMembers(context.project) : Promise.resolve([]),
-    canManageMembers ? listInvitations(context.project._id) : Promise.resolve([]),
-    listActivity({
-      workspaceId: workspace._id,
-      projectId: context.project._id,
-      clientOnlyProjectIds: context.isClientReviewerOnly
-        ? new Set([context.project._id.toHexString()])
-        : new Set(),
-      limit: 30,
-    }),
-  ]);
+  // Searching or filtering looks across the whole project rather than the
+  // folder someone is standing in, so a match is never hidden by where they
+  // happen to be. The folder chrome steps aside while that is on.
+  const isNarrowed = Boolean(search || tagFilter.length > 0 || statusFilter?.length);
+  const currentFolder = isNarrowed
+    ? null
+    : await guardPage(
+        () =>
+          resolveFolder(
+            context.project._id,
+            typeof query.folderId === "string" ? query.folderId : null,
+          ),
+        { returnTo },
+      );
+
+  const [tags, videos, folders, breadcrumb, folderOptions, members, invitations, activity] =
+    await Promise.all([
+      listTags(context.project._id),
+      listVideos({
+        projectId: context.project._id,
+        folderId: isNarrowed ? undefined : (currentFolder?._id ?? null),
+        tagIds:
+          tagFilter.length > 0 ? await resolveTagIds(context.project._id, tagFilter) : undefined,
+        workflowStatuses: statusFilter,
+        search,
+        sort: typeof query.sort === "string" ? query.sort : undefined,
+        // A client reviewer never sees drafts or internally reviewed versions.
+        clientVisibleOnly: context.isClientReviewerOnly,
+        limit: 60,
+      }),
+      isNarrowed
+        ? Promise.resolve([])
+        : visibleVideoIdsFor(context).then((visibleVideoIds) =>
+            listFolders({
+              projectId: context.project._id,
+              parentFolderId: currentFolder?._id ?? null,
+              visibleVideoIds,
+              posterUrlFor: (assetId) => `/api/assets/${assetId.toHexString()}/poster`,
+            }),
+          ),
+      breadcrumbFor(currentFolder),
+      folderTree(context.project._id).then((all) =>
+        all.map((folder) => ({
+          id: folder._id.toHexString(),
+          name: folder.name,
+          depth: folder.ancestorIds.length,
+          parentFolderId: folder.parentFolderId?.toHexString() ?? null,
+          ancestorIds: folder.ancestorIds.map((id) => id.toHexString()),
+        })),
+      ),
+      canManageMembers ? listProjectMembers(context.project) : Promise.resolve([]),
+      canManageMembers ? listInvitations(context.project._id) : Promise.resolve([]),
+      listActivity({
+        workspaceId: workspace._id,
+        projectId: context.project._id,
+        clientOnlyProjectIds: context.isClientReviewerOnly
+          ? new Set([context.project._id.toHexString()])
+          : new Set(),
+        limit: 30,
+      }),
+    ]);
 
   return (
     <ProjectScreen
@@ -94,6 +139,11 @@ export default async function ProjectPage({
       projectName={context.project.name}
       activeTab={activeTab}
       videos={videos.items}
+      folders={folders}
+      folderBreadcrumb={breadcrumb}
+      folderOptions={folderOptions}
+      currentFolderId={currentFolder?._id.toHexString() ?? null}
+      canManageFolders={context.capabilities.has("folder.manage")}
       tags={tags}
       members={members}
       invitations={invitations}

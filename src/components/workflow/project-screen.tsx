@@ -10,6 +10,9 @@ import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-que
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
 import type {
   ActivitySummaryDto,
+  FolderCrumbDto,
+  FolderOptionDto,
+  FolderSummaryDto,
   InvitationSummaryDto,
   ProjectMemberSummaryDto,
   TagSummaryDto,
@@ -42,6 +45,11 @@ interface ProjectScreenProps {
   canUpload: boolean;
   canManageMembers: boolean;
   canManageTags: boolean;
+  folders: FolderSummaryDto[];
+  folderBreadcrumb: FolderCrumbDto[];
+  folderOptions: FolderOptionDto[];
+  currentFolderId: string | null;
+  canManageFolders: boolean;
   canEditVideos: boolean;
   canAdministerVideos: boolean;
   viewerId: string | null;
@@ -63,10 +71,13 @@ export function ProjectScreen(props: ProjectScreenProps) {
           `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. Only MP4 and WebM video can be uploaded.`,
         );
       }
-      // A dropped file becomes a new video titled after the filename.
-      if (accepted.length > 0) queue.enqueue(accepted);
+      // A dropped file becomes a new video titled after the filename, filed
+      // where the person dropping it was looking.
+      if (accepted.length > 0) {
+        queue.enqueue(accepted, { folderId: props.currentFolderId ?? undefined });
+      }
     },
-    [queue],
+    [queue, props.currentFolderId],
   );
 
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
@@ -127,6 +138,11 @@ export function ProjectScreen(props: ProjectScreenProps) {
         canManageTags={props.canManageTags}
         canCreateVideo={props.canUpload}
         viewerId={props.viewerId}
+        folders={props.folders}
+        folderBreadcrumb={props.folderBreadcrumb}
+        folderOptions={props.folderOptions}
+        currentFolderId={props.currentFolderId}
+        canManageFolders={props.canManageFolders}
         canEditVideos={props.canEditVideos}
         canAdministerVideos={props.canAdministerVideos}
         defaultInternalReviewerIds={props.defaultInternalReviewerIds}

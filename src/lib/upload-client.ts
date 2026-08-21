@@ -29,6 +29,8 @@ export interface UploadHandle {
 /** Which video this upload belongs to, and how it should be reviewed. */
 export interface UploadOptions {
   videoId?: string;
+  /** The folder on screen when the file was dropped. */
+  folderId?: string | null;
   videoTitle?: string;
   changeSummary?: string;
   clientReviewType?: "standard" | "urgent";
@@ -133,6 +135,7 @@ export function startUpload({
           byteSize: file.size,
           lastModified: file.lastModified,
           videoId: options?.videoId,
+          folderId: options?.folderId,
           videoTitle: options?.videoTitle,
           changeSummary: options?.changeSummary ?? "",
           clientReviewType: options?.clientReviewType ?? "standard",

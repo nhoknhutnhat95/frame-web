@@ -398,3 +398,78 @@ which looks emptier. That is the honest result for a surface people judge
 framing on. The 36–40px thumbnails on the dashboard, the project list and the
 project cover keep `object-cover`: at that size a contained vertical video is a
 sliver, and those images identify a row rather than being reviewed.
+
+---
+
+## D026 — Deleting a folder lifts its contents instead of destroying them
+
+**Context.** Folders need a delete, and the obvious implementation is the one
+every file manager uses: recursive. In a review tool that means one click on a
+container can destroy approved deliverables, their comment history and their
+decisions, and nothing on screen at the time says how much is inside.
+
+**Decision.** Deleting a folder removes the folder and re-parents what it held
+one level up: child folders keep their own subtrees, videos move to the parent.
+The confirmation says so in words, and it names the count. If a lifted name
+collides with a sibling it is suffixed rather than refused, because the delete
+is already under way and stopping half-done leaves a worse tree than `(2)` does.
+
+**Trade-off.** Emptying a deep structure takes several deletes instead of one,
+and the contents reappear a level up rather than vanishing, which is briefly
+surprising. That is the right surprise to have: the other one is unrecoverable.
+Deleting a video is still its own action, unchanged.
+
+---
+
+## D027 — Folders carry their whole ancestor chain
+
+**Context.** Folders nest, so every read has to answer "what is under this" —
+the breadcrumb, a folder's item count and size, the subtree a move carries, and
+the check that stops a folder being dropped inside itself.
+
+**Decision.** Each folder stores `ancestorIds`, outermost first, alongside
+`parentFolderId`. Every one of those questions becomes a single indexed query.
+A move rewrites the chain for the subtree it carries, which is the one write
+that has to be right: get it wrong and folders still exist but are unreachable
+from the root, so that path is what the tests concentrate on.
+
+**Trade-off.** Denormalised state that a move must maintain, rather than a
+parent pointer that cannot drift. Chosen because the alternative is a recursive
+walk on every board render, and because the failure mode is testable in one
+place rather than latent in every reader.
+
+---
+
+## D028 — A folder reports only what the viewer may see
+
+**Context.** A folder card shows an item count, a size and a few posters. A
+client reviewer only ever sees versions that reached the client stage, and the
+straightforward implementation counts everything in the folder.
+
+**Decision.** Counts, sizes and posters are computed from the ids the viewer is
+allowed to see, resolved by the same rule the video list uses. A folder holding
+nothing but internal drafts reports `0 Items` and no size to a client reviewer.
+
+**Trade-off.** A folder they cannot see into looks empty rather than locked,
+which is slightly less informative. That is the point: "3 Items" would disclose
+that internal work exists and roughly how much of it, which is exactly what the
+client-visibility rule is for. An E2E test asserts the zero.
+
+---
+
+## D029 — The E2E database gets the indexes a deployment gets
+
+**Context.** The E2E setup drops its database for determinism and never rebuilt
+the indexes. The folder tests found it: two folders of the same name were
+accepted, because the rule against that is enforced by a unique index which no
+longer existed. The suite had been agreeing with a schema nobody runs.
+
+**Decision.** Global setup now runs `pnpm db:indexes` against the E2E database
+after the drop — the same script a deployment runs, as a subprocess, because
+the module behind it is `server-only`. Separately, the name rule is also
+checked in code before the insert, so the refusal is a sentence rather than a
+driver error and the rule holds on a database whose indexes are missing. The
+unique index remains the authority under a race.
+
+**Trade-off.** A read before each folder write, and a few seconds added to the
+suite. Both are cheap next to a constraint that only exists in one environment.

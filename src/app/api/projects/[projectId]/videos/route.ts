@@ -3,6 +3,7 @@ import { createVideoSchema, listVideosQuerySchema } from "@/schemas/workflow";
 import { assertCan, requireProjectContext } from "@/server/permissions/permission-service";
 import { createVideo, getVideoDto, listVideos } from "@/server/videos/video-service";
 import { resolveTagIds } from "@/server/tags/tag-service";
+import { resolveFolder } from "@/server/folders/folder-service";
 import { recordActivity } from "@/server/activity/activity-service";
 import { idToString } from "@/server/db/serialize";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
@@ -16,6 +17,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/projects/[pr
     const { projectId } = await ctx.params;
     const url = new URL(request.url);
     const query = listVideosQuerySchema.parse({
+      folderId: url.searchParams.get("folderId") ?? undefined,
       tagIds: url.searchParams.get("tagIds") ?? undefined,
       status: url.searchParams.get("status") ?? undefined,
       search: url.searchParams.get("search") ?? undefined,
@@ -31,8 +33,15 @@ export async function GET(request: Request, ctx: RouteContext<"/api/projects/[pr
       ? await resolveTagIds(context.project._id, query.tagIds.split(",").filter(Boolean))
       : undefined;
 
+    // Searching or filtering looks across the whole project: narrowing to the
+    // folder someone happens to be standing in would hide the match they are
+    // looking for.
+    const isNarrowed = Boolean(query.search || query.tagIds || query.status);
+    const folder = isNarrowed ? null : await resolveFolder(context.project._id, query.folderId);
+
     const page = await listVideos({
       projectId: context.project._id,
+      folderId: isNarrowed ? undefined : (folder?._id ?? null),
       tagIds,
       workflowStatuses: query.status
         ? (query.status.split(",").filter(Boolean) as VideoVersionWorkflowStatus[])
@@ -64,6 +73,7 @@ export async function POST(
 
     const video = await createVideo({
       project: context.project,
+      folderId: (await resolveFolder(context.project._id, input.folderId))?._id ?? null,
       title: input.title,
       description: input.description,
       tagIds: input.tagIds.map((id) => new ObjectId(id)),

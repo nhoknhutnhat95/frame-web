@@ -115,10 +115,34 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   await record("videos.byClientReviewer", () =>
     videos.createIndex({ projectId: 1, clientReviewerIds: 1, updatedAt: -1 }),
   );
+  await record("videos.byFolder", () =>
+    videos.createIndex({ projectId: 1, folderId: 1, lifecycleStatus: 1, updatedAt: -1 }),
+  );
   await record("videos.text", () =>
     videos.createIndex(
       { title: "text", description: "text" },
       { name: "videos_text", weights: { title: 10, description: 3 } },
+    ),
+  );
+
+  const folders = db.collection(PHASE2_COLLECTION_NAMES.folders);
+  // The listing for one level of one project, sorted by name.
+  await record("folders.byParent", () =>
+    folders.createIndex({ projectId: 1, parentFolderId: 1, name: 1 }, { name: "folders_by_parent" }),
+  );
+  // "Everything under this folder", which a move and a delete both need.
+  await record("folders.byAncestor", () => folders.createIndex({ projectId: 1, ancestorIds: 1 }));
+  // Two folders may not share a name beside each other, which is what keeps a
+  // path readable. Strength 2 makes that case-insensitive.
+  //
+  // Same key as the listing index above, deliberately: a collated index only
+  // serves queries that ask for the same collation, and the listing does not,
+  // so one index cannot do both jobs. Both are named explicitly because the
+  // auto-generated names would collide.
+  await record("folders.uniqueName", () =>
+    folders.createIndex(
+      { projectId: 1, parentFolderId: 1, name: 1 },
+      { name: "folders_unique_name", unique: true, collation: { locale: "en", strength: 2 } },
     ),
   );
 

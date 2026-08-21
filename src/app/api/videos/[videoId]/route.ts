@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import { updateVideoSchema } from "@/schemas/workflow";
+import { resolveFolder } from "@/server/folders/folder-service";
 import { requireVideoContext } from "@/server/permissions/permission-service";
 import { getVideoDto, softDeleteVideo, updateVideo } from "@/server/videos/video-service";
 import { recordActivity } from "@/server/activity/activity-service";
@@ -24,15 +25,28 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
     const { videoId } = await ctx.params;
     const changes = updateVideoSchema.parse(await readJsonBody(request));
 
-    // Archiving is an admin action; editing metadata is a creator action.
-    const capability = changes.lifecycleStatus ? "video.archive" : "video.updateMetadata";
+    // Archiving is an admin action; moving belongs to whoever arranges the
+    // project; editing metadata is a creator action.
+    const capability = changes.lifecycleStatus
+      ? "video.archive"
+      : changes.folderId !== undefined && Object.keys(changes).length === 1
+        ? "folder.manage"
+        : "video.updateMetadata";
     const context = await requireVideoContext(videoId, capability);
+
+    // The destination is resolved against this video's own project, so a
+    // folder id from somewhere else is a 404 rather than a cross-project move.
+    const destination =
+      changes.folderId === undefined
+        ? undefined
+        : await resolveFolder(context.project._id, changes.folderId);
 
     const updated = await updateVideo(
       context.video,
       {
         ...changes,
         tagIds: changes.tagIds?.map((id) => new ObjectId(id)),
+        folderId: destination === undefined ? undefined : (destination?._id ?? null),
       },
       context.user.id,
     );

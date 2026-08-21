@@ -16,6 +16,7 @@ export const createUploadSessionSchema = z
     projectId: objectIdSchema,
     /** Existing video to add a version to; omit to create a new video. */
     videoId: objectIdSchema.optional(),
+  folderId: z.union([objectIdSchema, z.literal("root")]).nullish(),
     /** Title for the new video when videoId is omitted. */
     videoTitle: z.string().trim().min(1).max(200).optional(),
     /** Required when adding a version to an existing video. */

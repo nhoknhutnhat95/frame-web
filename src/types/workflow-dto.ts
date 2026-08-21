@@ -82,6 +82,36 @@ export interface WorkflowCapabilitiesDto {
   isViewingOldVersion: boolean;
 }
 
+export interface FolderSummaryDto {
+  id: string;
+  projectId: string;
+  parentFolderId: string | null;
+  name: string;
+  ancestorIds: string[];
+  /** Child folders plus videos sitting directly inside. */
+  itemCount: number;
+  /** Bytes under this folder at any depth, counting only what the viewer may see. */
+  byteSize: number;
+  /** Up to four posters from inside, for the folder's preview mosaic. */
+  previewPosterUrls: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FolderCrumbDto {
+  id: string;
+  name: string;
+}
+
+/** Every folder in the project, flattened for a picker. */
+export interface FolderOptionDto {
+  id: string;
+  name: string;
+  depth: number;
+  parentFolderId: string | null;
+  ancestorIds: string[];
+}
+
 export interface VideoSummaryDto {
   id: string;
   projectId: string;
@@ -89,6 +119,10 @@ export interface VideoSummaryDto {
   description: string;
   lifecycleStatus: "active" | "archived" | "deleted";
   tagIds: string[];
+  /** Which folder holds this video; null at the project root. */
+  folderId: string | null;
+  /** Bytes across every version, which is what a folder totals up. */
+  byteSize: number;
   currentVersionId: string | null;
   currentVersionNumber: number;
   approvedVersionId: string | null;

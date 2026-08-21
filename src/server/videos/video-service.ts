@@ -40,6 +40,10 @@ export interface VideoDto {
   description: string;
   lifecycleStatus: VideoDocument["lifecycleStatus"];
   tagIds: string[];
+  /** Null at the project root. */
+  folderId: string | null;
+  /** Bytes across every version, for the size a folder reports. */
+  byteSize: number;
   currentVersionId: string | null;
   currentVersionNumber: number;
   approvedVersionId: string | null;
@@ -89,6 +93,12 @@ const SORT_OPTIONS: Record<string, VideoSortOption> = {
 
 export interface ListVideosInput {
   projectId: ObjectId;
+  /**
+   * Which folder to list. `undefined` means every folder, which is what a
+   * search or a filter wants: narrowing to one folder while filtering would
+   * hide the matches the person is looking for.
+   */
+  folderId?: ObjectId | null;
   tagIds?: ObjectId[];
   workflowStatuses?: VideoVersionWorkflowStatus[];
   search?: string;
@@ -115,6 +125,12 @@ export async function listVideos(
     lifecycleStatus: "active",
     ...cursorFilter<VideoDocument>(cursor, sortField),
   };
+
+  if (input.folderId !== undefined) {
+    // A pre-folders video has no folderId at all, and belongs at the root
+    // alongside the ones explicitly set to null.
+    filter.folderId = input.folderId === null ? { $in: [null, undefined] } : input.folderId;
+  }
 
   if (input.tagIds && input.tagIds.length > 0) filter.tagIds = { $in: input.tagIds };
 
@@ -213,6 +229,16 @@ async function decorateVideos(
     .map((video) => video.currentAssetId)
     .filter((id): id is ObjectId => id != null);
 
+  // Every version counts towards what a video occupies, not just the current
+  // one: a folder's size is the disk it is actually holding.
+  const sizeRows = await assets
+    .aggregate<{ _id: ObjectId; bytes: number }>([
+      { $match: { videoId: { $in: videos.map((video) => video._id) }, status: { $ne: "deleted" } } },
+      { $group: { _id: "$videoId", bytes: { $sum: "$byteSize" } } },
+    ])
+    .toArray();
+  const bytesByVideo = new Map(sizeRows.map((row) => [row._id.toHexString(), row.bytes]));
+
   // Counted in the query, not filtered after: a client-only member must not
   // learn how much internal discussion a version has, and a badge showing "3"
   // discloses that just as surely as the comments themselves would.
@@ -283,6 +309,8 @@ async function decorateVideos(
       description: video.description,
       lifecycleStatus: video.lifecycleStatus,
       tagIds: video.tagIds.map(idToString),
+      folderId: video.folderId ? idToString(video.folderId) : null,
+      byteSize: bytesByVideo.get(video._id.toHexString()) ?? 0,
       currentVersionId: current ? idToString(current._id) : null,
       currentVersionNumber: current?.versionNumber ?? video.latestVersionNumber,
       approvedVersionId: approved ? idToString(approved._id) : null,
@@ -329,6 +357,7 @@ export async function getVideoDto(
 
 export interface CreateVideoInput {
   project: ProjectDocument;
+  folderId?: ObjectId | null;
   title: string;
   description: string;
   tagIds: ObjectId[];
@@ -356,6 +385,7 @@ export async function createVideo(input: CreateVideoInput): Promise<VideoDocumen
     title: input.title,
     description: input.description,
     lifecycleStatus: "active",
+    folderId: input.folderId ?? null,
     tagIds: input.tagIds.slice(0, MAX_TAGS_PER_VIDEO),
     internalReviewerIds: input.internalReviewerIds,
     clientReviewerIds: input.clientReviewerIds,
@@ -380,6 +410,7 @@ export async function createVideo(input: CreateVideoInput): Promise<VideoDocumen
 }
 
 export interface UpdateVideoInput {
+  folderId?: ObjectId | null;
   title?: string;
   description?: string;
   tagIds?: ObjectId[];
@@ -422,6 +453,7 @@ export async function updateVideo(
     update.lifecycleStatus = changes.lifecycleStatus;
     update.archivedAt = changes.lifecycleStatus === "archived" ? now : null;
   }
+  if (changes.folderId !== undefined) update.folderId = changes.folderId;
 
   const updated = await videos.findOneAndUpdate(
     { _id: video._id },

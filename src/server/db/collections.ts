@@ -288,6 +288,13 @@ export interface VideoDocument {
   lifecycleStatus: VideoLifecycleStatus;
   tagIds: ObjectId[];
 
+  /**
+   * Which folder holds this video, or null for the project root. Optional
+   * because a pre-folders database has never written it; every read treats
+   * missing and null alike.
+   */
+  folderId?: ObjectId | null;
+
   internalReviewerIds: string[];
   clientReviewerIds: string[];
 
@@ -430,7 +437,15 @@ export type ActivityActor =
   { type: "user"; userId: string } | { type: "guest"; name: string } | { type: "system" };
 
 export type ActivityEntityType =
-  "workspace" | "project" | "member" | "video" | "version" | "comment" | "review" | "tag";
+  | "workspace"
+  | "project"
+  | "member"
+  | "video"
+  | "version"
+  | "comment"
+  | "review"
+  | "tag"
+  | "folder";
 
 export interface ActivityLogDocument {
   _id: ObjectId;
@@ -492,6 +507,28 @@ export interface WorkerHeartbeatDocument {
   failed: number;
 }
 
+/**
+ * A folder inside a project.
+ *
+ * Folders nest, so a document carries its whole ancestor chain rather than
+ * only its parent. That is what makes "everything under this folder" a single
+ * indexed query instead of a recursive walk, and it is what a move has to
+ * rewrite for the subtree it carries with it.
+ */
+export interface FolderDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  /** Null at the project root. */
+  parentFolderId: ObjectId | null;
+  /** Every ancestor, outermost first, excluding this folder. */
+  ancestorIds: ObjectId[];
+  name: string;
+  createdBy: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export const PHASE2_COLLECTION_NAMES = {
   projectMembers: "project_members",
   projectInvitations: "project_invitations",
@@ -504,6 +541,7 @@ export const PHASE2_COLLECTION_NAMES = {
   notifications: "notifications",
   notificationPreferences: "notification_preferences",
   workerHeartbeats: "worker_heartbeats",
+  folders: "folders",
 } as const;
 
 export async function projectMembersCollection(): Promise<Collection<ProjectMemberDocument>> {
@@ -566,6 +604,10 @@ export async function workerHeartbeatsCollection(): Promise<Collection<WorkerHea
   return (await getDb()).collection<WorkerHeartbeatDocument>(
     PHASE2_COLLECTION_NAMES.workerHeartbeats,
   );
+}
+
+export async function foldersCollection(): Promise<Collection<FolderDocument>> {
+  return (await getDb()).collection<FolderDocument>(PHASE2_COLLECTION_NAMES.folders);
 }
 
 /** True once the migration has attached version fields to an asset. */

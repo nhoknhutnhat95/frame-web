@@ -22,6 +22,9 @@ import { ActivityFeed } from "@/components/workflow/activity-feed";
 import { ProjectSettingsTab } from "@/components/workflow/project-settings-tab";
 import type {
   ActivitySummaryDto,
+  FolderCrumbDto,
+  FolderOptionDto,
+  FolderSummaryDto,
   InvitationSummaryDto,
   ProjectMemberSummaryDto,
   TagSummaryDto,
@@ -54,6 +57,11 @@ interface ProjectTabsProps {
   canManageMembers: boolean;
   canManageTags: boolean;
   canCreateVideo: boolean;
+  folders: FolderSummaryDto[];
+  folderBreadcrumb: FolderCrumbDto[];
+  folderOptions: FolderOptionDto[];
+  currentFolderId: string | null;
+  canManageFolders: boolean;
   canEditVideos: boolean;
   canAdministerVideos: boolean;
   viewerId: string | null;
@@ -193,6 +201,11 @@ export function ProjectTabs(props: ProjectTabsProps) {
           tags={props.tags}
           canCreate={props.canCreateVideo}
           viewerId={props.viewerId}
+          folders={props.folders}
+          folderBreadcrumb={props.folderBreadcrumb}
+          folderOptions={props.folderOptions}
+          currentFolderId={props.currentFolderId}
+          canManageFolders={props.canManageFolders}
           canEditVideos={props.canEditVideos}
           canAdministerVideos={props.canAdministerVideos}
           onCreate={props.onCreateVideo}

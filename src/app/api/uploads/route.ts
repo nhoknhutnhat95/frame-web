@@ -3,6 +3,7 @@ import { createUploadSessionSchema } from "@/schemas/upload";
 import { assertCan, requireProjectContext } from "@/server/permissions/permission-service";
 import { createUploadSession } from "@/server/upload/upload-service";
 import { resolveUploadTarget } from "@/server/upload/version-upload";
+import { resolveFolder } from "@/server/folders/folder-service";
 import { sanitizeDisplayName } from "@/server/storage/sanitize";
 import { handleRouteError, jsonCreated, readJsonBody } from "@/server/http/respond";
 
@@ -22,6 +23,7 @@ export async function POST(request: Request) {
     const target = await resolveUploadTarget({
       project: context.project,
       videoId: input.videoId,
+      folderId: (await resolveFolder(context.project._id, input.folderId))?._id ?? null,
       videoTitle: input.videoTitle,
       displayName: sanitizeDisplayName(input.fileName),
       userId: context.user.id,

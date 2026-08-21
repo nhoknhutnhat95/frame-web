@@ -12,6 +12,7 @@ import {
   projectMembersCollection,
   projectsCollection,
   tagsCollection,
+  foldersCollection,
   videosCollection,
   workspaceMembersCollection,
   workspacesCollection,
@@ -29,6 +30,7 @@ import { probeVideo } from "@/server/video/metadata";
 import { generatePoster } from "@/server/video/poster";
 import { runCommand } from "@/server/video/run-command";
 import { createVideo } from "@/server/videos/video-service";
+import { createFolder } from "@/server/folders/folder-service";
 import { claimAssetAsVersion } from "@/server/upload/version-upload";
 import { createTag } from "@/server/tags/tag-service";
 import { createComment } from "@/server/comments/comment-service";
@@ -354,11 +356,23 @@ interface VideoPlan {
   /** How far through the workflow to drive it. */
   stage: "draft" | "internal" | "changes" | "client" | "approved";
   clientReviewType: "standard" | "urgent";
+  /** Which demo folder it lands in. Absent means the project root. */
+  folder?: string;
 }
+
+/**
+ * Folders, as a path per entry so nesting reads at a glance.
+ *
+ * One nested folder on purpose: a single flat level would not exercise the
+ * breadcrumb or the ancestor chain, which is where the interesting behaviour
+ * is.
+ */
+const FOLDER_PLAN = ["Pre-Production", "Pre-Production/Storyboards", "Delivery"];
 
 const PLAN: VideoPlan[] = [
   {
     title: "Hero cut 30s",
+    folder: "Delivery",
     seconds: 6,
     uploader: "creator",
     tags: ["Hero"],
@@ -375,6 +389,7 @@ const PLAN: VideoPlan[] = [
   },
   {
     title: "Product close-ups",
+    folder: "Pre-Production",
     seconds: 4,
     uploader: "creator",
     tags: ["Cutdown"],
@@ -383,6 +398,7 @@ const PLAN: VideoPlan[] = [
   },
   {
     title: "Title sequence",
+    folder: "Pre-Production/Storyboards",
     seconds: 4,
     uploader: "creator2",
     tags: [],
@@ -399,17 +415,52 @@ const PLAN: VideoPlan[] = [
   },
 ];
 
+/** Creates the demo folders, returning each by its path. */
+async function seedFolders(
+  project: ProjectDocument,
+  createdBy: string,
+): Promise<Map<string, ObjectId>> {
+  const byPath = new Map<string, ObjectId>();
+  const documents = await foldersCollection();
+
+  for (const path of FOLDER_PLAN) {
+    const segments = path.split("/");
+    const name = segments[segments.length - 1];
+    const parentPath = segments.slice(0, -1).join("/");
+    const parentId = parentPath ? (byPath.get(parentPath) ?? null) : null;
+
+    // Idempotent: re-seeding must not fail on the unique name index.
+    const existing = await documents.findOne({
+      projectId: project._id,
+      parentFolderId: parentId,
+      name,
+    });
+    if (existing) {
+      byPath.set(path, existing._id);
+      continue;
+    }
+
+    const parent = parentId ? await documents.findOne({ _id: parentId }) : null;
+    const folder = await createFolder({ project, name, parent, createdBy });
+    byPath.set(path, folder._id);
+  }
+
+  return byPath;
+}
+
 async function seedVideo(
   plan: VideoPlan,
   cast: Cast,
   workspace: WorkspaceDocument,
   project: ProjectDocument,
   tagIds: Map<string, ObjectId>,
+  folders: Map<string, ObjectId>,
 ): Promise<string> {
   const uploader = cast[plan.uploader];
 
   const video = await createVideo({
     project,
+    folderId: plan.folder ? (folders.get(plan.folder) ?? null) : null,
     title: plan.title,
     description: "",
     tagIds: plan.tags.map((tag) => tagIds.get(tag)!).filter(Boolean),
@@ -711,6 +762,10 @@ async function main() {
   }
   console.log(`Tags: ${tagIds.size}.`);
 
+  // --- Folders ------------------------------------------------------------
+  const folders = await seedFolders(project, cast.admin.id);
+  console.log(`Folders: ${folders.size} ready.`);
+
   // --- Videos -------------------------------------------------------------
   const videos = await videosCollection();
   const existing = await videos.countDocuments({ projectId: project._id });
@@ -720,7 +775,7 @@ async function main() {
   } else {
     console.log("Videos: rendering clips and driving the workflow...");
     for (const plan of PLAN) {
-      const outcome = await seedVideo(plan, cast, workspace, project, tagIds);
+      const outcome = await seedVideo(plan, cast, workspace, project, tagIds, folders);
       console.log(`  ${outcome}`);
     }
   }

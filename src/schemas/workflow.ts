@@ -80,6 +80,7 @@ export const cancelRequestSchema = z.object({ reason: overrideReason }).strict()
 
 export const createVideoSchema = z
   .object({
+    folderId: z.union([objectIdSchema, z.literal("root")]).nullish(),
     title: z.string().trim().min(1).max(200),
     description: z.string().trim().max(2000).default(""),
     tagIds: z.array(objectIdSchema).max(20).default([]),
@@ -87,6 +88,13 @@ export const createVideoSchema = z
     clientReviewerIds: z.array(z.string().trim().min(1)).max(20).default([]),
   })
   .strict();
+
+/**
+ * "root" is the project root, spelled out rather than left as null so a query
+ * string can say it. Absent means "unchanged" on a PATCH, which is why moving
+ * something back to the root has to be expressible.
+ */
+export const folderTargetSchema = z.union([objectIdSchema, z.literal("root")]);
 
 export const updateVideoSchema = z
   .object({
@@ -96,11 +104,13 @@ export const updateVideoSchema = z
     internalReviewerIds: z.array(z.string().trim().min(1)).max(20).optional(),
     clientReviewerIds: z.array(z.string().trim().min(1)).max(20).optional(),
     lifecycleStatus: z.enum(["active", "archived"]).optional(),
+    folderId: folderTargetSchema.nullish(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
 
 export const listVideosQuerySchema = z.object({
+  folderId: z.string().trim().max(40).optional(),
   tagIds: z.string().optional(),
   status: z.string().optional(),
   search: z.string().trim().max(120).optional(),
@@ -109,6 +119,32 @@ export const listVideosQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
   groupBy: z.enum(["none", "tag", "status"]).optional(),
 });
+
+export const createFolderSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80),
+    parentFolderId: folderTargetSchema.nullish(),
+  })
+  .strict();
+
+export const updateFolderSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).optional(),
+    parentFolderId: folderTargetSchema.nullish(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
+
+export const moveItemsSchema = z
+  .object({
+    videoIds: z.array(objectIdSchema).max(200).optional(),
+    folderIds: z.array(objectIdSchema).max(200).optional(),
+    destinationFolderId: folderTargetSchema.nullish(),
+  })
+  .strict()
+  .refine((value) => (value.videoIds?.length ?? 0) + (value.folderIds?.length ?? 0) > 0, {
+    message: "Nothing to move",
+  });
 
 export const createTagSchema = z
   .object({
