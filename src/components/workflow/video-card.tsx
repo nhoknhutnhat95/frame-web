@@ -50,6 +50,13 @@ import { formatBytes, formatDuration, formatRelativeTime } from "@/lib/format";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
 import { mayUploadNewVersion, versionRefusalHint } from "@/lib/video-versioning";
+import {
+  ASPECT_CLASS,
+  ASPECT_RATIO,
+  ROW_MEDIA_WIDTH,
+  TITLE_CLAMP,
+  type BoardAppearance,
+} from "@/lib/board-appearance";
 import { cn } from "@/lib/utils";
 import type { TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
 
@@ -90,6 +97,7 @@ interface VideoCardProps {
   selectedCount: number;
   /** Opens the upload dialog aimed at this video. Absent without the right. */
   onUploadVersion?: () => void;
+  appearance: BoardAppearance;
 }
 
 /** One card per logical video, whatever its version count. */
@@ -110,7 +118,10 @@ export function VideoCard({
   onDragStart,
   selectedCount,
   onUploadVersion,
+  appearance,
 }: VideoCardProps) {
+  const isList = appearance.layout === "list";
+  const showInfo = appearance.showInfo;
   const router = useRouter();
   const [showSettings, setShowSettings] = useState(false);
   const [confirming, setConfirming] = useState<"archive" | "delete" | null>(null);
@@ -294,6 +305,35 @@ export function VideoCard({
       : []),
   ];
 
+  /**
+   * The ⋯ button, wherever there is room for it.
+   *
+   * It normally sits beside the title, but the title can be turned off — and a
+   * card whose menu disappears with its text has quietly lost half its actions
+   * to anyone who does not think to right-click. So it moves onto the picture
+   * instead of going away.
+   */
+  function dotsMenu(className: string) {
+    if (actions.length === 0) return null;
+    return (
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className={className}
+            aria-label={`Actions for ${video.title}`}
+          >
+            <MoreHorizontal className="size-4" aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <CardActionList actions={actions} surface="dropdown" />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
   const card = (
     <article
       draggable={canManageFolders}
@@ -310,7 +350,11 @@ export function VideoCard({
       }}
       onDragEnd={() => setIsDragging(false)}
       className={cn(
-        "group flex flex-col gap-2 rounded-xl p-1 transition-[background-color,opacity] duration-150",
+        "group rounded-xl p-1 transition-[background-color,opacity] duration-150",
+        // One component, two shapes: a row and a tile share every menu, the
+        // drag, the selection and the dialogs, so neither can drift from the
+        // other as actions come and go.
+        isList ? "flex items-center gap-3" : "flex flex-col gap-2",
         (selected || menuOpen) && "bg-panel-elevated",
         canManageFolders && "cursor-grab active:cursor-grabbing",
         // Faded while it is in flight, so the board shows where it came from.
@@ -321,10 +365,14 @@ export function VideoCard({
       data-processing={processing ?? "unknown"}
       data-approved={isApproved ? "true" : "false"}
     >
-      <CardMedia href={isReady ? href : null}>
+      <CardMedia
+        href={isReady ? href : null}
+        className={isList ? cn("shrink-0", ROW_MEDIA_WIDTH[appearance.cardSize]) : undefined}
+      >
         <div
           className={cn(
-            "relative aspect-video w-full overflow-hidden rounded-lg bg-panel ring-offset-2 ring-offset-[var(--background)] transition-shadow duration-150",
+            "relative w-full overflow-hidden rounded-lg bg-panel ring-offset-2 ring-offset-[var(--background)] transition-shadow duration-150",
+            isList ? "aspect-video" : ASPECT_CLASS[appearance.aspect],
             // Approved work reads as finished before anything has been read.
             isApproved && "ring-2 ring-success/60",
           )}
@@ -357,6 +405,8 @@ export function VideoCard({
               // poster but nothing to scrub through yet.
               storyboard={isReady ? video.storyboard : null}
               alt=""
+              cardAspect={isList ? 16 / 9 : ASPECT_RATIO[appearance.aspect]}
+              scale={appearance.scale}
               disabled={isDragging}
             />
           ) : (
@@ -403,6 +453,19 @@ export function VideoCard({
             </span>
           ) : null}
 
+          {showInfo ? null : (
+            <span
+              className="absolute right-1.5 bottom-1.5 z-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+              onClick={(event) => {
+                // The thumbnail is a link; the button on top of it is not.
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              {dotsMenu("size-6 bg-background/85 hover:bg-background")}
+            </span>
+          )}
+
           {isReady ? null : (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-background/70 px-3 text-center text-xs">
               {hasFailed || isEmpty ? (
@@ -423,29 +486,18 @@ export function VideoCard({
         </div>
       </CardMedia>
 
-      <div className="flex flex-col gap-1.5">
+      <div
+        className={cn("flex flex-col gap-1.5", isList && "min-w-0 flex-1", !showInfo && "hidden")}
+      >
         <div className="flex items-start justify-between gap-1">
-          <p className="min-w-0 flex-1 truncate text-sm font-medium" title={video.title}>
+          <p
+            className={cn("min-w-0 flex-1 text-sm font-medium", TITLE_CLAMP[appearance.titleLines])}
+            title={video.title}
+          >
             {video.title}
           </p>
 
-          {actions.length > 0 ? (
-            <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="-mt-1 -mr-1 size-6 shrink-0"
-                  aria-label={`Actions for ${video.title}`}
-                >
-                  <MoreHorizontal className="size-4" aria-hidden />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <CardActionList actions={actions} surface="dropdown" />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+          {showInfo ? dotsMenu("-mt-1 -mr-1 size-6 shrink-0") : null}
         </div>
 
         <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -474,7 +526,13 @@ export function VideoCard({
         ) : null}
       </div>
 
-      <VideoStatusPanel video={video} viewerId={viewerId} className="mt-auto" />
+      {showInfo ? (
+        <VideoStatusPanel
+          video={video}
+          viewerId={viewerId}
+          className={isList ? "w-56 shrink-0" : "mt-auto"}
+        />
+      ) : null}
 
       {canEdit ? (
         <VideoSettingsDialog
@@ -552,9 +610,17 @@ export function VideoCard({
 }
 
 /** Wraps the thumbnail in a link only when there is something to open. */
-function CardMedia({ href, children }: { href: string | null; children: ReactNode }) {
+function CardMedia({
+  href,
+  className,
+  children,
+}: {
+  href: string | null;
+  className?: string;
+  children: ReactNode;
+}) {
   if (href == null) {
-    return <div className="cursor-default">{children}</div>;
+    return <div className={cn("cursor-default", className)}>{children}</div>;
   }
 
   return (
@@ -563,7 +629,10 @@ function CardMedia({ href, children }: { href: string | null; children: ReactNod
       // The card owns the drag. Left to itself the browser would start a link
       // drag from here, which carries a URL nobody on this page can use.
       draggable={false}
-      className="rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none"
+      className={cn(
+        "rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none",
+        className,
+      )}
     >
       {children}
     </Link>

@@ -37,6 +37,10 @@ import { FolderDialog } from "@/components/workflow/folder-dialog";
 import { MoveToDialog, type MoveSelection } from "@/components/workflow/move-to-dialog";
 import { DeleteFolderDialog } from "@/components/workflow/delete-folder-dialog";
 import { formatBytes, pluralize } from "@/lib/format";
+import { useLocalStorage } from "@/hooks/use-local-storage";
+import { STORAGE_KEYS } from "@/lib/constants";
+import { AppearanceMenu } from "@/components/workflow/appearance-menu";
+import { DEFAULT_APPEARANCE, GRID_COLUMNS, normalizeAppearance } from "@/lib/board-appearance";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import {
   isBoardDrag,
@@ -138,6 +142,19 @@ export function ProjectVideosTab({
   );
   const [moving, setMoving] = useState<MoveSelection | null>(null);
   const [deletingFolder, setDeletingFolder] = useState<FolderSummaryDto | null>(null);
+
+  // A personal setting, so it follows the person rather than the link. The one
+  // exception is flattening, which changes what is fetched and stays in the URL.
+  const [storedAppearance, setStoredAppearance] = useLocalStorage<unknown>(
+    STORAGE_KEYS.boardAppearance,
+    DEFAULT_APPEARANCE,
+  );
+  const appearance = normalizeAppearance(storedAppearance);
+  const flattenFolders = searchParams.get("flatten") === "1";
+  const boardGridClass =
+    appearance.layout === "list"
+      ? "flex flex-col gap-1"
+      : `grid gap-5 ${GRID_COLUMNS[appearance.cardSize]}`;
 
   const selectedTagIds = useMemo(
     () => new Set((searchParams.get("tagIds") ?? "").split(",").filter(Boolean)),
@@ -337,6 +354,14 @@ export function ProjectVideosTab({
           className="h-8 w-56 text-sm"
         />
 
+        <AppearanceMenu
+          appearance={appearance}
+          onChange={(next) => setStoredAppearance({ ...appearance, ...next })}
+          flattenFolders={flattenFolders}
+          onFlattenChange={(next) => setParams({ flatten: next ? "1" : null })}
+          canFlatten={folders.length > 0 || flattenFolders}
+        />
+
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <TagIcon className="size-4" aria-hidden />
@@ -523,7 +548,7 @@ export function ProjectVideosTab({
                       setSelectedFolderIds(on ? new Set(folders.map((f) => f.id)) : new Set())
                     }
                   />
-                  <div className="grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))] items-stretch gap-5 pt-3">
+                  <div className={cn("items-stretch pt-3", boardGridClass)}>
                     {folders.map((folder) => (
                       <FolderCard
                         key={folder.id}
@@ -579,7 +604,7 @@ export function ProjectVideosTab({
                         }
                       />
                     )}
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(248px,1fr))] items-stretch gap-5">
+                    <div className={cn("items-stretch", boardGridClass)}>
                       {group.videos.map((video) => (
                         <VideoCard
                           key={`${group.key}-${video.id}`}
@@ -607,6 +632,7 @@ export function ProjectVideosTab({
                             )
                           }
                           selectedCount={selectedCount}
+                          appearance={appearance}
                           onUploadVersion={
                             onUploadVersion ? () => onUploadVersion(video) : undefined
                           }

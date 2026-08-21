@@ -85,6 +85,7 @@ export const SEARCH_GROUP_LIMIT = 10;
 
 export const STORAGE_KEYS = {
   projectView: "frame-review:project-view",
+  boardAppearance: "frame-review:board-appearance",
   timeFormat: "frame-review:time-format",
   guestName: "frame-review:guest-name",
   volume: "frame-review:volume",

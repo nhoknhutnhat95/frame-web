@@ -768,3 +768,38 @@ reviewer, who may open a card's menu but may not upload at all — the server
 would have refused them. Gating on the handler existing is not the same as
 gating on the capability, and the E2E that checks a reviewer is never offered it
 is what caught the difference.
+
+---
+
+## D040 — Appearance follows the person; what is fetched follows the link
+
+**Context.** The board needed layout, card size, aspect, thumbnail scale, a
+card-info toggle, title lines and folder flattening. Filters and the folder you
+are standing in already live in the URL, so that a filtered view opens the same
+way for a colleague.
+
+**Decision.** Six of the seven are personal and live in localStorage: they
+change how the board looks, not what it shows, and nobody wants a shared link to
+impose their neighbour's card size. Flattening folders goes in the URL with the
+filters, because it changes which videos are fetched — the server stops scoping
+to a folder — and a link to a flattened board should stay flattened.
+
+**On reading storage back.** localStorage holds whatever an older release wrote
+and whatever somebody typed into devtools, so every field is validated on its
+own and falls back on its own. One unreadable value costs that setting rather
+than the board.
+
+**On the two layouts.** Grid and list are one component, not two. A row and a
+tile share every menu, the drag, the selection and the dialogs; splitting them
+would mean two places to keep in step, which is how the ⋯ menu and the
+right-click menu drifted apart the first time.
+
+**Found while wiring it.** Turning card info off took the ⋯ button with it,
+because the button lived beside the title — leaving the actions reachable only
+by right-clicking, which nobody is told about. It now moves onto the thumbnail
+instead of disappearing.
+
+**On fit and fill.** Cropping is offered but is not the default, for the reason
+in D025: a thumbnail that crops is misstating the framing. `fitTile` now takes
+the card's aspect rather than assuming 16:9, and inverts its comparison for
+fill — both modes out of one decision, with tests for each.

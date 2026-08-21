@@ -70,8 +70,10 @@ export default async function ProjectPage({
 
   // Searching or filtering looks across the whole project rather than the
   // folder someone is standing in, so a match is never hidden by where they
-  // happen to be. The folder chrome steps aside while that is on.
-  const isNarrowed = Boolean(search || tagFilter.length > 0 || statusFilter?.length);
+  // happen to be. Flattening asks for the same thing deliberately. The folder
+  // chrome steps aside for both.
+  const isFlattened = query.flatten === "1";
+  const isNarrowed = isFlattened || Boolean(search || tagFilter.length > 0 || statusFilter?.length);
   const currentFolder = isNarrowed
     ? null
     : await guardPage(

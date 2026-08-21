@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import type { StoryboardDto } from "@/types/dto";
+import type { ThumbnailScale } from "@/lib/board-appearance";
 
 /**
  * Scrubbing a card's thumbnail by moving across it.
@@ -17,35 +18,47 @@ import type { StoryboardDto } from "@/types/dto";
  * changes when the tile does, which is a few times across a card, so that one
  * is state.
  */
-/** The card thumbnail is `aspect-video`, which is what a tile is fitted into. */
-const CARD_ASPECT = 16 / 9;
-
 /**
- * Which side of the cell to pin so it is contained rather than stretched.
+ * Which side of the cell to pin, so it is fitted or filled rather than
+ * stretched.
  *
  * `object-fit` is only available to replaced elements, and a cell of a sprite
- * sheet is a background. But the card's aspect is fixed, so the choice is a
- * decision rather than something CSS has to work out: a cell wider than the
- * card fills its width and letterboxes top and bottom, a taller one fills the
- * height and letterboxes at the sides.
+ * sheet is a background — so the result CSS would work out for an image has to
+ * be decided here. Both modes come from the same comparison, inverted: fitting
+ * pins the side that leaves the cell inside the box, filling pins the other one
+ * and lets the overflow be clipped.
  */
-export function fitTile(tileWidth: number, tileHeight: number): { width: string; height: string } {
-  if (!(tileWidth > 0) || !(tileHeight > 0)) return { width: "100%", height: "auto" };
-  return tileWidth / tileHeight >= CARD_ASPECT
-    ? { width: "100%", height: "auto" }
-    : { height: "100%", width: "auto" };
+export function fitTile(
+  tileWidth: number,
+  tileHeight: number,
+  cardAspect: number,
+  mode: ThumbnailScale = "fit",
+): { width: string; height: string } {
+  const byWidth = { width: "100%", height: "auto" };
+  const byHeight = { height: "100%", width: "auto" };
+
+  if (!(tileWidth > 0) || !(tileHeight > 0) || !(cardAspect > 0)) return byWidth;
+
+  const wider = tileWidth / tileHeight >= cardAspect;
+  if (mode === "fill") return wider ? byHeight : byWidth;
+  return wider ? byWidth : byHeight;
 }
 
 export function ThumbnailScrubber({
   posterUrl,
   storyboard,
   alt,
+  cardAspect,
+  scale = "fit",
   /** Suspended while the card is being dragged, where a pointer sweep is not a scrub. */
   disabled,
 }: {
   posterUrl: string | null;
   storyboard: StoryboardDto | null;
   alt: string;
+  /** The shape of the box this fills, which the person can change. */
+  cardAspect: number;
+  scale?: ThumbnailScale;
   disabled?: boolean;
 }) {
   const frameRef = useRef<HTMLDivElement>(null);
@@ -75,7 +88,7 @@ export function ThumbnailScrubber({
   return (
     <div
       ref={frameRef}
-      className="absolute inset-0"
+      className="absolute inset-0 overflow-hidden"
       onPointerMove={track}
       onPointerEnter={track}
       onPointerLeave={() => setTile(null)}
@@ -92,7 +105,7 @@ export function ThumbnailScrubber({
               // contained: a thumbnail that reshapes the picture is lying about
               // the framing. The card's own aspect is known, so which side to
               // pin is a decision rather than a guess.
-              ...fitTile(storyboard!.tileWidth, storyboard!.tileHeight),
+              ...fitTile(storyboard!.tileWidth, storyboard!.tileHeight, cardAspect, scale),
               aspectRatio: `${storyboard!.tileWidth} / ${storyboard!.tileHeight}`,
               backgroundImage: `url(${storyboard!.url})`,
               backgroundRepeat: "no-repeat",
@@ -117,11 +130,11 @@ export function ThumbnailScrubber({
           alt={alt}
           fill
           sizes="320px"
-          // Contain, not cover: a thumbnail that crops is lying about the
+          // Contained by default: a thumbnail that crops is lying about the
           // framing, and for anything not 16:9 it crops savagely — a vertical
-          // cut would show a sliver of its middle. The player letterboxes too,
-          // so this is what the video actually looks like.
-          className="object-contain"
+          // cut would show a sliver of its middle. Cropping is available, but
+          // only because somebody asked for it.
+          className={scale === "fill" ? "object-cover" : "object-contain"}
           loading="lazy"
           unoptimized
           // Chrome turns a dragged image into a file, which the page's upload
