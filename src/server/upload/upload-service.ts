@@ -18,13 +18,22 @@ import { getMediaStorage } from "@/server/storage/local-media-storage";
 import {
   posterKey as buildPosterKey,
   storyboardKey as buildStoryboardKey,
+  waveformKey as buildWaveformKey,
 } from "@/server/storage/paths";
-import { resolveExtension, sanitizeDisplayName } from "@/server/storage/sanitize";
+import { resolveFormat, sanitizeDisplayName } from "@/server/storage/sanitize";
 import { checkCompatibility } from "@/server/video/compatibility";
-import { probeVideo } from "@/server/video/metadata";
+import { probeMedia } from "@/server/video/metadata";
 import { generatePoster } from "@/server/video/poster";
 import { generateStoryboard } from "@/server/video/storyboard";
+import { generateWaveform } from "@/server/video/waveform";
 import { planRenditions } from "@/server/video/renditions";
+import {
+  ACCEPTED_FORMATS_SENTENCE,
+  capabilitiesOf,
+  describeKind,
+  kindFromContentType,
+  mediaKindOf,
+} from "@/lib/media-kind";
 import { claimAssetAsVersion } from "@/server/upload/version-upload";
 import type { UploadSessionResponse } from "@/schemas/upload";
 import type { AssetDto } from "@/types/dto";
@@ -76,14 +85,14 @@ export async function createUploadSession(
 
   // The declared MIME is only a hint; the assembled file is re-checked with
   // magic bytes and ffprobe before the asset is marked ready.
-  const extension = resolveExtension(input.mimeType, input.fileName);
-  if (!extension || !config.ALLOWED_VIDEO_MIME.includes(input.mimeType)) {
-    throw new AppError(
-      ERROR_CODES.UNSUPPORTED_MIME,
-      "Only MP4 and WebM video files can be uploaded",
-      422,
-    );
+  const format = resolveFormat(input.mimeType, input.fileName);
+  const narrowing = config.ALLOWED_UPLOAD_MIME;
+  const withinNarrowing =
+    narrowing.length === 0 || narrowing.includes(input.mimeType.trim().toLowerCase());
+  if (!format || !withinNarrowing) {
+    throw new AppError(ERROR_CODES.UNSUPPORTED_MIME, ACCEPTED_FORMATS_SENTENCE, 422);
   }
+  const extension = format.extension;
 
   const displayName = sanitizeDisplayName(input.fileName);
   const now = new Date();
@@ -100,6 +109,7 @@ export async function createUploadSession(
     originalName: displayName,
     safeExtension: extension,
     mimeType: input.mimeType,
+    kind: format.kind,
     byteSize: input.byteSize,
     sha256: null,
     storageKey: null,
@@ -341,17 +351,25 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     );
   }
 
-  await assets.updateOne(
+  const assembling = await assets.findOneAndUpdate(
     { _id: session.assetId },
     { $set: { status: "assembling", updatedAt: new Date() } },
+    { returnDocument: "after" },
   );
+  if (!assembling) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+
+  const kind = mediaKindOf(assembling);
+  const capabilities = capabilitiesOf(kind);
 
   const assembled = await storage.finalizeUpload({
     uploadId,
     workspaceId,
     projectId,
     assetId,
-    extension: session.fileName.endsWith(".webm") ? "webm" : "mp4",
+    // Settled when the session was created, from the declared MIME type.
+    // Re-deriving it from the filename was close enough while only two formats
+    // existed; across a dozen it stores a FLAC under the name "original.mp4".
+    extension: assembling.safeExtension,
     totalChunks: session.totalChunks,
     expectedBytes: session.byteSize,
   });
@@ -372,25 +390,31 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
   const absolutePath = storage.resolvePath(assembled.storageKey);
 
   // Magic bytes, not the client's Content-Type, decide what this file is.
+  // The question here is agreement, not admission: the format gate already
+  // accepted the declared type, so all that is left is catching a file whose
+  // contents are something else entirely.
   const detected = await fileTypeFromFile(absolutePath);
-  if (!detected || !["video/mp4", "video/webm", "video/x-matroska"].includes(detected.mime)) {
+  const detectedKind = detected ? kindFromContentType(detected.mime) : null;
+  if (detectedKind !== kind) {
     throw await failSession(
       ERROR_CODES.UNSUPPORTED_MIME,
-      "This file is not an MP4 or WebM video",
+      `This file was uploaded as ${describeKind(kind)}, but its contents are not.`,
       422,
     );
   }
 
   let metadata;
   try {
-    metadata = await probeVideo(absolutePath);
+    metadata = await probeMedia(absolutePath, kind);
   } catch (error) {
     const message =
-      error instanceof AppError ? error.message : "Could not read this file as a video";
+      error instanceof AppError
+        ? error.message
+        : `Could not read this file as ${describeKind(kind)}`;
     throw await failSession(ERROR_CODES.MEDIA_PROBE_FAILED, message, 422);
   }
 
-  const compatibility = checkCompatibility(metadata);
+  const compatibility = checkCompatibility(metadata, kind);
 
   const metadataFields = {
     durationMs: metadata.durationMs,
@@ -436,23 +460,40 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     return serializeAsset(errored);
   }
 
+  // What gets made depends on what this is. Sound has no frame to put on a card
+  // and no frames to scrub through; a photograph has no timeline to strip and
+  // nothing worth transcoding. Each is asked for by capability rather than by
+  // kind, so a fourth kind added later inherits sensible answers.
   const posterStorageKey = buildPosterKey(workspaceId, projectId, assetId);
   const posterPath = storage.resolvePath(posterStorageKey);
   await mkdir(path.dirname(posterPath), { recursive: true });
-  const posterCreated = await generatePoster({
-    sourcePath: absolutePath,
-    outputPath: posterPath,
-    durationMs: metadata.durationMs,
-  });
+  const posterCreated = capabilities.hasPicture
+    ? await generatePoster({
+        sourcePath: absolutePath,
+        outputPath: posterPath,
+        durationMs: metadata.durationMs,
+      })
+    : false;
 
   // The scrubber's frame strip. Best-effort in the same way the poster is: a
   // failure costs the preview, never the upload.
   const storyboardStorageKey = buildStoryboardKey(workspaceId, projectId, assetId);
-  const storyboard = await generateStoryboard({
-    sourcePath: absolutePath,
-    outputPath: storage.resolvePath(storyboardStorageKey),
-    durationMs: metadata.durationMs,
-  });
+  const storyboard = capabilities.hasStoryboard
+    ? await generateStoryboard({
+        sourcePath: absolutePath,
+        outputPath: storage.resolvePath(storyboardStorageKey),
+        durationMs: metadata.durationMs,
+      })
+    : null;
+
+  // The same idea for sound: something on the timeline to aim at.
+  const waveformStorageKey = buildWaveformKey(workspaceId, projectId, assetId);
+  const waveform = capabilities.hasWaveform
+    ? await generateWaveform({
+        sourcePath: absolutePath,
+        outputPath: storage.resolvePath(waveformStorageKey),
+      })
+    : null;
 
   const ready = await assets.findOneAndUpdate(
     { _id: session.assetId },
@@ -462,9 +503,17 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
         posterKey: posterCreated ? posterStorageKey : null,
         storyboardKey: storyboard ? storyboardStorageKey : null,
         storyboard,
+        waveformKey: waveform ? waveformStorageKey : null,
+        waveform,
         // Queued, not done here: transcoding a long video takes minutes, and
-        // the version is playable from its original in the meantime.
-        renditionStatus: planRenditions(metadata.height).length > 0 ? "pending" : "done",
+        // the version is playable from its original in the meantime. Anything
+        // with nothing to transcode is done on arrival rather than sitting in a
+        // queue no worker will act on, because a spinner for work that is not
+        // happening is worse than no spinner.
+        renditionStatus:
+          capabilities.hasRenditions && planRenditions(metadata.height).length > 0
+            ? "pending"
+            : "done",
         renditionQueuedAt: new Date(),
         renditions: [],
         status: "ready",

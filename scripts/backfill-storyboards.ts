@@ -33,6 +33,10 @@ async function main() {
       status: "ready",
       storageKey: { $ne: null },
       durationMs: { $gt: 0 },
+      // Audio has a duration too, and no frames to strip. Without this the
+      // backfill would spend a minute per voiceover asking ffmpeg for pictures
+      // that are not there. Rows from before `kind` existed are all video.
+      $and: [{ $or: [{ kind: "video" }, { kind: { $exists: false } }, { kind: null }] }],
       $or: [{ storyboardKey: { $exists: false } }, { storyboardKey: null }],
     })
     .sort({ createdAt: 1 })

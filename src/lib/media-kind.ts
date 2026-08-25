@@ -1,0 +1,216 @@
+/**
+ * What kind of thing a file is, and what follows from that.
+ *
+ * A review tool that only held video could leave this implicit. Once audio and
+ * images arrive, nearly every part of the app has to ask the same question —
+ * does this have a timeline, does it have a picture, is it worth transcoding —
+ * and the worst outcome is each part answering it its own way. So the question
+ * is answered once, here, and everything else reads the answer.
+ *
+ * Note that the branches below are written as capabilities rather than as
+ * `kind === "video"` checks. That is deliberate: a screen that asks "does this
+ * have a timeline" keeps working when a fourth kind appears, while a screen
+ * that asks "is this a video" quietly does the wrong thing.
+ */
+
+export type MediaKind = "video" | "audio" | "image";
+
+export const MEDIA_KINDS = ["video", "audio", "image"] as const;
+
+/**
+ * Accepted formats.
+ *
+ * Nothing is transcoded on the way in, so this is exactly the set a browser is
+ * expected to decode by itself. Anything outside it is refused at upload with
+ * a message naming what is accepted, rather than stored and found unplayable
+ * later by a reviewer.
+ */
+/**
+ * The extensions the storage layer may write.
+ *
+ * Declared here rather than derived from the table below, because the path
+ * guard needs a closed set and the table needs something to be checked
+ * against. `satisfies` makes the two agree: adding a format whose extension is
+ * not listed here fails to compile.
+ */
+export type MediaExtension =
+  | "mp4"
+  | "webm"
+  | "mp3"
+  | "m4a"
+  | "wav"
+  | "ogg"
+  | "flac"
+  | "jpg"
+  | "png"
+  | "webp"
+  | "gif"
+  | "avif";
+
+export interface MediaFormat {
+  kind: MediaKind;
+  /** What the stored file is named. Several MIME types may share one. */
+  extension: MediaExtension;
+}
+
+export const MEDIA_FORMATS = {
+  // --- Video ---------------------------------------------------------------
+  "video/mp4": { kind: "video", extension: "mp4" },
+  "video/webm": { kind: "video", extension: "webm" },
+
+  // --- Audio ---------------------------------------------------------------
+  // MP3 is `audio/mpeg` everywhere; the `audio/mp3` spelling is wrong but is
+  // what some Windows browsers send, so it is accepted rather than argued with.
+  "audio/mpeg": { kind: "audio", extension: "mp3" },
+  "audio/mp3": { kind: "audio", extension: "mp3" },
+  "audio/mp4": { kind: "audio", extension: "m4a" },
+  "audio/x-m4a": { kind: "audio", extension: "m4a" },
+  "audio/aac": { kind: "audio", extension: "m4a" },
+  "audio/wav": { kind: "audio", extension: "wav" },
+  "audio/x-wav": { kind: "audio", extension: "wav" },
+  "audio/ogg": { kind: "audio", extension: "ogg" },
+  "audio/flac": { kind: "audio", extension: "flac" },
+  "audio/x-flac": { kind: "audio", extension: "flac" },
+
+  // --- Image ---------------------------------------------------------------
+  "image/jpeg": { kind: "image", extension: "jpg" },
+  "image/png": { kind: "image", extension: "png" },
+  "image/webp": { kind: "image", extension: "webp" },
+  "image/gif": { kind: "image", extension: "gif" },
+  "image/avif": { kind: "image", extension: "avif" },
+} as const satisfies Record<string, MediaFormat>;
+
+export const ACCEPTED_MIME_TYPES = Object.keys(MEDIA_FORMATS);
+
+/** Every extension the storage layer may be asked to write. */
+export const ACCEPTED_EXTENSIONS: MediaExtension[] = [
+  ...new Set(Object.values(MEDIA_FORMATS).map((format) => format.extension)),
+];
+
+/**
+ * The format declaring this extension.
+ *
+ * Several MIME types can share one extension — `audio/mpeg` and the incorrect
+ * but common `audio/mp3` both mean `.mp3` — and they always agree on the kind,
+ * so the first match is the answer.
+ */
+export function formatForExtension(extension: string): MediaFormat | null {
+  const wanted = extension.trim().toLowerCase();
+  return Object.values(MEDIA_FORMATS).find((format) => format.extension === wanted) ?? null;
+}
+
+export function formatForMime(mimeType: string): MediaFormat | null {
+  const key = mimeType.trim().toLowerCase();
+  return (MEDIA_FORMATS as Record<string, MediaFormat>)[key] ?? null;
+}
+
+/**
+ * The kind of a stored asset.
+ *
+ * Falls back to reading the MIME type for anything written before `kind` was
+ * recorded. Everything in a pre-existing database is video, so that is also
+ * the last resort — an old row is never mistaken for something it is not.
+ */
+export function mediaKindOf(asset: { kind?: MediaKind | null; mimeType?: string }): MediaKind {
+  if (asset.kind != null) return asset.kind;
+  if (asset.mimeType) {
+    const format = formatForMime(asset.mimeType);
+    if (format) return format.kind;
+  }
+  return "video";
+}
+
+/**
+ * What a content type says a file *is*, for cross-checking the bytes against
+ * what was declared.
+ *
+ * Deliberately more forgiving than `formatForMime`, and used for a different
+ * question. The format gate has already decided whether we accept this kind of
+ * file; this only asks whether the contents agree with the claim, so that a
+ * renamed executable is caught. Falling back to the top-level type is what
+ * makes that work without a table of container aliases — magic-byte detection
+ * reports WebM as `video/x-matroska` and an Ogg stream as any of several
+ * spellings, all of which are still, correctly, video or audio.
+ */
+export function kindFromContentType(mimeType: string): MediaKind | null {
+  const known = formatForMime(mimeType);
+  if (known) return known.kind;
+
+  const topLevel = mimeType.trim().toLowerCase().split("/")[0];
+  if (topLevel === "video" || topLevel === "audio" || topLevel === "image") return topLevel;
+  return null;
+}
+
+/** How a kind is named in a sentence addressed to a person. */
+export function describeKind(kind: MediaKind): string {
+  if (kind === "audio") return "an audio file";
+  if (kind === "image") return "an image";
+  return "a video";
+}
+
+/* -------------------------------------------------------------------------- */
+/* What each kind can do                                                       */
+/* -------------------------------------------------------------------------- */
+
+export interface MediaCapabilities {
+  /**
+   * It plays over time. A timeline is shown, comments anchor to a moment, and
+   * playback speed means something.
+   */
+  hasTimeline: boolean;
+  /**
+   * There is something to look at. Annotations, zoom, guides and a poster all
+   * depend on this — audio has none of them because there is no picture to put
+   * them on.
+   */
+  hasPicture: boolean;
+  /** Worth a worker making smaller copies to play instead. */
+  hasRenditions: boolean;
+  /** Frames along the scrubber. */
+  hasStoryboard: boolean;
+  /**
+   * A waveform strip along the scrubber. The audio answer to a storyboard:
+   * without it an audio timeline is a featureless bar, and finding the moment
+   * you want to comment on means hunting by ear.
+   */
+  hasWaveform: boolean;
+}
+
+const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
+  video: {
+    hasTimeline: true,
+    hasPicture: true,
+    hasRenditions: true,
+    hasStoryboard: true,
+    hasWaveform: false,
+  },
+  audio: {
+    hasTimeline: true,
+    hasPicture: false,
+    hasRenditions: false,
+    hasStoryboard: false,
+    hasWaveform: true,
+  },
+  image: {
+    hasTimeline: false,
+    hasPicture: true,
+    hasRenditions: false,
+    hasStoryboard: false,
+    hasWaveform: false,
+  },
+};
+
+export function capabilitiesOf(kind: MediaKind): MediaCapabilities {
+  return CAPABILITIES[kind];
+}
+
+/** The HTML element a kind is played in, for the screens that need to know. */
+export function mediaElementFor(kind: MediaKind): "video" | "audio" | "img" {
+  if (kind === "audio") return "audio";
+  if (kind === "image") return "img";
+  return "video";
+}
+
+/** Wording for the one place that has to tell somebody what was refused. */
+export const ACCEPTED_FORMATS_SENTENCE =
+  "Video (MP4, WebM), audio (MP3, M4A, WAV, OGG, FLAC) and images (JPEG, PNG, WebP, GIF, AVIF) can be uploaded.";

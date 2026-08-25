@@ -3,6 +3,7 @@ import type { Collection, ObjectId } from "mongodb";
 import { getDb } from "@/server/db/mongodb";
 import type { Annotation } from "@/schemas/annotation";
 import type { ProjectAccent } from "@/lib/constants";
+import type { MediaExtension, MediaKind } from "@/lib/media-kind";
 
 /** Document shapes as stored. All timestamps are UTC `Date` values. */
 
@@ -73,8 +74,16 @@ export interface AssetDocument {
 
   displayName: string;
   originalName: string;
-  safeExtension: "mp4" | "webm";
+  safeExtension: MediaExtension;
   mimeType: string;
+  /**
+   * Video, audio or an image.
+   *
+   * Optional because everything written before the app accepted anything but
+   * video predates it; `mediaKindOf` reads those rows as video, which is what
+   * they are. New uploads always record it.
+   */
+  kind?: MediaKind | null;
   byteSize: number;
   sha256: string | null;
 
@@ -118,6 +127,14 @@ export interface AssetDocument {
     tileWidth: number;
     tileHeight: number;
   } | null;
+
+  /**
+   * The audio answer to a storyboard: one wide image of the waveform, drawn
+   * across the whole duration. Without it an audio timeline is a plain bar and
+   * the only way to find the moment worth commenting on is to listen for it.
+   */
+  waveformKey?: string | null;
+  waveform?: { width: number; height: number } | null;
 
   status: AssetStatus;
   errorCode: string | null;

@@ -1,3 +1,4 @@
+import type { MediaExtension, MediaKind } from "@/lib/media-kind";
 import type { Annotation } from "@/schemas/annotation";
 import type { ProjectAccent, TimeFormat } from "@/lib/constants";
 
@@ -56,6 +57,13 @@ export interface RenditionDto {
   url: string;
 }
 
+/** One wide image of an audio waveform, stretched across the timeline. */
+export interface WaveformDto {
+  url: string;
+  width: number;
+  height: number;
+}
+
 export interface StoryboardDto {
   url: string;
   columns: number;
@@ -74,8 +82,10 @@ export interface AssetDto {
   workspaceId: string;
   displayName: string;
   originalName: string;
-  extension: "mp4" | "webm";
+  extension: MediaExtension;
   mimeType: string;
+  /** Video, audio or an image. Everything the screen shows follows from this. */
+  kind: MediaKind;
   byteSize: number;
   sha256: string | null;
 
@@ -100,6 +110,8 @@ export interface AssetDto {
    * generation failed; the timeline then shows the timecode alone.
    */
   storyboard: StoryboardDto | null;
+  /** Only ever set for audio; null for anything with a picture of its own. */
+  waveform: WaveformDto | null;
   /**
    * Smaller copies to play instead of the master, largest first. Empty until a
    * worker has made them, and for a source too small to be worth shrinking.

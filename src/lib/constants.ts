@@ -1,5 +1,11 @@
 /** Shared, client-safe constants. Must not import server-only modules. */
 
+import {
+  ACCEPTED_EXTENSIONS,
+  MEDIA_FORMATS,
+  type MediaExtension,
+} from "@/lib/media-kind";
+
 export const APP_NAME = "Frame Review";
 
 /** Project cover accents. Validated server-side; maps to `.accent-*` utilities. */
@@ -48,13 +54,20 @@ export type TimeFormat = (typeof TIME_FORMATS)[number];
 /** Fallback when ffprobe could not determine a frame rate. */
 export const FALLBACK_FPS = 30;
 
-export const ALLOWED_EXTENSIONS = ["mp4", "webm"] as const;
-export type AllowedExtension = (typeof ALLOWED_EXTENSIONS)[number];
+/**
+ * Formats, as the storage layer sees them.
+ *
+ * These are aliases now: the table itself lives in `media-kind`, which is the
+ * one place a format is declared alongside what kind of thing it is. The old
+ * names stay because the path guard reads them, and renaming the last check
+ * standing between an upload and an arbitrary filename earns nothing.
+ */
+export const ALLOWED_EXTENSIONS: readonly MediaExtension[] = ACCEPTED_EXTENSIONS;
+export type AllowedExtension = MediaExtension;
 
-export const MIME_TO_EXTENSION: Record<string, AllowedExtension> = {
-  "video/mp4": "mp4",
-  "video/webm": "webm",
-};
+export const MIME_TO_EXTENSION: Record<string, MediaExtension> = Object.fromEntries(
+  Object.entries(MEDIA_FORMATS).map(([mime, format]) => [mime, format.extension]),
+);
 
 /**
  * Codecs accepted on upload. Nothing is transcoded, so this is exactly the set
@@ -75,7 +88,25 @@ export const RISKY_VIDEO_CODECS = ["av1", "av01"] as const;
 
 export const RISKY_CODEC_WARNING =
   "Safari only plays AV1 on a Mac or iPhone with hardware support. Reviewers on an M1, M2 or Intel Mac will not be able to watch it.";
+/**
+ * Audio codecs accepted *inside a video container*.
+ *
+ * Narrower than what a standalone audio file may use, because the container
+ * decides as much as the codec does: a browser plays PCM happily from a WAV
+ * and not at all from an MP4.
+ */
 export const SUPPORTED_AUDIO_CODECS = ["aac", "opus", "vorbis", "mp3"] as const;
+
+/** Codecs accepted when the upload is an audio file in its own right. */
+export const SUPPORTED_STANDALONE_AUDIO_CODECS = [
+  "aac",
+  "opus",
+  "vorbis",
+  "mp3",
+  "flac",
+  // Covers pcm_s16le, pcm_s24le and the rest of the uncompressed WAV family.
+  "pcm",
+] as const;
 
 export const UPLOAD_MAX_CONCURRENT_CHUNKS = 3;
 export const UPLOAD_MAX_RETRIES = 3;

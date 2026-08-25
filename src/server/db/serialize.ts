@@ -9,6 +9,7 @@ import type {
   WorkspaceRole,
 } from "@/server/db/collections";
 import type { AssetDto, CommentDto, ProjectDto, ShareLinkDto, WorkspaceDto } from "@/types/dto";
+import { mediaKindOf } from "@/lib/media-kind";
 
 /**
  * Document to DTO conversion.
@@ -71,6 +72,7 @@ export function serializeAsset(
     originalName: asset.originalName,
     extension: asset.safeExtension,
     mimeType: asset.mimeType,
+    kind: mediaKindOf(asset),
     byteSize: asset.byteSize,
     sha256: asset.sha256,
 
@@ -99,6 +101,10 @@ export function serializeAsset(
     storyboard:
       asset.storyboardKey && asset.storyboard
         ? { url: `/api/assets/${id}/storyboard`, ...asset.storyboard }
+        : null,
+    waveform:
+      asset.waveformKey && asset.waveform
+        ? { url: `/api/assets/${id}/waveform`, ...asset.waveform }
         : null,
     streamUrl: asset.status === "ready" ? `/api/assets/${id}/stream` : null,
 

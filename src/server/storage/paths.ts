@@ -80,6 +80,14 @@ export function storyboardKey(workspaceId: string, projectId: string, assetId: s
   return `${assetDirectoryKey(workspaceId, projectId, assetId)}/storyboard.jpg`;
 }
 
+/**
+ * The waveform strip. PNG rather than JPEG because it is drawn white on a
+ * transparent background, so the screen can tint it to match either theme.
+ */
+export function waveformKey(workspaceId: string, projectId: string, assetId: string): string {
+  return `${assetDirectoryKey(workspaceId, projectId, assetId)}/waveform.png`;
+}
+
 /** A transcoded copy. The height is the name, so the set is self-describing. */
 export function renditionKey(
   workspaceId: string,

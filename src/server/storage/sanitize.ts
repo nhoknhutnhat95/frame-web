@@ -1,4 +1,9 @@
-import { MIME_TO_EXTENSION, type AllowedExtension } from "@/lib/constants";
+import {
+  formatForExtension,
+  formatForMime,
+  type MediaExtension,
+  type MediaFormat,
+} from "@/lib/media-kind";
 
 /**
  * Filename handling. The sanitised name is only ever used as a *display*
@@ -34,16 +39,22 @@ export function extensionFromName(fileName: string): string | null {
 }
 
 /**
- * Picks the storage extension. The declared MIME type is a hint only -- the
- * upload pipeline re-checks the assembled file with magic bytes and ffprobe.
+ * Works out what an upload claims to be, from its MIME type and failing that
+ * its name. The declared MIME type is a hint only -- the upload pipeline
+ * re-checks the assembled file with magic bytes and ffprobe.
+ *
+ * The name is consulted second rather than not at all because browsers send
+ * `application/octet-stream` for files they do not recognise, which on Windows
+ * includes several perfectly ordinary formats.
  */
-export function resolveExtension(
-  mimeType: string,
-  fileName: string,
-): AllowedExtension | null {
-  const fromMime = MIME_TO_EXTENSION[mimeType.trim().toLowerCase()];
+export function resolveFormat(mimeType: string, fileName: string): MediaFormat | null {
+  const fromMime = formatForMime(mimeType);
   if (fromMime) return fromMime;
   const fromName = extensionFromName(fileName);
-  if (fromName === "mp4" || fromName === "webm") return fromName;
-  return null;
+  return fromName ? formatForExtension(fromName) : null;
+}
+
+/** Just the storage extension, for callers that do not care what kind it is. */
+export function resolveExtension(mimeType: string, fileName: string): MediaExtension | null {
+  return resolveFormat(mimeType, fileName)?.extension ?? null;
 }

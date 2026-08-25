@@ -28,9 +28,18 @@ const serverEnvSchema = z.object({
     .max(24 * 30)
     .default(24),
 
-  ALLOWED_VIDEO_MIME: z
+  /**
+   * An optional narrowing of what may be uploaded.
+   *
+   * The set of formats the app understands is declared in `media-kind`, not
+   * here — that table is what the probe, the player and the storage layer all
+   * read, so a second list in the environment could only ever disagree with
+   * it. This variable exists so a deployment can accept *less* than the app
+   * supports; left empty, every format in the table is allowed.
+   */
+  ALLOWED_UPLOAD_MIME: z
     .string()
-    .default("video/mp4,video/webm")
+    .default("")
     .transform((value) =>
       value
         .split(",")
@@ -42,6 +51,17 @@ const serverEnvSchema = z.object({
 
   PUBLIC_APP_URL: z.url(),
   COMMENT_POLL_INTERVAL_MS: z.coerce.number().int().min(2000).max(120_000).default(10_000),
+
+  /**
+   * Deep-link scheme of the mobile app, which is the Origin its requests carry.
+   * A native app has no web origin, so this is what the auth endpoints trust it
+   * by. Must match `expo.scheme` in the React Native app.
+   */
+  MOBILE_APP_SCHEME: z
+    .string()
+    .min(1)
+    .default("framer://")
+    .transform((value) => (value.includes("://") ? value : `${value}://`)),
 
   /**
    * Sign-in and sign-up attempts allowed per window. Kept low in production;

@@ -1015,3 +1015,91 @@ formula against itself — it passed with the component's own division removed.
 It now draws a real rectangle at 2× and reads the stored annotation back out of
 the database, which is the number a reviewer sees tomorrow. That version fails
 when the division is removed.
+
+---
+
+## D048 — Audio and images, and one word that decides everything
+
+The app held video. It now holds audio and images as well, which touches the
+probe, the compatibility check, the processing pipeline, the card and the review
+screen. The decision that shapes all of it is where the branching lives.
+
+**One discriminator, read everywhere.** `AssetDocument.kind` is `video`,
+`audio` or `image`, settled from the MIME type when the upload session is
+created and recorded on the asset. `src/lib/media-kind.ts` is the only place a
+format is declared, and the only place a kind is worked out.
+
+**Branch on capability, not on kind.** The module exports
+`capabilitiesOf(kind)` — `hasTimeline`, `hasPicture`, `hasRenditions`,
+`hasStoryboard`, `hasWaveform` — and callers ask those questions rather than
+asking "is this a video". A screen that asks whether there is a timeline keeps
+working when a fourth kind arrives; a screen that asks whether it is a video
+quietly does the wrong thing. The upload pipeline reads capabilities to decide
+what to generate.
+
+**The names stay.** The collection is still `videos`, the route is still
+`/videos/[videoId]`, and `VideoDocument` still means "a piece of content with
+versions". Renaming across 157 files, a URL scheme and a database would have
+been a large, risky change worth nothing to anybody using the app.
+
+**`ALLOWED_VIDEO_MIME` became `ALLOWED_UPLOAD_MIME`, and stopped being the
+source of truth.** It was a second list of formats living in the environment,
+which could only ever disagree with the table the probe and player read. It is
+now an optional narrowing: empty means everything the app supports, and a
+deployment can set it to accept less.
+
+## D049 — What ffprobe says about a photograph
+
+ffprobe describes a still image as a one-frame video stream, and reports a
+duration for some of them: a JPEG comes back as `mjpeg 800x600` lasting 0.04
+seconds, while a PNG reports no duration at all. Read without being told what it
+is looking at, that gives a photograph a forty-millisecond timeline and a codec
+no browser lists as playable — so `checkCompatibility` would have rejected every
+JPEG uploaded. `probeMedia(path, kind)` therefore interprets the same ffprobe
+output differently per kind, discarding everything about time for an image and
+everything about picture for audio.
+
+The integration test uses the JPEG fixture rather than the PNG on purpose. PNG
+reports no duration, so it would pass whether the guard existed or not; the JPEG
+fails with "expected 40 to be null" when the guard is removed.
+
+**PCM depends on the container.** Uncompressed audio plays perfectly from a WAV
+and not at all from an MP4, so the accepted audio codecs are two lists —
+`SUPPORTED_AUDIO_CODECS` for a track inside a video, and
+`SUPPORTED_STANDALONE_AUDIO_CODECS`, which adds PCM and FLAC, for an audio file
+in its own right.
+
+**Magic bytes now ask about agreement, not admission.** The old check compared
+the detected type against a literal list of three video MIME types. It now maps
+the detected type to a kind — falling back to the top-level type, which is what
+lets WebM through when detection reports it as `video/x-matroska` — and requires
+that kind to match what was declared. The format gate has already decided what
+is accepted; this only catches a file whose contents are something else.
+
+## D050 — A waveform is what audio has instead of a storyboard
+
+Video puts frames along the scrubber. Audio gets one wide PNG of its waveform,
+drawn white on transparent so the screen can tint it to either theme, generated
+by `showwavespic` and stored beside the poster and storyboard. Without it an
+audio timeline is a featureless bar and the only way to find the moment worth
+commenting on is to listen for it.
+
+**Amplitude is scaled by square root, which was measured rather than guessed.**
+Linear is the honest mapping and the wrong one: a voiceover recorded at -18 dB —
+which is to say a normal one — draws as a hairline. Logarithmic overcorrects and
+saturates nearly everything into a solid block. Rendering the same quiet-then-
+loud signal four ways showed `sqrt` is the only setting where quiet material
+becomes visible *and* loud still reads as clearly louder.
+
+**Nothing is queued that no worker will act on.** Audio and images have no
+rendition ladder, so they are written `renditionStatus: "done"` on arrival
+rather than `"pending"`. A spinner for work that is not happening is worse than
+no spinner. The storyboard backfill script excludes them for the same reason —
+audio has a duration and no frames, and would have cost a minute per file
+asking ffmpeg for pictures that are not there.
+
+**A latent bug fixed on the way.** `completeUpload` derived the storage
+extension by testing whether the filename ended in `.webm`, defaulting to
+`.mp4`. Harmless while two formats existed; across a dozen it would store a
+FLAC as `original.mp4`. It now uses the extension settled when the session was
+created.

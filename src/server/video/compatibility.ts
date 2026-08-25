@@ -1,11 +1,22 @@
-import { SUPPORTED_AUDIO_CODECS, SUPPORTED_VIDEO_CODECS } from "@/lib/constants";
-import type { VideoMetadata } from "@/server/video/metadata";
+import {
+  SUPPORTED_AUDIO_CODECS,
+  SUPPORTED_STANDALONE_AUDIO_CODECS,
+  SUPPORTED_VIDEO_CODECS,
+} from "@/lib/constants";
+import type { MediaKind } from "@/lib/media-kind";
+import type { MediaMetadata } from "@/server/video/metadata";
 
 /**
  * Browser playability check.
  *
- * The MVP does not transcode, so an incompatible file is stored but marked
- * `error` with an explanation instead of silently failing to play.
+ * Nothing is transcoded on the way in, so an incompatible file is stored but
+ * marked `error` with an explanation instead of silently failing to play.
+ *
+ * What counts as compatible depends on what the file is. The obvious trap is
+ * the codec lists: a still image arrives as an `mjpeg` or `png` "video stream"
+ * and would fail a video check outright, and PCM audio is perfectly playable
+ * from a WAV while being unplayable from an MP4. So the question is asked once
+ * per kind rather than once for everything.
  */
 
 export interface CompatibilityResult {
@@ -13,33 +24,48 @@ export interface CompatibilityResult {
   reason: string | null;
 }
 
-function isSupportedVideoCodec(codec: string | null): boolean {
-  if (!codec) return false;
-  return SUPPORTED_VIDEO_CODECS.some((supported) => codec.includes(supported));
-}
+const PLAYABLE: CompatibilityResult = { playable: true, reason: null };
 
-function isSupportedAudioCodec(codec: string | null): boolean {
-  // No audio track at all is fine.
-  if (!codec) return true;
-  return SUPPORTED_AUDIO_CODECS.some((supported) => codec.includes(supported));
+function matches(codec: string | null, supported: readonly string[]): boolean {
+  if (!codec) return false;
+  return supported.some((entry) => codec.includes(entry));
 }
 
 export function checkCompatibility(
-  metadata: Pick<VideoMetadata, "videoCodec" | "audioCodec" | "formatName">,
+  metadata: Pick<MediaMetadata, "videoCodec" | "audioCodec" | "formatName">,
+  kind: MediaKind = "video",
 ): CompatibilityResult {
-  if (!isSupportedVideoCodec(metadata.videoCodec)) {
+  if (kind === "image") {
+    // The accepted image formats are exactly the ones every current browser
+    // renders, and the upload gate has already refused anything else. There is
+    // no per-codec question left to ask.
+    return PLAYABLE;
+  }
+
+  if (kind === "audio") {
+    if (!matches(metadata.audioCodec, SUPPORTED_STANDALONE_AUDIO_CODECS)) {
+      return {
+        playable: false,
+        reason: `The audio codec ${metadata.audioCodec ?? "is unknown and"} cannot be played in a browser. Upload MP3, M4A (AAC), WAV, OGG (Opus or Vorbis) or FLAC.`,
+      };
+    }
+    return PLAYABLE;
+  }
+
+  if (!matches(metadata.videoCodec, SUPPORTED_VIDEO_CODECS)) {
     return {
       playable: false,
       reason: `The video codec ${metadata.videoCodec ?? "is unknown and"} is not supported. Upload MP4 (H.264 or AV1) or WebM (VP8, VP9 or AV1).`,
     };
   }
 
-  if (!isSupportedAudioCodec(metadata.audioCodec)) {
+  // No audio track at all is fine in a video.
+  if (metadata.audioCodec && !matches(metadata.audioCodec, SUPPORTED_AUDIO_CODECS)) {
     return {
       playable: false,
       reason: `The audio codec ${metadata.audioCodec} cannot be played in a browser. Upload MP4 with AAC audio, or WebM with Opus or Vorbis.`,
     };
   }
 
-  return { playable: true, reason: null };
+  return PLAYABLE;
 }

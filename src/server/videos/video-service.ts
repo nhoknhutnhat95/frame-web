@@ -3,6 +3,7 @@ import { ObjectId, type Filter } from "mongodb";
 import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
 import {
   assetsCollection,
   commentsCollection,
@@ -62,9 +63,12 @@ export interface VideoDto {
   approvedVersionId: string | null;
   approvedVersionNumber: number | null;
   workflowStatus: VideoVersionWorkflowStatus | null;
+  /** What the current version is: a video, a sound, or a picture. */
+  kind: MediaKind;
   posterUrl: string | null;
   /** Frames for scrubbing the card's thumbnail, when the current version has them. */
   storyboard: StoryboardDto | null;
+  /** Null for anything without a timeline, which is to say for images. */
   durationMs: number | null;
   /** Processing state of the current version; a card is only openable at "ready". */
   processingStatus: AssetStatus | null;
@@ -376,6 +380,7 @@ async function decorateVideos(
       approvedVersionId: approved ? idToString(approved._id) : null,
       approvedVersionNumber: approved?.versionNumber ?? null,
       workflowStatus: status,
+      kind: current ? mediaKindOf(current) : "video",
       posterUrl: current?.posterKey ? `/api/assets/${idToString(current._id)}/poster` : null,
       storyboard:
         current?.storyboardKey && current.storyboard

@@ -3,6 +3,7 @@ import { env } from "@/lib/env";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { parseFrameRate } from "@/lib/timecode";
 import { runCommand } from "@/server/video/run-command";
+import type { MediaKind } from "@/lib/media-kind";
 
 /**
  * ffprobe metadata extraction.
@@ -13,7 +14,7 @@ import { runCommand } from "@/server/video/run-command";
 
 const PROBE_TIMEOUT_MS = 30_000;
 
-export interface VideoMetadata {
+export interface MediaMetadata {
   durationMs: number | null;
   width: number | null;
   height: number | null;
@@ -24,6 +25,9 @@ export interface VideoMetadata {
   hasAudio: boolean;
   formatName: string | null;
 }
+
+/** The old name, kept because the rendition worker only ever sees video. */
+export type VideoMetadata = MediaMetadata;
 
 interface FfprobeStream {
   codec_type?: string;
@@ -84,7 +88,8 @@ export async function probeImageSize(
   }
 }
 
-export async function probeVideo(absolutePath: string): Promise<VideoMetadata> {
+/** One ffprobe call, shared by every kind. */
+async function runProbe(absolutePath: string): Promise<FfprobeOutput> {
   let stdout: string;
   try {
     const result = await runCommand(
@@ -94,16 +99,18 @@ export async function probeVideo(absolutePath: string): Promise<VideoMetadata> {
     );
     stdout = result.stdout;
   } catch {
-    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read this file as a video", 422);
+    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read this file as media", 422);
   }
 
-  let parsed: FfprobeOutput;
   try {
-    parsed = JSON.parse(stdout) as FfprobeOutput;
+    return JSON.parse(stdout) as FfprobeOutput;
   } catch {
-    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read video metadata", 422);
+    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read media metadata", 422);
   }
+}
 
+export async function probeVideo(absolutePath: string): Promise<MediaMetadata> {
+  const parsed = await runProbe(absolutePath);
   const streams = parsed.streams ?? [];
   const video = streams.find((stream) => stream.codec_type === "video");
   const audio = streams.find((stream) => stream.codec_type === "audio");
@@ -133,6 +140,68 @@ export async function probeVideo(absolutePath: string): Promise<VideoMetadata> {
     videoCodec: video.codec_name?.toLowerCase() ?? null,
     audioCodec: audio?.codec_name?.toLowerCase() ?? null,
     hasAudio: Boolean(audio),
+    formatName: parsed.format?.format_name?.toLowerCase() ?? null,
+  };
+}
+
+/**
+ * Metadata for anything we accept, read according to what it is.
+ *
+ * ffprobe describes a still image as a one-frame video stream, and reports a
+ * duration for some of them — a JPEG comes back as `mjpeg 800x600` lasting
+ * 0.04 seconds. Taken at face value that gives a photograph a timeline forty
+ * milliseconds long and a codec no browser lists as playable, so the reading
+ * has to be told what it is looking at rather than inferring it.
+ */
+export async function probeMedia(
+  absolutePath: string,
+  kind: MediaKind,
+): Promise<MediaMetadata> {
+  if (kind === "video") return probeVideo(absolutePath);
+
+  const parsed = await runProbe(absolutePath);
+  const streams = parsed.streams ?? [];
+  const audio = streams.find((stream) => stream.codec_type === "audio");
+
+  if (kind === "audio") {
+    if (!audio) {
+      throw new AppError(
+        ERROR_CODES.MEDIA_PROBE_FAILED,
+        "This file does not contain an audio track",
+        422,
+      );
+    }
+    return {
+      durationMs: toMs(parsed.format?.duration) ?? toMs(audio.duration),
+      // Sound has no picture. Leaving these null is what stops the review
+      // screen offering zoom, guides and annotations for something to draw on.
+      width: null,
+      height: null,
+      fps: null,
+      isVariableFrameRate: false,
+      videoCodec: null,
+      audioCodec: audio.codec_name?.toLowerCase() ?? null,
+      hasAudio: true,
+      formatName: parsed.format?.format_name?.toLowerCase() ?? null,
+    };
+  }
+
+  // An image. ffprobe calls its single frame a video stream, which is where
+  // the width and height come from; everything about time is discarded.
+  const picture = streams.find((stream) => stream.codec_type === "video");
+  if (!picture || typeof picture.width !== "number" || typeof picture.height !== "number") {
+    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read this file as an image", 422);
+  }
+
+  return {
+    durationMs: null,
+    width: picture.width,
+    height: picture.height,
+    fps: null,
+    isVariableFrameRate: false,
+    videoCodec: picture.codec_name?.toLowerCase() ?? null,
+    audioCodec: null,
+    hasAudio: false,
     formatName: parsed.format?.format_name?.toLowerCase() ?? null,
   };
 }

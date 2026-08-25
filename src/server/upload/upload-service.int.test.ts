@@ -30,6 +30,13 @@ import { AppError } from "@/lib/errors";
  */
 
 const FIXTURE = path.resolve("src/test/fixtures/sample-5s.mp4");
+// JPEG rather than PNG on purpose: ffprobe reports a duration for a JPEG and
+// none at all for a PNG, so only the JPEG exercises the guard that keeps a
+// photograph off the timeline.
+const IMAGE_FIXTURE = path.resolve("src/test/fixtures/sample-image.jpg");
+const PNG_FIXTURE = path.resolve("src/test/fixtures/sample-image.png");
+const AUDIO_FIXTURE = path.resolve("src/test/fixtures/sample-audio.mp3");
+const WAV_FIXTURE = path.resolve("src/test/fixtures/sample-audio.wav");
 
 function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -70,6 +77,33 @@ describe("upload service", () => {
       mimeType: "video/mp4",
       byteSize,
     });
+  }
+
+  /** Pushes a whole file through create -> chunks -> complete. */
+  async function uploadFile(fileName: string, mimeType: string, bytes: Buffer) {
+    const session = await createUploadSession({
+      workspaceId: workspace.workspaceId,
+      projectId: project._id,
+      userId: workspace.userId,
+      fileName,
+      mimeType,
+      byteSize: bytes.length,
+    });
+
+    const document = await loadSession(session.uploadId, workspace.userId);
+    for (let index = 0; index < document.totalChunks; index += 1) {
+      const start = index * document.chunkSize;
+      const end = Math.min(start + document.chunkSize, bytes.length);
+      const current = await loadSession(session.uploadId, workspace.userId);
+      await receiveChunk({
+        session: current,
+        index,
+        body: streamOf(bytes.subarray(start, end)),
+        declaredBytes: end - start,
+      });
+    }
+
+    return completeUpload(session.uploadId, workspace.userId);
   }
 
   it("creates a session with the expected chunk plan", async () => {
@@ -230,6 +264,94 @@ describe("upload service", () => {
     // The temporary chunk directory is cleaned up on success.
     const storage = getMediaStorage();
     expect(await storage.listChunks(session.uploadId)).toHaveLength(0);
+  });
+
+  it("readies an image, with no timeline and nothing queued to transcode", async () => {
+    const asset = await uploadFile(
+      "sample-image.jpg",
+      "image/jpeg",
+      await readFile(IMAGE_FIXTURE),
+    );
+
+    expect(asset.status).toBe("ready");
+    expect(asset.kind).toBe("image");
+    expect(asset.width).toBe(800);
+    expect(asset.height).toBe(600);
+
+    // ffprobe reports a still JPEG as a video stream lasting a fraction of a
+    // second. Taking that at face value would give a photograph a timeline.
+    expect(asset.durationMs).toBeNull();
+    expect(asset.fps).toBeNull();
+    expect(asset.hasAudio).toBe(false);
+
+    // A picture is its own preview, so there is a poster but no frame strip.
+    expect(asset.posterUrl).not.toBeNull();
+    expect(asset.storyboard).toBeNull();
+    expect(asset.waveform).toBeNull();
+
+    // Nothing to shrink, so nothing sits in a queue claiming to be working.
+    expect(asset.renditionStatus).toBe("done");
+    expect(asset.renditions).toEqual([]);
+  });
+
+  it("readies a PNG as well as a JPEG", async () => {
+    const asset = await uploadFile("sample-image.png", "image/png", await readFile(PNG_FIXTURE));
+    expect(asset.status).toBe("ready");
+    expect(asset.kind).toBe("image");
+    expect(asset.width).toBe(800);
+    expect(asset.durationMs).toBeNull();
+  });
+
+  it("readies an audio file, with a waveform instead of frames", async () => {
+    const asset = await uploadFile(
+      "sample-audio.mp3",
+      "audio/mpeg",
+      await readFile(AUDIO_FIXTURE),
+    );
+
+    expect(asset.status).toBe("ready");
+    expect(asset.kind).toBe("audio");
+    expect(asset.durationMs).toBeGreaterThan(4_000);
+    expect(asset.audioCodec).toBe("mp3");
+    expect(asset.hasAudio).toBe(true);
+
+    // No picture: leaving these null is what stops the review screen offering
+    // zoom, guides and annotations for something there is nothing to draw on.
+    expect(asset.width).toBeNull();
+    expect(asset.height).toBeNull();
+    expect(asset.videoCodec).toBeNull();
+    expect(asset.posterUrl).toBeNull();
+    expect(asset.storyboard).toBeNull();
+
+    // What audio has instead of a frame strip.
+    expect(asset.waveform).not.toBeNull();
+    expect(asset.waveform!.width).toBeGreaterThan(0);
+    expect(asset.waveform!.url).toBe(`/api/assets/${asset.id}/waveform`);
+
+    expect(asset.renditionStatus).toBe("done");
+  });
+
+  it("accepts uncompressed WAV, which a video container could not carry", async () => {
+    // PCM is perfectly playable from a WAV and unplayable from an MP4, so the
+    // codec check has to know which of the two it is looking at.
+    const asset = await uploadFile("sample-audio.wav", "audio/wav", await readFile(WAV_FIXTURE));
+
+    expect(asset.status).toBe("ready");
+    expect(asset.kind).toBe("audio");
+    expect(asset.audioCodec).toContain("pcm");
+    expect(asset.errorCode).toBeNull();
+  });
+
+  it("refuses a file whose contents are not what it claimed to be", async () => {
+    // Audio bytes offered as a PNG. The declared type passes the format gate;
+    // only reading the actual bytes catches it.
+    await expect(
+      uploadFile("not-really.png", "image/png", await readFile(AUDIO_FIXTURE)),
+    ).rejects.toBeInstanceOf(AppError);
+
+    const assets = await assetsCollection();
+    const stored = await assets.findOne({ displayName: "not-really.png" });
+    expect(stored?.status).toBe("error");
   });
 
   it("serves a byte range from the assembled file", async () => {
