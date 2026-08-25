@@ -10,6 +10,8 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { VideoStage } from "@/components/review/video-stage";
+import { AudioStage } from "@/components/review/audio-stage";
+import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 import { VideoControls } from "@/components/review/video-controls";
 import { FieldsPanel } from "@/components/review/fields-panel";
 import { CommentsPanel } from "@/components/comments/comments-panel";
@@ -85,6 +87,11 @@ export function VideoReviewPlayer({
 
   const clock = useVideoClock(videoRef);
   const drawing = useDrawing();
+
+  // What this version is, and therefore which parts of the screen apply. Every
+  // branch below asks a capability rather than the kind, so the answer for a
+  // fourth kind is inherited rather than forgotten.
+  const capabilities = capabilitiesOf(mediaKindOf(asset));
 
   const [comments, setComments] = useState(initialComments);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -656,6 +663,7 @@ export function VideoReviewPlayer({
           timeFormat={timeFormat}
           lockedTimeMs={composerTimeMs}
           isDrawing={isDrawing}
+          canDraw={capabilities.hasPicture}
           hasDrawing={!drawing.isEmpty}
           isSubmitting={isSubmitting}
           audience={audience}
@@ -732,26 +740,45 @@ export function VideoReviewPlayer({
 
       <div className="flex min-h-0 flex-1">
         <div className="relative flex min-w-0 flex-1 flex-col">
-          <VideoStage
-            asset={asset}
-            zoom={zoom}
-            pan={pan}
-            onPanChange={setPan}
-            guides={guides}
-            streamUrl={streamUrl}
-            onLoadedMetadata={resumeAfterQualityChange}
-            posterUrl={api.posterUrl}
-            videoRef={videoRef}
-            isPlaying={clock.isPlaying}
-            isDrawing={isDrawing}
-            drawing={drawing}
-            selectedShapes={selectedShapes}
-            onTogglePlay={togglePlay}
-            onVideoError={() => setHasVideoError(true)}
-            hasError={hasVideoError}
-          />
+          {/* Sound has no picture, so it gets its own stage rather than an
+              empty one with zoom and drawing tools that cannot apply. Video
+              and stills share theirs — the only difference between them is
+              which element holds the picture. */}
+          {capabilities.hasPicture ? (
+            <VideoStage
+              asset={asset}
+              zoom={zoom}
+              pan={pan}
+              onPanChange={setPan}
+              guides={guides}
+              streamUrl={streamUrl}
+              onLoadedMetadata={resumeAfterQualityChange}
+              posterUrl={api.posterUrl}
+              videoRef={videoRef}
+              isPlaying={clock.isPlaying}
+              isDrawing={isDrawing}
+              drawing={drawing}
+              selectedShapes={selectedShapes}
+              onTogglePlay={togglePlay}
+              onVideoError={() => setHasVideoError(true)}
+              hasError={hasVideoError}
+            />
+          ) : (
+            <AudioStage
+              asset={asset}
+              streamUrl={streamUrl}
+              videoRef={videoRef}
+              currentTimeMs={clock.currentTimeMs}
+              durationMs={durationMs}
+              isPlaying={clock.isPlaying}
+              onTogglePlay={togglePlay}
+              onLoadedMetadata={resumeAfterQualityChange}
+              onVideoError={() => setHasVideoError(true)}
+              hasError={hasVideoError}
+            />
+          )}
 
-          {isDrawing ? (
+          {isDrawing && capabilities.hasPicture ? (
             <div className="pointer-events-none absolute inset-x-0 bottom-24 z-20 flex justify-center px-3">
               <div className="pointer-events-auto max-w-full">
                 <DrawingToolbar

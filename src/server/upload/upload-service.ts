@@ -29,6 +29,7 @@ import { generateWaveform } from "@/server/video/waveform";
 import { planRenditions } from "@/server/video/renditions";
 import {
   ACCEPTED_FORMATS_SENTENCE,
+  canonicalMimeFor,
   capabilitiesOf,
   describeKind,
   kindFromContentType,
@@ -108,7 +109,9 @@ export async function createUploadSession(
     displayName,
     originalName: displayName,
     safeExtension: extension,
-    mimeType: input.mimeType,
+    // The canonical spelling, not whatever the browser sent: this is served
+    // back as the Content-Type, and "audio/mp3" is not a real media type.
+    mimeType: canonicalMimeFor(format),
     kind: format.kind,
     byteSize: input.byteSize,
     sha256: null,

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ACCEPTED_EXTENSIONS } from "@/lib/media-kind";
+import { contentTypeForExtension } from "@/server/http/stream";
 import { attachmentDisposition } from "@/server/http/stream";
 
 /**
@@ -37,5 +39,27 @@ describe("the attachment filename", () => {
     const header = attachmentDisposition("a\r\nX-Evil: 1.mp4");
     expect(header).not.toContain("\n");
     expect(header).not.toContain("\r");
+  });
+});
+
+describe("the content type a stored file is served as", () => {
+  it("names every accepted extension, not only the video ones", () => {
+    // This list held three entries while the app only accepted video. An MP3
+    // served as application/octet-stream is one a browser downloads instead of
+    // playing, and the player would simply never start.
+    for (const extension of ACCEPTED_EXTENSIONS) {
+      expect(contentTypeForExtension(extension)).not.toBe("application/octet-stream");
+    }
+  });
+
+  it("serves audio and images as themselves", () => {
+    expect(contentTypeForExtension("mp3")).toBe("audio/mpeg");
+    expect(contentTypeForExtension("wav")).toBe("audio/wav");
+    expect(contentTypeForExtension("png")).toBe("image/png");
+    expect(contentTypeForExtension("jpg")).toBe("image/jpeg");
+  });
+
+  it("falls back for anything it does not store", () => {
+    expect(contentTypeForExtension("exe")).toBe("application/octet-stream");
   });
 });

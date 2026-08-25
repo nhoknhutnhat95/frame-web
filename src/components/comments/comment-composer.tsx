@@ -17,6 +17,7 @@ import { formatTimeByFormat, normalizeFps } from "@/lib/timecode";
 import { cn } from "@/lib/utils";
 import type { AssetDto } from "@/types/dto";
 import type { CommentAudience } from "@/schemas/comment";
+import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 
 export interface ComposerHandle {
   focus: () => void;
@@ -28,6 +29,11 @@ interface CommentComposerProps {
   /** The timestamp the comment will attach to. */
   lockedTimeMs: number;
   isDrawing: boolean;
+  /**
+   * Whether there is a picture to draw on. False for audio, where the tool
+   * would open a canvas over nothing.
+   */
+  canDraw?: boolean;
   hasDrawing: boolean;
   isSubmitting: boolean;
   audience: CommentAudience;
@@ -48,6 +54,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
       timeFormat,
       lockedTimeMs,
       isDrawing,
+      canDraw = true,
       hasDrawing,
       isSubmitting,
       audience,
@@ -108,12 +115,16 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
         ) : null}
 
         <div className="flex items-start gap-2">
-          <span
-            className="mt-1.5 shrink-0 rounded bg-warning/20 px-1.5 py-0.5 font-mono text-[11px] text-warning"
-            aria-label={`Comment will be placed at ${formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}`}
-          >
-            {formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}
-          </span>
+          {/* Where the comment will land. A still has only one place it can
+              go, so the chip would read 00:00 on every note and mean nothing. */}
+          {capabilitiesOf(mediaKindOf(asset)).hasTimeline ? (
+            <span
+              className="mt-1.5 shrink-0 rounded bg-warning/20 px-1.5 py-0.5 font-mono text-[11px] text-warning"
+              aria-label={`Comment will be placed at ${formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}`}
+            >
+              {formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}
+            </span>
+          ) : null}
 
           <Textarea
             ref={textareaRef}
@@ -131,25 +142,27 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
 
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  onClick={onToggleDrawing}
-                  aria-pressed={isDrawing}
-                  aria-label={isDrawing ? "Close drawing tools" : "Draw on the video"}
-                  className={cn(
-                    "flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                    isDrawing || hasDrawing
-                      ? "bg-primary/20 text-primary"
-                      : "text-muted-foreground hover:bg-panel-elevated hover:text-foreground",
-                  )}
-                >
-                  <PenLine className="size-4" aria-hidden />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Draw on the video (D)</TooltipContent>
-            </Tooltip>
+            {canDraw ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    onClick={onToggleDrawing}
+                    aria-pressed={isDrawing}
+                    aria-label={isDrawing ? "Close drawing tools" : "Draw on the video"}
+                    className={cn(
+                      "flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                      isDrawing || hasDrawing
+                        ? "bg-primary/20 text-primary"
+                        : "text-muted-foreground hover:bg-panel-elevated hover:text-foreground",
+                    )}
+                  >
+                    <PenLine className="size-4" aria-hidden />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>Draw on the video (D)</TooltipContent>
+              </Tooltip>
+            ) : null}
 
             {showVisibility ? (
               <DropdownMenu>

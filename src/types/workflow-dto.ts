@@ -153,6 +153,12 @@ export interface VideoSummaryDto {
   storyboard: StoryboardDto | null;
   /** Null for anything without a timeline, which is to say for images. */
   durationMs: number | null;
+  /**
+   * Pixel size of the current version. What a card shows in place of a
+   * duration for an image, which has size but no length.
+   */
+  width: number | null;
+  height: number | null;
   /** Processing state of the current version, so a card can say it is not ready. */
   processingStatus: AssetStatusDto | null;
   /** Why processing failed, in words, when it did. */

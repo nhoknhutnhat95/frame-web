@@ -1103,3 +1103,56 @@ extension by testing whether the filename ended in `.webm`, defaulting to
 `.mp4`. Harmless while two formats existed; across a dozen it would store a
 FLAC as `original.mp4`. It now uses the extension settled when the session was
 created.
+
+---
+
+## D051 — What the review screen drops, per kind
+
+Everything that does not apply is **absent**, not disabled. A still has no
+scrubber, no play button, no clock, no timecode chip on the composer and no
+timecode on a saved comment — every one of those would read 0:00 and seek to a
+moment that does not exist. Sound has no zoom, no guides, no drawing tool and
+no "download still", because there is nothing to point them at. A row of dead
+controls only invites people to press them.
+
+**Stills share the video stage.** Zoom, panning, guides and the annotation
+overlay are identical for a photograph and a frame of video, so the branch is
+one element wide — an `img` where a `video` would be — and everything around it
+is the same code. Marking up an image was the whole reason to accept images.
+
+**Audio gets its own stage.** It shares nothing with the other two: no picture,
+no overlay, no zoom. The waveform stands in for the picture, tinted up to the
+playhead.
+
+**The element that plays audio is a `video` tag.** It looks wrong and is
+deliberate: a video element plays an audio-only file perfectly well, so the
+clock, seeking, volume, playback rate and every keyboard shortcut stay one
+implementation instead of two that drift apart. It is invisible either way,
+because our own controls drive it.
+
+**The waveform lives on the stage, not the timeline.** Video puts its picture
+on the stage and keeps a thin scrubber below; audio does the same, with the
+waveform as its picture. Drawing it in both places would be the same
+information twice at two different widths.
+
+## D052 — ffmpeg exits 0 having written nothing
+
+Asked to seek to `-ss 0` in a single-frame image, ffmpeg prints "Output file is
+empty, nothing was encoded" and **exits 0**. `generatePoster` treated the exit
+code as proof, recorded a `posterKey`, and every image card pointed at a file
+that was never written — visible in the logs as
+`asset.poster resultCode=STORAGE_FILE_MISSING`.
+
+Two fixes, and the second matters more than the first:
+
+1. A still is cut with no `-ss` at all. There is nothing at or after time zero
+   in a one-frame input to seek to.
+2. **Success is now measured by the file, not the exit code.** `generatePoster`
+   stats the output and only reports success when it has bytes; `generateWaveform`
+   does the same. This closes the general hole rather than the one case that
+   happened to expose it.
+
+Found by reading the E2E server log rather than by a failing assertion — every
+test passed, because they all checked that the *key* was recorded. The
+integration test now stats the actual file, and fails when the `-ss` behaviour
+is put back.

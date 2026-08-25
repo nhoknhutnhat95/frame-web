@@ -8,6 +8,7 @@ import {
   type ByteRange,
 } from "@/server/http/range";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
+import { mimeForExtension } from "@/lib/media-kind";
 
 /**
  * Range-aware media responses.
@@ -17,11 +18,13 @@ import { getMediaStorage } from "@/server/storage/local-media-storage";
  * so seeking a 5 GB video costs a few hundred kilobytes.
  */
 
-const MIME_BY_EXTENSION: Record<string, string> = {
-  mp4: "video/mp4",
-  webm: "video/webm",
-  jpg: "image/jpeg",
-};
+/**
+ * The Content-Type each stored extension is served as.
+ *
+ * Read from the format table rather than listed again here. The old list held
+ * three entries, so an MP3 or a PNG would have been served as
+ * `application/octet-stream` — which a browser downloads rather than plays.
+ */
 
 export interface StreamOptions {
   storageKey: string;
@@ -54,7 +57,7 @@ export function attachmentDisposition(fileName: string): string {
 }
 
 export function contentTypeForExtension(extension: string): string {
-  return MIME_BY_EXTENSION[extension] ?? "application/octet-stream";
+  return mimeForExtension(extension) ?? "application/octet-stream";
 }
 
 function toWebStream(range: ByteRange | undefined, storageKey: string, signal: AbortSignal) {

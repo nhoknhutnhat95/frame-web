@@ -289,6 +289,16 @@ describe("upload service", () => {
     expect(asset.storyboard).toBeNull();
     expect(asset.waveform).toBeNull();
 
+    // And the poster is a file that exists. Recording the key is not the same
+    // as writing the bytes: asked to seek to 0 in a single-frame image, ffmpeg
+    // writes nothing and still exits 0, which read as success and left every
+    // image card pointing at a poster that was never there.
+    const assets = await assetsCollection();
+    const stored = await assets.findOne({ _id: new ObjectId(asset.id) });
+    expect(stored?.posterKey).toBeTruthy();
+    expect(await getMediaStorage().exists(stored!.posterKey!)).toBe(true);
+    expect((await getMediaStorage().stat(stored!.posterKey!)).byteSize).toBeGreaterThan(0);
+
     // Nothing to shrink, so nothing sits in a queue claiming to be working.
     expect(asset.renditionStatus).toBe("done");
     expect(asset.renditions).toEqual([]);
@@ -323,10 +333,15 @@ describe("upload service", () => {
     expect(asset.posterUrl).toBeNull();
     expect(asset.storyboard).toBeNull();
 
-    // What audio has instead of a frame strip.
+    // What audio has instead of a frame strip, and its bytes are really there.
     expect(asset.waveform).not.toBeNull();
     expect(asset.waveform!.width).toBeGreaterThan(0);
     expect(asset.waveform!.url).toBe(`/api/assets/${asset.id}/waveform`);
+
+    const assets = await assetsCollection();
+    const stored = await assets.findOne({ _id: new ObjectId(asset.id) });
+    expect(stored?.waveformKey).toBeTruthy();
+    expect((await getMediaStorage().stat(stored!.waveformKey!)).byteSize).toBeGreaterThan(0);
 
     expect(asset.renditionStatus).toBe("done");
   });

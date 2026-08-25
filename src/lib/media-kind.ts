@@ -211,6 +211,74 @@ export function mediaElementFor(kind: MediaKind): "video" | "audio" | "img" {
   return "video";
 }
 
+/**
+ * What a file claims to be, from its type and failing that its name.
+ *
+ * The same rule the upload session uses server-side, exported here so the
+ * browser refuses exactly what the server would have refused. Two lists that
+ * drift apart produce the worst kind of bug: a file the picker accepts and the
+ * upload then rejects, after the bytes have been sent.
+ *
+ * The name is consulted second rather than not at all because browsers report
+ * `application/octet-stream` for types they do not recognise, which on Windows
+ * includes several ordinary formats.
+ */
+export function formatForFile(file: { type: string; name: string }): MediaFormat | null {
+  const fromMime = formatForMime(file.type ?? "");
+  if (fromMime) return fromMime;
+  const match = /\.([A-Za-z0-9]{1,8})$/.exec(file.name ?? "");
+  return match ? formatForExtension(match[1]) : null;
+}
+
+/**
+ * The MIME type to record for a format.
+ *
+ * Several spellings map to one format — `audio/mpeg` and the incorrect
+ * `audio/mp3`, or the three names browsers use for M4A — and what gets stored
+ * is served back as the `Content-Type`, so it should be the canonical one
+ * rather than whichever the uploading browser happened to use. The table is
+ * ordered with the canonical spelling first.
+ */
+export function mimeForExtension(extension: string): string | null {
+  const wanted = extension.trim().toLowerCase();
+  const entry = Object.entries(MEDIA_FORMATS).find(
+    ([, candidate]) => candidate.extension === wanted,
+  );
+  return entry ? entry[0] : null;
+}
+
+export function canonicalMimeFor(format: MediaFormat): string {
+  // Every format in the table came from an entry, so this cannot miss.
+  return mimeForExtension(format.extension)!;
+}
+
+/** The MIME type a picked file should be uploaded as, browser-reported or not. */
+export function mimeTypeForFile(file: { type: string; name: string }): string {
+  const format = formatForFile(file);
+  if (!format) return file.type ?? "";
+  // A browser that recognised the file already named it correctly; only fill
+  // in for the ones it reports as octet-stream or as nothing at all.
+  return formatForMime(file.type ?? "") ? file.type : canonicalMimeFor(format);
+}
+
+export function isAcceptedFile(file: { type: string; name: string }): boolean {
+  return formatForFile(file) != null;
+}
+
+/**
+ * The accept map react-dropzone wants: MIME type to the extensions that carry
+ * it. Built from the table so adding a format needs no second edit here.
+ */
+export const DROPZONE_ACCEPT: Record<string, string[]> = Object.entries(MEDIA_FORMATS).reduce<
+  Record<string, string[]>
+>((accumulator, [mime, format]) => {
+  accumulator[mime] = [`.${format.extension}`];
+  return accumulator;
+}, {});
+
+/** The `accept` attribute of a plain file input. */
+export const FILE_INPUT_ACCEPT = ACCEPTED_MIME_TYPES.join(",");
+
 /** Wording for the one place that has to tell somebody what was refused. */
 export const ACCEPTED_FORMATS_SENTENCE =
   "Video (MP4, WebM), audio (MP3, M4A, WAV, OGG, FLAC) and images (JPEG, PNG, WebP, GIF, AVIF) can be uploaded.";

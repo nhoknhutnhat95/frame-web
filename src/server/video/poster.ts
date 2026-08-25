@@ -1,4 +1,5 @@
 import "server-only";
+import { stat } from "node:fs/promises";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { runCommand } from "@/server/video/run-command";
@@ -34,13 +35,38 @@ export interface GeneratePosterInput {
   atSeconds?: number;
 }
 
+/**
+ * Whether ffmpeg actually produced something.
+ *
+ * Exit code alone is not enough: asked to seek past the end of its input,
+ * ffmpeg prints "Output file is empty, nothing was encoded" and still exits 0.
+ * Believing it wrote a poster whose file does not exist is worse than having
+ * no poster, because the card then points at nothing.
+ */
+async function wroteAFile(outputPath: string): Promise<boolean> {
+  try {
+    return (await stat(outputPath)).size > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function generatePoster(input: GeneratePosterInput): Promise<boolean> {
   const timestamp =
     input.atSeconds != null && Number.isFinite(input.atSeconds) && input.atSeconds >= 0
       ? input.atSeconds
       : posterTimestampSeconds(input.durationMs);
 
-  const attempts = [timestamp, 0].filter((value, index, all) => all.indexOf(value) === index);
+  /**
+   * Where to cut from, in order of preference. `null` means no `-ss` at all,
+   * which is the only thing that works for a still image: a single frame has
+   * nothing at or after time zero to seek to, so `-ss 0` skips past it and
+   * writes an empty file.
+   */
+  const attempts: Array<number | null> =
+    input.durationMs && input.durationMs > 0
+      ? [...new Set([timestamp, 0]), null]
+      : [null];
 
   for (const seek of attempts) {
     try {
@@ -50,8 +76,7 @@ export async function generatePoster(input: GeneratePosterInput): Promise<boolea
           "-y",
           // Seeking before -i is the fast path; ffmpeg falls back internally
           // when the container has no usable index.
-          "-ss",
-          seek.toFixed(3),
+          ...(seek == null ? [] : ["-ss", seek.toFixed(3)]),
           "-i",
           input.sourcePath,
           "-frames:v",
@@ -66,7 +91,7 @@ export async function generatePoster(input: GeneratePosterInput): Promise<boolea
         ],
         { timeoutMs: POSTER_TIMEOUT_MS },
       );
-      return true;
+      if (await wroteAFile(input.outputPath)) return true;
     } catch {
       // Try the next seek position before giving up.
     }

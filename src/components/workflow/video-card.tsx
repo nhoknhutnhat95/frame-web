@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Archive,
+  AudioLines,
   Check,
   Download,
   ExternalLink,
   Film,
+  Image as ImageIcon,
   Link2,
   Loader2,
   MessageSquare,
@@ -47,6 +49,7 @@ import { DragPreview } from "@/components/workflow/drag-preview";
 import { ThumbnailScrubber } from "@/components/workflow/thumbnail-scrubber";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatBytes, formatDuration, formatRelativeTime } from "@/lib/format";
+import type { MediaKind } from "@/lib/media-kind";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
 import { mayUploadNewVersion, versionRefusalHint } from "@/lib/video-versioning";
@@ -101,6 +104,26 @@ interface VideoCardProps {
 }
 
 /** One card per logical video, whatever its version count. */
+/**
+ * What a card falls back to when there is no poster.
+ *
+ * For video that only happens while it is still processing. For audio it is
+ * permanent — there is no frame to show — so the icon carries the card rather
+ * than standing in for something missing.
+ */
+const KIND_ICON: Record<MediaKind, typeof Film> = {
+  video: Film,
+  audio: AudioLines,
+  image: ImageIcon,
+};
+
+/** Length for anything that plays, pixel size for anything that does not. */
+function captionFor(video: VideoSummaryDto): string | null {
+  if (video.durationMs) return formatDuration(video.durationMs);
+  if (video.width && video.height) return `${video.width} × ${video.height}`;
+  return null;
+}
+
 export function VideoCard({
   video,
   tags,
@@ -140,6 +163,9 @@ export function VideoCard({
   // No version at all: the upload never got far enough to create one. Left as
   // "Processing…" this waits forever for something that is not coming.
   const isEmpty = processing == null;
+
+  const KindIcon = KIND_ICON[video.kind];
+  const sizeCaption = captionFor(video);
 
   const isApproved = stageProgressFor(video.workflowStatus).isComplete;
   const canRevise = mayUploadNewVersion(video.workflowStatus);
@@ -411,7 +437,10 @@ export function VideoCard({
             />
           ) : (
             <div className="flex size-full items-center justify-center">
-              <Film className="size-6 text-muted-foreground" aria-hidden />
+              {/* Audio never has a poster, so this is not a missing thumbnail
+                  but the card's normal state for a sound — it should look
+                  chosen rather than broken. */}
+              <KindIcon className="size-6 text-muted-foreground" aria-hidden />
             </div>
           )}
 
@@ -447,9 +476,12 @@ export function VideoCard({
             </span>
           ) : null}
 
-          {video.durationMs ? (
+          {/* Length for anything that plays; pixel size for anything that does
+              not. A photograph has no duration, and an empty corner where every
+              other card has a badge reads as missing data. */}
+          {sizeCaption ? (
             <span className="absolute right-1.5 bottom-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
-              {formatDuration(video.durationMs)}
+              {sizeCaption}
             </span>
           ) : null}
 
@@ -582,7 +614,7 @@ export function VideoCard({
       ref={preview}
       posterUrl={video.posterUrl}
       badge={`v${video.currentVersionNumber}`}
-      caption={video.durationMs ? formatDuration(video.durationMs) : null}
+      caption={sizeCaption}
       count={selected ? selectedCount : 1}
     />
   ) : null;

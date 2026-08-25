@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { clampPan, isZoomed, scaleOf, type Zoom } from "@/lib/player-zoom";
 import { StageGuides, type GuideMode } from "@/components/review/stage-guides";
 import { assessCodec } from "@/lib/media-probe";
+import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 import { RISKY_CODEC_WARNING } from "@/lib/constants";
 import type { DrawingState } from "@/hooks/use-drawing";
 import type { AnnotationShape } from "@/schemas/annotation";
@@ -38,11 +39,17 @@ interface VideoStageProps {
 }
 
 /**
- * The video and its annotation overlay.
+ * A picture and its annotation overlay.
  *
  * The overlay is an SVG sized to the container, but every coordinate is mapped
- * through the *rendered video rectangle* so drawings stay pinned to the picture
+ * through the *rendered picture rectangle* so drawings stay pinned to the frame
  * rather than the box, whatever the window size or fullscreen state.
+ *
+ * Video and stills share all of that. The only thing that differs is which
+ * element holds the picture — a `video` that can be played, or an `img` that
+ * simply is — so the branch is one element wide and everything around it,
+ * zoom, panning, guides and drawing, is the same code for both. Sound has no
+ * picture at all and is a different component.
  */
 export function VideoStage({
   asset,
@@ -64,6 +71,10 @@ export function VideoStage({
 }: VideoStageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const size = useElementSize(containerRef);
+
+  // A still has no timeline, so nothing about playing applies to it: no play
+  // button, no poster, and its own pixels are its intrinsic size.
+  const isStill = !capabilitiesOf(mediaKindOf(asset)).hasTimeline;
 
   // ffprobe usually gives us the dimensions up front. When it could not (an
   // asset still processing, or a probe that reported no size) the element
@@ -158,30 +169,54 @@ export function VideoStage({
           transformOrigin: "center",
         }}
       >
-      <video
-        ref={videoRef}
-        src={streamUrl}
-        poster={posterUrl ?? undefined}
-        preload="metadata"
-        playsInline
-        controls={false}
-        onLoadedMetadata={(event) => {
-          const video = event.currentTarget;
-          if (video.videoWidth > 0 && video.videoHeight > 0) {
-            setMeasured({ width: video.videoWidth, height: video.videoHeight });
-          }
-          onLoadedMetadata?.();
-        }}
-        onError={onVideoError}
-        className={cn(
-          "absolute inset-0 size-full",
-          zoom.kind === "fill" ? "object-cover" : "object-contain",
-        )}
-        data-testid="review-video"
-      />
+      {isStill ? (
+        // A plain img, not next/image: the source is an authenticated API route
+        // whose dimensions are unknown until it loads, and the stage does its
+        // own fitting through the same zoom transform the video uses.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={streamUrl}
+          alt={asset.displayName}
+          onLoad={(event) => {
+            const image = event.currentTarget;
+            if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+              setMeasured({ width: image.naturalWidth, height: image.naturalHeight });
+            }
+            onLoadedMetadata?.();
+          }}
+          onError={onVideoError}
+          className={cn(
+            "absolute inset-0 size-full",
+            zoom.kind === "fill" ? "object-cover" : "object-contain",
+          )}
+          data-testid="review-image"
+        />
+      ) : (
+        <video
+          ref={videoRef}
+          src={streamUrl}
+          poster={posterUrl ?? undefined}
+          preload="metadata"
+          playsInline
+          controls={false}
+          onLoadedMetadata={(event) => {
+            const video = event.currentTarget;
+            if (video.videoWidth > 0 && video.videoHeight > 0) {
+              setMeasured({ width: video.videoWidth, height: video.videoHeight });
+            }
+            onLoadedMetadata?.();
+          }}
+          onError={onVideoError}
+          className={cn(
+            "absolute inset-0 size-full",
+            zoom.kind === "fill" ? "object-cover" : "object-contain",
+          )}
+          data-testid="review-video"
+        />
+      )}
 
       {/* Click-to-play only when not drawing, so a stroke never toggles playback. */}
-      {!isDrawing && !hasError ? (
+      {!isDrawing && !hasError && !isStill ? (
         <button
           type="button"
           onClick={onTogglePlay}
@@ -239,7 +274,9 @@ export function VideoStage({
       {hasError ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95 px-6 text-center">
           <TriangleAlert className="size-7 text-destructive" aria-hidden />
-          <p className="text-base font-medium">This video could not be played</p>
+          <p className="text-base font-medium">
+            {isStill ? "This image could not be shown" : "This video could not be played"}
+          </p>
           <p className="max-w-md text-sm text-muted-foreground">
             {asset.errorMessage ??
               // A codec this app accepts but this device cannot decode is the
@@ -255,7 +292,9 @@ export function VideoStage({
       {asset.status !== "ready" && !hasError ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95">
           <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden />
-          <p className="text-sm text-muted-foreground">Preparing this video…</p>
+          <p className="text-sm text-muted-foreground">
+            {isStill ? "Preparing this image…" : "Preparing this video…"}
+          </p>
         </div>
       ) : null}
     </div>

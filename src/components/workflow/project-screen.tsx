@@ -10,6 +10,11 @@ import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-que
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
 import { isFileDrag, isUploadSource } from "@/lib/board-drag";
 import { planDirectoryUpload, splitPath } from "@/lib/directory-upload";
+import {
+  ACCEPTED_FORMATS_SENTENCE,
+  DROPZONE_ACCEPT,
+  isAcceptedFile,
+} from "@/lib/media-kind";
 import { apiFetch } from "@/lib/api-client";
 import type {
   ActivitySummaryDto,
@@ -30,7 +35,7 @@ import type {
  * validated against the current workflow state first.
  */
 
-const ACCEPT = { "video/mp4": [".mp4"], "video/webm": [".webm"] };
+const ACCEPT = DROPZONE_ACCEPT;
 
 interface ProjectScreenProps {
   workspaceId: string;
@@ -83,7 +88,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
 
       if (rejected.length > 0) {
         toast.error(
-          `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. Only MP4 and WebM video can be uploaded.`,
+          `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. ${ACCEPTED_FORMATS_SENTENCE}`,
         );
       }
       // A dropped file becomes a new video titled after the filename, filed
@@ -118,12 +123,10 @@ export function ProjectScreen(props: ProjectScreenProps) {
    */
   const uploadDirectory = useCallback(
     async (picked: File[]) => {
-      const plan = planDirectoryUpload(picked, (file) =>
-        ["video/mp4", "video/webm"].includes(file.type),
-      );
+      const plan = planDirectoryUpload(picked, isAcceptedFile);
 
       if (plan.files.length === 0) {
-        toast.error("That folder has no MP4 or WebM video in it.");
+        toast.error("That folder has nothing in it that can be uploaded.");
         return;
       }
 
@@ -162,7 +165,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
 
       if (plan.skipped > 0) {
         toast.info(
-          `${plan.skipped} file${plan.skipped === 1 ? "" : "s"} skipped. Only MP4 and WebM video is uploaded.`,
+          `${plan.skipped} file${plan.skipped === 1 ? "" : "s"} skipped. ${ACCEPTED_FORMATS_SENTENCE}`,
         );
       }
       router.refresh();

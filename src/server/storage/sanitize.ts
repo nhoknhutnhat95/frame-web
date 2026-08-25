@@ -1,9 +1,4 @@
-import {
-  formatForExtension,
-  formatForMime,
-  type MediaExtension,
-  type MediaFormat,
-} from "@/lib/media-kind";
+import { formatForFile, type MediaExtension, type MediaFormat } from "@/lib/media-kind";
 
 /**
  * Filename handling. The sanitised name is only ever used as a *display*
@@ -48,10 +43,7 @@ export function extensionFromName(fileName: string): string | null {
  * includes several perfectly ordinary formats.
  */
 export function resolveFormat(mimeType: string, fileName: string): MediaFormat | null {
-  const fromMime = formatForMime(mimeType);
-  if (fromMime) return fromMime;
-  const fromName = extensionFromName(fileName);
-  return fromName ? formatForExtension(fromName) : null;
+  return formatForFile({ type: mimeType, name: fileName });
 }
 
 /** Just the storage extension, for callers that do not care what kind it is. */

@@ -17,6 +17,9 @@ import { makeAccount, signIn, signUp, type TestAccount } from "./helpers";
 export const FIXTURE = path.resolve("src/test/fixtures/sample-5s.mp4");
 /** Tall enough that the rendition ladder has something below it to make. */
 export const FIXTURE_720P = path.resolve("src/test/fixtures/sample-720p.mp4");
+export const FIXTURE_AUDIO = path.resolve("src/test/fixtures/sample-audio.mp3");
+/** JPEG, not PNG: ffprobe reports a duration for one and not the other. */
+export const FIXTURE_IMAGE = path.resolve("src/test/fixtures/sample-image.jpg");
 
 const execFileAsync = promisify(execFile);
 
@@ -221,6 +224,17 @@ export async function uploadVideo(page: Page): Promise<string> {
   await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE);
   // "Ready" means ffprobe and the poster job are done, not just that the
   // bytes arrived — the card links out only at that point.
+  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
+    timeout: 180_000,
+  });
+
+  const href = await page.locator('a[href*="/videos/"]').first().getAttribute("href");
+  return href!.split("/videos/")[1].split(/[?#]/)[0];
+}
+
+/** Uploads any fixture and waits for the card to be playable. */
+export async function uploadMedia(page: Page, fixture: string): Promise<string> {
+  await page.locator('[data-testid="upload-input"]').setInputFiles(fixture);
   await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
     timeout: 180_000,
   });

@@ -24,6 +24,7 @@ import {
 import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { assessCodec, readVideoCodec, type CodecVerdict } from "@/lib/media-probe";
 import { RISKY_CODEC_WARNING } from "@/lib/constants";
+import { FILE_INPUT_ACCEPT, formatForFile } from "@/lib/media-kind";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
@@ -75,6 +76,11 @@ export function NewVersionDialog({
 
   async function inspect(chosen: File) {
     setCodecNotice(null);
+    // Only video has a codec this can read, and only video can be refused for
+    // one. Sound and pictures fall through to the server, which is the
+    // authority anyway — reading half a megabyte of a JPEG to learn nothing is
+    // just a slower way of proceeding.
+    if (formatForFile(chosen)?.kind !== "video") return;
     try {
       const codec = await readVideoCodec(chosen);
       const verdict = assessCodec(codec);
@@ -169,7 +175,7 @@ export function NewVersionDialog({
               ref={inputRef}
               id="version-file"
               type="file"
-              accept="video/mp4,video/webm"
+              accept={FILE_INPUT_ACCEPT}
               className="sr-only"
               onChange={(event) => {
                 const chosen = event.target.files?.[0] ?? null;

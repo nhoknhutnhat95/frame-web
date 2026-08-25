@@ -1,5 +1,6 @@
 import { UPLOAD_MAX_CONCURRENT_CHUNKS, UPLOAD_MAX_RETRIES } from "@/lib/constants";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { mimeTypeForFile } from "@/lib/media-kind";
 import type { AssetDto } from "@/types/dto";
 import type { UploadSessionResponse } from "@/schemas/upload";
 
@@ -131,7 +132,10 @@ export function startUpload({
         body: {
           projectId,
           fileName: file.name,
-          mimeType: file.type || "video/mp4",
+          // Windows browsers report an empty type for formats they do not
+          // recognise. Naming it from the extension is what the server does
+          // anyway, and beats calling everything an MP4.
+          mimeType: mimeTypeForFile(file),
           byteSize: file.size,
           lastModified: file.lastModified,
           videoId: options?.videoId,

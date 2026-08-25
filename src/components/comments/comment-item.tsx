@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { COMMENT_MAX_LENGTH, type TimeFormat } from "@/lib/constants";
 import { formatRelativeTime, initialsOf } from "@/lib/format";
 import { formatTimeByFormat, normalizeFps } from "@/lib/timecode";
+import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 import { cn } from "@/lib/utils";
 import type { AssetDto, CommentDto } from "@/types/dto";
 
@@ -94,15 +95,19 @@ export function CommentItem({
           </div>
 
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            {/* A real button, so keyboard users can seek from the list. */}
-            <button
-              type="button"
-              onClick={() => onSelect(comment)}
-              className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground transition-colors duration-150 hover:bg-panel-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label={`Jump to ${formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}`}
-            >
-              {formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}
-            </button>
+            {/* A real button, so keyboard users can seek from the list. Absent
+                on a still, where every comment would read 0:00 and the button
+                would seek to a moment that does not exist. */}
+            {capabilitiesOf(mediaKindOf(asset)).hasTimeline ? (
+              <button
+                type="button"
+                onClick={() => onSelect(comment)}
+                className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground transition-colors duration-150 hover:bg-panel-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                aria-label={`Jump to ${formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}`}
+              >
+                {formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}
+              </button>
+            ) : null}
 
             {comment.annotation ? (
               <span className="flex items-center gap-1 text-[11px] text-muted-foreground">

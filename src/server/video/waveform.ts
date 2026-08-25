@@ -1,4 +1,5 @@
 import "server-only";
+import { stat } from "node:fs/promises";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { runCommand } from "@/server/video/run-command";
@@ -74,8 +75,18 @@ export async function generateWaveform(
     return null;
   }
 
+  // Exit code alone is not proof: ffmpeg can exit 0 having written nothing,
+  // and a recorded waveform whose file is absent leaves the stage pointing at
+  // a missing image rather than falling back to the icon.
+  try {
+    if ((await stat(input.outputPath)).size === 0) throw new Error("empty");
+  } catch {
+    logger.warn({ action: "waveform.generate", resultCode: "EMPTY" });
+    return null;
+  }
+
   // Drawn white on transparent so the screen can tint it: the component uses
   // the image as a CSS mask, which keeps the waveform the same colour as the
-  // rest of the timeline in either theme.
+  // rest of the stage in either theme.
   return { width: WAVEFORM_WIDTH, height: WAVEFORM_HEIGHT };
 }

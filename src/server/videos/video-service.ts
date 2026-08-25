@@ -70,6 +70,12 @@ export interface VideoDto {
   storyboard: StoryboardDto | null;
   /** Null for anything without a timeline, which is to say for images. */
   durationMs: number | null;
+  /**
+   * Pixel size of the current version. What a card shows in place of a
+   * duration for an image, which has size but no length.
+   */
+  width: number | null;
+  height: number | null;
   /** Processing state of the current version; a card is only openable at "ready". */
   processingStatus: AssetStatus | null;
   /** Why processing failed, in words, when it did. */
@@ -390,6 +396,8 @@ async function decorateVideos(
             }
           : null,
       durationMs: current?.durationMs ?? null,
+      width: current?.width ?? null,
+      height: current?.height ?? null,
       processingStatus: current?.status ?? null,
       // The reason lives in the database and was never shown anywhere, so a
       // rejected codec looked exactly like a slow upload.
