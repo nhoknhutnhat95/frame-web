@@ -6,6 +6,7 @@ import {
   FIXTURE_720P,
   reviewUrl,
   runTranscodeOnce,
+  uploadMedia,
   waitForUploadsToSettle,
   withDb,
   workspaceSlugOf,
@@ -55,17 +56,10 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
   const projectId = await createProject(admin.page, "Quality");
 
   await admin.page.goto(`/w/${slug}/projects/${projectId}`);
-  await admin.page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_720P);
-  await admin.page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
-    timeout: 180_000,
-  });
+  // Through the shared helper: a card begins with its script, and the video
+  // arrives as the version after it.
+  const videoId = await uploadMedia(admin.page, FIXTURE_720P);
   await waitForUploadsToSettle(admin.page);
-
-  const videoId = await admin.page
-    .locator('a[href*="/videos/"]')
-    .first()
-    .getAttribute("href")
-    .then((href) => href!.split("/videos/")[1].split(/[?#]/)[0]);
 
   // Playable straight away, with the encode still queued behind it.
   const beforeWorker = await withDb(async (db) => {
@@ -131,17 +125,10 @@ test("an open page picks the copies up without being reloaded", async ({ browser
   const projectId = await createProject(admin.page, "Quality Live");
 
   await admin.page.goto(`/w/${slug}/projects/${projectId}`);
-  await admin.page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_720P);
-  await admin.page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
-    timeout: 180_000,
-  });
+  // Through the shared helper: a card begins with its script, and the video
+  // arrives as the version after it.
+  const videoId = await uploadMedia(admin.page, FIXTURE_720P);
   await waitForUploadsToSettle(admin.page);
-
-  const videoId = await admin.page
-    .locator('a[href*="/videos/"]')
-    .first()
-    .getAttribute("href")
-    .then((href) => href!.split("/videos/")[1].split(/[?#]/)[0]);
 
   // Opened while the encode is still queued.
   await admin.page.goto(reviewUrl(slug, projectId, videoId));
@@ -169,17 +156,10 @@ test("a queue nothing is working on stops claiming to be working", async ({ brow
   const projectId = await createProject(admin.page, "Quality Stalled");
 
   await admin.page.goto(`/w/${slug}/projects/${projectId}`);
-  await admin.page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_720P);
-  await admin.page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
-    timeout: 180_000,
-  });
+  // Through the shared helper: a card begins with its script, and the video
+  // arrives as the version after it.
+  const videoId = await uploadMedia(admin.page, FIXTURE_720P);
   await waitForUploadsToSettle(admin.page);
-
-  const videoId = await admin.page
-    .locator('a[href*="/videos/"]')
-    .first()
-    .getAttribute("href")
-    .then((href) => href!.split("/videos/")[1].split(/[?#]/)[0]);
 
   // Queued long ago and never picked up: what a project looks like when nobody
   // is running a worker. Deliberately not running one here.
@@ -221,20 +201,9 @@ test("a source too small to shrink offers no choice at all", async ({ browser })
 
   await admin.page.goto(`/w/${slug}/projects/${projectId}`);
   // The 360p fixture: there is nothing below it on the ladder.
-  await admin.page
-    .locator('[data-testid="upload-input"]')
-    .setInputFiles("src/test/fixtures/sample-5s.mp4");
-  await admin.page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
-    timeout: 180_000,
-  });
+  const videoId = await uploadMedia(admin.page, "src/test/fixtures/sample-5s.mp4");
   await waitForUploadsToSettle(admin.page);
   await runTranscodeOnce();
-
-  const videoId = await admin.page
-    .locator('a[href*="/videos/"]')
-    .first()
-    .getAttribute("href")
-    .then((href) => href!.split("/videos/")[1].split(/[?#]/)[0]);
 
   await admin.page.goto(reviewUrl(slug, projectId, videoId));
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });

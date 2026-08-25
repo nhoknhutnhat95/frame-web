@@ -35,6 +35,12 @@ export function checkCompatibility(
   metadata: Pick<MediaMetadata, "videoCodec" | "audioCodec" | "formatName">,
   kind: MediaKind = "video",
 ): CompatibilityResult {
+  if (kind === "script") {
+    // Nothing to decode. Whether it can be *read* was already settled by the
+    // extractor, which refuses a document it could not turn into text.
+    return PLAYABLE;
+  }
+
   if (kind === "image") {
     // The accepted image formats are exactly the ones every current browser
     // renders, and the upload gate has already refused anything else. There is

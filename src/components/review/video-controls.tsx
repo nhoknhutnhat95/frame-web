@@ -262,22 +262,28 @@ export function VideoControls({
           ) : null}
         </div>
 
-        <PlayerSettingsMenu
-          asset={asset}
-          quality={quality}
-          onQualityChange={onQualityChange}
-          playbackRate={playbackRate}
-          onRateChange={onRateChange}
-          zoom={zoom}
-          onZoomChange={onZoomChange}
-          guides={guides}
-          onGuidesChange={onGuidesChange}
-          onDownloadStill={onDownloadStill}
-          onSetThumbnail={onSetThumbnail}
-          isSavingThumbnail={isSavingThumbnail}
-          canSetThumbnail={canSetThumbnail}
-          className={CONTROL_BUTTON}
-        />
+        {/* Every row in the gear belongs to a picture, a timeline or a
+            rendition ladder. A script has none of the three, so the menu would
+            open on nothing — and a control that does nothing is worse than one
+            that is not there. */}
+        {capabilities.hasPicture || capabilities.hasTimeline || capabilities.hasRenditions ? (
+          <PlayerSettingsMenu
+            asset={asset}
+            quality={quality}
+            onQualityChange={onQualityChange}
+            playbackRate={playbackRate}
+            onRateChange={onRateChange}
+            zoom={zoom}
+            onZoomChange={onZoomChange}
+            guides={guides}
+            onGuidesChange={onGuidesChange}
+            onDownloadStill={onDownloadStill}
+            onSetThumbnail={onSetThumbnail}
+            isSavingThumbnail={isSavingThumbnail}
+            canSetThumbnail={canSetThumbnail}
+            className={CONTROL_BUTTON}
+          />
+        ) : null}
 
         <Tooltip>
           <TooltipTrigger asChild>

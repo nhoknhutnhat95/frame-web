@@ -49,6 +49,28 @@ describe("uploading a new version", () => {
     expect(mayUploadNewVersion("approved")).toBe(false);
   });
 
+  it("opens the next version once an approved thing is a script", () => {
+    // The one exception, and the point of the whole flow: approving a video
+    // ends it, approving a script is when the work it describes can start. If
+    // this said false, signing off a script would leave no way forward except
+    // an admin reopening it — undoing the approval just given.
+    expect(mayUploadNewVersion("approved", "script")).toBe(true);
+    expect(mayUploadNewVersion("approved", "video")).toBe(false);
+    expect(mayUploadNewVersion("approved", "audio")).toBe(false);
+    expect(mayUploadNewVersion("approved", "image")).toBe(false);
+
+    // Being a script does not otherwise change the rule: one still in review is
+    // not something to build on.
+    expect(mayUploadNewVersion("pending_internal_review", "script")).toBe(false);
+    expect(mayUploadNewVersion("pending_client_review", "script")).toBe(false);
+    expect(mayUploadNewVersion("draft", "script")).toBe(true);
+
+    // And the refusals agree with the permission, kind included.
+    expect(versionRefusalReason("approved", "script")).toBeNull();
+    expect(versionRefusalHint("approved", "script")).toBeNull();
+    expect(versionRefusalReason("approved", "video")).toMatch(/reopen/i);
+  });
+
   it("gives a reason for every refusal, and none for what is allowed", () => {
     for (const status of ALL) {
       const allowed = mayUploadNewVersion(status);

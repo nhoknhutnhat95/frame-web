@@ -20,6 +20,7 @@ export const FIXTURE_720P = path.resolve("src/test/fixtures/sample-720p.mp4");
 export const FIXTURE_AUDIO = path.resolve("src/test/fixtures/sample-audio.mp3");
 /** JPEG, not PNG: ffprobe reports a duration for one and not the other. */
 export const FIXTURE_IMAGE = path.resolve("src/test/fixtures/sample-image.jpg");
+export const FIXTURE_SCRIPT = path.resolve("src/test/fixtures/sample-script.docx");
 
 const execFileAsync = promisify(execFile);
 
@@ -221,26 +222,64 @@ export async function grantRoles(
 
 /** Uploads a file and waits for it to become a ready video. */
 export async function uploadVideo(page: Page): Promise<string> {
-  await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE);
-  // "Ready" means ffprobe and the poster job are done, not just that the
-  // bytes arrived — the card links out only at that point.
-  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
-    timeout: 180_000,
-  });
-
-  const href = await page.locator('a[href*="/videos/"]').first().getAttribute("href");
-  return href!.split("/videos/")[1].split(/[?#]/)[0];
+  return uploadMedia(page, FIXTURE);
 }
 
 /** Uploads any fixture and waits for the card to be playable. */
+/**
+ * Puts a file on the board and waits for it to be reviewable.
+ *
+ * Every card begins with its script, so anything that is not one arrives as the
+ * *second* version of a card the script created. That is the product rule, and
+ * making the helper obey it rather than working around it is what keeps these
+ * tests exercising the flow people actually have.
+ *
+ * The id comes from the database rather than from the first card on the board:
+ * the board sorts by recent activity, so adding a version reorders it.
+ */
 export async function uploadMedia(page: Page, fixture: string): Promise<string> {
-  await page.locator('[data-testid="upload-input"]').setInputFiles(fixture);
+  await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_SCRIPT);
   await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
     timeout: 180_000,
   });
 
-  const href = await page.locator('a[href*="/videos/"]').first().getAttribute("href");
-  return href!.split("/videos/")[1].split(/[?#]/)[0];
+  if (fixture !== FIXTURE_SCRIPT) {
+    await addVersionToNewestCard(page, fixture);
+  }
+
+  return newestCardId(page);
+}
+
+/** Adds a version to the card most recently created on this board. */
+async function addVersionToNewestCard(page: Page, fixture: string): Promise<void> {
+  await page.getByRole("button", { name: "New asset" }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(fixture);
+  await dialog.getByLabel("This upload is").click();
+  await page.getByRole("option", { name: /new version of something already here/ }).click();
+  await dialog.getByLabel("Asset", { exact: true }).click();
+  await page.getByRole("option").first().click();
+  await dialog.getByLabel("What changed").fill("Made from the script");
+  await dialog.getByRole("button", { name: "Upload" }).click();
+  await waitForUploadsToSettle(page);
+  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
+    timeout: 180_000,
+  });
+}
+
+/** The newest card in the project this page is looking at. */
+async function newestCardId(page: Page): Promise<string> {
+  const projectId = new URL(page.url()).pathname.split("/projects/")[1]?.split("/")[0];
+  return withDb(async (db) => {
+    const video = await db
+      .collection("videos")
+      .findOne(
+        { projectId: ObjectId.createFromHexString(projectId!) },
+        { sort: { createdAt: -1 } },
+      );
+    if (!video) throw new Error("No card on this board after uploading");
+    return String(video._id);
+  });
 }
 
 export async function assignReviewers(

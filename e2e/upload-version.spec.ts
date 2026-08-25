@@ -33,12 +33,12 @@ test("the card's menu uploads a version without asking which video", async ({ br
   await admin.page.reload();
 
   await admin.page.getByTestId("video-card").first().click({ button: "right" });
-  await admin.page.getByRole("menuitem", { name: "Upload v2" }).click();
+  await admin.page.getByRole("menuitem", { name: "Upload v3" }).click();
 
   const dialog = admin.page.getByRole("dialog");
   await expect(dialog.getByRole("heading")).toHaveText("Upload a new version");
   // It names the target instead of asking for it.
-  await expect(dialog).toContainText("This becomes v2 of");
+  await expect(dialog).toContainText("This becomes v3 of");
   await expect(dialog.getByLabel("This upload is")).toBeHidden();
   await expect(dialog.getByLabel("Asset", { exact: true })).toBeHidden();
 
@@ -55,7 +55,8 @@ test("the card's menu uploads a version without asking which video", async ({ br
   await waitForVersionCount(videoId, 2);
 
   await admin.page.goto(reviewUrl(slug, projectId, videoId));
-  await expect(admin.page.getByText("v2").first()).toBeVisible({ timeout: 120_000 });
+  // v3: the card began with its script at v1 and the first cut is v2.
+  await expect(admin.page.getByText("v3").first()).toBeVisible({ timeout: 120_000 });
 });
 
 test("the row is offered exactly when a version would be accepted", async ({ browser }) => {

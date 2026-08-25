@@ -112,7 +112,7 @@ export function NewVersionDialog({
 
   // Only videos that can currently take a new version are offered, by the same
   // rule the server enforces.
-  const revisable = videos.filter((video) => mayUploadNewVersion(video.workflowStatus));
+  const revisable = videos.filter((video) => mayUploadNewVersion(video.workflowStatus, video.kind));
 
   // A card names its own target; the general dialog asks for one.
   const effectiveMode = forVideo ? "existing" : mode;

@@ -97,11 +97,12 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   // --- The card says which stage each video is at --------------------------
   const heroCard = admin.page
     .locator('[data-testid="video-card"]')
-    .filter({ hasText: "sample-5s" })
+    .filter({ hasText: "sample-script" })
     .first();
 
   // Every card carries a stage track and a status panel, both keyed to the
-  // workflow rather than to a label someone typed.
+  // workflow rather than to a label someone typed. The cards are named after
+  // the script that created them, which is the file a card begins with.
   await expect(admin.page.locator('[data-testid="video-status-panel"]')).toHaveCount(2);
   await expect(heroCard.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
     "data-stage",
@@ -125,7 +126,7 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await admin.page.goto(`/w/${slug}/projects/${projectId}`);
   const submitted = admin.page
     .locator('[data-testid="video-card"]')
-    .filter({ hasText: "sample-5s" })
+    .filter({ hasText: "sample-script" })
     .first();
   await expect(submitted.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
     "data-stage",

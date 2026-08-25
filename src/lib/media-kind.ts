@@ -13,9 +13,9 @@
  * that asks "is this a video" quietly does the wrong thing.
  */
 
-export type MediaKind = "video" | "audio" | "image";
+export type MediaKind = "video" | "audio" | "image" | "script";
 
-export const MEDIA_KINDS = ["video", "audio", "image"] as const;
+export const MEDIA_KINDS = ["video", "audio", "image", "script"] as const;
 
 /**
  * Accepted formats.
@@ -45,7 +45,8 @@ export type MediaExtension =
   | "png"
   | "webp"
   | "gif"
-  | "avif";
+  | "avif"
+  | "docx";
 
 export interface MediaFormat {
   kind: MediaKind;
@@ -78,6 +79,17 @@ export const MEDIA_FORMATS = {
   "image/webp": { kind: "image", extension: "webp" },
   "image/gif": { kind: "image", extension: "gif" },
   "image/avif": { kind: "image", extension: "avif" },
+
+  // --- Script --------------------------------------------------------------
+  // Only the modern Word format. `.doc` is a different thing entirely — a
+  // binary container whose only maintained readers are native office suites —
+  // and the one JavaScript parser for it has been untouched since 2021, which
+  // is not what you want reading files uploaded by other people. Word has
+  // written .docx by default since 2007, so the fix is one Save As.
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": {
+    kind: "script",
+    extension: "docx",
+  },
 } as const satisfies Record<string, MediaFormat>;
 
 export const ACCEPTED_MIME_TYPES = Object.keys(MEDIA_FORMATS);
@@ -145,6 +157,7 @@ export function kindFromContentType(mimeType: string): MediaKind | null {
 export function describeKind(kind: MediaKind): string {
   if (kind === "audio") return "an audio file";
   if (kind === "image") return "an image";
+  if (kind === "script") return "a script";
   return "a video";
 }
 
@@ -174,6 +187,11 @@ export interface MediaCapabilities {
    * you want to comment on means hunting by ear.
    */
   hasWaveform: boolean;
+  /**
+   * It is words. Comments anchor to a stretch of the text rather than to a
+   * moment or a region of a picture, and the stage renders paragraphs.
+   */
+  hasText: boolean;
 }
 
 const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
@@ -183,6 +201,7 @@ const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
     hasRenditions: true,
     hasStoryboard: true,
     hasWaveform: false,
+    hasText: false,
   },
   audio: {
     hasTimeline: true,
@@ -190,6 +209,7 @@ const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
     hasRenditions: false,
     hasStoryboard: false,
     hasWaveform: true,
+    hasText: false,
   },
   image: {
     hasTimeline: false,
@@ -197,6 +217,15 @@ const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
     hasRenditions: false,
     hasStoryboard: false,
     hasWaveform: false,
+    hasText: false,
+  },
+  script: {
+    hasTimeline: false,
+    hasPicture: false,
+    hasRenditions: false,
+    hasStoryboard: false,
+    hasWaveform: false,
+    hasText: true,
   },
 };
 
@@ -205,9 +234,10 @@ export function capabilitiesOf(kind: MediaKind): MediaCapabilities {
 }
 
 /** The HTML element a kind is played in, for the screens that need to know. */
-export function mediaElementFor(kind: MediaKind): "video" | "audio" | "img" {
+export function mediaElementFor(kind: MediaKind): "video" | "audio" | "img" | "article" {
   if (kind === "audio") return "audio";
   if (kind === "image") return "img";
+  if (kind === "script") return "article";
   return "video";
 }
 
@@ -281,4 +311,25 @@ export const FILE_INPUT_ACCEPT = ACCEPTED_MIME_TYPES.join(",");
 
 /** Wording for the one place that has to tell somebody what was refused. */
 export const ACCEPTED_FORMATS_SENTENCE =
-  "Video (MP4, WebM), audio (MP3, M4A, WAV, OGG, FLAC) and images (JPEG, PNG, WebP, GIF, AVIF) can be uploaded.";
+  "Scripts (DOCX), video (MP4, WebM), audio (MP3, M4A, WAV, OGG, FLAC) and images (JPEG, PNG, WebP, GIF, AVIF) can be uploaded.";
+
+/**
+ * Said when somebody drops a video, a sound or a picture into an empty project.
+ *
+ * The flow is script first: a card begins with the words, those get reviewed,
+ * and what gets made from them arrives as the next version on the same card.
+ * Refusing here rather than after the upload is the difference between a
+ * sentence and a wasted transfer.
+ */
+export const SCRIPT_FIRST_REFUSAL =
+  "Every asset starts from a script. Upload the script (.docx) first — once it is approved, add the video, audio or images to it as the next version.";
+
+/** Said to somebody who picked the old Word format, which is a different file. */
+export const LEGACY_DOC_REFUSAL =
+  "This is a .doc, the old Word format. Open it in Word and use Save As to make a .docx, then upload that.";
+
+export function looksLikeLegacyDoc(file: { type: string; name: string }): boolean {
+  return (
+    file.type === "application/msword" || /\.doc$/i.test(file.name ?? "")
+  );
+}

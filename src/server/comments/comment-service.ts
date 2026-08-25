@@ -83,11 +83,14 @@ export interface CreateCommentInput {
   timeMs: number;
   audience: CommentAudience;
   annotation: Annotation | null;
+  textAnchor?: CommentDocument["textAnchor"];
   viewer: CommentViewer;
 }
 
 export async function createComment(input: CreateCommentInput): Promise<CommentDto> {
-  assertTimeWithinAsset(input.timeMs, input.asset);
+  // A script has no length; its comments carry an anchor instead of a moment,
+  // and the time bound is checked against a duration that does not exist.
+  if (input.textAnchor == null) assertTimeWithinAsset(input.timeMs, input.asset);
 
   const comments = await commentsCollection();
   const now = new Date();
@@ -106,6 +109,7 @@ export async function createComment(input: CreateCommentInput): Promise<CommentD
     visibility: visibilityForAudience(input.audience),
     status: "open",
     annotation: normalizeAnnotationInput(input.annotation),
+    textAnchor: input.textAnchor ?? null,
     createdAt: now,
     updatedAt: now,
     editedAt: null,

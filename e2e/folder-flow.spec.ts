@@ -5,9 +5,10 @@ import { expect, test, type Locator } from "@playwright/test";
 import {
   createActor,
   createProject,
-  FIXTURE,
   grantRoles,
+  uploadMedia,
   uploadVideo,
+  FIXTURE_SCRIPT,
   waitForUploadsToSettle,
   workspaceSlugOf,
 } from "./phase2-helpers";
@@ -251,7 +252,9 @@ test("a card downloads the file it is showing", async ({ browser }) => {
   const projectId = await createProject(admin.page, "Download");
 
   await admin.page.goto(`/w/${slug}/projects/${projectId}`);
-  await uploadVideo(admin.page);
+  // Only the script, so the card has one version and the menu hands it over
+  // without asking which.
+  await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
   await admin.page.getByTestId("video-card").first().click({ button: "right" });
@@ -260,9 +263,9 @@ test("a card downloads the file it is showing", async ({ browser }) => {
     admin.page.getByRole("menuitem", { name: "Download" }).click(),
   ]);
 
-  expect(download.suggestedFilename()).toBe("sample-5s.mp4");
+  expect(download.suggestedFilename()).toBe("sample-script.docx");
   const saved = await download.path();
-  expect(statSync(saved).size).toBe(statSync(FIXTURE).size);
+  expect(statSync(saved).size).toBe(statSync(FIXTURE_SCRIPT).size);
 });
 
 test("uploading a folder rebuilds the folders it found", async ({ browser }) => {
@@ -276,9 +279,11 @@ test("uploading a folder rebuilds the folders it found", async ({ browser }) => 
   const deep = path.join(root, "Rushes", "Day 2", "Cam B");
   mkdirSync(deep, { recursive: true });
   mkdirSync(path.join(root, "Rushes", "Stills"), { recursive: true });
-  copyFileSync(FIXTURE, path.join(root, "Rushes", "wide.mp4"));
-  copyFileSync(FIXTURE, path.join(deep, "close.mp4"));
-  writeFileSync(path.join(root, "Rushes", "Stills", "notes.txt"), "not a video");
+  // Scripts, because every card begins with one — a folder of raw footage
+  // creates no cards at all now, which is the same rule seen from a folder.
+  copyFileSync(FIXTURE_SCRIPT, path.join(root, "Rushes", "wide.docx"));
+  copyFileSync(FIXTURE_SCRIPT, path.join(deep, "close.docx"));
+  writeFileSync(path.join(root, "Rushes", "Stills", "notes.txt"), "nothing uploadable");
 
   await admin.page.goto(`/w/${slug}/projects/${projectId}`);
   await admin.page
@@ -295,7 +300,7 @@ test("uploading a folder rebuilds the folders it found", async ({ browser }) => 
 
   await folder.click();
   await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
-  await expect(admin.page.getByTestId("video-card")).toContainText("wide.mp4");
+  await expect(admin.page.getByTestId("video-card")).toContainText("wide.docx");
 
   // Stills held only a text file, so it is not here.
   const inside = admin.page.getByTestId("folder-card");
@@ -304,7 +309,7 @@ test("uploading a folder rebuilds the folders it found", async ({ browser }) => 
 
   await inside.click();
   await admin.page.getByTestId("folder-card").click();
-  await expect(admin.page.getByTestId("video-card")).toContainText("close.mp4", {
+  await expect(admin.page.getByTestId("video-card")).toContainText("close.docx", {
     timeout: 20_000,
   });
 

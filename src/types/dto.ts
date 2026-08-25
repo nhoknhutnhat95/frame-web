@@ -57,6 +57,21 @@ export interface RenditionDto {
   url: string;
 }
 
+/** A script, as the reader sees it: ordered blocks of plain text. */
+export interface ScriptBlockDto {
+  type: "h1" | "h2" | "h3" | "p" | "li";
+  text: string;
+}
+
+/** Where in a script a comment was left. */
+export interface TextAnchorDto {
+  blockIndex: number;
+  start: number;
+  end: number;
+  /** What was highlighted, kept so the comment still reads on a later version. */
+  quote: string;
+}
+
 /** One wide image of an audio waveform, stretched across the timeline. */
 export interface WaveformDto {
   url: string;
@@ -112,6 +127,10 @@ export interface AssetDto {
   storyboard: StoryboardDto | null;
   /** Only ever set for audio; null for anything with a picture of its own. */
   waveform: WaveformDto | null;
+  /** The text of a script, in order. Null for anything that is not one. */
+  scriptBlocks: ScriptBlockDto[] | null;
+  /** The script version this was made from, when there is one. */
+  scriptAssetId: string | null;
   /**
    * Smaller copies to play instead of the master, largest first. Empty until a
    * worker has made them, and for a source too small to be worth shrinking.
@@ -140,6 +159,8 @@ export interface CommentDto {
   author: CommentAuthorDto;
   body: string;
   timeMs: number;
+  /** Set when the comment was left on a stretch of a script. */
+  textAnchor: TextAnchorDto | null;
   audience: "internal" | "client" | "public";
   status: "open" | "resolved";
   annotation: Annotation | null;

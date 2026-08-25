@@ -106,6 +106,8 @@ export function serializeAsset(
       asset.waveformKey && asset.waveform
         ? { url: `/api/assets/${id}/waveform`, ...asset.waveform }
         : null,
+    scriptBlocks: (asset.script?.blocks as AssetDto["scriptBlocks"]) ?? null,
+    scriptAssetId: asset.scriptAssetId ? idToString(asset.scriptAssetId) : null,
     streamUrl: asset.status === "ready" ? `/api/assets/${id}/stream` : null,
 
     uploadedBy: asset.uploadedBy,
@@ -153,6 +155,7 @@ export function serializeComment(
     },
     body: comment.body,
     timeMs: comment.timeMs,
+    textAnchor: comment.textAnchor ?? null,
     audience: comment.audience,
     status: comment.status,
     annotation: comment.annotation,

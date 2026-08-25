@@ -164,7 +164,7 @@ export function VideoCard({
   const sizeCaption = captionFor(video);
 
   const isApproved = stageProgressFor(video.workflowStatus).isComplete;
-  const canRevise = mayUploadNewVersion(video.workflowStatus);
+  const canRevise = mayUploadNewVersion(video.workflowStatus, video.kind);
 
   const canDelete = mayDeleteVideo({
     canArchiveAny: canAdminister,
@@ -292,7 +292,7 @@ export function VideoCard({
             // the server enforces — and when it cannot, the reason is on the
             // item rather than left to be discovered by trying.
             disabled: !canRevise,
-            hint: versionRefusalHint(video.workflowStatus) ?? undefined,
+            hint: versionRefusalHint(video.workflowStatus, video.kind) ?? undefined,
             onSelect: onUploadVersion,
           },
         ] as CardAction[])

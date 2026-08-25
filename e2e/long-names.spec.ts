@@ -48,9 +48,11 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
   const projectId = await createProject(actor.page, "Long Names");
 
   // A copy of the fixture under a name long enough to have caused the break.
+  // A script rather than a video, because a card begins with one — and what is
+  // under test here is how the dialog renders a long name, not what is in it.
   const directory = await mkdtemp(path.join(tmpdir(), "frame-review-long-"));
-  const longFile = path.join(directory, `${LONG_NAME}.mp4`);
-  await copyFile(path.resolve("src/test/fixtures/sample-5s.mp4"), longFile);
+  const longFile = path.join(directory, `${LONG_NAME}.docx`);
+  await copyFile(path.resolve("src/test/fixtures/sample-script.docx"), longFile);
 
   try {
     await actor.page.goto(`/w/${slug}/projects/${projectId}`);
@@ -62,7 +64,7 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
     // The name is shown, shortened, with the whole of it a hover away.
     const picker = dialog.getByRole("button", { name: new RegExp(LONG_NAME.slice(0, 20)) });
     await expect(picker).toBeVisible();
-    await expect(picker).toHaveAttribute("title", `${LONG_NAME}.mp4`);
+    await expect(picker).toHaveAttribute("title", `${LONG_NAME}.docx`);
 
     // Upload it, then reopen: the other control that renders a name is the
     // video picker, and it only has anything in it once the project does.

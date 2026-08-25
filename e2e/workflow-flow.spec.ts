@@ -98,7 +98,7 @@ test("internal review, client review and version history", async ({ browser }) =
   await waitForVersionCount(videoId, 2);
 
   await creator.page.goto(reviewUrl(slug, projectId, videoId));
-  await expect(creator.page.getByText("v2").first()).toBeVisible({ timeout: 120_000 });
+  await expect(creator.page.getByText("v3").first()).toBeVisible({ timeout: 120_000 });
 
   await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
   dialog = creator.page.getByRole("dialog");
@@ -133,11 +133,14 @@ test("internal review, client review and version history", async ({ browser }) =
     { timeout: 20_000 },
   );
 
-  // --- History shows both versions, with v2 marked approved ---------------
+  // --- History shows every version, the script included -------------------
+  // Three of them now: the script the card began with, the first cut, and the
+  // revision that was just approved.
   await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
-  await reviewer.page.getByRole("button", { name: /v2/ }).first().click();
-  await expect(reviewer.page.getByRole("menuitem", { name: /v1/ })).toBeVisible();
-  await expect(reviewer.page.getByRole("menuitem", { name: /v2/ })).toBeVisible();
+  await reviewer.page.getByRole("button", { name: /v3/ }).first().click();
+  for (const label of [/v1/, /v2/, /v3/]) {
+    await expect(reviewer.page.getByRole("menuitem", { name: label })).toBeVisible();
+  }
 
   await Promise.all([admin.close(), creator.close(), reviewer.close(), client.close()]);
 });

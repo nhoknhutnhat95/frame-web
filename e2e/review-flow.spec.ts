@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { createProject, makeAccount, signUp } from "./helpers";
+import { uploadMedia } from "./phase2-helpers";
 
 /**
  * Flow 1 from the spec: sign up, create a project, upload a video, review it,
@@ -14,13 +15,10 @@ async function uploadAndOpen(page: Page, projectName: string) {
   await page.getByRole("link", { name: projectName }).first().click();
   await page.waitForURL(/\/projects\//);
 
-  await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE);
-
-  // The card only links out once ffprobe and the poster job have finished.
-  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
-    timeout: 120_000,
-  });
-  await page.locator('a[href*="/videos/"]').first().click();
+  // A card begins with its script; the video is the version after it. The
+  // helper walks that, so these tests exercise the flow people actually have.
+  const videoId = await uploadMedia(page, FIXTURE);
+  await page.locator(`a[href*="/videos/${videoId}"]`).first().click();
   await page.waitForURL(/\/videos\//);
 }
 

@@ -1463,3 +1463,79 @@ it exactly.
 **Nothing caught this before because every existing E2E drives the project
 screen as somebody who can upload.** Reviewers and clients were only ever used
 on the review screen.
+
+---
+
+## D064 — Work starts from a script
+
+An asset now begins as words. A card's first version is a `.docx`, it goes
+through the same two-stage review as anything else, and the video, audio or
+images made from it arrive as later versions on the same card.
+
+**Enforced at the point a card would be created**, before `resolveUploadTarget`
+brings one into existence — otherwise refusing leaves an empty card to clean up.
+The rule is "the first version of a card is a script", which is the smallest
+statement that makes every card have one.
+
+**Said in two places, from one constant.** The server is the authority and the
+browser repeats it before any bytes move, both reading `SCRIPT_FIRST_REFUSAL`.
+
+**Only `.docx`.** `.doc` is a different format, and the one JavaScript reader
+for it has been untouched since 2021 — not what should be parsing binaries
+uploaded by other people. Word has written `.docx` by default since 2007, so
+the refusal names the fix.
+
+**`mayUploadNewVersion` had to learn what it was looking at.** Approving a video
+ends it; approving a *script* is the moment the work it describes can start. A
+status-only rule left the only way forward being an admin reopening the
+approval that had just been given.
+
+**Every asset records the script it came from**, in `scriptAssetId`, resolved
+when the version is linked. Derived would have been enough until the first
+rewrite: a cut made from the approved v2 must not start claiming v5 because
+somebody revised the words afterwards. The approved script wins over a newer
+draft, and `null` is the honest answer for everything that predates this.
+
+## D065 — Comments on a stretch of text
+
+A script is stored as ordered plain-text blocks, extracted once at upload.
+Re-parsing on each view would let a change in the parser shift every offset in
+every comment ever left, with nothing to compare against.
+
+A comment carries `{ blockIndex, start, end, quote }`. The **quote is the part
+that lasts**: offsets only mean anything against the exact text they were taken
+from, so when a later draft says something else the comment can still show what
+was highlighted rather than pointing at whatever now sits in that range.
+
+**Blocks are plain text on purpose.** Bold and italics survive in the original,
+which stays downloadable, but a paragraph rendered as one text node means a
+selection offset *is* a character offset.
+
+**And the offset is still counted by walking text nodes.** A block stops being
+one node the moment an earlier comment is highlighted inside it. Reading
+`anchorOffset` alone is correct until the first comment and silently wrong
+afterwards.
+
+**Overlaps clip rather than nest.** Two people highlighting the same sentence
+produce two adjacent marks, not marks inside marks. The first test written for
+this expected the second highlight to be dropped; the code keeps it, trimmed,
+which loses nobody's comment from the page it is about — so the test was wrong,
+not the code.
+
+## D066 — What the script rule did to the tests
+
+Twelve E2E tests failed, none of them because anything was broken. They encoded
+an assumption that had stopped being true: that the cut is v1. With a script
+there, every number moves — "Upload v2" is v3, three versions in the submenu are
+four, and a card with one version is a card that is still only its script.
+
+Two changes were more than renumbering. A card is named after the file that
+created it, which is now the script, so tests filtering on the video's filename
+found nothing. And **a folder of raw footage no longer creates any cards at
+all** — the same rule seen from a directory upload, which now accepts scripts
+only and says so before uploading rather than refusing file by file.
+
+**The helper was not allowed to cheat.** Seeding a script straight into MongoDB
+would have turned all twelve green immediately and left them exercising a flow
+nobody can use. `uploadMedia` walks the real one: the script makes the card, the
+media follows as the next version, through the dialog a person would use.

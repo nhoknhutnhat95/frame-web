@@ -27,6 +27,8 @@ import { generatePoster } from "@/server/video/poster";
 import { generateStoryboard } from "@/server/video/storyboard";
 import { generateWaveform } from "@/server/video/waveform";
 import { planRenditions } from "@/server/video/renditions";
+import { extractScript } from "@/server/script/document-extract";
+import { resolveScriptSourceFor } from "@/server/script/script-link";
 import {
   ACCEPTED_FORMATS_SENTENCE,
   canonicalMimeFor,
@@ -406,9 +408,28 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     );
   }
 
+  // A script is words, not streams: ffprobe has nothing to say about it, and
+  // the thing that has to be read out of it is the text a reviewer will comment
+  // on. Extracted here, once, for the reason `document-extract` explains.
+  let script: Awaited<ReturnType<typeof extractScript>> | null = null;
   let metadata;
   try {
-    metadata = await probeMedia(absolutePath, kind);
+    if (capabilities.hasText) {
+      script = await extractScript(absolutePath);
+      metadata = {
+        durationMs: null,
+        width: null,
+        height: null,
+        fps: null,
+        isVariableFrameRate: false,
+        videoCodec: null,
+        audioCodec: null,
+        hasAudio: false,
+        formatName: "docx",
+      };
+    } else {
+      metadata = await probeMedia(absolutePath, kind);
+    }
   } catch (error) {
     const message =
       error instanceof AppError
@@ -508,6 +529,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
         storyboard,
         waveformKey: waveform ? waveformStorageKey : null,
         waveform,
+        script: script ? { blocks: script.blocks, characterCount: script.characterCount } : null,
         // Queued, not done here: transcoding a long video takes minutes, and
         // the version is playable from its original in the meantime. Anything
         // with nothing to transcode is done on arrival rather than sitting in a
@@ -563,6 +585,16 @@ async function linkVersion(session: UploadSessionDocument, assetId: ObjectId): P
     const videos = await videosCollection();
     const video = await videos.findOne({ _id: session.videoId });
     if (!video) return;
+
+    // Which script this came from, recorded now rather than worked out later.
+    // A script is not made from a script, so it carries none.
+    const asset = await (await assetsCollection()).findOne({ _id: assetId });
+    if (asset && mediaKindOf(asset) !== "script") {
+      const scriptAssetId = await resolveScriptSourceFor(video._id);
+      if (scriptAssetId) {
+        await (await assetsCollection()).updateOne({ _id: assetId }, { $set: { scriptAssetId } });
+      }
+    }
 
     await claimAssetAsVersion({
       assetId,

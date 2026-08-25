@@ -4,7 +4,9 @@ import {
   createProject,
   FIXTURE,
   grantRoles,
+  uploadMedia,
   uploadVideo,
+  FIXTURE_SCRIPT,
   waitForUploadsToSettle,
   waitForVersionCount,
   workspaceSlugOf,
@@ -46,7 +48,10 @@ test("a single version downloads without asking which", async ({ browser }) => {
   const projectId = await createProject(admin.page, "Download One");
 
   await admin.page.goto(`/w/${slug}/projects/${projectId}`);
-  await uploadVideo(admin.page);
+  // A card with one version is now a card that is still only its script: the
+  // media arrives as the version after it, so anything with a cut on it has
+  // two and gets the submenu the next test covers.
+  await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
   await openCardMenu(admin.page);
@@ -54,7 +59,7 @@ test("a single version downloads without asking which", async ({ browser }) => {
     admin.page.waitForEvent("download", { timeout: 30_000 }),
     admin.page.getByRole("menuitem", { name: "Download" }).click(),
   ]);
-  expect(download.suggestedFilename()).toBe("sample-5s.mp4");
+  expect(download.suggestedFilename()).toBe("sample-script.docx");
 });
 
 test("several versions become a submenu, and each row fetches its own", async ({ browser }) => {
@@ -75,20 +80,21 @@ test("several versions become a submenu, and each row fetches its own", async ({
   // Clicking Download now opens a choice rather than acting.
   await openCardMenu(admin.page);
   await admin.page.getByRole("menuitem", { name: "Download" }).hover();
-  await expect(admin.page.getByRole("menuitem", { name: /^v3/ })).toBeVisible({ timeout: 10_000 });
+  // Four now: the script the card began with, and three cuts after it.
+  await expect(admin.page.getByRole("menuitem", { name: /^v4/ })).toBeVisible({ timeout: 10_000 });
 
   const rows = await admin.page.getByRole("menuitem").allInnerTexts();
   const versions = rows.filter((row) => /^v\d/.test(row));
   // Newest first, and each says how big it is.
-  expect(versions).toHaveLength(3);
-  expect(versions[0]).toMatch(/^v3 · Current/);
+  expect(versions).toHaveLength(4);
+  expect(versions[0]).toMatch(/^v4 · Current/);
   expect(versions.every((row) => /\d+(\.\d+)? [KMG]?B/.test(row))).toBe(true);
 
   // Each row has to ask for its own version. Collected by the URL the browser
   // was sent to, because the same fixture is uploaded three times and the file
   // sizes cannot tell them apart.
   const asked: string[] = [];
-  for (const label of ["v1", "v2", "v3"]) {
+  for (const label of ["v1", "v2", "v3", "v4"]) {
     await admin.page.keyboard.press("Escape");
     await openCardMenu(admin.page);
     await admin.page.getByRole("menuitem", { name: "Download" }).hover();
@@ -102,7 +108,7 @@ test("several versions become a submenu, and each row fetches its own", async ({
     asked.push(download.url().split("/assets/")[1].split("/")[0]);
   }
 
-  expect(new Set(asked).size).toBe(3);
+  expect(new Set(asked).size).toBe(4);
 });
 
 test("a client reviewer is not offered versions they cannot see", async ({ browser }) => {

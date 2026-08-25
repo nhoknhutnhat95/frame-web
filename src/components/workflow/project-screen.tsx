@@ -13,7 +13,8 @@ import { planDirectoryUpload, splitPath } from "@/lib/directory-upload";
 import {
   ACCEPTED_FORMATS_SENTENCE,
   DROPZONE_ACCEPT,
-  isAcceptedFile,
+  formatForFile,
+  SCRIPT_FIRST_REFUSAL,
 } from "@/lib/media-kind";
 import { apiFetch } from "@/lib/api-client";
 import type {
@@ -92,10 +93,17 @@ export function ProjectScreen(props: ProjectScreenProps) {
           `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. ${ACCEPTED_FORMATS_SENTENCE}`,
         );
       }
-      // A dropped file becomes a new video titled after the filename, filed
-      // where the person dropping it was looking.
-      if (accepted.length > 0) {
-        queue.enqueue(accepted, { folderId: props.currentFolderId ?? undefined });
+      // A dropped file becomes a new card, and a card begins with its script.
+      // The server refuses this too — this is the same rule said before the
+      // bytes move rather than after.
+      const notScripts = accepted.filter((file) => formatForFile(file)?.kind !== "script");
+      if (notScripts.length > 0) {
+        toast.error(SCRIPT_FIRST_REFUSAL);
+      }
+
+      const scripts = accepted.filter((file) => formatForFile(file)?.kind === "script");
+      if (scripts.length > 0) {
+        queue.enqueue(scripts, { folderId: props.currentFolderId ?? undefined });
       }
       setIsFileDragActive(false);
     },
@@ -124,10 +132,12 @@ export function ProjectScreen(props: ProjectScreenProps) {
    */
   const uploadDirectory = useCallback(
     async (picked: File[]) => {
-      const plan = planDirectoryUpload(picked, isAcceptedFile);
+      // Each file in a picked folder becomes its own card, and a card begins
+      // with its script — so the same rule applies here as to a single drop.
+      const plan = planDirectoryUpload(picked, (file) => formatForFile(file)?.kind === "script");
 
       if (plan.files.length === 0) {
-        toast.error("That folder has nothing in it that can be uploaded.");
+        toast.error(SCRIPT_FIRST_REFUSAL);
         return;
       }
 
@@ -166,7 +176,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
 
       if (plan.skipped > 0) {
         toast.info(
-          `${plan.skipped} file${plan.skipped === 1 ? "" : "s"} skipped. ${ACCEPTED_FORMATS_SENTENCE}`,
+          `${plan.skipped} file${plan.skipped === 1 ? "" : "s"} skipped. ${SCRIPT_FIRST_REFUSAL}`,
         );
       }
       router.refresh();
@@ -279,8 +289,10 @@ export function ProjectScreen(props: ProjectScreenProps) {
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-panel px-16 py-12">
             <CloudUpload className="size-8 text-primary" aria-hidden />
-            <p className="text-lg font-medium">Drop to add to this project</p>
-            <p className="text-sm text-muted-foreground">Video, audio or images</p>
+            <p className="text-lg font-medium">Drop a script to start something</p>
+            <p className="text-sm text-muted-foreground">
+              A Word document. The video, audio and images come after it.
+            </p>
           </div>
         </div>
       ) : null}

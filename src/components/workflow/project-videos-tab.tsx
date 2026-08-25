@@ -524,7 +524,7 @@ export function ProjectVideosTab({
                 selectedTagIds.size > 0 || selectedStatuses.size > 0 || search
                   ? "Nothing matches these filters."
                   : canCreate
-                    ? "Upload your first asset to start the review workflow."
+                    ? "Start with the script. Once it is approved, the video, audio and images go on the same card as later versions."
                     : "Nothing has been shared with you in this project yet."
               }
               action={

@@ -130,6 +130,21 @@ export function CommentItem({
               </button>
             ) : null}
 
+            {comment.textAnchor ? (
+              // What was highlighted, stored with the comment. On a later
+              // version the words may have changed underneath it, and this is
+              // then the only record of what was actually being talked about.
+              <button
+                type="button"
+                onClick={() => onSelect(comment)}
+                className="max-w-[16rem] truncate rounded border-l-2 border-warning/60 bg-warning/10 px-1.5 py-0.5 text-left text-[11px] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                title={comment.textAnchor.quote}
+                aria-label={`Show the highlighted text: ${comment.textAnchor.quote}`}
+              >
+                “{comment.textAnchor.quote}”
+              </button>
+            ) : null}
+
             {comment.annotation ? (
               // A real button, and for a still the only way back to the
               // drawing: an image has no timecode chip to click, because it

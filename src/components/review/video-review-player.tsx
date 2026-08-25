@@ -11,6 +11,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { VideoStage } from "@/components/review/video-stage";
 import { AudioStage } from "@/components/review/audio-stage";
+import type { TextAnchorDto } from "@/types/dto";
+import { ScriptStage } from "@/components/review/script-stage";
 import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 import { VideoControls } from "@/components/review/video-controls";
 import { FieldsPanel } from "@/components/review/fields-panel";
@@ -105,6 +107,11 @@ export function VideoReviewPlayer({
   // branch below asks a capability rather than the kind, so the answer for a
   // fourth kind is inherited rather than forgotten.
   const capabilities = capabilitiesOf(mediaKindOf(asset));
+
+  // What the reader has highlighted in a script but not yet said anything
+  // about. It lives here rather than in the stage because the composer sends
+  // it and the stage only draws it.
+  const [pendingAnchor, setPendingAnchor] = useState<TextAnchorDto | null>(null);
 
   const [comments, setComments] = useState(initialComments);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -375,18 +382,23 @@ export function VideoReviewPlayer({
     setIsSubmitting(true);
 
     const annotation = drawing.isEmpty ? null : { version: 1 as const, shapes: drawing.shapes };
+    // A script has no moment, so the anchor is what places the comment. Sending
+    // zero for the time is honest here: there is one place it could be about.
+    const textAnchor = capabilities.hasText ? pendingAnchor : null;
     const payload = guestMode
       ? {
           guestName: guestName.trim(),
           body,
           timeMs: Math.round(composerTimeMs),
           annotation,
+          textAnchor,
         }
       : {
           body,
           timeMs: Math.round(composerTimeMs),
           audience,
           annotation,
+          textAnchor,
         };
 
     try {
@@ -399,6 +411,7 @@ export function VideoReviewPlayer({
         current.some((comment) => comment.id === created.id) ? current : [...current, created],
       );
       setSelectedId(created.id);
+      setPendingAnchor(null);
       drawing.reset();
       setIsDrawing(false);
       setIsTimeLocked(false);
@@ -778,7 +791,17 @@ export function VideoReviewPlayer({
               empty one with zoom and drawing tools that cannot apply. Video
               and stills share theirs — the only difference between them is
               which element holds the picture. */}
-          {capabilities.hasPicture ? (
+          {capabilities.hasText ? (
+            <ScriptStage
+              asset={asset}
+              comments={visibleComments}
+              selectedCommentId={selectedId}
+              pendingAnchor={pendingAnchor}
+              onAnchorChange={setPendingAnchor}
+              onSelectComment={selectComment}
+              canComment={canComment}
+            />
+          ) : capabilities.hasPicture ? (
             <VideoStage
               asset={asset}
               zoom={zoom}

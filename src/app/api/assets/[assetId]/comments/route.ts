@@ -65,6 +65,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
       timeMs: input.timeMs,
       audience,
       annotation: input.annotation ?? null,
+      textAnchor: input.textAnchor ?? null,
       viewer: commentViewerFor(access),
     });
 

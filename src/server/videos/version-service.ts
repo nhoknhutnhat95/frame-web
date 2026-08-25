@@ -13,6 +13,7 @@ import {
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import { versionRefusalReason } from "@/lib/video-versioning";
+import { mediaKindOf } from "@/lib/media-kind";
 
 /**
  * Version records.
@@ -160,7 +161,7 @@ export async function assertCanCreateVersionFrom(
   // told you to "wait for a decision" here and "wait for their decision, or ask
   // an admin to cancel the request" on screen. Two answers to one question is
   // how a refusal stops matching the thing that offered the action.
-  const refusal = versionRefusalReason(basedOn.workflowStatus);
+  const refusal = versionRefusalReason(basedOn.workflowStatus, mediaKindOf(basedOn));
   if (refusal) throw conflict(ERROR_CODES.CONFLICT, refusal);
 }
 

@@ -4,8 +4,10 @@ import { assertCan, requireProjectContext } from "@/server/permissions/permissio
 import { createUploadSession } from "@/server/upload/upload-service";
 import { resolveUploadTarget } from "@/server/upload/version-upload";
 import { resolveFolder } from "@/server/folders/folder-service";
-import { sanitizeDisplayName } from "@/server/storage/sanitize";
+import { resolveFormat, sanitizeDisplayName } from "@/server/storage/sanitize";
 import { handleRouteError, jsonCreated, readJsonBody } from "@/server/http/respond";
+import { AppError, ERROR_CODES } from "@/lib/errors";
+import { SCRIPT_FIRST_REFUSAL } from "@/lib/media-kind";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +18,17 @@ export async function POST(request: Request) {
 
     const context = await requireProjectContext(input.projectId);
     assertCan(context, "version.upload");
+
+    // Work starts from words. Naming no video means this upload would create a
+    // new card, and the first thing on a card is its script — so it is refused
+    // here, before `resolveUploadTarget` brings a card into existence that
+    // would then have to be cleaned up.
+    if (input.videoId == null) {
+      const format = resolveFormat(input.mimeType, input.fileName);
+      if (format?.kind !== "script") {
+        throw new AppError(ERROR_CODES.UNSUPPORTED_MIME, SCRIPT_FIRST_REFUSAL, 422);
+      }
+    }
 
     // Resolve which video this upload belongs to *before* accepting any bytes,
     // so a version that is not currently allowed fails immediately rather than

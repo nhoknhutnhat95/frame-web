@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { createProject, makeAccount, signUp } from "./helpers";
+import { uploadMedia } from "./phase2-helpers";
 
 /**
  * Flow 3 from the spec: create a "Can comment" share link, use it from a signed
@@ -21,12 +22,8 @@ test("public share link accepts a guest comment and stops working once revoked",
   await page.getByRole("link", { name: "Share Flow" }).first().click();
   await page.waitForURL(/\/projects\//);
 
-  await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE);
-  // The card only links out once ffprobe and the poster job have finished.
-  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
-    timeout: 120_000,
-  });
-  await page.locator('a[href*="/videos/"]').first().click();
+const videoId = await uploadMedia(page, FIXTURE);
+  await page.locator(`a[href*="/videos/${videoId}"]`).first().click();
   await page.waitForURL(/\/videos\//);
 
   // A public comment from the owner, so the guest has something to read.

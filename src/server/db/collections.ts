@@ -136,6 +136,31 @@ export interface AssetDocument {
   waveformKey?: string | null;
   waveform?: { width: number; height: number } | null;
 
+  /**
+   * A script, extracted once when it was uploaded.
+   *
+   * Stored rather than re-parsed on every view, because a comment anchors to a
+   * block index and a character range: re-extracting at render time would let a
+   * change in the parser shift every offset in every comment ever left, with
+   * nothing to compare against.
+   */
+  script?: {
+    blocks: Array<{ type: string; text: string }>;
+    characterCount: number;
+  } | null;
+
+  /**
+   * The script version this was made from.
+   *
+   * Resolved when the version is linked to its video: the newest script that
+   * had been approved by then. Recorded rather than derived, because a script
+   * gets revised — a cut made from script v3 must not start claiming to come
+   * from v5 once somebody rewrites it.
+   *
+   * Null on a script itself, and on everything uploaded before scripts existed.
+   */
+  scriptAssetId?: ObjectId | null;
+
   status: AssetStatus;
   errorCode: string | null;
   errorMessage: string | null;
@@ -209,6 +234,20 @@ export interface CommentDocument {
   author: CommentAuthor;
   body: string;
   timeMs: number;
+  /**
+   * The stretch of a script this comment is about.
+   *
+   * The quote is stored alongside the offsets, and it is the part that lasts:
+   * offsets only mean anything against the exact blocks they were taken from,
+   * so when a later version says something different the comment can still show
+   * what was highlighted rather than pointing at whatever now sits there.
+   */
+  textAnchor?: {
+    blockIndex: number;
+    start: number;
+    end: number;
+    quote: string;
+  } | null;
   visibility: CommentVisibility;
   audience: CommentAudience;
   status: CommentStatus;

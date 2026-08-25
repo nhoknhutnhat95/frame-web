@@ -1,4 +1,4 @@
-import { AudioLines, Film, Image as ImageIcon, type LucideIcon } from "lucide-react";
+import { AudioLines, Film, FileText, Image as ImageIcon, type LucideIcon } from "lucide-react";
 import type { MediaKind } from "@/lib/media-kind";
 
 /**
@@ -12,4 +12,5 @@ export const KIND_ICON: Record<MediaKind, LucideIcon> = {
   video: Film,
   audio: AudioLines,
   image: ImageIcon,
+  script: FileText,
 };

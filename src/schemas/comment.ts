@@ -22,10 +22,35 @@ const commentBodyBase = {
     .min(0)
     .max(24 * 60 * 60 * 1000),
   annotation: annotationSchema.nullable().optional(),
+  /**
+   * Where in a script the comment was left.
+   *
+   * The quote is sent with the offsets and stored beside them. Offsets only
+   * mean anything against the exact text they were taken from, so when a later
+   * version says something different the comment can still show what was
+   * highlighted instead of pointing at whatever now sits in that range.
+   */
+  textAnchor: z
+    .object({
+      blockIndex: z.number().int().min(0).max(100_000),
+      start: z.number().int().min(0).max(1_000_000),
+      end: z.number().int().min(0).max(1_000_000),
+      quote: z.string().max(2_000),
+    })
+    .strict()
+    .refine((value) => value.end > value.start, {
+      message: "A highlight has to cover something",
+    })
+    .nullable()
+    .optional(),
 };
 
-const requireContent = <T extends { body: string; annotation?: unknown }>(value: T) =>
-  value.body.length > 0 || (value.annotation != null && value.annotation !== undefined);
+const requireContent = <T extends { body: string; annotation?: unknown; textAnchor?: unknown }>(
+  value: T,
+) =>
+  value.body.length > 0 ||
+  (value.annotation != null && value.annotation !== undefined) ||
+  (value.textAnchor != null && value.textAnchor !== undefined);
 
 export const createCommentSchema = z
   .object({
@@ -34,7 +59,7 @@ export const createCommentSchema = z
   })
   .strict()
   .refine(requireContent, {
-    message: "Add a comment or a drawing before sending",
+    message: "Add a comment, a drawing or a highlight before sending",
     path: ["body"],
   });
 
@@ -45,7 +70,7 @@ export const createGuestCommentSchema = z
   })
   .strict()
   .refine(requireContent, {
-    message: "Add a comment or a drawing before sending",
+    message: "Add a comment, a drawing or a highlight before sending",
     path: ["body"],
   });
 

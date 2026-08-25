@@ -95,6 +95,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/review/[tok
       // A guest comment is public by definition.
       audience: "public",
       annotation: input.annotation ?? null,
+      textAnchor: input.textAnchor ?? null,
       viewer: { userId: null, canModerate: false, canComment: false },
     });
 
