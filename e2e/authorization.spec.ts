@@ -1,0 +1,420 @@
+import { expect, test } from "@playwright/test";
+import {
+  createActor,
+  createProject,
+  grantRoles,
+  uploadMedia,
+  waitForUploadsToSettle,
+  withDb,
+  workspaceSlugOf,
+  FIXTURE,
+  FIXTURE_AUDIO,
+  FIXTURE_IMAGE,
+  type Actor,
+} from "./phase2-helpers";
+import { ObjectId } from "mongodb";
+
+/**
+ * The review workflow, driven through the HTTP API by people who should not be
+ * allowed to drive it.
+ *
+ * The policy itself is covered exhaustively by unit tests, and the happy path
+ * by the workflow E2E. What neither reaches is the layer where a bypass would
+ * actually live: a route that forgot its guard, asked for the wrong capability,
+ * or let one tenant name another tenant's id. So every request here is made
+ * with a real session cookie against the real routes, and asserts the *status
+ * code* rather than what the screen chose to draw.
+ *
+ * A refusal to a client-only member is a 404 rather than a 403 throughout, on
+ * purpose: telling them "forbidden" would confirm that a draft they are not
+ * allowed to know about exists.
+ */
+
+test.describe.configure({ mode: "serial" });
+
+/** The asset id of a video's current version. */
+async function currentAssetId(videoId: string): Promise<string> {
+  return withDb(async (db) => {
+    const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
+    return String(video!.currentAssetId);
+  });
+}
+
+/**
+ * Puts somebody in the workspace and nowhere else.
+ *
+ * Not the same person as the outsider: this one is a colleague with a real
+ * seat in the workspace who simply has no role in *this* project. It is the
+ * shape a leak most plausibly takes inside a company, and it reaches a
+ * different branch than a stranger does.
+ */
+async function joinWorkspaceOnly(projectId: string, userId: string): Promise<void> {
+  await withDb(async (db) => {
+    const project = await db.collection("projects").findOne({ _id: new ObjectId(projectId) });
+    const now = new Date();
+    await db.collection("workspace_members").updateOne(
+      { workspaceId: project!.workspaceId, userId },
+      {
+        $set: { role: "workspace_member", updatedAt: now },
+        $setOnInsert: {
+          _id: new ObjectId(),
+          workspaceId: project!.workspaceId,
+          userId,
+          createdAt: now,
+        },
+      },
+      { upsert: true },
+    );
+  });
+}
+
+/**
+ * The newest video this person uploaded into this project.
+ *
+ * `uploadMedia` reads the first card on the board, which is whichever sorts
+ * first — and the board sorts by recent activity, so submitting an older video
+ * for review moves it back to the front and the helper returns *that* one.
+ * Reading the id from the database instead makes it say what it means.
+ */
+async function newestVideoIdFor(projectId: string, userId: string): Promise<string> {
+  return withDb(async (db) => {
+    const video = await db
+      .collection("videos")
+      .findOne({ projectId: new ObjectId(projectId), createdBy: userId }, { sort: { createdAt: -1 } });
+    return String(video!._id);
+  });
+}
+
+async function workflowStatus(assetId: string): Promise<string> {
+  return withDb(async (db) => {
+    const asset = await db.collection("assets").findOne({ _id: new ObjectId(assetId) });
+    return String(asset!.workflowStatus);
+  });
+}
+
+interface ApiResult {
+  status: number;
+  json: unknown;
+}
+
+/**
+ * Calls the API as this person, from inside their own browser.
+ *
+ * Not through Playwright's `page.request`: Better Auth names its cookie
+ * `__Secure-frame-review.session_token`, and a `__Secure-` cookie is only sent
+ * over HTTPS. The browser treats 127.0.0.1 as a secure context and sends it
+ * for an in-page fetch; Playwright's separate HTTP client applies the rule
+ * strictly and sends nothing, so every request arrives unauthenticated and
+ * comes back 401. That looks exactly like an authorization test passing for
+ * the wrong reason, which is why this goes through the page.
+ */
+async function call(
+  actor: Actor,
+  method: "GET" | "POST",
+  path: string,
+  body?: unknown,
+): Promise<ApiResult> {
+  return actor.page.evaluate(
+    async (input) => {
+      const response = await fetch(input.path, {
+        method: input.method,
+        headers: input.body == null ? undefined : { "content-type": "application/json" },
+        body: input.body == null ? undefined : JSON.stringify(input.body),
+      });
+      let json: unknown = null;
+      try {
+        json = await response.json();
+      } catch {
+        json = null;
+      }
+      return { status: response.status, json };
+    },
+    { method, path, body: body ?? null },
+  );
+}
+
+const get = (actor: Actor, path: string) => call(actor, "GET", path);
+const post = (actor: Actor, path: string, body: unknown) => call(actor, "POST", path, body);
+
+interface Cast {
+  admin: Actor;
+  creator: Actor;
+  reviewer: Actor;
+  client: Actor;
+  viewer: Actor;
+  outsider: Actor;
+  projectId: string;
+  videoId: string;
+  assetId: string;
+}
+
+/** A project with one person in each role and a draft uploaded by the creator. */
+async function setUp(browser: Parameters<typeof createActor>[0], prefix: string): Promise<Cast> {
+  const admin = await createActor(browser, `${prefix}admin`);
+  const creator = await createActor(browser, `${prefix}creator`);
+  const reviewer = await createActor(browser, `${prefix}reviewer`);
+  const client = await createActor(browser, `${prefix}client`);
+  const viewer = await createActor(browser, `${prefix}viewer`);
+  // Signed in, with a workspace of their own, and nothing to do with this one.
+  const outsider = await createActor(browser, `${prefix}outsider`);
+
+  const slug = workspaceSlugOf(admin.page);
+  const projectId = await createProject(admin.page, `Authz ${prefix}`);
+  await grantRoles(projectId, creator.userId, ["content_creator"]);
+  await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
+  await grantRoles(projectId, client.userId, ["client_reviewer"]);
+  await grantRoles(projectId, viewer.userId, ["viewer"]);
+
+  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  const videoId = await uploadMedia(creator.page, FIXTURE);
+  await waitForUploadsToSettle(creator.page);
+  const assetId = await currentAssetId(videoId);
+
+  return { admin, creator, reviewer, client, viewer, outsider, projectId, videoId, assetId };
+}
+
+test("a draft is invisible to the client and to outsiders", async ({ browser }) => {
+  const cast = await setUp(browser, "draft");
+  expect(await workflowStatus(cast.assetId)).toBe("draft");
+
+  // Every /api/assets route funnels through one guard, so the rule is checked
+  // on each of them rather than trusted to hold from one sample.
+  for (const path of ["stream", "poster", "download", "comments", "storyboard", "renditions"]) {
+    const asClient = await get(cast.client, `/api/assets/${cast.assetId}/${path}`);
+    expect(asClient.status, `client GET ${path}`).toBe(404);
+
+    const asOutsider = await get(cast.outsider, `/api/assets/${cast.assetId}/${path}`);
+    expect(asOutsider.status, `outsider GET ${path}`).toBe(404);
+  }
+
+  // The version routes hide it too, and hide it the same way.
+  const clientDecision = await post(cast.client, `/api/versions/${cast.assetId}/client-decision`, {
+    decision: "approve",
+  });
+  expect(clientDecision.status).toBe(404);
+
+  const outsiderSubmit = await post(
+    cast.outsider,
+    `/api/versions/${cast.assetId}/submit-internal`,
+    {},
+  );
+  expect(outsiderSubmit.status).toBe(404);
+
+  // And the video itself, by id.
+  expect((await get(cast.outsider, `/api/videos/${cast.videoId}`)).status).toBe(404);
+  expect((await get(cast.client, `/api/videos/${cast.videoId}`)).status).toBe(404);
+
+  // An internal member with no reviewing role can look but not touch.
+  expect((await get(cast.viewer, `/api/assets/${cast.assetId}/stream`)).status).toBe(200);
+  expect(
+    (await post(cast.viewer, `/api/versions/${cast.assetId}/submit-internal`, {})).status,
+  ).toBe(403);
+
+  // And a colleague in the same workspace who was never added to this project
+  // is as much of a stranger to it as somebody from another company.
+  await joinWorkspaceOnly(cast.projectId, cast.outsider.userId);
+  for (const path of ["stream", "poster", "download"]) {
+    const attempt = await get(cast.outsider, `/api/assets/${cast.assetId}/${path}`);
+    expect(attempt.status, `workspace neighbour GET ${path}`).toBe(404);
+  }
+  expect((await get(cast.outsider, `/api/videos/${cast.videoId}`)).status).toBe(404);
+  expect((await get(cast.outsider, `/api/projects/${cast.projectId}/videos`)).status).toBe(404);
+});
+
+test("only the creator submits, and only somebody else reviews", async ({ browser }) => {
+  const cast = await setUp(browser, "submit");
+
+  // Holding the reviewing role is not the same as holding the submitting one.
+  expect(
+    (await post(cast.reviewer, `/api/versions/${cast.assetId}/submit-internal`, {})).status,
+  ).toBe(403);
+
+  // A decision before the version is even up for one fails on status, not on
+  // role — the same answer everybody gets, so the order cannot be probed.
+  const early = await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
+    decision: "approve",
+  });
+  expect(early.status).toBe(409);
+
+  const submitted = await post(cast.creator, `/api/versions/${cast.assetId}/submit-internal`, {});
+  expect(submitted.status).toBe(200);
+  expect(await workflowStatus(cast.assetId)).toBe("pending_internal_review");
+
+  // Still not the client's business: internal review has not finished.
+  expect((await get(cast.client, `/api/assets/${cast.assetId}/stream`)).status).toBe(404);
+
+  // A plain creator is refused on the capability, before the workflow is
+  // consulted at all — they simply do not hold the reviewing role.
+  const creatorDecision = await post(
+    cast.creator,
+    `/api/versions/${cast.assetId}/internal-decision`,
+    { decision: "approve" },
+  );
+  expect(creatorDecision.status).toBe(403);
+
+  const approved = await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
+    decision: "approve",
+  });
+  expect(approved.status).toBe(200);
+  expect(await workflowStatus(cast.assetId)).toBe("pending_client_review");
+});
+
+test("wearing both hats does not let you sign off your own upload", async ({ browser }) => {
+  // The case the two-person rule actually exists for. A creator who holds no
+  // reviewing role is turned away by the capability check long before the
+  // workflow is asked, so testing with one proves nothing about this rule —
+  // it takes somebody who genuinely may review, reviewing their own work.
+  const cast = await setUp(browser, "bothhats");
+  await grantRoles(cast.projectId, cast.creator.userId, [
+    "content_creator",
+    "internal_reviewer",
+  ]);
+
+  expect(
+    (await post(cast.creator, `/api/versions/${cast.assetId}/submit-internal`, {})).status,
+  ).toBe(200);
+
+  const selfApprove = await post(cast.creator, `/api/versions/${cast.assetId}/internal-decision`, {
+    decision: "approve",
+  });
+  expect(selfApprove.status).toBe(403);
+  expect(JSON.stringify(selfApprove.json)).toContain("cannot review a version you uploaded");
+
+  // Nor by requesting changes on it, which is the same signature by another
+  // name — a version that never leaves your own hands.
+  const selfReject = await post(cast.creator, `/api/versions/${cast.assetId}/internal-decision`, {
+    decision: "request_changes",
+    note: "Needs work",
+  });
+  expect(selfReject.status).toBe(403);
+
+  // A stated reason does not buy it: the whole point is that two people look.
+  const withReason = await post(cast.creator, `/api/versions/${cast.assetId}/internal-decision`, {
+    decision: "approve",
+    overrideReason: "Small change, no time for a second pair of eyes",
+  });
+  expect(withReason.status).toBe(403);
+
+  // Nothing moved.
+  expect(await workflowStatus(cast.assetId)).toBe("pending_internal_review");
+
+  // A workspace admin has the reviewing capability outright, and is held to
+  // the same rule when the upload is theirs.
+  const slug = workspaceSlugOf(cast.admin.page);
+  await cast.admin.page.goto(`/w/${slug}/projects/${cast.projectId}`);
+  await uploadMedia(cast.admin.page, FIXTURE);
+  await waitForUploadsToSettle(cast.admin.page);
+  const adminVideo = await newestVideoIdFor(cast.projectId, cast.admin.userId);
+  const adminAsset = await currentAssetId(adminVideo);
+
+  expect((await post(cast.admin, `/api/versions/${adminAsset}/submit-internal`, {})).status).toBe(
+    200,
+  );
+  const adminSelf = await post(cast.admin, `/api/versions/${adminAsset}/internal-decision`, {
+    decision: "approve",
+    overrideReason: "Approving my own upload because I am the admin",
+  });
+  expect(adminSelf.status).toBe(403);
+  expect(JSON.stringify(adminSelf.json)).toContain("cannot review a version you uploaded");
+
+  // And somebody else can, which is what makes the refusal a rule rather than
+  // a broken route.
+  expect(
+    (
+      await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
+        decision: "approve",
+      })
+    ).status,
+  ).toBe(200);
+});
+
+test("the client stage opens to the client and to nobody else", async ({ browser }) => {
+  const cast = await setUp(browser, "client");
+
+  await post(cast.creator, `/api/versions/${cast.assetId}/submit-internal`, {});
+  await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
+    decision: "approve",
+  });
+  expect(await workflowStatus(cast.assetId)).toBe("pending_client_review");
+
+  // What was hidden a moment ago is theirs to see now.
+  expect((await get(cast.client, `/api/assets/${cast.assetId}/stream`)).status).toBe(200);
+
+  // But an outsider is still an outsider.
+  expect((await get(cast.outsider, `/api/assets/${cast.assetId}/stream`)).status).toBe(404);
+
+  // The client decision belongs to the client. Neither the person who made the
+  // work nor the person who reviewed it internally may sign it off.
+  for (const actor of [cast.creator, cast.reviewer, cast.viewer]) {
+    const attempt = await post(actor, `/api/versions/${cast.assetId}/client-decision`, {
+      decision: "approve",
+    });
+    expect(attempt.status, `${actor.account.email} client-decision`).toBe(403);
+  }
+
+  const decided = await post(cast.client, `/api/versions/${cast.assetId}/client-decision`, {
+    decision: "approve",
+  });
+  expect(decided.status).toBe(200);
+  expect(await workflowStatus(cast.assetId)).toBe("approved");
+
+  // Reopening is an admin's job, and it costs a stated reason.
+  for (const actor of [cast.creator, cast.reviewer, cast.client]) {
+    const attempt = await post(actor, `/api/versions/${cast.assetId}/reopen`, {
+      reason: "Changed our minds about the ending",
+    });
+    expect([403, 404], `${actor.account.email} reopen`).toContain(attempt.status);
+  }
+
+  const noReason = await post(cast.admin, `/api/versions/${cast.assetId}/reopen`, {
+    reason: "nope",
+  });
+  expect(noReason.status).toBe(422);
+
+  const reopened = await post(cast.admin, `/api/versions/${cast.assetId}/reopen`, {
+    reason: "Changed our minds about the ending",
+  });
+  expect(reopened.status).toBe(200);
+  expect(await workflowStatus(cast.assetId)).toBe("draft");
+});
+
+test("audio and images go through the same review as video", async ({ browser }) => {
+  // The workflow is about a piece of content, not about what kind of file it
+  // holds — but nothing had ever pushed anything except a video through it.
+  const cast = await setUp(browser, "kinds");
+  const slug = workspaceSlugOf(cast.creator.page);
+
+  for (const [label, fixture] of [
+    ["audio", FIXTURE_AUDIO],
+    ["image", FIXTURE_IMAGE],
+  ] as const) {
+    await cast.creator.page.goto(`/w/${slug}/projects/${cast.projectId}`);
+    await uploadMedia(cast.creator.page, fixture);
+    await waitForUploadsToSettle(cast.creator.page);
+    const videoId = await newestVideoIdFor(cast.projectId, cast.creator.userId);
+    const assetId = await currentAssetId(videoId);
+
+    expect((await get(cast.client, `/api/assets/${assetId}/stream`)).status, label).toBe(404);
+
+    const submitted = await post(cast.creator, `/api/versions/${assetId}/submit-internal`, {});
+    expect(submitted.status, `${label} submit`).toBe(200);
+
+    const selfApprove = await post(cast.creator, `/api/versions/${assetId}/internal-decision`, {
+      decision: "approve",
+    });
+    expect(selfApprove.status, `${label} self-approval`).toBe(403);
+
+    const approved = await post(cast.reviewer, `/api/versions/${assetId}/internal-decision`, {
+      decision: "approve",
+    });
+    expect(approved.status, `${label} internal approve`).toBe(200);
+
+    expect((await get(cast.client, `/api/assets/${assetId}/stream`)).status, label).toBe(200);
+
+    const decided = await post(cast.client, `/api/versions/${assetId}/client-decision`, {
+      decision: "approve",
+    });
+    expect(decided.status, `${label} client approve`).toBe(200);
+    expect(await workflowStatus(assetId), label).toBe("approved");
+  }
+});

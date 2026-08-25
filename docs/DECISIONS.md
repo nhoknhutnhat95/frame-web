@@ -1209,3 +1209,56 @@ a comment "so its annotation renders", and passed — but a freshly posted
 comment is already selected, so the click was doing nothing and the assertions
 held either way. The new test reloads first, which is what makes the click the
 thing under test.
+
+---
+
+## D055 — A client reviewer could read a draft by id
+
+The project listing hides a video from a client-only member until its current
+version has passed internal review; `GET /api/videos/{id}` did not. Naming the
+id returned 200 and the whole record: the title, `workflowStatus: "draft"`, the
+duration and pixel size, the byte size, the storyboard geometry, who uploaded
+it, who the work is waiting on — and `capabilities.canDecideClient: true`.
+
+The version list inside the DTO was correctly filtered to empty, which is
+probably why this survived: the obvious leak was closed and the record around
+it was not.
+
+**Severity is not "they have to guess a 24-hex id".** The realistic path is a
+video the client legitimately saw — approved, then reopened for rework. They
+already have that id, from a link or a bookmark, and could poll it to watch
+internal progress: new version numbers, status changes, who it is waiting on.
+
+**Fixed in the guard, not the route.** `requireAssetAccess` and
+`requireVersionAccess` both already refused a non-client-visible record with a
+404; `requireVideoContext` was the sibling that did not. Putting it there
+covers all seven call sites — the API route, the versions list, the review page
+and the legacy redirect page — instead of one.
+
+The refusal is a 404 rather than a 403, like its siblings: answering
+"forbidden" would confirm that a draft exists.
+
+## D056 — Two tests that were not testing what they said
+
+**`page.request` sends no session.** Better Auth names its cookie
+`__Secure-frame-review.session_token`, and a `__Secure-` cookie only travels
+over HTTPS. A browser treats 127.0.0.1 as a secure context and sends it for an
+in-page `fetch`; Playwright's separate HTTP client applies the rule strictly
+and sends nothing. Every request arrived unauthenticated and came back 401 —
+which, in an authorization suite full of "expect a refusal", is indistinguishable
+from the code working. The suite drives the API through `page.evaluate(fetch)`
+for that reason.
+
+**A creator refused for the wrong reason.** The first version of the
+self-approval test used a plain `content_creator`, who is turned away by the
+capability check before the workflow is consulted at all — the response says
+"You do not have permission to do that", not "You cannot review a version you
+uploaded yourself". Testing the two-person rule takes somebody who genuinely
+may review: a person holding both `content_creator` and `internal_reviewer`,
+and separately a workspace admin, each reviewing their own upload. Both are
+refused, and a stated override reason does not buy either of them past it.
+
+**And `uploadMedia` returns the wrong id after the board reorders.** It reads
+the first card, and the board sorts by recent activity — so submitting an older
+video for review moves it to the front and the helper hands back *that* one.
+The authorization suite reads the id from the database instead.

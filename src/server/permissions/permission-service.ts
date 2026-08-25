@@ -2,6 +2,7 @@ import "server-only";
 import { ObjectId } from "mongodb";
 import { badRequest, ERROR_CODES, forbidden, notFound, AppError } from "@/lib/errors";
 import {
+  assetsCollection,
   projectMembersCollection,
   projectsCollection,
   videosCollection,
@@ -10,6 +11,7 @@ import {
   type ProjectDocument,
   type ProjectRole,
   type VideoDocument,
+  type VideoVersionFields,
   type WorkspaceDocument,
   type WorkspaceRole,
 } from "@/server/db/collections";
@@ -21,6 +23,7 @@ import {
   unionProjectCapabilities,
   type Capability,
 } from "@/server/permissions/role-definitions";
+import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 
 /**
  * Resolves what a user may do, from stored membership only.
@@ -205,7 +208,34 @@ export async function requireVideoContext(
   );
 
   if (capability) assertCan(context, capability);
+
+  // A client-only member may open a video once its current version has reached
+  // them, and not before. The project listing already applies this rule, so
+  // without it here the two disagree: the video is absent from their project
+  // and readable in full by id — title, workflow status, who it is waiting on,
+  // how long it runs. The refusal is a 404 rather than a 403 so that asking
+  // does not confirm the draft exists.
+  if (context.isClientReviewerOnly && !(await isVideoClientVisible(video))) {
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+  }
+
   return { ...context, video };
+}
+
+/** Whether a video's current version has passed internal review. */
+async function isVideoClientVisible(video: VideoDocument): Promise<boolean> {
+  if (!video.currentAssetId) return false;
+
+  const assets = await assetsCollection();
+  const current = await assets.findOne(
+    { _id: video.currentAssetId },
+    { projection: { workflowStatus: 1 } },
+  );
+
+  const status = (current as Partial<VideoVersionFields> | null)?.workflowStatus;
+  // No status at all predates the Phase 2 migration, and is not client-visible
+  // until the migration has classified it.
+  return status != null && isClientVisibleStatus(status);
 }
 
 /** Projects the signed-in user can open, for listings and pickers. */
