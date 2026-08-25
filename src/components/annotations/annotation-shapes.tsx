@@ -25,6 +25,9 @@ interface AnnotationShapesProps {
 
 export function AnnotationShapes({ shapes, rect, idPrefix, opacity = 1 }: AnnotationShapesProps) {
   if (rect.width <= 0 || rect.height <= 0) return null;
+  // Nothing to draw means nothing in the document, rather than an empty group
+  // that reads as "a drawing is on screen" to anything inspecting it.
+  if (shapes.length === 0) return null;
 
   // Arrow heads need one marker per colour, so collect the colours in use.
   const arrowColors = [
@@ -32,7 +35,7 @@ export function AnnotationShapes({ shapes, rect, idPrefix, opacity = 1 }: Annota
   ];
 
   return (
-    <g opacity={opacity}>
+    <g opacity={opacity} data-testid={`annotation-${idPrefix}`}>
       <defs>
         {arrowColors.map((color) => (
           <marker

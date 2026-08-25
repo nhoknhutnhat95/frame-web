@@ -1156,3 +1156,29 @@ Found by reading the E2E server log rather than by a failing assertion — every
 test passed, because they all checked that the *key* was recorded. The
 integration test now stats the actual file, and fails when the `-ss` behaviour
 is put back.
+
+---
+
+## D053 — A drawing belongs to the moment it was drawn on
+
+Selecting a comment showed its drawing, and the drawing then stayed on screen
+over every frame the reviewer moved to afterwards. The rule only hid it *while
+playing* — so for anybody paused, which is exactly what clicking a comment
+leaves you, it never went away at all, and pausing after playing past it
+brought it back.
+
+That is worse than showing nothing: a shape pinned over a frame nobody drew on
+reads as feedback about whatever happens to be underneath it.
+
+The rule is now a window around the comment's timestamp rather than a playback
+state. Paused, it is only wide enough to absorb a seek landing a fraction off
+the requested moment (250 ms) — land on the moment and the drawing appears,
+move off it and it goes. Playing, it lingers 1500 ms, which is the old grace
+kept for its original reason: snapping the drawing away the instant playback
+starts makes it impossible to see in motion.
+
+A still has no moment to be on or off, so its drawing shows whenever its
+comment is selected.
+
+`AnnotationShapes` now returns null for an empty shape list instead of an empty
+`<g>`, so "there is a drawing on screen" is a question the document can answer.

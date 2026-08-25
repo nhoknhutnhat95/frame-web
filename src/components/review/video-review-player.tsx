@@ -66,6 +66,19 @@ interface VideoReviewPlayerProps {
   onNextAsset?: () => void;
 }
 
+/**
+ * How far the playhead may sit from a comment's timestamp while its drawing
+ * stays on screen.
+ *
+ * The tolerance covers a seek landing a fraction off the requested moment and
+ * the clock sampling shortly after; it is deliberately far smaller than a
+ * scrub, so moving away hides the drawing. The grace only applies while
+ * playing, where snapping it off the instant playback starts would make it
+ * impossible to see the drawing in motion.
+ */
+const ANNOTATION_SEEK_TOLERANCE_MS = 250;
+const ANNOTATION_PLAYING_GRACE_MS = 1500;
+
 export function VideoReviewPlayer({
   asset,
   initialComments,
@@ -291,12 +304,33 @@ export function VideoReviewPlayer({
     [seekTo, pause],
   );
 
-  // A saved annotation stays visible until playback moves well past it.
+  /**
+   * The selected comment's drawing, shown only while the playhead is on the
+   * moment it was made about.
+   *
+   * The old rule only hid it *while playing*, which meant it never went away
+   * for somebody who was not: seeking elsewhere kept it on screen, and pausing
+   * after playing past it brought it back. A drawing pinned to a frame that
+   * nobody drew on is worse than none, because it reads as feedback about
+   * whatever happens to be under it.
+   *
+   * Paused, the window is only wide enough to absorb the imprecision of a seek
+   * — landing on the moment shows the drawing, moving off it does not. Playing,
+   * it lingers a little so pressing play does not snap it away instantly.
+   */
   const selectedShapes = useMemo(() => {
     if (!selectedComment?.annotation) return [];
-    if (clock.isPlaying && clock.currentTimeMs > selectedComment.timeMs + 1500) return [];
+
+    // A still has one place a comment can be about, so there is no moment to
+    // be on or off: its drawing shows whenever the comment is selected.
+    if (!capabilities.hasTimeline) return selectedComment.annotation.shapes;
+
+    const offset = clock.currentTimeMs - selectedComment.timeMs;
+    const ahead = clock.isPlaying ? ANNOTATION_PLAYING_GRACE_MS : ANNOTATION_SEEK_TOLERANCE_MS;
+    if (offset < -ANNOTATION_SEEK_TOLERANCE_MS || offset > ahead) return [];
+
     return selectedComment.annotation.shapes;
-  }, [selectedComment, clock.isPlaying, clock.currentTimeMs]);
+  }, [selectedComment, clock.isPlaying, clock.currentTimeMs, capabilities.hasTimeline]);
 
   // --- Drawing -----------------------------------------------------------
 

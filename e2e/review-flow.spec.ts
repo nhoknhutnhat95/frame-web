@@ -93,6 +93,55 @@ test.describe("review flow", () => {
     expect(await currentTime(page)).toBeLessThan(2.25);
   });
 
+  test("shows a drawing only on the moment it was drawn on", async ({ page }) => {
+    const account = makeAccount("drawmoment");
+    await signUp(page, account);
+    await uploadAndOpen(page, "Drawing Moment");
+    await waitForVideoReady(page);
+
+    // A drawing made at one second in.
+    await seekTo(page, 1);
+    await page.getByLabel("Draw on the video").click();
+    await page.getByLabel("Draw Rectangle").click();
+
+    const stage = page.locator('[data-testid="video-stage"]');
+    const box = (await stage.boundingBox())!;
+    await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.35);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.65, { steps: 10 });
+    await page.mouse.up();
+    await page.getByLabel("Comment", { exact: true }).fill("Fix this corner");
+    await page.getByRole("button", { name: "Send comment" }).click();
+    await expect(page.getByText("Fix this corner")).toBeVisible({ timeout: 15_000 });
+
+    const drawing = page.getByTestId("annotation-stage");
+
+    // Clicking the comment goes to its moment and puts the drawing on screen.
+    await page.getByText("Fix this corner").click();
+    await expect(drawing).toBeVisible();
+    expect(await currentTime(page)).toBeCloseTo(1, 1);
+
+    // Moving off that moment takes it away again. This is the part that was
+    // wrong: the drawing was only ever hidden *while playing*, so for anybody
+    // paused — which is what clicking a comment leaves you — it stayed on
+    // screen over every frame they scrubbed to afterwards.
+    await seekTo(page, 4);
+    await expect(drawing).toHaveCount(0);
+
+    // Coming back to it brings it back.
+    await seekTo(page, 1);
+    await expect(drawing).toBeVisible();
+
+    // And playing past it, then stopping, does not resurrect it. Pausing used
+    // to re-enter the branch that kept it visible.
+    await page.getByRole("button", { name: "Play", exact: true }).first().click();
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => {
+      document.querySelector<HTMLVideoElement>('[data-testid="review-video"]')!.pause();
+    });
+    await expect(drawing).toHaveCount(0);
+  });
+
   test("keeps a drawing anchored to the video across a resize", async ({ page }) => {
     const account = makeAccount("draw");
     await signUp(page, account);
