@@ -170,6 +170,11 @@ export interface VideoSummaryDto {
   clientReviewerIds: string[];
   /** Whether it is the viewer's turn to act on this. */
   isWaitingOnViewer: boolean;
+  /**
+   * How the team scored it. The row shows `average`; the stars highlight
+   * `mine`, which is the only part the viewer can change.
+   */
+  rating: { average: number | null; count: number; mine: number | null };
   unresolvedFeedbackCount: number;
   /** Set when the approval came from the deadline worker, not from a person. */
   isAutoApproved: boolean;

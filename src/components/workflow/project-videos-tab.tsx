@@ -50,6 +50,7 @@ import {
 } from "@/lib/board-drag";
 import { EmptyState } from "@/components/common/empty-state";
 import { workflowStatusLabel } from "@/components/workflow/workflow-status-badge";
+import { AssetTableHeader } from "@/components/workflow/asset-columns";
 import { cn } from "@/lib/utils";
 import type {
   FolderCrumbDto,
@@ -105,6 +106,7 @@ interface ProjectVideosTabProps {
   canEditVideos: boolean;
   canAdministerVideos: boolean;
   canDeleteOwnDraft: boolean;
+  canRate: boolean;
   canManageFolders: boolean;
   onCreate?: () => void;
   onUploadVersion?: (video: VideoSummaryDto) => void;
@@ -126,6 +128,7 @@ export function ProjectVideosTab({
   canEditVideos,
   canAdministerVideos,
   canDeleteOwnDraft,
+  canRate,
   canManageFolders,
   onCreate,
   onUploadVersion,
@@ -535,6 +538,11 @@ export function ProjectVideosTab({
             />
           ) : (
             <div className="flex flex-col gap-6">
+              {/* Once, above everything: the groups repeat but the headings do
+                  not, and repeating them would push each group's first row
+                  further from the last one above it. */}
+              {appearance.layout === "list" ? <AssetTableHeader /> : null}
+
               {folders.length > 0 ? (
                 <section className="pt-4">
                   <SectionHeading
@@ -551,6 +559,7 @@ export function ProjectVideosTab({
                   <div className={cn("items-stretch pt-3", boardGridClass)}>
                     {folders.map((folder) => (
                       <FolderCard
+                        isList={appearance.layout === "list"}
                         key={folder.id}
                         folder={folder}
                         href={folderHref(folder.id)}
@@ -616,6 +625,7 @@ export function ProjectVideosTab({
                           canEdit={canEditVideos}
                           canAdminister={canAdministerVideos}
                           canDeleteOwnDraft={canDeleteOwnDraft}
+                          canRate={canRate}
                           canManageFolders={canManageFolders}
                           selected={selectedVideoIds.has(video.id)}
                           selectable={selectable}

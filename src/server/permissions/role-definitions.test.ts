@@ -50,6 +50,9 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
   "video.updateMetadata": ["project_admin", "content_creator"],
   "video.archive": ["project_admin"],
   "video.deleteOwnDraft": ["project_admin", "content_creator"],
+  // An opinion, so everyone who may leave one gets it — including the client,
+  // whose score is the whole point. A plain viewer is read-only and does not.
+  "video.rate": ["project_admin", "content_creator", "internal_reviewer", "client_reviewer"],
   "version.upload": ["project_admin", "content_creator"],
   "version.viewInternal": ["project_admin", "content_creator", "internal_reviewer", "viewer"],
   "version.viewClientVisible": [

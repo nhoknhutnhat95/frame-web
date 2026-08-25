@@ -1378,3 +1378,88 @@ the uploader on a draft or a change request" — the behaviour was deliberate an
 documented. The card is right to name the uploader on a draft; it is the badge
 that had no business counting it. Removing the wrong thing would have been a
 worse bug than the one being fixed.
+
+---
+
+## D061 — The list layout is a table
+
+The list layout was a row of flex cards. It is a table now: Name, Status, Date
+Uploaded, Uploader, Comments, Rating, File Size, Notes — with folders as rows in
+the same grid, showing an em dash for the columns that only apply to an asset.
+
+**One grid template, three components.** The heading, the asset row and the
+folder row all read `ASSET_COLUMNS`. Nothing in the type system makes them
+agree, so the E2E compares the *computed* `grid-template-columns` of the header
+against a row rather than trusting that all three import the constant.
+
+**A grid, not a `table`.** Each row is already a card: it drags, it takes a
+context menu, it owns dialogs. Wrapping that in `tr`/`td` would fight every one
+of those.
+
+**The heading is drawn once, above the groups.** Repeating it per group would
+push each group's first row further from the one above it.
+
+**The thumbnail shrank to 56px and its overlays went.** At list widths the
+version chip, the duration and the approved tick were drawn over a picture too
+small to read them on — and every one of those facts now has a column.
+
+## D062 — A rating is one score per person, shown as an average
+
+Each person's score is a row of its own in `ratings`, unique on
+`(videoId, userId)`. What a row shows is the mean; what the stars highlight and
+what clicking changes is your own.
+
+A single shared field would have been less work and would let whoever rated
+last quietly replace everyone before them — which, in a tool where a client and
+an internal reviewer look at the same cut, is exactly the disagreement worth
+keeping. Every other judgement here is attributed: comments, review decisions,
+feedback resolutions.
+
+**On the video, not the version.** A rating is what people think of the piece of
+content; resetting it whenever somebody uploads a new cut would throw away the
+thing being asked for.
+
+**Withdrawing deletes the row rather than storing a zero**, so "nobody rated
+this" and "somebody rated it nothing" stay different and a withdrawal does not
+drag the average down. Clicking the star you already gave is what withdraws it;
+without that a mistaken score is permanent.
+
+**Gated on `video.rate`**, which everyone who may leave an opinion holds —
+including the client, whose score is the point. A read-only viewer sees the
+stars drawn and gets a 403 from the route behind them.
+
+## D063 — A dropzone was disabling the entire project screen
+
+`useDropzone({ disabled: !canUpload })` wraps the whole project screen, and
+react-dropzone answers `disabled` by putting `aria-disabled="true"` on its
+root:
+
+```js
+...disabled ? { "aria-disabled": true } : {},
+```
+
+So for everybody who may not upload — every internal reviewer, every client
+reviewer, every viewer — the entire project announced itself as disabled.
+Assistive technology reads every button, link and menu inside it as
+unavailable, and so does anything else that respects ARIA.
+
+The root props are now attached only for somebody who may actually drop
+something.
+
+**How it surfaced, and how long it took.** A rating test could not click a star
+on a reviewer's page: "element is not enabled", against a button whose own
+`disabled` was false. Three measured hypotheses died first — the saving flag
+(no `disabled` mutation ever fired), a Radix tooltip wrapping the buttons
+(removed, still failed), and a 14-pixel hit target (widened, still failed). The
+turn came from dropping the subject entirely and clicking an *unrelated* button
+in the same row: the row menu failed too, so it was never about ratings.
+
+Two things cost time and are worth naming. The ancestor dump that "proved"
+there was no `aria-disabled` walked six levels; the dropzone root is higher
+than that, so the evidence was truncated by hand and then trusted. And the
+failure was blamed on a polluted test environment until a clean run reproduced
+it exactly.
+
+**Nothing caught this before because every existing E2E drives the project
+screen as somebody who can upload.** Reviewers and clients were only ever used
+on the review screen.

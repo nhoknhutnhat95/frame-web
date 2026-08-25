@@ -584,6 +584,31 @@ export interface FolderDocument {
   updatedAt: Date;
 }
 
+/**
+ * One person's opinion of one video, out of five.
+ *
+ * Attributed rather than shared. Every other judgement in this app carries a
+ * name — comments, review decisions, feedback resolutions — and a single field
+ * anyone could overwrite would let a client quietly replace an internal
+ * reviewer's score with no record that it happened. The number a row shows is
+ * the average across everyone who rated.
+ *
+ * On the video rather than the version: a rating is what people think of the
+ * piece of content, and resetting it every time somebody uploads a new cut
+ * would throw away the only thing being asked for.
+ */
+export interface RatingDocument {
+  _id: ObjectId;
+  workspaceId: ObjectId;
+  projectId: ObjectId;
+  videoId: ObjectId;
+  userId: string;
+  /** 1 to 5. Clearing a rating deletes the row rather than storing a zero. */
+  value: number;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export const PHASE2_COLLECTION_NAMES = {
   projectMembers: "project_members",
   projectInvitations: "project_invitations",
@@ -597,6 +622,7 @@ export const PHASE2_COLLECTION_NAMES = {
   notificationPreferences: "notification_preferences",
   workerHeartbeats: "worker_heartbeats",
   folders: "folders",
+  ratings: "ratings",
 } as const;
 
 export async function projectMembersCollection(): Promise<Collection<ProjectMemberDocument>> {
@@ -663,6 +689,10 @@ export async function workerHeartbeatsCollection(): Promise<Collection<WorkerHea
 
 export async function foldersCollection(): Promise<Collection<FolderDocument>> {
   return (await getDb()).collection<FolderDocument>(PHASE2_COLLECTION_NAMES.folders);
+}
+
+export async function ratingsCollection(): Promise<Collection<RatingDocument>> {
+  return (await getDb()).collection<RatingDocument>(PHASE2_COLLECTION_NAMES.ratings);
 }
 
 /** True once the migration has attached version fields to an asset. */

@@ -26,6 +26,7 @@ import { resolveUserNames } from "@/server/db/users";
 import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { NO_RATING, ratingsFor, type RatingSummary } from "@/server/videos/rating-service";
 import type { StoryboardDto } from "@/types/dto";
 import type { AssetDto } from "@/types/dto";
 
@@ -106,6 +107,8 @@ export interface VideoDto {
    * carry.
    */
   isWaitingOnViewer: boolean;
+  /** The average score, how many gave one, and what the viewer gave. */
+  rating: RatingSummary;
   waitingOnNames: string[];
 
   updatedAt: string;
@@ -299,6 +302,11 @@ async function decorateVideos(
 
   const assets = await assetsCollection();
   const comments = await commentsCollection();
+  // One query for the whole page, like everything else here.
+  const ratings = await ratingsFor(
+    videos.map((video) => video._id),
+    options.viewer?.userId,
+  );
 
   const assetIds = videos
     .flatMap((video) => [video.currentAssetId, video.approvedAssetId])
@@ -480,6 +488,7 @@ async function decorateVideos(
       waitingOnIds,
       waitingOnNames: waitingOnIds.map((id) => names.get(id) ?? "Unknown user"),
       isWaitingOnViewer: waitsOnViewer(video, status, options.viewer),
+      rating: ratings.get(video._id.toHexString()) ?? NO_RATING,
       updatedAt: video.updatedAt.toISOString(),
       createdAt: video.createdAt.toISOString(),
     };

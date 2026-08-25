@@ -139,6 +139,17 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   // serves queries that ask for the same collation, and the listing does not,
   // so one index cannot do both jobs. Both are named explicitly because the
   // auto-generated names would collide.
+  const ratings = db.collection(PHASE2_COLLECTION_NAMES.ratings);
+
+  // One score per person per video. The unique index is what makes rating
+  // idempotent: setting it again updates the row instead of adding a second
+  // opinion from the same person and skewing the average.
+  await record("ratings.uniqueByUser", () =>
+    ratings.createIndex({ videoId: 1, userId: 1 }, { name: "ratings_unique_user", unique: true }),
+  );
+  // The average for a page of videos is one query over this.
+  await record("ratings.byVideo", () => ratings.createIndex({ videoId: 1 }));
+
   await record("folders.uniqueName", () =>
     folders.createIndex(
       { projectId: 1, parentFolderId: 1, name: 1 },

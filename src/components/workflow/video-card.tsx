@@ -46,7 +46,16 @@ import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { DragPreview } from "@/components/workflow/drag-preview";
 import { ThumbnailScrubber } from "@/components/workflow/thumbnail-scrubber";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import { formatBytes, formatDuration, formatRelativeTime } from "@/lib/format";
+import {
+  formatAbsoluteDate,
+  formatBytes,
+  formatDuration,
+  formatRelativeTime,
+  initialsOf,
+} from "@/lib/format";
+import { ASSET_COLUMNS, NotApplicable } from "@/components/workflow/asset-columns";
+import { RatingStars } from "@/components/workflow/rating-stars";
+import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { KIND_ICON } from "@/components/media/kind-icon";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
@@ -54,7 +63,6 @@ import { mayUploadNewVersion, versionRefusalHint } from "@/lib/video-versioning"
 import {
   ASPECT_CLASS,
   ASPECT_RATIO,
-  ROW_MEDIA_WIDTH,
   TITLE_CLAMP,
   type BoardAppearance,
 } from "@/lib/board-appearance";
@@ -84,6 +92,8 @@ interface VideoCardProps {
   canAdminister: boolean;
   /** Deleting your own work, while it is still yours to change. */
   canDeleteOwnDraft: boolean;
+  /** Whether this viewer may score it. Read-only stars for everybody else. */
+  canRate: boolean;
   /** Moving between folders. */
   canManageFolders: boolean;
   selected: boolean;
@@ -118,6 +128,7 @@ export function VideoCard({
   canEdit,
   canAdminister,
   canDeleteOwnDraft,
+  canRate,
   canManageFolders,
   selected,
   selectable,
@@ -162,6 +173,17 @@ export function VideoCard({
     createdById: video.createdById,
     status: video.workflowStatus,
   });
+
+  async function rate(value: number | null) {
+    try {
+      await apiFetch(`/api/videos/${video.id}/rating`, { method: "PUT", body: { value } });
+      // The row shows the average across everybody, so it cannot be worked out
+      // from what was just sent; the server's answer comes back through here.
+      router.refresh();
+    } catch (error) {
+      toast.error(messageFor(error, "Could not save that rating"));
+    }
+  }
 
   async function runAction(kind: "archive" | "delete") {
     setIsBusy(true);
@@ -345,6 +367,140 @@ export function VideoCard({
     );
   }
 
+  const media = (
+    <CardMedia
+      href={isReady ? href : null}
+      // Small enough that the name gets the column. The row widths that suit a
+      // list of cards leave a table with pictures and no titles.
+      className={isList ? "w-14 shrink-0" : undefined}
+    >
+      <div
+        className={cn(
+          "relative w-full overflow-hidden rounded-lg bg-panel ring-offset-2 ring-offset-[var(--background)] transition-shadow duration-150",
+          isList ? "aspect-video" : ASPECT_CLASS[appearance.aspect],
+          // Approved work reads as finished before anything has been read.
+          isApproved && "ring-2 ring-success/60",
+        )}
+      >
+        {selectable ? (
+          <span
+            className={cn(
+              "absolute top-1.5 left-1.5 z-10 transition-opacity duration-150",
+              selected ? "opacity-100" : "opacity-0 group-hover:opacity-100",
+            )}
+            // The thumbnail is a link; the checkbox inside it is not.
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+          >
+            <Checkbox
+              checked={selected}
+              onCheckedChange={(next) => onSelectedChange(next === true)}
+              aria-label={`Select ${video.title}`}
+              className="bg-background/90"
+            />
+          </span>
+        ) : null}
+
+        {video.posterUrl ? (
+          <ThumbnailScrubber
+            posterUrl={video.posterUrl}
+            // Only once it is playable: a version still processing has a
+            // poster but nothing to scrub through yet.
+            storyboard={isReady ? video.storyboard : null}
+            alt=""
+            cardAspect={isList ? 16 / 9 : ASPECT_RATIO[appearance.aspect]}
+            scale={appearance.scale}
+            disabled={isDragging}
+          />
+        ) : (
+          <div className="flex size-full items-center justify-center">
+            {/* Audio never has a poster, so this is not a missing thumbnail
+                    but the card's normal state for a sound — it should look
+                    chosen rather than broken. */}
+            <KindIcon className="size-6 text-muted-foreground" aria-hidden />
+          </div>
+        )}
+
+        {/* Yields the corner to the checkbox rather than sitting under it. In a
+            row these facts each have a column of their own, and none of them
+            survives being drawn over a 56-pixel picture. */}
+        <span
+          hidden={isList}
+          className={cn(
+            "absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px] transition-opacity duration-150",
+            selectable && "group-hover:opacity-0",
+            selectable && selected && "opacity-0",
+          )}
+        >
+          v{video.currentVersionNumber}
+        </span>
+
+        {isApproved && !isList ? (
+          <span
+            className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded bg-success text-[var(--background)]"
+            title={video.isAutoApproved ? "Approved automatically at the deadline" : "Approved"}
+            aria-label={video.isAutoApproved ? "Approved automatically" : "Approved"}
+          >
+            {video.isAutoApproved ? (
+              <Sparkles className="size-3" aria-hidden />
+            ) : (
+              <Check className="size-3" aria-hidden />
+            )}
+          </span>
+        ) : null}
+
+        {video.unresolvedFeedbackCount > 0 && !isList ? (
+          <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] font-medium">
+            <MessageSquare className="size-3 text-warning" aria-hidden />
+            {video.unresolvedFeedbackCount}
+          </span>
+        ) : null}
+
+        {/* Length for anything that plays; pixel size for anything that does
+                not. A photograph has no duration, and an empty corner where every
+                other card has a badge reads as missing data. */}
+        {sizeCaption && !isList ? (
+          <span className="absolute right-1.5 bottom-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
+            {sizeCaption}
+          </span>
+        ) : null}
+
+        {showInfo || isList ? null : (
+          <span
+            className="absolute right-1.5 bottom-1.5 z-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+            onClick={(event) => {
+              // The thumbnail is a link; the button on top of it is not.
+              event.preventDefault();
+              event.stopPropagation();
+            }}
+          >
+            {dotsMenu("size-6 bg-background/85 hover:bg-background")}
+          </span>
+        )}
+
+        {isReady ? null : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-background/70 px-3 text-center text-xs">
+            {hasFailed || isEmpty ? (
+              <>
+                <AlertTriangle className="size-5 text-destructive" aria-hidden />
+                <span className="font-medium text-destructive">
+                  {isEmpty ? "Upload did not finish" : "Cannot be played"}
+                </span>
+              </>
+            ) : (
+              <>
+                <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
+                <span className="font-medium text-muted-foreground">Processing…</span>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    </CardMedia>
+  );
+
   const card = (
     <article
       draggable={canManageFolders}
@@ -365,7 +521,7 @@ export function VideoCard({
         // One component, two shapes: a row and a tile share every menu, the
         // drag, the selection and the dialogs, so neither can drift from the
         // other as actions come and go.
-        isList ? "flex items-center gap-3" : "flex flex-col gap-2",
+        isList ? cn("grid items-center gap-3 px-1", ASSET_COLUMNS) : "flex flex-col gap-2",
         (selected || menuOpen) && "bg-panel-elevated",
         canManageFolders && "cursor-grab active:cursor-grabbing",
         // Faded while it is in flight, so the board shows where it came from.
@@ -376,179 +532,116 @@ export function VideoCard({
       data-processing={processing ?? "unknown"}
       data-approved={isApproved ? "true" : "false"}
     >
-      <CardMedia
-        href={isReady ? href : null}
-        className={isList ? cn("shrink-0", ROW_MEDIA_WIDTH[appearance.cardSize]) : undefined}
-      >
-        <div
-          className={cn(
-            "relative w-full overflow-hidden rounded-lg bg-panel ring-offset-2 ring-offset-[var(--background)] transition-shadow duration-150",
-            isList ? "aspect-video" : ASPECT_CLASS[appearance.aspect],
-            // Approved work reads as finished before anything has been read.
-            isApproved && "ring-2 ring-success/60",
-          )}
-        >
-          {selectable ? (
-            <span
-              className={cn(
-                "absolute top-1.5 left-1.5 z-10 transition-opacity duration-150",
-                selected ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-              )}
-              // The thumbnail is a link; the checkbox inside it is not.
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-            >
-              <Checkbox
-                checked={selected}
-                onCheckedChange={(next) => onSelectedChange(next === true)}
-                aria-label={`Select ${video.title}`}
-                className="bg-background/90"
+      {isList ? (
+        <>
+          {/* Name: the picture and the title are one cell, so a long name
+              truncates against the column and not against the thumbnail. */}
+          <div className="flex min-w-0 items-center gap-2.5">
+            {media}
+            <p className="min-w-0 truncate text-sm font-medium" title={video.title}>
+              {video.title}
+            </p>
+          </div>
+
+          <span className="min-w-0">
+            {video.workflowStatus ? (
+              <WorkflowStatusBadge
+                status={video.workflowStatus}
+                isAutoApproved={video.isAutoApproved}
               />
-            </span>
-          ) : null}
-
-          {video.posterUrl ? (
-            <ThumbnailScrubber
-              posterUrl={video.posterUrl}
-              // Only once it is playable: a version still processing has a
-              // poster but nothing to scrub through yet.
-              storyboard={isReady ? video.storyboard : null}
-              alt=""
-              cardAspect={isList ? 16 / 9 : ASPECT_RATIO[appearance.aspect]}
-              scale={appearance.scale}
-              disabled={isDragging}
-            />
-          ) : (
-            <div className="flex size-full items-center justify-center">
-              {/* Audio never has a poster, so this is not a missing thumbnail
-                  but the card's normal state for a sound — it should look
-                  chosen rather than broken. */}
-              <KindIcon className="size-6 text-muted-foreground" aria-hidden />
-            </div>
-          )}
-
-          {/* Yields the corner to the checkbox rather than sitting under it. */}
-          <span
-            className={cn(
-              "absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px] transition-opacity duration-150",
-              selectable && "group-hover:opacity-0",
-              selectable && selected && "opacity-0",
+            ) : (
+              <NotApplicable />
             )}
-          >
-            v{video.currentVersionNumber}
           </span>
 
-          {isApproved ? (
+          <span className="truncate text-xs text-muted-foreground">
+            {formatAbsoluteDate(video.createdAt)}
+          </span>
+
+          <span className="flex min-w-0 items-center gap-1.5">
             <span
-              className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded bg-success text-[var(--background)]"
-              title={video.isAutoApproved ? "Approved automatically at the deadline" : "Approved"}
-              aria-label={video.isAutoApproved ? "Approved automatically" : "Approved"}
+              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-[9px] font-semibold text-primary-foreground"
+              aria-hidden
             >
-              {video.isAutoApproved ? (
-                <Sparkles className="size-3" aria-hidden />
-              ) : (
-                <Check className="size-3" aria-hidden />
-              )}
+              {initialsOf(video.createdByName ?? "?")}
             </span>
-          ) : null}
-
-          {video.unresolvedFeedbackCount > 0 ? (
-            <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] font-medium">
-              <MessageSquare className="size-3 text-warning" aria-hidden />
-              {video.unresolvedFeedbackCount}
+            <span className="truncate text-xs text-muted-foreground">
+              {video.createdByName ?? "Unknown"}
             </span>
-          ) : null}
+          </span>
 
-          {/* Length for anything that plays; pixel size for anything that does
-              not. A photograph has no duration, and an empty corner where every
-              other card has a badge reads as missing data. */}
-          {sizeCaption ? (
-            <span className="absolute right-1.5 bottom-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
-              {sizeCaption}
-            </span>
-          ) : null}
+          <span className="text-xs text-muted-foreground">{video.unresolvedFeedbackCount}</span>
 
-          {showInfo ? null : (
-            <span
-              className="absolute right-1.5 bottom-1.5 z-10 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
-              onClick={(event) => {
-                // The thumbnail is a link; the button on top of it is not.
-                event.preventDefault();
-                event.stopPropagation();
-              }}
-            >
-              {dotsMenu("size-6 bg-background/85 hover:bg-background")}
-            </span>
-          )}
+          <RatingStars
+            rating={video.rating}
+            canRate={canRate}
+            onRate={(value) => void rate(value)}
+          />
 
-          {isReady ? null : (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-background/70 px-3 text-center text-xs">
-              {hasFailed || isEmpty ? (
-                <>
-                  <AlertTriangle className="size-5 text-destructive" aria-hidden />
-                  <span className="font-medium text-destructive">
-                    {isEmpty ? "Upload did not finish" : "Cannot be played"}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
-                  <span className="font-medium text-muted-foreground">Processing…</span>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      </CardMedia>
+          <span className="text-xs text-muted-foreground">{formatBytes(video.byteSize)}</span>
 
-      <div
-        className={cn("flex flex-col gap-1.5", isList && "min-w-0 flex-1", !showInfo && "hidden")}
-      >
-        <div className="flex items-start justify-between gap-1">
-          <p
-            className={cn("min-w-0 flex-1 text-sm font-medium", TITLE_CLAMP[appearance.titleLines])}
-            title={video.title}
+          <span className="truncate text-xs text-muted-foreground" title={video.description}>
+            {video.description || <NotApplicable />}
+          </span>
+
+          {dotsMenu("size-7")}
+        </>
+      ) : (
+        <>
+          {media}
+
+          <div
+            className={cn(
+              "flex flex-col gap-1.5",
+              isList && "min-w-0 flex-1",
+              !showInfo && "hidden",
+            )}
           >
-            {video.title}
-          </p>
-
-          {showInfo ? dotsMenu("-mt-1 -mr-1 size-6 shrink-0") : null}
-        </div>
-
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="truncate">{video.createdByName ?? "Unknown"}</span>
-          <span>·</span>
-          <span className="shrink-0">{formatRelativeTime(video.updatedAt)}</span>
-        </p>
-
-        {videoTags.length > 0 ? (
-          <div className="flex flex-wrap gap-1">
-            {videoTags.slice(0, 4).map((tag) => (
-              <span
-                key={tag.id}
+            <div className="flex items-start justify-between gap-1">
+              <p
                 className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-medium",
-                  TAG_CLASS[tag.color] ?? TAG_CLASS.slate,
+                  "min-w-0 flex-1 text-sm font-medium",
+                  TITLE_CLAMP[appearance.titleLines],
                 )}
+                title={video.title}
               >
-                {tag.name}
-              </span>
-            ))}
-            {videoTags.length > 4 ? (
-              <span className="text-[10px] text-muted-foreground">+{videoTags.length - 4}</span>
+                {video.title}
+              </p>
+
+              {showInfo ? dotsMenu("-mt-1 -mr-1 size-6 shrink-0") : null}
+            </div>
+
+            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="truncate">{video.createdByName ?? "Unknown"}</span>
+              <span>·</span>
+              <span className="shrink-0">{formatRelativeTime(video.updatedAt)}</span>
+            </p>
+
+            {videoTags.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {videoTags.slice(0, 4).map((tag) => (
+                  <span
+                    key={tag.id}
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-[10px] font-medium",
+                      TAG_CLASS[tag.color] ?? TAG_CLASS.slate,
+                    )}
+                  >
+                    {tag.name}
+                  </span>
+                ))}
+                {videoTags.length > 4 ? (
+                  <span className="text-[10px] text-muted-foreground">+{videoTags.length - 4}</span>
+                ) : null}
+              </div>
             ) : null}
           </div>
-        ) : null}
-      </div>
 
-      {showInfo ? (
-        <VideoStatusPanel
-          video={video}
-          className={isList ? "w-56 shrink-0" : "mt-auto"}
-        />
-      ) : null}
+          {showInfo ? (
+            <VideoStatusPanel video={video} className={isList ? "w-56 shrink-0" : "mt-auto"} />
+          ) : null}
+        </>
+      )}
 
       {canEdit ? (
         <VideoSettingsDialog

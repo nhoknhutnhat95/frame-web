@@ -15,9 +15,10 @@ import {
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { DragPreview } from "@/components/workflow/drag-preview";
 import { isBoardDrag, readBoardDrag, type BoardDragPayload } from "@/lib/board-drag";
-import { formatBytes, pluralize } from "@/lib/format";
+import { formatAbsoluteDate, formatBytes, pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FolderSummaryDto } from "@/types/workflow-dto";
+import { ASSET_COLUMNS, NotApplicable } from "@/components/workflow/asset-columns";
 
 /**
  * A folder on the project board.
@@ -52,6 +53,7 @@ export function FolderCard({
   selectable,
   onSelectedChange,
   canManage,
+  isList = false,
   onRename,
   onMove,
   onDelete,
@@ -65,6 +67,8 @@ export function FolderCard({
   selectable: boolean;
   onSelectedChange: (selected: boolean) => void;
   canManage: boolean;
+  /** Drawn as a table row rather than a tile, to match the asset rows. */
+  isList?: boolean;
   onRename: () => void;
   onMove: () => void;
   onDelete: () => void;
@@ -127,7 +131,10 @@ export function FolderCard({
         if (payload) onDropItems(payload);
       }}
       className={cn(
-        "group/folder relative rounded-xl rounded-tl-none bg-panel transition-colors duration-150 hover:bg-panel-elevated",
+        "group/folder relative transition-colors duration-150",
+        isList
+          ? "rounded-lg hover:bg-panel-elevated"
+          : "rounded-xl rounded-tl-none bg-panel hover:bg-panel-elevated",
         (selected || menuOpen) && "bg-panel-elevated",
         // A drop target says yes with colour across the whole shape, not only
         // an outline: the eye lands on the fill before it reads the edge.
@@ -140,43 +147,91 @@ export function FolderCard({
       data-folder-id={folder.id}
       data-drop-target={isOver ? "true" : "false"}
     >
-      {/* The tab that makes the shape read as a folder before anything is read. */}
-      <span
-        className={cn(
-          // Overlaps the body so the two read as one piece of material.
-          "absolute -top-2.5 left-0 h-4 w-16 rounded-t-lg bg-panel transition-colors duration-150 group-hover/folder:bg-panel-elevated",
-          (selected || menuOpen) && "bg-panel-elevated",
-          isOver && `${FOLDER_TINT} group-hover/folder:${FOLDER_TINT}`,
-        )}
-        aria-hidden
-      />
-
-      <Link
-        href={href}
-        className="relative block p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-      >
-        <FolderMosaic posters={folder.previewPosterUrls} />
-
-        <p className="mt-3 truncate text-sm font-medium" title={folder.name}>
-          {folder.name}
-        </p>
-        {/* The count line becomes the promise while something hovers over it. */}
-        <p
+      {isList ? (
+        <Link
+          href={href}
           className={cn(
-            "mt-0.5 text-xs",
-            isOver ? "font-medium text-primary" : "text-muted-foreground",
+            "grid items-center gap-3 rounded-lg px-1 py-1.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            ASSET_COLUMNS,
           )}
         >
-          {isOver ? (
-            "Move to folder"
-          ) : (
-            <>
-              {folder.itemCount} {pluralize(folder.itemCount, "Item")}
-              {folder.byteSize > 0 ? ` • ${formatBytes(folder.byteSize)}` : ""}
-            </>
-          )}
-        </p>
-      </Link>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span
+              className={cn(
+                "flex h-9 w-14 shrink-0 items-center justify-center rounded-md bg-panel-elevated",
+                isOver && "text-primary",
+              )}
+              aria-hidden
+            >
+              <Folder className="size-4" />
+            </span>
+            <span className="min-w-0 truncate text-sm font-medium" title={folder.name}>
+              {folder.name}
+            </span>
+          </span>
+
+          {/* A folder has no review state, nobody uploaded it, and nothing has
+              been said about it — four columns that belong to assets only. */}
+          <NotApplicable />
+          <span className="truncate text-xs text-muted-foreground">
+            {formatAbsoluteDate(folder.createdAt)}
+          </span>
+          <NotApplicable />
+          <NotApplicable />
+          <NotApplicable />
+          <span className="text-xs text-muted-foreground">
+            {folder.byteSize > 0 ? formatBytes(folder.byteSize) : "—"}
+          </span>
+          <span className="truncate text-xs text-muted-foreground">
+            {isOver ? (
+              <span className="font-medium text-primary">Move to folder</span>
+            ) : (
+              `${folder.itemCount} ${pluralize(folder.itemCount, "Item")}`
+            )}
+          </span>
+          <span aria-hidden />
+        </Link>
+      ) : (
+        <>
+          {/* The tab that makes the shape read as a folder before anything is read. */}
+          <span
+            className={cn(
+              // Overlaps the body so the two read as one piece of material.
+              "absolute -top-2.5 left-0 h-4 w-16 rounded-t-lg bg-panel transition-colors duration-150 group-hover/folder:bg-panel-elevated",
+              (selected || menuOpen) && "bg-panel-elevated",
+              isOver && `${FOLDER_TINT} group-hover/folder:${FOLDER_TINT}`,
+            )}
+            aria-hidden
+          />
+
+          <Link
+            href={href}
+            className="relative block p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <FolderMosaic posters={folder.previewPosterUrls} />
+
+            <p className="mt-3 truncate text-sm font-medium" title={folder.name}>
+              {folder.name}
+            </p>
+            {/* The count line becomes the promise while something hovers over it. */}
+            <p
+              className={cn(
+                "mt-0.5 text-xs",
+                isOver ? "font-medium text-primary" : "text-muted-foreground",
+              )}
+            >
+              {isOver ? (
+                "Move to folder"
+              ) : (
+                <>
+                  {folder.itemCount} {pluralize(folder.itemCount, "Item")}
+                  {folder.byteSize > 0 ? ` • ${formatBytes(folder.byteSize)}` : ""}
+                </>
+              )}
+            </p>
+          </Link>
+        </>
+      )}
 
       {selectable ? (
         <span

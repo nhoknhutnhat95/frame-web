@@ -61,6 +61,7 @@ interface ProjectScreenProps {
   canEditVideos: boolean;
   canAdministerVideos: boolean;
   canDeleteOwnDraft: boolean;
+  canRate: boolean;
   viewerId: string | null;
   defaultInternalReviewerIds: string[];
   defaultClientReviewerIds: string[];
@@ -203,7 +204,12 @@ export function ProjectScreen(props: ProjectScreenProps) {
   }, [hasPending, router]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" {...getRootProps()}>
+    // The dropzone wraps the whole screen, so its props go on only for somebody
+    // who may actually drop something. react-dropzone answers `disabled` by
+    // putting `aria-disabled="true"` on its root — and on a root this size that
+    // announces every button, link and menu inside the project as disabled to
+    // anyone using assistive technology, and to anything else that reads ARIA.
+    <div className="flex min-h-0 flex-1 flex-col" {...(props.canUpload ? getRootProps() : {})}>
       <input {...getInputProps()} data-testid="upload-input" />
       <input
         ref={directoryInput}
@@ -247,6 +253,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
         canEditVideos={props.canEditVideos}
         canAdministerVideos={props.canAdministerVideos}
         canDeleteOwnDraft={props.canDeleteOwnDraft}
+        canRate={props.canRate}
         defaultInternalReviewerIds={props.defaultInternalReviewerIds}
         defaultClientReviewerIds={props.defaultClientReviewerIds}
         onCreateVideo={() => {

@@ -34,6 +34,9 @@ export type Capability =
   // that rule -- whose it is, and how far it has gone -- lives in
   // `video-deletion.ts`, because it depends on the record and not the role.
   | "video.deleteOwnDraft"
+  // Scoring a video out of five. An opinion, like a comment, so it belongs to
+  // whoever may leave one rather than to whoever may edit the video.
+  | "video.rate"
   | "version.upload"
   | "version.viewInternal"
   | "version.viewClientVisible"
@@ -78,6 +81,7 @@ const CLIENT_REVIEWER: Capability[] = [
   ...BASE_VIEW,
   "version.viewClientVisible",
   "comment.client",
+  "video.rate",
   "review.clientDecision",
   "activity.viewClient",
 ];
@@ -93,6 +97,7 @@ const CONTENT_CREATOR: Capability[] = [
   "folder.manage",
   "review.submitInternal",
   "comment.internal",
+  "video.rate",
   "notification.receiveInternal",
   // A creator sends preview links; the formal client review runs separately.
   "share.view",
@@ -102,6 +107,7 @@ const CONTENT_CREATOR: Capability[] = [
 const INTERNAL_REVIEWER: Capability[] = [
   ...VIEWER,
   "comment.internal",
+  "video.rate",
   "review.internalDecision",
   "notification.receiveInternal",
 ];
