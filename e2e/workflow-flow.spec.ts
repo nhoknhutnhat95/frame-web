@@ -80,12 +80,12 @@ test("internal review, client review and version history", async ({ browser }) =
   await expect(creator.page.getByText("Changes requested")).toBeVisible({ timeout: 20_000 });
 
   await creator.page.goto(`/w/${slug}/projects/${projectId}`);
-  await creator.page.getByRole("button", { name: "New video" }).first().click();
+  await creator.page.getByRole("button", { name: "New asset" }).first().click();
   const uploadDialog = creator.page.getByRole("dialog");
-  await uploadDialog.getByLabel("Video file").setInputFiles("src/test/fixtures/sample-5s.mp4");
+  await uploadDialog.getByLabel("File", { exact: true }).setInputFiles("src/test/fixtures/sample-5s.mp4");
   await uploadDialog.getByLabel("This upload is").click();
-  await creator.page.getByRole("option", { name: /new version of an existing/ }).click();
-  await uploadDialog.getByLabel("Video", { exact: true }).click();
+  await creator.page.getByRole("option", { name: /new version of something already here/ }).click();
+  await uploadDialog.getByLabel("Asset", { exact: true }).click();
   await creator.page.getByRole("option").first().click();
   await uploadDialog.getByLabel("What changed").fill("Trimmed the opening as requested");
   await uploadDialog.getByLabel("Client review deadline").click();

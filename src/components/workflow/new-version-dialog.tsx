@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileVideo, TriangleAlert, Upload } from "lucide-react";
+import { TriangleAlert, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +25,7 @@ import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { assessCodec, readVideoCodec, type CodecVerdict } from "@/lib/media-probe";
 import { RISKY_CODEC_WARNING } from "@/lib/constants";
 import { FILE_INPUT_ACCEPT, formatForFile } from "@/lib/media-kind";
+import { KIND_ICON } from "@/components/media/kind-icon";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
@@ -67,6 +68,12 @@ export function NewVersionDialog({
   const [changeSummary, setChangeSummary] = useState("");
   const [reviewType, setReviewType] = useState<ClientReviewTypeDto>("standard");
   const [error, setError] = useState<string | null>(null);
+  // The neutral upload glyph until something is chosen, and again for a file
+  // the app does not recognise — which is also the file the server is about to
+  // refuse, so the row is already saying something is wrong with it.
+  const chosenFormat = file ? formatForFile(file) : null;
+  const ChosenIcon = chosenFormat ? KIND_ICON[chosenFormat.kind] : Upload;
+
   // Read from the file's own header the moment it is picked, so a codec the
   // server would refuse is not learned after a multi-gigabyte upload.
   const [codecNotice, setCodecNotice] = useState<{
@@ -122,11 +129,11 @@ export function NewVersionDialog({
 
   function submit() {
     if (!file) {
-      setError("Choose a video file");
+      setError("Choose a file");
       return;
     }
     if (effectiveMode === "existing" && !effectiveVideoId) {
-      setError("Choose which video this is a version of");
+      setError("Choose what this is a version of");
       return;
     }
     if (effectiveMode === "existing" && changeSummary.trim().length === 0) {
@@ -155,7 +162,7 @@ export function NewVersionDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{forVideo ? "Upload a new version" : "Upload a video"}</DialogTitle>
+          <DialogTitle>{forVideo ? "Upload a new version" : "New asset"}</DialogTitle>
           <DialogDescription>
             {forVideo ? (
               <>
@@ -163,14 +170,14 @@ export function NewVersionDialog({
                 <span className="font-medium text-foreground">{forVideo.title}</span>.
               </>
             ) : (
-              "Start a new piece of content, or add a version to something already in the project."
+              "Video, audio or an image. Start a new asset, or add a version to something already in the project."
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex min-w-0 flex-col gap-2">
-            <Label htmlFor="version-file">Video file</Label>
+            <Label htmlFor="version-file">File</Label>
             <input
               ref={inputRef}
               id="version-file"
@@ -191,7 +198,9 @@ export function NewVersionDialog({
               title={file?.name}
               className="w-full min-w-0 justify-start"
             >
-              <FileVideo aria-hidden />
+              {/* Named for what was actually picked, so the row confirms the
+                  app read the file as the kind the person meant. */}
+              <ChosenIcon aria-hidden />
               {/* Nothing caps a file name, and a long one pushed the whole
                   dialog wider than its own panel. */}
               <span className="min-w-0 truncate">{file ? file.name : "Choose a file…"}</span>
@@ -222,9 +231,9 @@ export function NewVersionDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="new">A new video</SelectItem>
+                <SelectItem value="new">A new asset</SelectItem>
                 <SelectItem value="existing" disabled={revisable.length === 0}>
-                  A new version of an existing video
+                  A new version of something already here
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -243,12 +252,12 @@ export function NewVersionDialog({
             </div>
           ) : (
             <div className={cn("flex flex-col gap-2", forVideo && "hidden")}>
-              <Label htmlFor="version-video">Video</Label>
+              <Label htmlFor="version-video">Asset</Label>
               <Select value={videoId} onValueChange={setVideoId}>
                 {/* Titles run to 200 characters; without a cap the trigger
                     grows to fit one and takes the dialog with it. */}
                 <SelectTrigger id="version-video" className="w-full min-w-0">
-                  <SelectValue placeholder="Choose a video" className="truncate" />
+                  <SelectValue placeholder="Choose an asset" className="truncate" />
                 </SelectTrigger>
                 <SelectContent>
                   {revisable.map((video) => (

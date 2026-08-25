@@ -23,12 +23,12 @@ test.describe.configure({ mode: "serial" });
 
 /** Adds a version to the video already on the board. */
 async function uploadAnotherVersion(page: Page, note: string) {
-  await page.getByRole("button", { name: "New video" }).first().click();
+  await page.getByRole("button", { name: "New asset" }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Video file").setInputFiles(FIXTURE);
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
   await dialog.getByLabel("This upload is").click();
-  await page.getByRole("option", { name: /new version of an existing/ }).click();
-  await dialog.getByLabel("Video", { exact: true }).click();
+  await page.getByRole("option", { name: /new version of something already here/ }).click();
+  await dialog.getByLabel("Asset", { exact: true }).click();
   await page.getByRole("option").first().click();
   await dialog.getByLabel("What changed").fill(note);
   await dialog.getByRole("button", { name: "Upload" }).click();

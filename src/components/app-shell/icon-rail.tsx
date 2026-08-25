@@ -92,7 +92,7 @@ export function IconRail({
       <NotificationBell workspaceId={workspaceId} />
       {onOpenSearch ? <RailItem label="Search" icon={Search} onClick={onOpenSearch} /> : null}
       {onOpenUpload ? (
-        <RailItem label="Upload video" icon={CloudUpload} onClick={onOpenUpload} />
+        <RailItem label="Upload an asset" icon={CloudUpload} onClick={onOpenUpload} />
       ) : null}
 
       <div className="flex-1" />

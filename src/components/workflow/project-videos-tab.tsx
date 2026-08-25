@@ -516,19 +516,19 @@ export function ProjectVideosTab({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
           {videos.length === 0 && folders.length === 0 ? (
             <EmptyState
-              title={currentFolderId ? "This folder is empty" : "No videos here"}
+              title={currentFolderId ? "This folder is empty" : "Nothing here yet"}
               description={
                 selectedTagIds.size > 0 || selectedStatuses.size > 0 || search
-                  ? "No video matches these filters."
+                  ? "Nothing matches these filters."
                   : canCreate
-                    ? "Upload your first video to start the review workflow."
+                    ? "Upload your first asset to start the review workflow."
                     : "Nothing has been shared with you in this project yet."
               }
               action={
                 canCreate && !search && selectedTagIds.size === 0 ? (
                   <Button onClick={onCreate}>
                     <Plus aria-hidden />
-                    New video
+                    New asset
                   </Button>
                 ) : undefined
               }

@@ -54,10 +54,10 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
 
   try {
     await actor.page.goto(`/w/${slug}/projects/${projectId}`);
-    await actor.page.getByRole("button", { name: "New video" }).first().click();
+    await actor.page.getByRole("button", { name: "New asset" }).first().click();
 
     const dialog = actor.page.getByRole("dialog");
-    await dialog.getByLabel("Video file").setInputFiles(longFile);
+    await dialog.getByLabel("File", { exact: true }).setInputFiles(longFile);
 
     // The name is shown, shortened, with the whole of it a hover away.
     const picker = dialog.getByRole("button", { name: new RegExp(LONG_NAME.slice(0, 20)) });
@@ -71,12 +71,12 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
       timeout: 180_000,
     });
 
-    await actor.page.getByRole("button", { name: "New video" }).first().click();
+    await actor.page.getByRole("button", { name: "New asset" }).first().click();
     const second = actor.page.getByRole("dialog");
-    await second.getByLabel("Video file").setInputFiles(longFile);
+    await second.getByLabel("File", { exact: true }).setInputFiles(longFile);
     await second.getByLabel("This upload is").click();
-    await actor.page.getByRole("option", { name: /new version of an existing/ }).click();
-    await second.getByLabel("Video", { exact: true }).click();
+    await actor.page.getByRole("option", { name: /new version of something already here/ }).click();
+    await second.getByLabel("Asset", { exact: true }).click();
     await actor.page.getByRole("option").first().click();
     await actor.page.waitForTimeout(400);
 

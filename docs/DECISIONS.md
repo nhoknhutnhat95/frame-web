@@ -1262,3 +1262,33 @@ refused, and a stated override reason does not buy either of them past it.
 the first card, and the board sorts by recent activity — so submitting an older
 video for review moves it to the front and the helper hands back *that* one.
 The authorization suite reads the id from the database instead.
+
+---
+
+## D057 — The thing on the board is an asset, not a video
+
+The button said "New video" and the dialog behind it said "Upload a video",
+"Video file", "A new video". The board holds photographs and voiceovers now, so
+the words were telling people something the app had stopped meaning.
+
+Renamed across the affordance and everything attached to it: both "New asset"
+buttons, the dialog title and description, the file label and its validation
+messages, the mode picker, the picker for an existing asset, the empty state,
+and the rail's upload action — which opens the same dialog by another door.
+
+**The tab label changed too, and its key did not.** "Videos" with a filmstrip
+sat inches from the new button while showing a board of images. It reads
+"Assets" now, keyed on `videos` as before, so the URL and the collection are
+untouched. Renaming those would be D048 all over again: a large, risky change
+worth nothing to anybody using the app.
+
+**What the icon says is now what was picked.** The file row always showed a
+filmstrip; it shows the icon for the kind of file actually chosen, and the
+neutral upload glyph for one the app does not recognise — which is also the
+file the server is about to refuse. The kind-to-icon table moved to
+`components/media/kind-icon.tsx` now that the card and the dialog both need it.
+
+**Deliberately left alone**, because they are outside the affordance and worth
+deciding as a set: search placeholders, the card's delete and archive prompts,
+the review screen's previous/next and error wording, the drawing tool's label,
+the public share page, and the help and sign-in copy.

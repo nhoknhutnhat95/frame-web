@@ -6,12 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   Archive,
-  AudioLines,
   Check,
   Download,
   ExternalLink,
   Film,
-  Image as ImageIcon,
   Link2,
   Loader2,
   MessageSquare,
@@ -49,7 +47,7 @@ import { DragPreview } from "@/components/workflow/drag-preview";
 import { ThumbnailScrubber } from "@/components/workflow/thumbnail-scrubber";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatBytes, formatDuration, formatRelativeTime } from "@/lib/format";
-import type { MediaKind } from "@/lib/media-kind";
+import { KIND_ICON } from "@/components/media/kind-icon";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
 import { mayUploadNewVersion, versionRefusalHint } from "@/lib/video-versioning";
@@ -104,19 +102,6 @@ interface VideoCardProps {
 }
 
 /** One card per logical video, whatever its version count. */
-/**
- * What a card falls back to when there is no poster.
- *
- * For video that only happens while it is still processing. For audio it is
- * permanent — there is no frame to show — so the icon carries the card rather
- * than standing in for something missing.
- */
-const KIND_ICON: Record<MediaKind, typeof Film> = {
-  video: Film,
-  audio: AudioLines,
-  image: ImageIcon,
-};
-
 /** Length for anything that plays, pixel size for anything that does not. */
 function captionFor(video: VideoSummaryDto): string | null {
   if (video.durationMs) return formatDuration(video.durationMs);

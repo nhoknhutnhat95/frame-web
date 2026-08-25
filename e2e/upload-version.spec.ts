@@ -40,11 +40,11 @@ test("the card's menu uploads a version without asking which video", async ({ br
   // It names the target instead of asking for it.
   await expect(dialog).toContainText("This becomes v2 of");
   await expect(dialog.getByLabel("This upload is")).toBeHidden();
-  await expect(dialog.getByLabel("Video", { exact: true })).toBeHidden();
+  await expect(dialog.getByLabel("Asset", { exact: true })).toBeHidden();
 
   // What changed is still required: a version with no note is a version nobody
   // can review against the last one.
-  await dialog.getByLabel("Video file").setInputFiles(FIXTURE);
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
   await dialog.getByRole("button", { name: "Upload" }).click();
   await expect(dialog).toContainText(/describe what changed/i);
 

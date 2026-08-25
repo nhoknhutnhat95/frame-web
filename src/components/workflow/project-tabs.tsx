@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   ChevronRight,
   Clock,
-  Film,
+  LayoutGrid,
   History,
   ListChecks,
   Plus,
@@ -101,12 +101,15 @@ export function ProjectTabs(props: ProjectTabsProps) {
   const tabs: Array<{
     key: ProjectTabKey;
     label: string;
-    icon: typeof Film;
+    icon: typeof LayoutGrid;
     count?: number;
     /** Draws the count in the accent colour: this many need the viewer. */
     urgent?: boolean;
   }> = [
-    { key: "videos", label: "Videos", icon: Film, count: props.videos.length },
+    // The tab still keys on "videos" — that is the URL and the collection — but
+    // what it holds is no longer only video, and a filmstrip beside a board of
+    // photographs says otherwise.
+    { key: "videos", label: "Assets", icon: LayoutGrid, count: props.videos.length },
     {
       key: "queue",
       label: "Review queue",
@@ -167,7 +170,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
             {props.canCreateVideo ? (
               <Button size="sm" onClick={props.onCreateVideo}>
                 <Plus aria-hidden />
-                New video
+                New asset
               </Button>
             ) : null}
           </div>
