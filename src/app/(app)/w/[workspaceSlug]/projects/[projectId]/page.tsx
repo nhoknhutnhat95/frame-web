@@ -98,6 +98,9 @@ export default async function ProjectPage({
         sort: typeof query.sort === "string" ? query.sort : undefined,
         // A client reviewer never sees drafts or internally reviewed versions.
         clientVisibleOnly: context.isClientReviewerOnly,
+        // Whose turn a video is depends on the roles the viewer holds, which
+        // only the server knows.
+        viewer: { userId: context.user.id, projectRoles: context.projectRoles },
         limit: 60,
       }),
       isNarrowed

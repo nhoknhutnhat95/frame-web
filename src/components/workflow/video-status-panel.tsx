@@ -71,16 +71,14 @@ function Countdown({ dueAt, urgent }: { dueAt: string; urgent: boolean }) {
 
 interface VideoStatusPanelProps {
   video: VideoSummaryDto;
-  /** The signed-in user, so the panel can say "you" instead of a name. */
-  viewerId: string | null;
   className?: string;
 }
 
-export function VideoStatusPanel({ video, viewerId, className }: VideoStatusPanelProps) {
+export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
   const status = video.workflowStatus;
   const progress = stageProgressFor(status);
 
-  const isWaitingOnViewer = viewerId != null && video.waitingOnIds.includes(viewerId);
+  const isWaitingOnViewer = video.isWaitingOnViewer;
 
   // A version that cannot be played has no workflow to report, and the reason
   // it failed is the only thing worth the space.

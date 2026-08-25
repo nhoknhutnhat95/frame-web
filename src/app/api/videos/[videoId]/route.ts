@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { updateVideoSchema } from "@/schemas/workflow";
 import { resolveFolder } from "@/server/folders/folder-service";
 import { getVersion } from "@/server/videos/version-service";
+import { workflowCapabilitiesFor } from "@/server/workflow/capabilities";
 import { deleteRefusalReason, mayDeleteVideo } from "@/lib/video-deletion";
 import { forbidden } from "@/lib/errors";
 import { requireVideoContext } from "@/server/permissions/permission-service";
@@ -17,7 +18,21 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/videos/[vid
   try {
     const { videoId } = await ctx.params;
     const context = await requireVideoContext(videoId, "video.view");
-    return jsonOk(await getVideoDto(context.video, { clientOnly: context.isClientReviewerOnly }));
+
+    // Carried on the detail route only. A client that draws review buttons has
+    // to know which ones this viewer may press, and asking per video in a list
+    // would be the same answer computed a hundred times.
+    const current = context.video.currentAssetId
+      ? await getVersion(context.video.currentAssetId)
+      : null;
+
+    return jsonOk({
+      ...(await getVideoDto(context.video, {
+        clientOnly: context.isClientReviewerOnly,
+        viewer: { userId: context.user.id, projectRoles: context.projectRoles },
+      })),
+      capabilities: workflowCapabilitiesFor(context, current),
+    });
   } catch (error) {
     return handleRouteError(error, { action: "video.get" });
   }
@@ -68,7 +83,12 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
       metadata: { fields: Object.keys(changes).join(",") },
     });
 
-    return jsonOk(await getVideoDto(updated, { clientOnly: context.isClientReviewerOnly }));
+    return jsonOk(
+      await getVideoDto(updated, {
+        clientOnly: context.isClientReviewerOnly,
+        viewer: { userId: context.user.id, projectRoles: context.projectRoles },
+      }),
+    );
   } catch (error) {
     return handleRouteError(error, { action: "video.update" });
   }

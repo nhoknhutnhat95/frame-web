@@ -65,15 +65,12 @@ interface ReviewQueueTabProps {
   workspaceSlug: string;
   projectId: string;
   videos: VideoSummaryDto[];
-  /** The signed-in user, so a row can say it is waiting on them. */
-  viewerId: string | null;
 }
 
 export function ReviewQueueTab({
   workspaceSlug,
   projectId,
   videos,
-  viewerId,
 }: ReviewQueueTabProps) {
   const inFlight = videos.filter((video) => video.workflowStatus != null);
 
@@ -105,7 +102,7 @@ export function ReviewQueueTab({
 
             <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
               {items.map((video) => {
-                const isWaitingOnViewer = viewerId != null && video.waitingOnIds.includes(viewerId);
+                const isWaitingOnViewer = video.isWaitingOnViewer;
                 const deadline = video.clientReview
                   ? remainingLabel(video.clientReview.dueAt)
                   : null;

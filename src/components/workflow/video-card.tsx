@@ -546,7 +546,6 @@ export function VideoCard({
       {showInfo ? (
         <VideoStatusPanel
           video={video}
-          viewerId={viewerId}
           className={isList ? "w-56 shrink-0" : "mt-auto"}
         />
       ) : null}

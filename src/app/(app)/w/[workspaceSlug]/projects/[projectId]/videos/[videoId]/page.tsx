@@ -13,7 +13,8 @@ import { listVersions, listFeedbackResolutions } from "@/server/videos/version-s
 import { serializeVersion } from "@/server/videos/video-service";
 import { listDecisions, serializeDecisions } from "@/server/workflow/decision-service";
 import { getLatestRequest, serializeReviewRequest } from "@/server/workflow/review-request-service";
-import { isClientVisibleStatus, mayDecideAtStage } from "@/server/workflow/transition-policy";
+import { workflowCapabilitiesFor } from "@/server/workflow/capabilities";
+import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 import { listVideos } from "@/server/videos/video-service";
 import { resolveUserNames } from "@/server/db/users";
 
@@ -93,13 +94,12 @@ export default async function VideoReviewPage({
       })
     : [];
 
-  const isCurrent = context.video.currentAssetId?.equals(selected._id) ?? false;
-
   // Sibling videos, for prev/next navigation within the project.
   const siblings = await listVideos({
     projectId: context.project._id,
     clientVisibleOnly: context.isClientReviewerOnly,
     limit: 100,
+    viewer: { userId: context.user.id, projectRoles: context.projectRoles },
   });
   const order = siblings.items.map((entry) => entry.id);
   const index = order.indexOf(videoId);
@@ -129,36 +129,7 @@ export default async function VideoReviewPage({
       resolutions={resolutions}
       request={request ? serializeReviewRequest(request) : null}
       pollIntervalMs={env().COMMENT_POLL_INTERVAL_MS}
-      capabilities={{
-        canSubmitInternal: context.capabilities.has("review.submitInternal"),
-        canDecideInternal:
-          context.capabilities.has("review.internalDecision") &&
-          // The same predicate the server applies. Reading the assignment list
-          // directly here meant a video that named nobody hid the buttons from
-          // everybody, while the API would have accepted the decision.
-          mayDecideAtStage({
-            assignedReviewerIds: context.video.internalReviewerIds,
-            actorUserId: context.user.id,
-            isWorkspaceAdmin: context.isWorkspaceAdmin,
-          }) &&
-          // The person who uploaded it can never be its internal reviewer.
-          selected.uploadedBy !== context.user.id,
-        canDecideClient:
-          context.capabilities.has("review.clientDecision") &&
-          mayDecideAtStage({
-            assignedReviewerIds: context.video.clientReviewerIds,
-            actorUserId: context.user.id,
-            isWorkspaceAdmin: context.isWorkspaceAdmin,
-          }),
-        canUploadVersion: context.capabilities.has("version.upload"),
-        canEditMetadata: context.capabilities.has("video.updateMetadata"),
-        canOverride: context.capabilities.has("review.override"),
-        canManageMembers: context.capabilities.has("project.members.manage"),
-        canManageTags: context.capabilities.has("tag.manage"),
-        isClientReviewer: context.isClientReviewerOnly,
-        isUploader: selected.uploadedBy === context.user.id,
-        isViewingOldVersion: !isCurrent,
-      }}
+      capabilities={workflowCapabilitiesFor(context, selected)}
       canComment={
         context.capabilities.has("comment.internal") || context.capabilities.has("comment.client")
       }

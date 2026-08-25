@@ -168,6 +168,8 @@ export interface VideoSummaryDto {
   createdById: string;
   internalReviewerIds: string[];
   clientReviewerIds: string[];
+  /** Whether it is the viewer's turn to act on this. */
+  isWaitingOnViewer: boolean;
   unresolvedFeedbackCount: number;
   /** Set when the approval came from the deadline worker, not from a person. */
   isAutoApproved: boolean;

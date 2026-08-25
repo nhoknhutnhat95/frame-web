@@ -12,7 +12,7 @@ import {
   type VideoDocument,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
-import { canCreateNewVersionFrom, isVersionLocked } from "@/server/workflow/transition-policy";
+import { versionRefusalReason } from "@/lib/video-versioning";
 
 /**
  * Version records.
@@ -150,30 +150,18 @@ export async function assertCanCreateVersionFrom(
   if (basedOn.versionNumber !== video.latestVersionNumber) {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      `Only the newest version can be revised. This video is on v${video.latestVersionNumber}.`,
+      `Only the newest version can be revised. This asset is on v${video.latestVersionNumber}.`,
     );
   }
 
-  if (isVersionLocked(basedOn.workflowStatus)) {
-    throw conflict(
-      ERROR_CODES.CONFLICT,
-      "This version is still under review. Wait for a decision before uploading a new one.",
-    );
-  }
-
-  if (basedOn.workflowStatus === "approved") {
-    throw conflict(
-      ERROR_CODES.CONFLICT,
-      "This version is approved. An admin has to reopen it before a new version can be uploaded.",
-    );
-  }
-
-  if (!canCreateNewVersionFrom(basedOn.workflowStatus)) {
-    throw conflict(
-      ERROR_CODES.CONFLICT,
-      `A new version cannot be created while the current one is ${basedOn.workflowStatus.replace(/_/g, " ")}`,
-    );
-  }
+  // Everything about *status* comes from `video-versioning`, which the upload
+  // dialog and the card menu read as well. This function used to carry its own
+  // three branches saying the same things in different words — the locked case
+  // told you to "wait for a decision" here and "wait for their decision, or ask
+  // an admin to cancel the request" on screen. Two answers to one question is
+  // how a refusal stops matching the thing that offered the action.
+  const refusal = versionRefusalReason(basedOn.workflowStatus);
+  if (refusal) throw conflict(ERROR_CODES.CONFLICT, refusal);
 }
 
 /* --- Feedback resolution ------------------------------------------------- */

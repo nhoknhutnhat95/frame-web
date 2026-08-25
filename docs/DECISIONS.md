@@ -1328,3 +1328,53 @@ and once in `server/videos/version-service.ts` for the route. Both were updated
 so they still agree, but that is the arrangement this codebase avoids
 everywhere else, and the neighbouring refusals in the two files already word
 the same rule differently.
+
+---
+
+## D059 — One answer to "why can this not take a new version"
+
+`assertCanCreateVersionFrom` carried its own three status branches, duplicating
+`versionRefusalReason` in `lib/video-versioning.ts` — and not word for word.
+The locked case told you to "wait for a decision" from the server and "wait for
+their decision, or ask an admin to cancel the request" on screen. Same rule,
+two answers, and the screen's was the more useful one.
+
+The server now calls `versionRefusalReason`. What stays there is the part the
+lib does not model: whether the version belongs to this asset at all, and
+whether it is the newest one.
+
+`canCreateNewVersionFrom` in `transition-policy` is now called only from tests.
+It stays: it is a deliberate seam, and the test asserting it agrees with
+`mayUploadNewVersion` is what guards the delegation.
+
+## D060 — "Waiting on you" was counting the wrong things, twice
+
+Read against a real project, every single item in the count was a draft, and
+the one version genuinely in review counted for nobody. Two separate faults
+pulling in opposite directions.
+
+**Drafts were counted.** A draft is the uploader's own unsubmitted work: it
+blocks nobody, and the review queue — which is where the count's button
+leads — has no group that could display one. `inFlight`, a dozen lines away in
+the same file, already excluded drafts on exactly that ground with the comment
+"drafts are nobody's turn yet". The two disagreed.
+
+**An unassigned review counted for nobody.** `waitingOn` returns the assigned
+reviewer list, which is empty by default, and the badge asked
+`waitingOnIds.includes(viewerId)` — false for everyone. But the workflow policy
+says an unassigned stage is open to anyone holding the role, and the status
+panel has always said so in words: "any internal reviewer". Only the count read
+the empty list as "nobody".
+
+**Answered on the server now.** `isWaitingOnViewer` is computed in
+`decorateVideos`, because whether an unassigned stage is your turn depends on
+the roles you hold, and the screen does not carry them. The three surfaces that
+asked the question themselves — the header count, the queue row, the status
+panel — read the flag instead.
+
+**`waitingOn` itself is unchanged, and that was a correction.** The first
+attempt removed drafts from it and broke a test named "puts the ball back with
+the uploader on a draft or a change request" — the behaviour was deliberate and
+documented. The card is right to name the uploader on a draft; it is the badge
+that had no business counting it. Removing the wrong thing would have been a
+worse bug than the one being fixed.

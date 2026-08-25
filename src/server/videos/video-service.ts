@@ -4,6 +4,7 @@ import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
+import type { ProjectRole } from "@/server/db/collections";
 import {
   assetsCollection,
   commentsCollection,
@@ -99,6 +100,12 @@ export interface VideoDto {
   /** Who made the final approval; null when the worker did it. */
   approvedByName: string | null;
   waitingOnIds: string[];
+  /**
+   * Whether it is the viewer's turn. Answered on the server because an
+   * unassigned stage depends on the roles they hold, which the screen does not
+   * carry.
+   */
+  isWaitingOnViewer: boolean;
   waitingOnNames: string[];
 
   updatedAt: string;
@@ -132,6 +139,8 @@ export interface ListVideosInput {
   sort?: string;
   limit?: number;
   cursor?: string;
+  /** Who is asking, so each video can say whether it is waiting on them. */
+  viewer?: VideoViewer;
   /** Client reviewers only ever see videos that reached the client stage. */
   clientVisibleOnly?: boolean;
   /** Restricts to videos where the user is the named reviewer. */
@@ -182,7 +191,10 @@ export async function listVideos(
   const page = hasMore ? documents.slice(0, limit) : documents;
   const last = page[page.length - 1];
 
-  let items = await decorateVideos(page, { clientOnly: input.clientVisibleOnly });
+  let items = await decorateVideos(page, {
+    clientOnly: input.clientVisibleOnly,
+    viewer: input.viewer,
+  });
 
   // Workflow status lives on the version, so it is filtered after decoration.
   if (input.workflowStatuses && input.workflowStatuses.length > 0) {
@@ -213,6 +225,7 @@ export async function listVideos(
  * the video names nobody, so anyone holding the role may act. The card renders
  * that as "any internal reviewer" instead of pretending it knows a name.
  */
+/** Who has to act next, by name. */
 function waitingOn(video: VideoDocument, status: VideoVersionWorkflowStatus | null): string[] {
   switch (status) {
     case "pending_internal_review":
@@ -229,6 +242,50 @@ function waitingOn(video: VideoDocument, status: VideoVersionWorkflowStatus | nu
   }
 }
 
+/** Who is looking, so a video can answer whether it is their turn. */
+export interface VideoViewer {
+  userId: string;
+  projectRoles: readonly ProjectRole[];
+}
+
+/**
+ * Whether this video is waiting on the person looking at it.
+ *
+ * Not the same question as "is the viewer named on it". A review stage with
+ * nobody assigned is open to anyone holding the role — the status panel has
+ * always said so in words, "any internal reviewer" — but the count read the
+ * empty list as "waiting on nobody", so an unassigned review appeared in
+ * nobody's tally while being exactly the work somebody needed to do.
+ */
+function waitsOnViewer(
+  video: VideoDocument,
+  status: VideoVersionWorkflowStatus | null,
+  viewer: VideoViewer | undefined,
+): boolean {
+  if (!viewer) return false;
+
+  // A draft is the uploader's own unsubmitted work. `waitingOn` names them and
+  // the card is right to say so — you do have to submit it — but it is not
+  // queued work, and the count sits beside a button that opens the review
+  // queue, which has no group that could show a draft. Counting them turned
+  // "waiting on you" into "things you have not got round to", a different and
+  // much larger number.
+  if (status === "draft") return false;
+
+  const named = waitingOn(video, status);
+  if (named.length > 0) return named.includes(viewer.userId);
+
+  if (status === "pending_internal_review") {
+    return viewer.projectRoles.some(
+      (role) => role === "internal_reviewer" || role === "project_admin",
+    );
+  }
+  if (status === "pending_client_review") {
+    return viewer.projectRoles.includes("client_reviewer");
+  }
+  return false;
+}
+
 /**
  * Loads the per-video extras in bulk: the current version, its poster and
  * status, the live review request, the names a card shows, and the count of
@@ -236,7 +293,7 @@ function waitingOn(video: VideoDocument, status: VideoVersionWorkflowStatus | nu
  */
 async function decorateVideos(
   videos: VideoDocument[],
-  options: { clientOnly?: boolean } = {},
+  options: { clientOnly?: boolean; viewer?: VideoViewer } = {},
 ): Promise<VideoDto[]> {
   if (videos.length === 0) return [];
 
@@ -422,6 +479,7 @@ async function decorateVideos(
         : null,
       waitingOnIds,
       waitingOnNames: waitingOnIds.map((id) => names.get(id) ?? "Unknown user"),
+      isWaitingOnViewer: waitsOnViewer(video, status, options.viewer),
       updatedAt: video.updatedAt.toISOString(),
       createdAt: video.createdAt.toISOString(),
     };
@@ -430,7 +488,7 @@ async function decorateVideos(
 
 export async function getVideoDto(
   video: VideoDocument,
-  options: { clientOnly?: boolean } = {},
+  options: { clientOnly?: boolean; viewer?: VideoViewer } = {},
 ): Promise<VideoDto> {
   const [dto] = await decorateVideos([video], options);
   return dto;

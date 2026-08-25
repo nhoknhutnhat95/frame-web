@@ -52,6 +52,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/projects/[pr
       limit: query.limit,
       // A client reviewer only ever sees what reached the client stage.
       clientVisibleOnly: context.isClientReviewerOnly,
+      viewer: { userId: context.user.id, projectRoles: context.projectRoles },
     });
 
     return jsonOk(page);
@@ -93,7 +94,11 @@ export async function POST(
       summary: `Created the video "${video.title}"`,
     });
 
-    return jsonCreated(await getVideoDto(video));
+    return jsonCreated(
+      await getVideoDto(video, {
+        viewer: { userId: context.user.id, projectRoles: context.projectRoles },
+      }),
+    );
   } catch (error) {
     return handleRouteError(error, { action: "video.create" });
   }

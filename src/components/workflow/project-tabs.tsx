@@ -93,10 +93,9 @@ export function ProjectTabs(props: ProjectTabsProps) {
       video.workflowStatus !== "archived",
   ).length;
 
-  const waitingOnViewer =
-    props.viewerId == null
-      ? 0
-      : props.videos.filter((video) => video.waitingOnIds.includes(props.viewerId!)).length;
+  // Answered on the server: an unassigned review stage is open to anyone
+  // holding the role, and the screen does not know which roles the viewer has.
+  const waitingOnViewer = props.videos.filter((video) => video.isWaitingOnViewer).length;
 
   const tabs: Array<{
     key: ProjectTabKey;
@@ -210,7 +209,6 @@ export function ProjectTabs(props: ProjectTabsProps) {
           videos={props.videos}
           tags={props.tags}
           canCreate={props.canCreateVideo}
-          viewerId={props.viewerId}
           folders={props.folders}
           folderBreadcrumb={props.folderBreadcrumb}
           folderOptions={props.folderOptions}
@@ -219,6 +217,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
           canEditVideos={props.canEditVideos}
           canAdministerVideos={props.canAdministerVideos}
           canDeleteOwnDraft={props.canDeleteOwnDraft}
+          viewerId={props.viewerId}
           onCreate={props.onCreateVideo}
           onUploadVersion={props.onUploadVersion}
           onUploadAsset={props.onUploadAsset}
@@ -231,7 +230,6 @@ export function ProjectTabs(props: ProjectTabsProps) {
           workspaceSlug={props.workspaceSlug}
           projectId={props.projectId}
           videos={props.videos}
-          viewerId={props.viewerId}
         />
       ) : null}
 

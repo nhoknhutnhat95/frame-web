@@ -21,6 +21,7 @@ import {
   type ProjectDocument,
 } from "@/server/db/collections";
 import { createComment } from "@/server/comments/comment-service";
+import type { ProjectRole } from "@/server/db/collections";
 import { listVideos } from "@/server/videos/video-service";
 import { performTransition } from "@/server/workflow/workflow-service";
 import { runDeadlinePass } from "@/server/workers/review-deadline-worker";
@@ -147,6 +148,17 @@ describe("video summaries for the project grid", () => {
     return found;
   };
 
+  /** The same summary, asked on behalf of somebody in particular. */
+  const summaryAsSeenBy = async (
+    title: string,
+    viewer: { userId: string; projectRoles: ProjectRole[] },
+  ) => {
+    const page = await listVideos({ projectId: project._id, limit: 50, viewer });
+    const found = page.items.find((item) => item.title === title);
+    if (!found) throw new Error(`No summary for ${title}`);
+    return found;
+  };
+
   /* --- Who a stage is waiting on ---------------------------------------- */
 
   it("names the internal reviewers while it waits on them", async () => {
@@ -198,6 +210,96 @@ describe("video summaries for the project grid", () => {
     expect(summary.workflowStatus).toBe("pending_internal_review");
     expect(summary.waitingOnIds).toEqual([]);
     expect(summary.waitingOnNames).toEqual([]);
+  });
+
+  /* --- Whose turn it is, as the header counts it ------------------------- */
+
+  it("does not count a draft as waiting on the person who uploaded it", async () => {
+    await videoAt("draft");
+    const summary = await summaryAsSeenBy("Video draft", {
+      userId: creator.userId,
+      projectRoles: ["content_creator"],
+    });
+
+    // The card still names them — a draft really is theirs to submit — but it
+    // is not queued work, and the header's count sits next to a button that
+    // opens the review queue, which has no group that could show it.
+    expect(summary.waitingOnIds).toEqual([creator.userId]);
+    expect(summary.isWaitingOnViewer).toBe(false);
+  });
+
+  it("counts a change request as waiting on the person who has to fix it", async () => {
+    await videoAt("changes");
+    const summary = await summaryAsSeenBy("Video changes", {
+      userId: creator.userId,
+      projectRoles: ["content_creator"],
+    });
+    expect(summary.isWaitingOnViewer).toBe(true);
+  });
+
+  it("counts an unassigned review for anyone who holds the role", async () => {
+    // The case the old count missed entirely. Nobody is named, so it read the
+    // empty list as "waiting on nobody" — while being exactly the work a
+    // reviewer needed to do, and the only thing in the queue.
+    const video = await makeVideo(project, { createdBy: creator.userId, title: "Open stage" });
+    const version = await makeVersion(project, video, { uploadedBy: creator.userId });
+    await performTransition({ video, version, action: "submit_internal", actor: actorOf(creator) });
+
+    const asReviewer = await summaryAsSeenBy("Open stage", {
+      userId: reviewer.userId,
+      projectRoles: ["internal_reviewer"],
+    });
+    expect(asReviewer.waitingOnIds).toEqual([]);
+    expect(asReviewer.isWaitingOnViewer).toBe(true);
+
+    // A project admin may decide at that stage too.
+    const asAdmin = await summaryAsSeenBy("Open stage", {
+      userId: reviewer.userId,
+      projectRoles: ["project_admin"],
+    });
+    expect(asAdmin.isWaitingOnViewer).toBe(true);
+
+    // The client's turn has not come, and the uploader's has passed.
+    const asClient = await summaryAsSeenBy("Open stage", {
+      userId: client.userId,
+      projectRoles: ["client_reviewer"],
+    });
+    expect(asClient.isWaitingOnViewer).toBe(false);
+
+    const asCreator = await summaryAsSeenBy("Open stage", {
+      userId: creator.userId,
+      projectRoles: ["content_creator"],
+    });
+    expect(asCreator.isWaitingOnViewer).toBe(false);
+  });
+
+  it("counts a named reviewer only, once somebody is assigned", async () => {
+    await videoAt("internal");
+
+    const named = await summaryAsSeenBy("Video internal", {
+      userId: reviewer.userId,
+      projectRoles: ["internal_reviewer"],
+    });
+    expect(named.isWaitingOnViewer).toBe(true);
+
+    // Assignment narrows: another reviewer holding the same role is not the
+    // one being waited on.
+    const other = await summaryAsSeenBy("Video internal", {
+      userId: client.userId,
+      projectRoles: ["internal_reviewer"],
+    });
+    expect(other.isWaitingOnViewer).toBe(false);
+  });
+
+  it("waits on nobody at all once it is approved", async () => {
+    await videoAt("approved");
+    for (const roles of [["internal_reviewer"], ["client_reviewer"], ["project_admin"]] as const) {
+      const summary = await summaryAsSeenBy("Video approved", {
+        userId: reviewer.userId,
+        projectRoles: [...roles],
+      });
+      expect(summary.isWaitingOnViewer, roles.join()).toBe(false);
+    }
   });
 
   /* --- The client review deadline ---------------------------------------- */
