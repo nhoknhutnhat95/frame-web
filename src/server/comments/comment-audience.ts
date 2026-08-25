@@ -49,7 +49,7 @@ export function resolveWriteAudience(
   }
 
   if (!context.capabilities.has("comment.internal")) {
-    throw forbidden("You cannot comment on this video");
+    throw forbidden("You cannot comment on this asset");
   }
   return audience;
 }

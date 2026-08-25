@@ -84,7 +84,7 @@ export function ProjectCard({
       <div className="flex items-center justify-between gap-2 px-1 pt-2">
         <p className="truncate text-xs text-muted-foreground">
           {project.assetCount > 0
-            ? `${project.assetCount} ${pluralize(project.assetCount, "video")} · `
+            ? `${project.assetCount} ${pluralize(project.assetCount, "asset")} · `
             : ""}
           Updated {formatRelativeTime(project.updatedAt)}
         </p>

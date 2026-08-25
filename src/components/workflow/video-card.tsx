@@ -566,7 +566,7 @@ export function VideoCard({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirming === "delete" ? "Delete this video?" : "Archive this video?"}
+              {confirming === "delete" ? "Delete this asset?" : "Archive this asset?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming === "delete"

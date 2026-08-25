@@ -79,7 +79,7 @@ function ProjectForm({ project, isSubmitting, onSubmit, onCancel }: ProjectFormP
         <DialogDescription>
           {isEdit
             ? "Update the project name, description and cover colour."
-            : "Give the project a name. You can upload videos into it right after."}
+            : "Give the project a name. You can upload assets into it right after."}
         </DialogDescription>
       </DialogHeader>
 
@@ -188,7 +188,7 @@ interface DeleteProjectBodyProps {
 
 function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBodyProps) {
   const [typedName, setTypedName] = useState("");
-  // Deleting removes video files from disk, so require the exact project name.
+  // Deleting removes the stored files from disk, so require the exact name.
   const confirmed = typedName.trim() === project.name;
 
   return (
@@ -196,9 +196,9 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
       <AlertDialogHeader>
         <AlertDialogTitle className="break-words">Delete “{project.name}”?</AlertDialogTitle>
         <AlertDialogDescription>
-          This permanently deletes the project, its {project.assetCount} video
-          {project.assetCount === 1 ? "" : "s"}, every comment and every share link. The video files
-          are removed from disk. This cannot be undone.
+          This permanently deletes the project, its {project.assetCount} asset
+          {project.assetCount === 1 ? "" : "s"}, every comment and every share link. The files are
+          removed from disk. This cannot be undone.
         </AlertDialogDescription>
       </AlertDialogHeader>
 

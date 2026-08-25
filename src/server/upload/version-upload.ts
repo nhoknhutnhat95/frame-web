@@ -53,7 +53,7 @@ export interface UploadTarget {
 export async function resolveUploadTarget(input: ResolveTargetInput): Promise<UploadTarget> {
   if (input.videoId) {
     if (!ObjectId.isValid(input.videoId)) {
-      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
     }
 
     const videos = await videosCollection();
@@ -62,7 +62,7 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
       projectId: input.project._id,
       lifecycleStatus: "active",
     });
-    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
     const basedOn = video.currentAssetId ? await getVersion(video.currentAssetId) : null;
     if (basedOn) await assertCanCreateVersionFrom(video, basedOn);

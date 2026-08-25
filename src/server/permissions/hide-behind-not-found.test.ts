@@ -15,7 +15,7 @@ import { AppError, ERROR_CODES } from "@/lib/errors";
  */
 
 const hide = <T>(load: () => Promise<T>) =>
-  hideBehindNotFound(load, ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+  hideBehindNotFound(load, ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
 describe("hideBehindNotFound", () => {
   it("passes a success through untouched", async () => {
@@ -30,7 +30,7 @@ describe("hideBehindNotFound", () => {
 
     expect(error.status).toBe(404);
     expect(error.code).toBe(ERROR_CODES.ASSET_NOT_FOUND);
-    expect(error.message).toBe("Video not found");
+    expect(error.message).toBe("Asset not found");
   });
 
   it("rewrites another resource's not-found to this one's", async () => {
@@ -52,7 +52,7 @@ describe("hideBehindNotFound", () => {
   });
 
   it("lets a real failure through with its own message", async () => {
-    // A database outage reported as "Video not found" would send whoever is
+    // A database outage reported as "Asset not found" would send whoever is
     // debugging it in exactly the wrong direction.
     const error = await hide(async () => {
       throw new Error("connection refused");

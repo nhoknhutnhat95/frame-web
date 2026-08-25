@@ -50,10 +50,10 @@ export function mayDeleteVideo(facts: DeleteVideoFacts): boolean {
 /** Why the delete was refused, in words a person can act on. */
 export function deleteRefusalReason(facts: DeleteVideoFacts): string {
   if (facts.canDeleteOwnDraft && facts.actorUserId !== facts.createdById) {
-    return "Only an admin can delete a video somebody else uploaded";
+    return "Only an admin can delete something somebody else uploaded";
   }
   if (facts.canDeleteOwnDraft) {
     return "This version is with a reviewer. Only an admin can delete it now.";
   }
-  return "You do not have permission to delete this video";
+  return "You do not have permission to delete this asset";
 }

@@ -150,7 +150,7 @@ export async function resolvePublicReviewAccess(token: string): Promise<PublicRe
 
   const assets = await assetsCollection();
   const asset = await assets.findOne({ _id: link.assetId, status: { $ne: "deleted" } });
-  if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "This video is no longer available");
+  if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "This is no longer available");
 
   const projects = await projectsCollection();
   const project = await projects.findOne({ _id: link.projectId });

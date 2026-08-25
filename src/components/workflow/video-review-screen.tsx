@@ -117,7 +117,7 @@ export function VideoReviewScreen({
             <Link
               href={previousHref ?? "#"}
               aria-disabled={previousHref == null}
-              aria-label="Previous video"
+              aria-label="Previous asset"
               className={NAV_BUTTON}
               onClick={(event) => previousHref == null && event.preventDefault()}
             >
@@ -129,7 +129,7 @@ export function VideoReviewScreen({
             <Link
               href={nextHref ?? "#"}
               aria-disabled={nextHref == null}
-              aria-label="Next video"
+              aria-label="Next asset"
               className={NAV_BUTTON}
               onClick={(event) => nextHref == null && event.preventDefault()}
             >

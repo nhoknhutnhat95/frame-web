@@ -136,7 +136,7 @@ test("a stroke lands under the cursor however far the picture is zoomed", async 
   const stage = admin.page.getByTestId("video-stage");
   await expect(stage).toHaveAttribute("data-zoom", "2");
 
-  await admin.page.getByLabel("Draw on the video").click();
+  await admin.page.getByLabel("Draw on this asset").click();
   await admin.page.getByLabel("Draw Rectangle").click();
 
   // A small box around the middle of the stage. At 2x the picture overflows

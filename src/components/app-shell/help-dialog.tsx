@@ -21,7 +21,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ["C", "Focus the comment box"],
   ["D", "Toggle drawing"],
   ["Esc", "Leave drawing or deselect"],
-  ["[ / ]", "Previous or next video"],
+  ["[ / ]", "Previous or next asset"],
   ["Ctrl/Cmd + Enter", "Send a comment"],
 ];
 

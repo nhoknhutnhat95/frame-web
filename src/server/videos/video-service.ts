@@ -541,7 +541,7 @@ export async function updateVideo(
     { $set: update },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
   logger.info({
     action: "video.update",

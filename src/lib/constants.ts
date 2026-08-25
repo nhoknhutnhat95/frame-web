@@ -160,7 +160,7 @@ export const PROJECT_ROLE_LABELS = {
 
 export const PROJECT_ROLE_DESCRIPTIONS = {
   project_admin: "Manages members, tags and settings, and can override the workflow.",
-  content_creator: "Creates videos, uploads versions and submits them for review.",
+  content_creator: "Creates assets, uploads versions and submits them for review.",
   internal_reviewer: "Reviews internally before anything reaches the client.",
   client_reviewer: "Sees only what passed internal review. Cannot see drafts or internal notes.",
   viewer: "Read-only access to internal content.",

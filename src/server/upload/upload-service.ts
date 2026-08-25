@@ -298,7 +298,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
   if (session.status === "completed") {
     const existing = await assets.findOne({ _id: session.assetId });
     if (existing) return serializeAsset(existing);
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
   }
 
   const claimed = await sessions.findOneAndUpdate(
@@ -451,7 +451,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       },
       { returnDocument: "after" },
     );
-    if (!errored) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+    if (!errored) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
     // Link it anyway. A rejected file that is not a version of anything leaves
     // its video with nothing to show but a spinner, and the reason it was
@@ -527,7 +527,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     },
     { returnDocument: "after" },
   );
-  if (!ready) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+  if (!ready) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
   await sessions.updateOne(
     { _id: session._id },

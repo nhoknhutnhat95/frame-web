@@ -183,7 +183,7 @@ export const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
 
 export const PROJECT_ROLE_DESCRIPTIONS: Record<ProjectRole, string> = {
   project_admin: "Manages members, tags and settings, and can override the workflow.",
-  content_creator: "Creates videos, uploads versions and submits them for internal review.",
+  content_creator: "Creates assets, uploads versions and submits them for internal review.",
   internal_reviewer: "Reviews internally, then approves or requests changes.",
   client_reviewer: "Sees only what has passed internal review, and approves or requests changes.",
   viewer: "Read-only access to internal content.",

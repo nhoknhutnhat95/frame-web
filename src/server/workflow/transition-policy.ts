@@ -296,7 +296,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return {
       allowed: false,
       code: "NOT_ASSIGNED_REVIEWER",
-      message: "This video is assigned to someone else for this stage",
+      message: "This is assigned to someone else for this stage",
     };
   }
 

@@ -73,7 +73,7 @@ export function VideoSettingsDialog({
   async function save() {
     const trimmed = title.trim();
     if (!trimmed) {
-      toast.error("A video needs a title");
+      toast.error("An asset needs a title");
       return;
     }
 
@@ -98,7 +98,7 @@ export function VideoSettingsDialog({
     setIsSaving(true);
     try {
       await apiFetch(`/api/videos/${video.id}`, { method: "PATCH", body: changes });
-      toast.success("Video updated");
+      toast.success("Asset updated");
       onOpenChange(false);
       router.refresh();
     } catch (error) {

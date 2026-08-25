@@ -344,7 +344,7 @@ export function ProjectDashboard({
               title="No projects yet"
               description={
                 canCreate
-                  ? "Create your first project to start uploading video for review."
+                  ? "Create your first project to start uploading work for review."
                   : "Ask a workspace owner to create a project for you."
               }
               action={

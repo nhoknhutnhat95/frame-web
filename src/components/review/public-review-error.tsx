@@ -9,7 +9,7 @@ const COPY: Partial<
     icon: Link2Off,
     title: "This link has been revoked",
     description:
-      "The person who shared this video turned the link off. Ask them for a new one if you still need access.",
+      "The person who shared this turned the link off. Ask them for a new one if you still need access.",
   },
   [ERROR_CODES.SHARE_LINK_EXPIRED]: {
     icon: Clock,
@@ -18,8 +18,8 @@ const COPY: Partial<
   },
   [ERROR_CODES.ASSET_NOT_FOUND]: {
     icon: FileQuestion,
-    title: "This video is no longer available",
-    description: "The video behind this link was deleted.",
+    title: "This is no longer available",
+    description: "The file behind this link was deleted.",
   },
 };
 

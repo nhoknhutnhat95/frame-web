@@ -72,7 +72,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
     // Results arrive already ranked by the server, so cmdk must not re-filter.
     <Command shouldFilter={false}>
       <CommandInput
-        placeholder="Search projects and videos…"
+        placeholder="Search projects and assets…"
         value={query}
         onValueChange={setQuery}
       />
@@ -110,7 +110,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
         ) : null}
 
         {visible.assets.length > 0 ? (
-          <CommandGroup heading="Videos">
+          <CommandGroup heading="Assets">
             {visible.assets.map((asset) => (
               <CommandItem
                 key={asset.id}
@@ -151,7 +151,7 @@ export function GlobalSearchDialog({ open, onOpenChange, workspace }: GlobalSear
       open={open}
       onOpenChange={onOpenChange}
       title="Search"
-      description="Find projects and videos in this workspace"
+      description="Find projects and assets in this workspace"
     >
       <SearchBody
         workspace={workspace}

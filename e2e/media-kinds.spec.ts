@@ -84,7 +84,7 @@ test("a drawing on an image is anchored where it was made", async ({ browser }) 
   await expect(admin.page.getByTestId("review-image")).toBeVisible({ timeout: 30_000 });
 
   // The whole point of putting an image through this app: marking it up.
-  await admin.page.getByLabel("Draw on the video").click();
+  await admin.page.getByLabel("Draw on this asset").click();
   await admin.page.getByLabel("Draw Rectangle").click();
 
   const stage = admin.page.getByTestId("video-stage");
@@ -143,7 +143,7 @@ test("audio keeps its timeline and loses everything about a picture", async ({ b
   await admin.page.keyboard.press("Escape");
 
   // And no drawing tool, because there is nothing to draw on.
-  await expect(admin.page.getByLabel("Draw on the video")).toHaveCount(0);
+  await expect(admin.page.getByLabel("Draw on this asset")).toHaveCount(0);
 
   // A comment on audio is still anchored to a moment.
   await admin.page.getByTestId("review-video").evaluate((element: HTMLVideoElement) => {

@@ -34,7 +34,7 @@ export function assertTimeWithinAsset(timeMs: number, asset: AssetDocument): voi
   // A comment captured on the last frame can round just past the duration.
   const tolerance = 250;
   if (timeMs > asset.durationMs + tolerance) {
-    throw validationFailed("That timestamp is beyond the end of this video", [
+    throw validationFailed("That timestamp is beyond the end of this asset", [
       { path: "timeMs", message: `Must be between 0 and ${asset.durationMs} ms` },
     ]);
   }

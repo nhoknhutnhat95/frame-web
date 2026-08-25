@@ -19,7 +19,7 @@ async function handle(request: Request, assetId: string) {
   const { asset } = await requireAssetAccess(assetId, "video.view");
 
   if (!asset.storageKey || asset.status !== "ready") {
-    throw new AppError(ERROR_CODES.ASSET_NOT_READY, "This video is not ready to play yet", 409);
+    throw new AppError(ERROR_CODES.ASSET_NOT_READY, "This is not ready to play yet", 409);
   }
 
   const rendition = pickRendition(asset, new URL(request.url).searchParams.get("height"));

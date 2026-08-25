@@ -349,8 +349,8 @@ export function ProjectVideosTab({
             if (event.key === "Enter") setParams({ search: search.trim() || null });
           }}
           onBlur={() => setParams({ search: search.trim() || null })}
-          placeholder="Search videos…"
-          aria-label="Search videos"
+          placeholder="Search assets…"
+          aria-label="Search assets"
           className="h-8 w-56 text-sm"
         />
 

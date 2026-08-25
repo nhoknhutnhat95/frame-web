@@ -30,7 +30,7 @@ const COPY = {
   },
   "sign-up": {
     title: "Create your account",
-    subtitle: "Set up a workspace and start reviewing video.",
+    subtitle: "Set up a workspace and start reviewing work with your team.",
     submit: "Create account",
     switchPrompt: "Already have an account?",
     switchLabel: "Sign in",

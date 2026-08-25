@@ -81,7 +81,7 @@ export function ReviewQueueTab({
     return (
       <EmptyState
         title="Nothing in review"
-        description="Videos appear here once they are submitted for internal review."
+        description="Assets appear here once they are submitted for internal review."
       />
     );
   }

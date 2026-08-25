@@ -43,7 +43,7 @@ export function versionRefusalHint(status: WorkflowStatusDto | null): string | n
 export function versionRefusalReason(status: WorkflowStatusDto | null): string | null {
   if (mayUploadNewVersion(status)) return null;
   if (status === "approved") {
-    return "This version is approved. An admin has to reopen the video before a new version can be uploaded.";
+    return "This version is approved. An admin has to reopen it before a new version can be uploaded.";
   }
   if (status === "pending_internal_review" || status === "pending_client_review") {
     return "This version is with a reviewer. Wait for their decision, or ask an admin to cancel the request.";

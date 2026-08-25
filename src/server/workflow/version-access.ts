@@ -36,17 +36,17 @@ export async function requireVersionAccess(assetId: string | ObjectId): Promise<
     _id: version.videoId,
     lifecycleStatus: { $ne: "deleted" },
   });
-  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
   const context = await hideBehindNotFound(
     () => requireProjectContext(video.projectId),
     ERROR_CODES.ASSET_NOT_FOUND,
-    "Video not found",
+    "Asset not found",
   );
 
   // A client reviewer may only reach versions that got past internal review.
   if (context.isClientReviewerOnly && !isClientVisibleStatus(version.workflowStatus)) {
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
   }
 
   return { ...context, video, version };
@@ -70,8 +70,8 @@ export function assertAssignedReviewer(access: VersionAccess, stage: "internal" 
   ) {
     throw forbidden(
       stage === "internal"
-        ? "You are not an internal reviewer for this video"
-        : "You are not a client reviewer for this video",
+        ? "You are not an internal reviewer for this asset"
+        : "You are not a client reviewer for this asset",
     );
   }
 }

@@ -106,7 +106,7 @@ test("folders hold videos, and both menus offer the same actions", async ({ brow
 
   // --- Searching reaches across folders ------------------------------------
   await admin.page.goto(board);
-  await admin.page.getByLabel("Search videos").fill("sample");
+  await admin.page.getByLabel("Search assets").fill("sample");
   await admin.page.keyboard.press("Enter");
   await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
 

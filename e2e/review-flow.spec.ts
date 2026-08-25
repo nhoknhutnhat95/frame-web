@@ -136,7 +136,7 @@ test.describe("review flow", () => {
 
     // A drawing made at one second in.
     await seekTo(page, 1);
-    await page.getByLabel("Draw on the video").click();
+    await page.getByLabel("Draw on this asset").click();
     await page.getByLabel("Draw Rectangle").click();
 
     const stage = page.locator('[data-testid="video-stage"]');
@@ -183,7 +183,7 @@ test.describe("review flow", () => {
     await uploadAndOpen(page, "Drawing Flow");
     await waitForVideoReady(page);
 
-    await page.getByLabel("Draw on the video").click();
+    await page.getByLabel("Draw on this asset").click();
     await page.getByLabel("Draw Rectangle").click();
 
     const stage = page.locator('[data-testid="video-stage"]');

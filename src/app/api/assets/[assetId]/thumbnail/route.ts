@@ -34,7 +34,7 @@ export async function PATCH(
     const { asset } = await requireAssetAccess(assetId, "video.updateMetadata");
 
     if (!asset.storageKey || asset.status !== "ready") {
-      throw new AppError(ERROR_CODES.ASSET_NOT_READY, "This video is not ready yet", 409);
+      throw new AppError(ERROR_CODES.ASSET_NOT_READY, "This asset is not ready yet", 409);
     }
 
     const storage = getMediaStorage();

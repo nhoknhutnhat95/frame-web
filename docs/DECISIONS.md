@@ -1292,3 +1292,39 @@ file the server is about to refuse. The kind-to-icon table moved to
 deciding as a set: search placeholders, the card's delete and archive prompts,
 the review screen's previous/next and error wording, the drawing tool's label,
 the public share page, and the help and sign-in copy.
+
+---
+
+## D058 — Finishing the rename, server messages included
+
+D057 renamed the affordance; this renames the rest. Roughly sixty strings: the
+drawing tool, search and its result heading, previous/next, the delete and
+archive prompts, the share dialog, the upload target picker, asset settings,
+the status panel, the review queue, the public share page, the project delete
+confirmation, the project card, help, sign-in, and the page metadata.
+
+**The server messages mattered more than the screens.** `"Video not found"`
+appeared seventeen times and is the 404 a person actually sees; it now reads
+"Asset not found", matching the `ASSET_NOT_FOUND` code it has always carried.
+The same for the comment refusals, the timestamp bound, the reviewer-assignment
+refusals, and the content creator's role description — all of which reach the
+screen as toasts and none of which were in the first sweep, because that sweep
+only looked at `src/components` and `src/app`.
+
+**Kept as "video", deliberately:** the `Video codec` field, which is a real
+technical field and now only appears for video; `describeKind` returning
+"a video", which is the name of that kind; and the sentences that deliberately
+enumerate video, audio and images.
+
+**One thing fixed that was not wording.** The fields panel showed every
+attribute for every kind, so an MP3 reported a blank frame rate and a video
+codec of "Unknown", and a photograph reported a blank duration. Each field is
+now shown only where the kind has it — the same rule as the transport controls
+and the settings menu.
+
+**A duplicate worth collapsing later.** "This version is approved. An admin has
+to reopen it…" exists twice: once in `lib/video-versioning.ts` for the screen
+and once in `server/videos/version-service.ts` for the route. Both were updated
+so they still agree, but that is the arrangement this codebase avoids
+everywhere else, and the neighbouring refusals in the two files already word
+the same rule differently.

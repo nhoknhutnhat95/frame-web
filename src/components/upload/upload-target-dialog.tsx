@@ -43,7 +43,7 @@ export function UploadTargetDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Upload to a project</DialogTitle>
-          <DialogDescription>Choose where these videos should live.</DialogDescription>
+          <DialogDescription>Choose where these files should live.</DialogDescription>
         </DialogHeader>
 
         <ScrollArea className="max-h-80">

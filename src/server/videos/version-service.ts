@@ -28,7 +28,7 @@ export function assertIsVersion(asset: AssetDocument): AssetVersionDocument {
   if (!version.videoId || typeof version.versionNumber !== "number") {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      "This file has not been linked to a video yet. Run the Phase 2 migration.",
+      "This file has not been linked to an asset yet. Run the Phase 2 migration.",
     );
   }
   return asset as AssetVersionDocument;
@@ -48,7 +48,7 @@ export async function allocateVersionNumber(videoId: ObjectId): Promise<number> 
     { $inc: { latestVersionNumber: 1 }, $set: { updatedAt: new Date() } },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
   return updated.latestVersionNumber;
 }
 
@@ -144,7 +144,7 @@ export async function assertCanCreateVersionFrom(
   basedOn: AssetVersionDocument,
 ): Promise<void> {
   if (!basedOn.videoId.equals(video._id)) {
-    throw validationFailed("That version belongs to a different video");
+    throw validationFailed("That version belongs to a different asset");
   }
 
   if (basedOn.versionNumber !== video.latestVersionNumber) {
@@ -164,7 +164,7 @@ export async function assertCanCreateVersionFrom(
   if (basedOn.workflowStatus === "approved") {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      "This version is approved. An admin has to reopen the video before a new version can be uploaded.",
+      "This version is approved. An admin has to reopen it before a new version can be uploaded.",
     );
   }
 

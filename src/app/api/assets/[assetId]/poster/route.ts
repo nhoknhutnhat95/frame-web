@@ -12,7 +12,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/assets/[asse
     const { asset } = await requireAssetAccess(assetId, "video.view");
 
     if (!asset.posterKey) {
-      throw notFound(ERROR_CODES.NOT_FOUND, "This video has no poster image");
+      throw notFound(ERROR_CODES.NOT_FOUND, "This asset has no poster image");
     }
 
     return await streamMedia({

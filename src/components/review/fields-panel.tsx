@@ -13,6 +13,7 @@ import {
 } from "@/lib/format";
 import { formatFps } from "@/lib/timecode";
 import type { AssetDto } from "@/types/dto";
+import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 
 const STATUS_LABEL: Record<AssetDto["status"], string> = {
   uploading: "Uploading",
@@ -40,6 +41,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 export function FieldsPanel({ asset }: FieldsPanelProps) {
   const [copied, setCopied] = useState(false);
 
+  const capabilities = capabilitiesOf(mediaKindOf(asset));
+  // Frame rate and a video codec belong to something with both a picture and a
+  // length. Sound has one, a photograph the other, and neither has frames.
+  const isMoving = capabilities.hasPicture && capabilities.hasTimeline;
+
   async function copyHash() {
     if (!asset.sha256) return;
     try {
@@ -57,27 +63,41 @@ export function FieldsPanel({ asset }: FieldsPanelProps) {
         <Field label="Filename">{asset.originalName}</Field>
         <Field label="File type">{asset.mimeType}</Field>
         <Field label="File size">{formatBytes(asset.byteSize)}</Field>
-        <Field label="Duration">{formatDuration(asset.durationMs)}</Field>
-        <Field label="Resolution">{formatResolution(asset.width, asset.height)}</Field>
-        <Field label="Frame rate">
-          {formatFps(asset.fps)}
-          {asset.fps ? " fps" : ""}
-          {asset.isVariableFrameRate ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="ml-1 cursor-help text-warning">(variable)</span>
-              </TooltipTrigger>
-              <TooltipContent className="max-w-56">
-                The frame rate changes during this video, so frame numbers and timecode are
-                approximate.
-              </TooltipContent>
-            </Tooltip>
-          ) : null}
-        </Field>
-        <Field label="Video codec">{asset.videoCodec ?? "Unknown"}</Field>
-        <Field label="Audio codec">
-          {asset.hasAudio === false ? "No audio" : (asset.audioCodec ?? "Unknown")}
-        </Field>
+        {/* Only what this kind of file actually has. A photograph reported a
+            frame rate of nothing and a sound reported a video codec of
+            "Unknown", which reads as a missing value rather than as a question
+            that does not apply. */}
+        {capabilities.hasTimeline ? (
+          <Field label="Duration">{formatDuration(asset.durationMs)}</Field>
+        ) : null}
+        {capabilities.hasPicture ? (
+          <Field label="Resolution">{formatResolution(asset.width, asset.height)}</Field>
+        ) : null}
+        {isMoving ? (
+          <Field label="Frame rate">
+            {formatFps(asset.fps)}
+            {asset.fps ? " fps" : ""}
+            {asset.isVariableFrameRate ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="ml-1 cursor-help text-warning">(variable)</span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-56">
+                  The frame rate changes during this asset, so frame numbers and timecode are
+                  approximate.
+                </TooltipContent>
+              </Tooltip>
+            ) : null}
+          </Field>
+        ) : null}
+        {isMoving ? (
+          <Field label="Video codec">{asset.videoCodec ?? "Unknown"}</Field>
+        ) : null}
+        {capabilities.hasTimeline ? (
+          <Field label="Audio codec">
+            {asset.hasAudio === false ? "No audio" : (asset.audioCodec ?? "Unknown")}
+          </Field>
+        ) : null}
         <Field label="Uploaded by">{asset.uploadedByName ?? "Unknown"}</Field>
         <Field label="Uploaded at">{formatAbsoluteDate(asset.createdAt)}</Field>
         <Field label="Status">

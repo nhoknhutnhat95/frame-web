@@ -100,7 +100,7 @@ export function VideoStatusPanel({ video, viewerId, className }: VideoStatusPane
         </p>
         <p className="text-[11px] text-muted-foreground">
           {video.processingError ??
-            "No version was ever stored for this video. Upload it again, or delete it."}
+            "No version was ever stored for this asset. Upload it again, or delete it."}
         </p>
       </div>
     );

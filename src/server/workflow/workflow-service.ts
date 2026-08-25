@@ -549,7 +549,7 @@ export async function autoApproveExpiredRequest(
     const version = await getVersion(assetId);
     const videos = await videosCollection();
     const video = await videos.findOne({ _id: version.videoId });
-    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Video not found");
+    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
     await performTransition({
       video,

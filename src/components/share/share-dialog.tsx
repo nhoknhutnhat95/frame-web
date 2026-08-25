@@ -135,7 +135,7 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Share this video</DialogTitle>
+          <DialogTitle>Share this asset</DialogTitle>
           <DialogDescription>
             Anyone with the link can open this video without signing in. Only comments marked public
             are visible.

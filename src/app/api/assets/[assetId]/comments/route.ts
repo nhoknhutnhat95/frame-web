@@ -52,7 +52,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
       !access.capabilities.has("comment.internal") &&
       !access.capabilities.has("comment.client")
     ) {
-      throw forbidden("You cannot comment on this video");
+      throw forbidden("You cannot comment on this asset");
     }
 
     // The stored audience is decided here, never taken from the request body.

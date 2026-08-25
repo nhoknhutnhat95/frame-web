@@ -21,7 +21,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/assets/[asse
     if (!asset.storageKey || asset.status !== "ready") {
       throw new AppError(
         ERROR_CODES.ASSET_NOT_READY,
-        "This video is still being processed and cannot be downloaded yet",
+        "This is still being processed and cannot be downloaded yet",
         409,
       );
     }

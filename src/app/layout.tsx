@@ -10,7 +10,7 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swa
 
 export const metadata: Metadata = {
   title: { default: publicEnv.appName, template: `%s · ${publicEnv.appName}` },
-  description: "Upload, review and comment on video with frame-accurate feedback.",
+  description: "Upload, review and comment on video, audio and images with frame-accurate feedback.",
   applicationName: publicEnv.appName,
   robots: { index: false, follow: false },
 };
