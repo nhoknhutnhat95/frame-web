@@ -1182,3 +1182,30 @@ comment is selected.
 
 `AnnotationShapes` now returns null for an empty shape list instead of an empty
 `<g>`, so "there is a drawing on screen" is a question the document can answer.
+
+---
+
+## D054 — The whole comment is the target, not the timecode chip
+
+Selecting a comment — which seeks to its moment and puts its drawing on screen
+— was only possible by hitting the small timecode chip. The card now takes the
+click anywhere on it.
+
+Its own controls keep their clicks: the menu, the editor, and the buttons
+inside are skipped by checking what the click actually landed on, so opening
+the menu does not also move the playhead out from under whoever opened it. A
+click that ends a text selection is skipped too — somebody highlighting a
+comment to copy it has not asked to go anywhere.
+
+**This also closes a regression from D051.** Removing the timecode chip from a
+still left an image comment with no way to be selected at all, so its drawing
+could only ever be seen in the moment after it was drawn — a reload put it out
+of reach. The card click restores it, and the "Drawing" badge is now a button
+as well, which gives every comment carrying a drawing a keyboard path back to
+it regardless of kind.
+
+**A note on what the older tests were really checking.** Two E2E tests clicked
+a comment "so its annotation renders", and passed — but a freshly posted
+comment is already selected, so the click was doing nothing and the assertions
+held either way. The new test reloads first, which is what makes the click the
+thing under test.

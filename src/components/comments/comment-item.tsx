@@ -30,6 +30,17 @@ interface CommentItemProps {
   onToggleResolve: (comment: CommentDto) => void;
 }
 
+/**
+ * Whether a click landed on something that handles its own clicks.
+ *
+ * The card as a whole seeks to the comment's moment, but it holds a menu, an
+ * editor and its own buttons; those have to keep working rather than also
+ * moving the playhead underneath the person using them.
+ */
+function landedOnAControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("button, a, input, textarea, select") != null;
+}
+
 export function CommentItem({
   comment,
   asset,
@@ -62,8 +73,18 @@ export function CommentItem({
   return (
     <article
       data-comment-id={comment.id}
+      onClick={(event) => {
+        // Not while editing: the textarea and its buttons own the card then.
+        if (isEditing) return;
+        if (landedOnAControl(event.target)) return;
+        // Somebody highlighting the text to copy it has not asked to go
+        // anywhere; the click that ends a drag would otherwise seek.
+        if (window.getSelection()?.isCollapsed === false) return;
+        onSelect(comment);
+      }}
       className={cn(
         "border-b border-border px-3 py-3 transition-colors duration-150",
+        !isEditing && "cursor-pointer",
         isSelected ? "border-l-2 border-l-primary bg-panel-elevated pl-[10px]" : "hover:bg-panel",
       )}
     >
@@ -110,10 +131,18 @@ export function CommentItem({
             ) : null}
 
             {comment.annotation ? (
-              <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              // A real button, and for a still the only way back to the
+              // drawing: an image has no timecode chip to click, because it
+              // has no moment to jump to.
+              <button
+                type="button"
+                onClick={() => onSelect(comment)}
+                aria-label={`Show the drawing on ${comment.author.name}'s comment`}
+                className="flex items-center gap-1 rounded px-1 text-[11px] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
                 <PenLine className="size-3" aria-hidden />
                 Drawing
-              </span>
+              </button>
             ) : null}
 
             {isResolved ? (

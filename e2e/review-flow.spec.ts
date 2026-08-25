@@ -93,6 +93,41 @@ test.describe("review flow", () => {
     expect(await currentTime(page)).toBeLessThan(2.25);
   });
 
+  test("jumps from anywhere on a comment, but not from its own controls", async ({ page }) => {
+    const account = makeAccount("cardclick");
+    await signUp(page, account);
+    await uploadAndOpen(page, "Comment Card");
+    await waitForVideoReady(page);
+
+    await seekTo(page, 2);
+    const composer = page.getByLabel("Comment", { exact: true });
+    await composer.click();
+    await composer.fill("Logo appears too late");
+    await page.getByRole("button", { name: "Send comment" }).click();
+    await expect(page.getByText("Logo appears too late")).toBeVisible({ timeout: 15_000 });
+
+    // Reloading clears the selection a freshly posted comment starts with, so
+    // what follows exercises the click rather than the state it left behind.
+    await page.reload();
+    await waitForVideoReady(page);
+    await expect(page.getByText("Logo appears too late")).toBeVisible({ timeout: 15_000 });
+
+    // The body text is not a control, and clicking it is what a person does.
+    await seekTo(page, 0);
+    expect(await currentTime(page)).toBeLessThan(0.5);
+    await page.getByText("Logo appears too late").click();
+    await expect.poll(async () => currentTime(page), { timeout: 10_000 }).toBeGreaterThan(1.75);
+    expect(await currentTime(page)).toBeLessThan(2.25);
+
+    // The card's own controls still belong to themselves: opening the menu
+    // must not also move the playhead out from under whoever opened it.
+    await seekTo(page, 0);
+    await page.getByRole("button", { name: /^Actions for comment/ }).first().click();
+    await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+    expect(await currentTime(page)).toBeLessThan(0.5);
+    await page.keyboard.press("Escape");
+  });
+
   test("shows a drawing only on the moment it was drawn on", async ({ page }) => {
     const account = makeAccount("drawmoment");
     await signUp(page, account);
