@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import type { TimeFormat } from "@/lib/constants";
 import type { CommentFilter, CommentSort } from "@/schemas/comment";
 import type { AssetDto, CommentDto } from "@/types/dto";
+import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 
 const SORT_LABEL: Record<CommentSort, string> = {
   timeline: "Timeline order",
@@ -195,8 +196,10 @@ export function CommentsPanel({
                 {query.trim()
                   ? "Try a different search."
                   : isReadOnly
-                    ? "Comments left on this video will appear here."
-                    : "Pause where you want feedback and leave the first note."}
+                    ? "Comments left here will appear in this panel."
+                    : capabilitiesOf(mediaKindOf(asset)).hasTimeline
+                      ? "Pause where you want feedback and leave the first note."
+                      : "Draw on the part you want to talk about, or just leave a note."}
               </p>
             </div>
           </div>

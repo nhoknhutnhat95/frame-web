@@ -272,8 +272,8 @@ export function ProjectScreen(props: ProjectScreenProps) {
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-panel px-16 py-12">
             <CloudUpload className="size-8 text-primary" aria-hidden />
-            <p className="text-lg font-medium">Drop to create a new video</p>
-            <p className="text-sm text-muted-foreground">MP4 and WebM</p>
+            <p className="text-lg font-medium">Drop to add to this project</p>
+            <p className="text-sm text-muted-foreground">Video, audio or images</p>
           </div>
         </div>
       ) : null}

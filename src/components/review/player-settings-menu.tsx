@@ -85,6 +85,7 @@ export function PlayerSettingsMenu({
   // picture. Sound has the first pair and none of the second; a still has the
   // second and none of the first.
   const capabilities = capabilitiesOf(mediaKindOf(asset));
+  const canGrabFrame = capabilities.hasPicture && capabilities.hasTimeline;
   const progress = renditionProgress(asset);
   const current = asset.renditions.find((rendition) => rendition.height === quality);
   const qualityLabel = current ? `${current.height}p` : "Original";
@@ -254,9 +255,13 @@ export function PlayerSettingsMenu({
           </DropdownMenuSub>
         ) : null}
 
-        {capabilities.hasPicture ? <DropdownMenuSeparator /> : null}
+        {/* Both of these lift a single moment out of something that plays. A
+            photograph has no moment to lift — it already is the frame, and the
+            card menu's Download hands over the original file — so neither row
+            is offered rather than offered and failing. */}
+        {canGrabFrame ? <DropdownMenuSeparator /> : null}
 
-        {capabilities.hasPicture && canSetThumbnail ? (
+        {canGrabFrame && canSetThumbnail ? (
           <DropdownMenuItem disabled={isSavingThumbnail} onSelect={onSetThumbnail}>
             {isSavingThumbnail ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -267,7 +272,7 @@ export function PlayerSettingsMenu({
           </DropdownMenuItem>
         ) : null}
 
-        {capabilities.hasPicture ? (
+        {canGrabFrame ? (
           <DropdownMenuItem onSelect={onDownloadStill}>
             <Download aria-hidden />
             Download still

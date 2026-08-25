@@ -41,6 +41,12 @@ async function claimNext(): Promise<AssetDocument | null> {
     {
       status: "ready",
       storageKey: { $ne: null },
+      // Only video has a ladder. Upload already marks everything else "done"
+      // so it never reaches the queue, but a backfill or a hand-edited row
+      // could put one here, and the worker would spend its pass asking ffmpeg
+      // to make smaller copies of a photograph. Rows from before `kind`
+      // existed are all video.
+      $and: [{ $or: [{ kind: "video" }, { kind: { $exists: false } }, { kind: null }] }],
       $or: [
         { renditionStatus: "pending" },
         // Abandoned by a worker that died holding it.

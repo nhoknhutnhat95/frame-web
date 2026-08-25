@@ -63,10 +63,13 @@ test("an image is reviewed without a timeline", async ({ browser }) => {
   );
   expect(rows).toContain("Zoom");
   expect(rows).toContain("Guides");
-  expect(rows).toContain("Download still");
   // Nothing to transcode and nothing to play faster.
   expect(rows).not.toContain("Quality");
   expect(rows).not.toContain("Speed");
+  // And nothing that lifts one moment out of something that plays: a still is
+  // already the frame, and the card menu hands over the original file.
+  expect(rows).not.toContain("Download still");
+  expect(rows).not.toContain("Set frame as thumbnail");
 });
 
 test("a drawing on an image is anchored where it was made", async ({ browser }) => {
