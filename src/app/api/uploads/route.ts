@@ -23,11 +23,9 @@ export async function POST(request: Request) {
     // new card, and the first thing on a card is its script — so it is refused
     // here, before `resolveUploadTarget` brings a card into existence that
     // would then have to be cleaned up.
-    if (input.videoId == null) {
-      const format = resolveFormat(input.mimeType, input.fileName);
-      if (format?.kind !== "script") {
-        throw new AppError(ERROR_CODES.UNSUPPORTED_MIME, SCRIPT_FIRST_REFUSAL, 422);
-      }
+    const format = resolveFormat(input.mimeType, input.fileName);
+    if (input.videoId == null && format?.kind !== "script") {
+      throw new AppError(ERROR_CODES.UNSUPPORTED_MIME, SCRIPT_FIRST_REFUSAL, 422);
     }
 
     // Resolve which video this upload belongs to *before* accepting any bytes,
@@ -35,6 +33,7 @@ export async function POST(request: Request) {
     // after a multi-gigabyte transfer.
     const target = await resolveUploadTarget({
       project: context.project,
+      kind: format?.kind ?? "video",
       videoId: input.videoId,
       folderId: (await resolveFolder(context.project._id, input.folderId))?._id ?? null,
       videoTitle: input.videoTitle,

@@ -119,6 +119,12 @@ export interface FolderOptionDto {
 export interface VideoVersionOptionDto {
   id: string;
   versionNumber: number;
+  /**
+   * Which line this version is on. Numbers repeat across kinds — a card's
+   * script and its first cut are both v1 — so a list that spans them says the
+   * number and the kind or it says nothing at all.
+   */
+  kind: MediaKind;
   byteSize: number;
   createdAt: string;
   isCurrent: boolean;
@@ -170,6 +176,14 @@ export interface VideoSummaryDto {
   clientReviewerIds: string[];
   /** Whether it is the viewer's turn to act on this. */
   isWaitingOnViewer: boolean;
+  /**
+   * Kinds this card could take a new version of right now.
+   *
+   * Per line, not per card: a card whose script is approved is closed to
+   * another script and open to a first video, and one status could never say
+   * both.
+   */
+  acceptsKinds: MediaKind[];
   /**
    * How the team scored it. The row shows `average`; the stars highlight
    * `mine`, which is the only part the viewer can change.

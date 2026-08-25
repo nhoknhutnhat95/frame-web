@@ -188,13 +188,15 @@ describe("a script and what comes after it", () => {
     expect(await resolveScriptSourceFor(videoId)).toBeNull();
   });
 
-  it("lets an approved script take the next version, unlike approved media", async () => {
-    // The rule that makes the flow work at all, asserted where the kind comes
-    // from a real upload rather than from a literal.
+  it("locks an approved version of any kind, script included", async () => {
+    // Approving a script does not open a slot on the script's own line — it
+    // opens the *video's* line, which is a different question and lives in
+    // `resolveUploadTarget`. Anything approved is finished as itself.
     const script = await uploadScript();
-    const video = await upload("sample-5s.mp4", "video/mp4", VIDEO);
-
-    expect(mayUploadNewVersion("approved", script.kind)).toBe(true);
-    expect(mayUploadNewVersion("approved", video.kind)).toBe(false);
+    expect(script.kind).toBe("script");
+    expect(mayUploadNewVersion("approved")).toBe(false);
+    expect(mayUploadNewVersion("draft")).toBe(true);
+    expect(mayUploadNewVersion("client_changes_requested")).toBe(true);
+    expect(mayUploadNewVersion("pending_client_review")).toBe(false);
   });
 });

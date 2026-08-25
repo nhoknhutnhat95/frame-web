@@ -80,21 +80,27 @@ test("several versions become a submenu, and each row fetches its own", async ({
   // Clicking Download now opens a choice rather than acting.
   await openCardMenu(admin.page);
   await admin.page.getByRole("menuitem", { name: "Download" }).hover();
-  // Four now: the script the card began with, and three cuts after it.
-  await expect(admin.page.getByRole("menuitem", { name: /^v4/ })).toBeVisible({ timeout: 10_000 });
+  // Four rows: the script the card began with, and three cuts after it. The
+  // cuts are their own line of versions, so they run v1..v3 and the script is
+  // a v1 of its own — which is why every row has to name its kind.
+  await expect(admin.page.getByRole("menuitem", { name: /^Video v3/ })).toBeVisible({
+    timeout: 10_000,
+  });
 
   const rows = await admin.page.getByRole("menuitem").allInnerTexts();
-  const versions = rows.filter((row) => /^v\d/.test(row));
+  const versions = rows.filter((row) => /^(Video|Script|Audio|Image) v\d/.test(row));
   // Newest first, and each says how big it is.
   expect(versions).toHaveLength(4);
-  expect(versions[0]).toMatch(/^v4 · Current/);
+  expect(versions[0]).toMatch(/^Video v3 · Current/);
   expect(versions.every((row) => /\d+(\.\d+)? [KMG]?B/.test(row))).toBe(true);
+  // Two rows are numbered v1. Nothing but the kind separates them.
+  expect(versions.filter((row) => /v1/.test(row))).toHaveLength(2);
 
   // Each row has to ask for its own version. Collected by the URL the browser
   // was sent to, because the same fixture is uploaded three times and the file
   // sizes cannot tell them apart.
   const asked: string[] = [];
-  for (const label of ["v1", "v2", "v3", "v4"]) {
+  for (const label of ["Script v1", "Video v1", "Video v2", "Video v3"]) {
     await admin.page.keyboard.press("Escape");
     await openCardMenu(admin.page);
     await admin.page.getByRole("menuitem", { name: "Download" }).hover();

@@ -159,9 +159,24 @@ export async function createIndexes(database?: Db): Promise<string[]> {
 
   // Assets double as video versions from Phase 2 onwards. The unique index is
   // partial so pre-migration assets, which have no videoId, do not collide.
+  //
+  // Unique per *kind*, because each kind is its own line of versions: a card's
+  // script and the cut made from it are both v1. Keyed on the pair alone, the
+  // two collided, and the collision surfaced as an upload that reported
+  // success and then quietly failed to attach itself to anything.
+  await record("assets.dropOldVersionUnique", async () => {
+    try {
+      await assets.dropIndex("videoId_1_versionNumber_1");
+      return "dropped";
+    } catch (error) {
+      // Absent on a fresh database, which is not a problem.
+      if (!String((error as Error).message).includes("index not found")) throw error;
+      return "absent";
+    }
+  });
   await record("assets.versionUnique", () =>
     assets.createIndex(
-      { videoId: 1, versionNumber: 1 },
+      { videoId: 1, kind: 1, versionNumber: 1 },
       { unique: true, partialFilterExpression: { videoId: { $exists: true } } },
     ),
   );

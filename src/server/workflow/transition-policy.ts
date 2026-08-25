@@ -4,7 +4,6 @@ import type {
   VideoVersionWorkflowStatus,
 } from "@/server/db/collections";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
-import type { MediaKind } from "@/lib/media-kind";
 
 /**
  * The approval state machine, as pure functions.
@@ -346,11 +345,8 @@ export function isOverdue(dueAt: Date, now: Date): boolean {
  * card menu read it too; this is the server's way in. Keeping a second copy
  * here is how the screen ends up offering what the request then refuses.
  */
-export function canCreateNewVersionFrom(
-  status: VideoVersionWorkflowStatus,
-  kind?: MediaKind,
-): boolean {
-  return mayUploadNewVersion(status, kind);
+export function canCreateNewVersionFrom(status: VideoVersionWorkflowStatus): boolean {
+  return mayUploadNewVersion(status);
 }
 
 /** Versions a client reviewer is permitted to see at all. */

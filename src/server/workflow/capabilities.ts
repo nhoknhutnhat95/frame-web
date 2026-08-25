@@ -1,0 +1,69 @@
+import type { AssetVersionDocument } from "@/server/db/collections";
+import type { VideoContext } from "@/server/permissions/permission-service";
+import { mayDecideAtStage } from "@/server/workflow/transition-policy";
+import { mayUploadNewVersion } from "@/lib/video-versioning";
+import type { WorkflowCapabilitiesDto } from "@/types/workflow-dto";
+
+/**
+ * What this viewer may do to this version's review.
+ *
+ * The review screen draws its buttons from here and the mobile app reads the
+ * same answer over the API, so neither can offer an action the server would
+ * refuse — or hide one it would have allowed. The rules that are not a plain
+ * capability check live here too, next to the capability they qualify.
+ */
+export function workflowCapabilitiesFor(
+  context: VideoContext,
+  /** The version being looked at, or null before anything has been uploaded. */
+  selected: AssetVersionDocument | null,
+  /**
+   * The newest version, which is what a new one would be built on.
+   *
+   * Not the same thing as `selected`: the review screen opens whatever version
+   * the link names, and a question about uploading the *next* one is always
+   * about the latest, never about the one being read.
+   */
+  current: AssetVersionDocument | null = selected,
+): WorkflowCapabilitiesDto {
+  const isCurrent =
+    selected != null && (context.video.currentAssetId?.equals(selected._id) ?? false);
+
+  return {
+    canSubmitInternal: context.capabilities.has("review.submitInternal"),
+    canDecideInternal:
+      context.capabilities.has("review.internalDecision") &&
+      // The same predicate the server applies. Reading the assignment list
+      // directly here meant a video that named nobody hid the buttons from
+      // everybody, while the API would have accepted the decision.
+      mayDecideAtStage({
+        assignedReviewerIds: context.video.internalReviewerIds,
+        actorUserId: context.user.id,
+        isWorkspaceAdmin: context.isWorkspaceAdmin,
+      }) &&
+      // The person who uploaded it can never be its internal reviewer.
+      selected?.uploadedBy !== context.user.id,
+    canDecideClient:
+      context.capabilities.has("review.clientDecision") &&
+      mayDecideAtStage({
+        assignedReviewerIds: context.video.clientReviewerIds,
+        actorUserId: context.user.id,
+        isWorkspaceAdmin: context.isWorkspaceAdmin,
+      }),
+    // Holding the role is not the same as the work being open to a new
+    // version. This was a bare capability check while its two neighbours
+    // qualified themselves properly — so the field promised at the top of this
+    // file, that nothing here offers an action the server would refuse, was
+    // true of every answer except this one. Nothing on the web screens read it;
+    // the mobile app does.
+    canUploadVersion:
+      context.capabilities.has("version.upload") &&
+      mayUploadNewVersion(current?.workflowStatus ?? null),
+    canEditMetadata: context.capabilities.has("video.updateMetadata"),
+    canOverride: context.capabilities.has("review.override"),
+    canManageMembers: context.capabilities.has("project.members.manage"),
+    canManageTags: context.capabilities.has("tag.manage"),
+    isClientReviewer: context.isClientReviewerOnly,
+    isUploader: selected?.uploadedBy === context.user.id,
+    isViewingOldVersion: selected != null && !isCurrent,
+  };
+}

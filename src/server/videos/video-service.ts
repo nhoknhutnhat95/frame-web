@@ -3,7 +3,8 @@ import { ObjectId, type Filter } from "mongodb";
 import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
-import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
+import { mayUploadNewVersion } from "@/lib/video-versioning";
+import { mediaKindOf, MEDIA_KINDS, type MediaKind } from "@/lib/media-kind";
 import type { ProjectRole } from "@/server/db/collections";
 import {
   assetsCollection,
@@ -41,6 +42,12 @@ export const MAX_TAGS_PER_VIDEO = 20;
 export interface VideoVersionOptionDto {
   id: string;
   versionNumber: number;
+  /**
+   * Which line this version is on. Numbers repeat across kinds — a card's
+   * script and its first cut are both v1 — so a list that spans them says the
+   * number and the kind or it says nothing at all.
+   */
+  kind: MediaKind;
   byteSize: number;
   createdAt: string;
   isCurrent: boolean;
@@ -107,6 +114,8 @@ export interface VideoDto {
    * carry.
    */
   isWaitingOnViewer: boolean;
+  /** Kinds this card could take a new version of right now. */
+  acceptsKinds: MediaKind[];
   /** The average score, how many gave one, and what the viewer gave. */
   rating: RatingSummary;
   waitingOnNames: string[];
@@ -245,6 +254,35 @@ function waitingOn(video: VideoDocument, status: VideoVersionWorkflowStatus | nu
   }
 }
 
+/**
+ * Which kinds this card could take a new version of, right now.
+ *
+ * A card holds one line of versions per kind, and the rules differ per line:
+ * a line that exists is open only while its newest is a draft or came back for
+ * changes, and a line that does not exist yet opens only once the script has
+ * been approved. The screen cannot work that out — it sees one status per card —
+ * so the answer is computed here and the upload dialog reads it.
+ */
+function acceptsKindsFor(
+  versions: Array<{ workflowStatus: VideoVersionWorkflowStatus; kind?: MediaKind | null; mimeType?: string }>,
+): MediaKind[] {
+  const newestOf = (kind: MediaKind) =>
+    versions.find((version) => mediaKindOf(version) === kind) ?? null;
+
+  const script = newestOf("script");
+  const scriptApproved = script?.workflowStatus === "approved";
+
+  return MEDIA_KINDS.filter((kind) => {
+    const newest = newestOf(kind);
+    // An existing line: the ordinary rule, which locks anything approved or
+    // sitting in somebody's queue.
+    if (newest) return mayUploadNewVersion(newest.workflowStatus);
+    // A line that does not exist yet. Nothing is made before the words are
+    // signed off; a card with no script at all predates this and is left open.
+    return kind === "script" || script == null || scriptApproved;
+  });
+}
+
 /** Who is looking, so a video can answer whether it is their turn. */
 export interface VideoViewer {
   userId: string;
@@ -336,13 +374,17 @@ async function decorateVideos(
           status: 1,
           workflowStatus: 1,
           createdAt: 1,
+          kind: 1,
+          mimeType: 1,
         },
       },
     )
-    .sort({ versionNumber: -1 })
+    .sort({ _id: -1 })
     .toArray()) as unknown as Array<
     Pick<AssetVersionDocument, "_id" | "videoId" | "versionNumber" | "workflowStatus"> & {
       byteSize: number;
+      kind?: MediaKind | null;
+      mimeType?: string;
       status: AssetDocument["status"];
       createdAt: Date;
     }
@@ -441,6 +483,7 @@ async function decorateVideos(
         .map((row) => ({
           id: idToString(row._id),
           versionNumber: row.versionNumber,
+          kind: mediaKindOf(row),
           byteSize: row.byteSize ?? 0,
           createdAt: row.createdAt.toISOString(),
           isCurrent: video.currentAssetId?.equals(row._id) ?? false,
@@ -488,6 +531,7 @@ async function decorateVideos(
       waitingOnIds,
       waitingOnNames: waitingOnIds.map((id) => names.get(id) ?? "Unknown user"),
       isWaitingOnViewer: waitsOnViewer(video, status, options.viewer),
+      acceptsKinds: acceptsKindsFor(versionsByVideo.get(video._id.toHexString()) ?? []),
       rating: ratings.get(video._id.toHexString()) ?? NO_RATING,
       updatedAt: video.updatedAt.toISOString(),
       createdAt: video.createdAt.toISOString(),

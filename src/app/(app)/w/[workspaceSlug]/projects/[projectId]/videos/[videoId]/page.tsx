@@ -72,6 +72,11 @@ export default async function VideoReviewPage({
     versions.find((version) => context.video.currentAssetId?.equals(version._id)) ??
     versions[0];
 
+  // Whether a *new* version may be uploaded is a question about the newest one,
+  // never about whichever the link happened to open.
+  const current =
+    versions.find((version) => context.video.currentAssetId?.equals(version._id)) ?? null;
+
   // Comments belong to the version the reviewer is looking at, never merged.
   const viewer = commentViewerFor(context);
   const audiences = readableAudiences(context);
@@ -129,7 +134,7 @@ export default async function VideoReviewPage({
       resolutions={resolutions}
       request={request ? serializeReviewRequest(request) : null}
       pollIntervalMs={env().COMMENT_POLL_INTERVAL_MS}
-      capabilities={workflowCapabilitiesFor(context, selected)}
+      capabilities={workflowCapabilitiesFor(context, selected, current)}
       canComment={
         context.capabilities.has("comment.internal") || context.capabilities.has("comment.client")
       }

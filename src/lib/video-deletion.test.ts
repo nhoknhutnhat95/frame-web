@@ -37,10 +37,12 @@ describe("who may delete a video", () => {
     expect(mayDeleteVideo(facts())).toBe(true);
   });
 
-  it("lets a creator delete their own work that came back for changes", () => {
-    // The ball is with them, so removing it takes nothing from anybody else.
-    expect(mayDeleteVideo(facts({ status: "internal_changes_requested" }))).toBe(true);
-    expect(mayDeleteVideo(facts({ status: "client_changes_requested" }))).toBe(true);
+  it("stops a creator deleting work that came back for changes", () => {
+    // The ball is with them, but somebody has written down what was wrong with
+    // it. Deleting the file takes that note with it, so the state is no longer
+    // theirs alone to discard.
+    expect(mayDeleteVideo(facts({ status: "internal_changes_requested" }))).toBe(false);
+    expect(mayDeleteVideo(facts({ status: "client_changes_requested" }))).toBe(false);
   });
 
   it("lets a creator delete an upload that never produced a version", () => {

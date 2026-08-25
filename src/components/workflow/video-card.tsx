@@ -9,7 +9,6 @@ import {
   Check,
   Download,
   ExternalLink,
-  Film,
   Link2,
   Loader2,
   MessageSquare,
@@ -56,10 +55,10 @@ import {
 import { ASSET_COLUMNS, NotApplicable } from "@/components/workflow/asset-columns";
 import { RatingStars } from "@/components/workflow/rating-stars";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
-import { KIND_ICON } from "@/components/media/kind-icon";
+import { KIND_ICON, KIND_LABEL, KindTag } from "@/components/media/kind-icon";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
-import { mayUploadNewVersion, versionRefusalHint } from "@/lib/video-versioning";
+import { versionRefusalHint } from "@/lib/video-versioning";
 import {
   ASPECT_CLASS,
   ASPECT_RATIO,
@@ -164,7 +163,9 @@ export function VideoCard({
   const sizeCaption = captionFor(video);
 
   const isApproved = stageProgressFor(video.workflowStatus).isComplete;
-  const canRevise = mayUploadNewVersion(video.workflowStatus, video.kind);
+  // Whether any line on this card is open, which is not the same as whether the
+  // version being shown happens to be a draft.
+  const canRevise = video.acceptsKinds.length > 0;
 
   const canDelete = mayDeleteVideo({
     canArchiveAny: canAdminister,
@@ -248,10 +249,13 @@ export function VideoCard({
       ? {
           items: video.versions.map((version) => ({
             key: version.id,
-            label: `v${version.versionNumber}${
+            // The kind leads, because the numbers no longer separate these
+            // rows: a card's script and its first cut are both v1, and a menu
+            // offering "v1" twice is a menu that cannot be used.
+            label: `${KIND_LABEL[version.kind]} v${version.versionNumber}${
               version.isApproved ? " · Approved" : version.isCurrent ? " · Current" : ""
             }`,
-            icon: version.isApproved ? Check : Film,
+            icon: version.isApproved ? Check : KIND_ICON[version.kind],
             hint: formatBytes(version.byteSize),
             onSelect: () => downloadVersion(version.id),
           })),
@@ -292,7 +296,7 @@ export function VideoCard({
             // the server enforces — and when it cannot, the reason is on the
             // item rather than left to be discovered by trying.
             disabled: !canRevise,
-            hint: versionRefusalHint(video.workflowStatus, video.kind) ?? undefined,
+            hint: versionRefusalHint(video.workflowStatus) ?? undefined,
             onSelect: onUploadVersion,
           },
         ] as CardAction[])
@@ -437,19 +441,28 @@ export function VideoCard({
           v{video.currentVersionNumber}
         </span>
 
-        {isApproved && !isList ? (
-          <span
-            className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded bg-success text-[var(--background)]"
-            title={video.isAutoApproved ? "Approved automatically at the deadline" : "Approved"}
-            aria-label={video.isAutoApproved ? "Approved automatically" : "Approved"}
-          >
-            {video.isAutoApproved ? (
-              <Sparkles className="size-3" aria-hidden />
-            ) : (
-              <Check className="size-3" aria-hidden />
-            )}
+        {/* What it is, and whether it is signed off, sharing a corner. The kind
+            is not limited to cards without a poster: a photograph and a frame
+            grabbed from a cut are the same picture to look at, so the cards
+            that most need telling apart are exactly the ones that have one. */}
+        {isList ? null : (
+          <span className="absolute top-1.5 right-1.5 flex items-center gap-1">
+            <KindTag kind={video.kind} />
+            {isApproved ? (
+              <span
+                className="flex size-5 items-center justify-center rounded bg-success text-[var(--background)]"
+                title={video.isAutoApproved ? "Approved automatically at the deadline" : "Approved"}
+                aria-label={video.isAutoApproved ? "Approved automatically" : "Approved"}
+              >
+                {video.isAutoApproved ? (
+                  <Sparkles className="size-3" aria-hidden />
+                ) : (
+                  <Check className="size-3" aria-hidden />
+                )}
+              </span>
+            ) : null}
           </span>
-        ) : null}
+        )}
 
         {video.unresolvedFeedbackCount > 0 && !isList ? (
           <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] font-medium">
@@ -541,6 +554,9 @@ export function VideoCard({
             <p className="min-w-0 truncate text-sm font-medium" title={video.title}>
               {video.title}
             </p>
+            {/* Beside the name rather than on the thumbnail: the row's picture
+                is 56 pixels wide and a pill drawn over it would cover it. */}
+            <KindTag kind={video.kind} className="shrink-0 bg-transparent" />
           </div>
 
           <span className="min-w-0">

@@ -12,11 +12,13 @@ import {
 import { idToString } from "@/server/db/serialize";
 import { recordActivity } from "@/server/activity/activity-service";
 import { createVideo } from "@/server/videos/video-service";
+import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
 import {
   allocateVersionNumber,
   assertCanCreateVersionFrom,
+  assertScriptApproved,
+  latestVersionOfKind,
   attachVersionFields,
-  getVersion,
   promoteToCurrentVersion,
 } from "@/server/videos/version-service";
 
@@ -30,6 +32,8 @@ import {
 
 export interface ResolveTargetInput {
   project: ProjectDocument;
+  /** What is being uploaded, which decides the line of versions it joins. */
+  kind: MediaKind;
   videoId?: string;
   /** Where a newly created video lands. Null is the project root. */
   folderId?: ObjectId | null;
@@ -64,8 +68,18 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
     });
     if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
-    const basedOn = video.currentAssetId ? await getVersion(video.currentAssetId) : null;
-    if (basedOn) await assertCanCreateVersionFrom(video, basedOn);
+    // A new version belongs to its own kind's line. Basing it on whatever the
+    // card is currently showing meant uploading a cut was treated as revising
+    // the approved script it came from.
+    const basedOn = await latestVersionOfKind(video._id, input.kind);
+
+    if (basedOn) {
+      await assertCanCreateVersionFrom(video, basedOn);
+    } else if (input.kind !== "script") {
+      // The first of its kind on this card, which is the moment the script has
+      // to have been signed off.
+      await assertScriptApproved(video);
+    }
 
     return { video, basedOn };
   }
@@ -102,7 +116,11 @@ export interface ClaimVersionInput {
  * the same moment get distinct numbers.
  */
 export async function claimAssetAsVersion(input: ClaimVersionInput): Promise<void> {
-  const versionNumber = await allocateVersionNumber(input.video._id);
+  const asset = await (await assetsCollection()).findOne({ _id: input.assetId });
+  const versionNumber = await allocateVersionNumber(
+    input.video._id,
+    asset ? mediaKindOf(asset) : "video",
+  );
 
   await attachVersionFields({
     assetId: input.assetId,

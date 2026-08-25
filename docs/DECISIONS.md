@@ -1539,3 +1539,57 @@ only and says so before uploading rather than refusing file by file.
 would have turned all twelve green immediately and left them exercising a flow
 nobody can use. `uploadMedia` walks the real one: the script makes the card, the
 media follows as the next version, through the dialog a person would use.
+
+## D067 — A line of versions per kind
+
+The rule "the client approved it, so no new version" was already written down,
+and the app still offered the upload. The reason was not the rule but the
+numbering: one counter per card meant a video uploaded onto a card whose script
+was approved arrived as *v2 of the script*, and every question asked about it —
+may this be revised, what is it based on, is it the newest — was answered about
+the wrong thing.
+
+So a card now holds **one line of versions per kind**. The script has its own
+v1, v2; the cut made from it has its own v1. Nothing on one line is described as
+a revision of anything on another.
+
+**`mayUploadNewVersion` stopped taking a kind.** It used to make an exception —
+an approved *script* still allowed an upload — which was this same confusion
+written as a special case: the thing it wanted to allow was a video, on a
+different line, and saying so on the script's line meant an approved script
+could be overwritten. Approved is finished, whatever it is. Starting a new line
+is a different question, asked in `resolveUploadTarget`.
+
+**Four rules, one place each.** Approved locks; awaiting review locks; draft and
+changes-requested are open; and a kind that has no line yet waits for the script
+to be approved. The first three live in `mayUploadNewVersion`, read by the
+server, the card menu and the upload dialog. The fourth is `assertScriptApproved`,
+which only fires for the first version of a kind.
+
+**The screen could not work this out.** A card has one status, and one status
+cannot say "closed to another script" and "open to a first video" at once. So
+the server answers it: `acceptsKinds` on the card DTO, which the dialog filters
+by the kind of file actually picked.
+
+## D068 — What per-kind numbering broke underneath
+
+Three things assumed version numbers were unique within a card.
+
+**A unique index on `(videoId, versionNumber)`.** A script v1 and an image v1
+collide on it. The write failed inside `linkVersion`, which logs and swallows —
+so the upload reported success, the file was stored and probed, and it attached
+itself to nothing. The index is now `(videoId, kind, versionNumber)`.
+
+**Sorting by `versionNumber` to find the newest.** Across kinds the numbers tie,
+so the order was arbitrary and the card showed its script as the newest thing on
+it minutes after a cut was uploaded. Lists that span kinds order by creation now;
+within one kind the two orders agree anyway.
+
+**Allocating by counting the line.** Deleting a version in the middle of a line
+lowered the count and handed out a number already in use. It takes the highest
+number reached instead.
+
+**The swallowed error cost the most.** `linkVersion` logged `error.name` and
+nothing else — "MongoServerError", which is a whole class of causes. Four rounds
+of diagnosis went to reconstructing what one log line already knew. It logs the
+message now.

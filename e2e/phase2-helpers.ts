@@ -244,10 +244,37 @@ export async function uploadMedia(page: Page, fixture: string): Promise<string> 
   });
 
   if (fixture !== FIXTURE_SCRIPT) {
+    // Nothing else may be uploaded until the script has been signed off, so
+    // the precondition is set here rather than driven through two more
+    // reviewers in every test that just needs a video on a board. The approval
+    // itself is a rule with its own coverage: `script-flow.spec.ts` walks it
+    // end to end, submit and both decisions, through the real routes.
+    await approveScriptOf(page);
     await addVersionToNewestCard(page, fixture);
   }
 
   return newestCardId(page);
+}
+
+/** Marks the newest card's script approved, which is what opens everything else. */
+async function approveScriptOf(page: Page): Promise<void> {
+  const videoId = await newestCardId(page);
+  await withDb(async (db) => {
+    const video = await db
+      .collection("videos")
+      .findOne({ _id: ObjectId.createFromHexString(videoId) });
+    await db.collection("assets").updateOne(
+      { _id: video!.currentAssetId },
+      { $set: { workflowStatus: "approved", clientApprovedAt: new Date() } },
+    );
+    await db
+      .collection("videos")
+      .updateOne(
+        { _id: video!._id },
+        { $set: { approvedAssetId: video!.currentAssetId } },
+      );
+  });
+  await page.reload();
 }
 
 /** Adds a version to the card most recently created on this board. */
@@ -257,10 +284,22 @@ async function addVersionToNewestCard(page: Page, fixture: string): Promise<void
   await dialog.getByLabel("File", { exact: true }).setInputFiles(fixture);
   await dialog.getByLabel("This upload is").click();
   await page.getByRole("option", { name: /new version of something already here/ }).click();
-  await dialog.getByLabel("Asset", { exact: true }).click();
-  await page.getByRole("option").first().click();
+
+  // Scoped to the open listbox, and checked afterwards. An unscoped `option`
+  // can match a row from the select that was just closed, which leaves the
+  // asset unset — and the dialog then refuses inline, with no request, no
+  // toast and nothing for the test to notice.
+  const assetSelect = dialog.getByLabel("Asset", { exact: true });
+  await assetSelect.click();
+  await page.getByRole("listbox").getByRole("option").first().click();
+  await expect(assetSelect).not.toContainText("Choose an asset");
+
   await dialog.getByLabel("What changed").fill("Made from the script");
   await dialog.getByRole("button", { name: "Upload" }).click();
+
+  // The dialog closes only when it accepted; if it refused, say so here rather
+  // than letting the caller wait for a version that is never coming.
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(page);
   await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
     timeout: 180_000,
@@ -333,6 +372,16 @@ export async function currentVersionStatus(videoId: string): Promise<string | nu
 export async function waitForUploadsToSettle(page: Page): Promise<void> {
   const tray = page.getByRole("complementary", { name: "Upload queue" });
   await expect(tray.getByRole("heading", { name: "Uploads" })).toBeVisible({ timeout: 180_000 });
+
+  // "Uploads" is the heading for finished *and* for failed, so reaching it is
+  // not the same as succeeding. A retry button appears on exactly the items
+  // that broke; without this check a refused upload left the board unchanged
+  // and every later assertion blamed the wrong thing.
+  const broken = tray.getByRole("button", { name: /^Retry uploading / });
+  if ((await broken.count()) > 0) {
+    throw new Error(`An upload failed:
+${(await tray.innerText()).trim()}`);
+  }
 }
 
 /** Waits until the video has `count` versions and the newest one is playable. */

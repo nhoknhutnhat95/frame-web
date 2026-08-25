@@ -14,13 +14,18 @@ import type { WorkflowStatusDto } from "@/types/workflow-dto";
  * takes the discussion and the decisions with it, and that is an admin's call.
  */
 
-/** Statuses a creator may still delete their own video at. */
+/**
+ * Statuses a creator may still delete their own video at.
+ *
+ * Draft only. A version that came back with changes requested has been *looked
+ * at*: somebody wrote down what was wrong with it, and deleting the file takes
+ * their note down with it. Draft is the only state where nothing outside the
+ * card depends on the file being there.
+ */
 const CREATOR_DELETABLE: readonly (WorkflowStatusDto | null)[] = [
   // No version at all: an upload that never finished. Nobody has seen it.
   null,
   "draft",
-  "internal_changes_requested",
-  "client_changes_requested",
 ];
 
 export interface DeleteVideoFacts {

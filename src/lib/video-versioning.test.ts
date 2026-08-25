@@ -49,26 +49,28 @@ describe("uploading a new version", () => {
     expect(mayUploadNewVersion("approved")).toBe(false);
   });
 
-  it("opens the next version once an approved thing is a script", () => {
-    // The one exception, and the point of the whole flow: approving a video
-    // ends it, approving a script is when the work it describes can start. If
-    // this said false, signing off a script would leave no way forward except
-    // an admin reopening it — undoing the approval just given.
-    expect(mayUploadNewVersion("approved", "script")).toBe(true);
-    expect(mayUploadNewVersion("approved", "video")).toBe(false);
-    expect(mayUploadNewVersion("approved", "audio")).toBe(false);
-    expect(mayUploadNewVersion("approved", "image")).toBe(false);
+  it("locks whatever the client signed off, script included", () => {
+    // An approved script does not open a slot on its own line of versions —
+    // starting a video is a different question, and `version-upload` asks it.
+    // While this made an exception here, an approved script could be
+    // overwritten instead of built on.
+    expect(mayUploadNewVersion("approved")).toBe(false);
+    expect(versionRefusalReason("approved")).toMatch(/reopen/i);
+    expect(versionRefusalHint("approved")).toBe("Approved");
+  });
 
-    // Being a script does not otherwise change the rule: one still in review is
-    // not something to build on.
-    expect(mayUploadNewVersion("pending_internal_review", "script")).toBe(false);
-    expect(mayUploadNewVersion("pending_client_review", "script")).toBe(false);
-    expect(mayUploadNewVersion("draft", "script")).toBe(true);
+  it("refuses while anybody is still holding it", () => {
+    for (const status of ["pending_internal_review", "pending_client_review"] as const) {
+      expect(mayUploadNewVersion(status), status).toBe(false);
+      expect(versionRefusalHint(status), status).toBe("In review");
+    }
+  });
 
-    // And the refusals agree with the permission, kind included.
-    expect(versionRefusalReason("approved", "script")).toBeNull();
-    expect(versionRefusalHint("approved", "script")).toBeNull();
-    expect(versionRefusalReason("approved", "video")).toMatch(/reopen/i);
+  it("allows it back once the work is the creator's again", () => {
+    for (const status of ["draft", "internal_changes_requested", "client_changes_requested"] as const) {
+      expect(mayUploadNewVersion(status), status).toBe(true);
+      expect(versionRefusalReason(status), status).toBeNull();
+    }
   });
 
   it("gives a reason for every refusal, and none for what is allowed", () => {

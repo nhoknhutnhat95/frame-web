@@ -609,6 +609,9 @@ async function linkVersion(session: UploadSessionDocument, assetId: ObjectId): P
       action: "upload.version_link_failed",
       resourceId: idToString(assetId),
       resultCode: error instanceof Error ? error.name : "unknown",
+      // The name alone said "MongoServerError" and nothing else, which is a
+      // whole class of causes. What broke belongs in the line that reports it.
+      reason: error instanceof Error ? error.message : String(error),
     });
   }
 }

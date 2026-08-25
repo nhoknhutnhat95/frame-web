@@ -26,7 +26,6 @@ import { assessCodec, readVideoCodec, type CodecVerdict } from "@/lib/media-prob
 import { RISKY_CODEC_WARNING } from "@/lib/constants";
 import { FILE_INPUT_ACCEPT, formatForFile } from "@/lib/media-kind";
 import { KIND_ICON } from "@/components/media/kind-icon";
-import { mayUploadNewVersion } from "@/lib/video-versioning";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
 import type { ClientReviewTypeDto, VideoSummaryDto } from "@/types/workflow-dto";
@@ -112,7 +111,13 @@ export function NewVersionDialog({
 
   // Only videos that can currently take a new version are offered, by the same
   // rule the server enforces.
-  const revisable = videos.filter((video) => mayUploadNewVersion(video.workflowStatus, video.kind));
+  // Per line, not per card: a card whose script is approved is closed to
+  // another script and open to its first video. Once a file is picked the list
+  // narrows to the cards that could take *that* kind.
+  const pickedKind = file ? (formatForFile(file)?.kind ?? null) : null;
+  const revisable = videos.filter((video) =>
+    pickedKind ? video.acceptsKinds.includes(pickedKind) : video.acceptsKinds.length > 0,
+  );
 
   // A card names its own target; the general dialog asks for one.
   const effectiveMode = forVideo ? "existing" : mode;
