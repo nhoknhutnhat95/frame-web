@@ -234,10 +234,18 @@ export async function uploadVideo(page: Page): Promise<string> {
  * the board sorts by recent activity, so adding a version reorders it.
  */
 export async function uploadMedia(page: Page, fixture: string): Promise<string> {
+  // Counted before, waited for after. "A ready card exists" is already true on
+  // a board that has one, so the second upload in a test sailed past this and
+  // approved the *previous* card's script — which is not a script at all.
+  const before = await page.locator('[data-testid="video-card"]').count();
+
   await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_SCRIPT);
-  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
+  await expect(page.locator('[data-testid="video-card"]')).toHaveCount(before + 1, {
     timeout: 180_000,
   });
+  await expect(
+    page.locator('[data-testid="video-card"][data-processing="ready"]'),
+  ).toHaveCount(before + 1, { timeout: 180_000 });
 
   if (fixture !== FIXTURE_SCRIPT) {
     // Nothing else may be uploaded until the script has been signed off, so
@@ -278,17 +286,16 @@ async function addVersionToNewestCard(page: Page, fixture: string): Promise<void
   await page.getByRole("button", { name: "New asset" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("File", { exact: true }).setInputFiles(fixture);
-  await dialog.getByLabel("This upload is").click();
-  await page.getByRole("option", { name: /new version of something already here/ }).click();
-
+  // No "is this a new thing?" step: the file answered it. Anything but a script
+  // has to join a script, so the only question left is which one.
+  const scriptSelect = dialog.getByLabel("Made from the script");
+  await scriptSelect.click();
   // Scoped to the open listbox, and checked afterwards. An unscoped `option`
-  // can match a row from the select that was just closed, which leaves the
-  // asset unset — and the dialog then refuses inline, with no request, no
-  // toast and nothing for the test to notice.
-  const assetSelect = dialog.getByLabel("Asset", { exact: true });
-  await assetSelect.click();
+  // can match a row from a select that was just closed, which leaves the script
+  // unset — and the dialog then refuses inline, with no request, no toast and
+  // nothing for the test to notice.
   await page.getByRole("listbox").getByRole("option").first().click();
-  await expect(assetSelect).not.toContainText("Choose an asset");
+  await expect(scriptSelect).not.toContainText("Choose a script");
 
   await dialog.getByLabel("What changed").fill("Made from the script");
   await dialog.getByRole("button", { name: "Upload" }).click();
@@ -297,9 +304,19 @@ async function addVersionToNewestCard(page: Page, fixture: string): Promise<void
   // than letting the caller wait for a version that is never coming.
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(page);
-  await page.waitForSelector('[data-testid="video-card"][data-processing="ready"]', {
-    timeout: 180_000,
-  });
+  // Every card ready, not "at least one" — the card this just added is the one
+  // that is still working, and the others were ready before it started.
+  await expect
+    .poll(
+      async () => {
+        const cards = page.locator('[data-testid="video-card"]');
+        const total = await cards.count();
+        const ready = await page.locator('[data-testid="video-card"][data-processing="ready"]').count();
+        return total > 0 && total === ready;
+      },
+      { timeout: 180_000 },
+    )
+    .toBe(true);
 }
 
 /** The newest card in the project this page is looking at. */

@@ -1653,3 +1653,38 @@ gets the toast: dozens of files cannot each be routed through one dialog.
 **"Upload v2" was wrong twice.** It named a number only the picked file decides,
 and it described making a cut as revising the script it came from. A card whose
 script is approved and which holds nothing else offers "Add video, audio, image".
+
+## D071 — What the end-to-end run found
+
+Two of these were real, and neither would have shown up as a failure anywhere
+else.
+
+**Accepting an invitation stopped letting you in.** The handler read
+`if (result.workspaceSlug)` before navigating. Once the API stopped returning
+that field the condition was never true, so accepting joined the project and
+left the person staring at the list they were already on. Nothing threw; a
+branch simply went dead. It navigates unconditionally now — accepting is for
+getting in, so it goes in.
+
+**The project name appeared twice** on the invitation banner, because the line
+that used to carry the workspace was given the project name instead. There is
+nothing above a project to name there any more, so the line carries the roles.
+
+**Two rows numbered v1.** Version history listed a card's script and its first
+cut as "v1" and "v1". The download submenu had already been fixed this way and
+the selector had not: both lead with the kind now. This is the standing cost of
+per-kind numbering — anywhere a list crosses lines, the number alone is not a
+name.
+
+**A menu that offered the one thing that was locked.** A card whose cut is in
+review still takes sound and stills: they are their own lines and were never in
+anybody's queue. The row said "Upload a new version", naming exactly what could
+not be uploaded. It asks which lines are open and names those — "Add audio,
+image" — rather than asking whether the card has media at all.
+
+**Two helper waits were satisfied by the wrong thing.** "A ready card exists" is
+already true on a board that has one, so the second upload in a test sailed past
+it and approved the previous card's current version — which was a cut, not a
+script. The helper counts before and waits for the count after. And a dialog
+step that no longer exists was waited on for five minutes in four specs: the
+suite's slowest failures were all the same removed control.

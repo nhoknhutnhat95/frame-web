@@ -43,16 +43,17 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
   async function accept(invitation: PendingInvitation) {
     setAccepting(invitation.id);
     try {
-      const result = await apiFetch<{ projectId: string; workspaceSlug: string | null }>(
+      const result = await apiFetch<{ projectId: string }>(
         `/api/invitations/pending/${invitation.id}`,
         { method: "POST" },
       );
       setDone((current) => new Set(current).add(invitation.id));
       toast.success(`You have joined "${invitation.projectName}"`);
 
-      if (result.workspaceSlug) {
-        router.push(`/projects/${result.projectId}`);
-      }
+      // Accepting is for getting in, so it goes in. This used to be conditional
+      // on a workspace slug coming back; once that stopped being returned the
+      // condition was never true and accepting left you where you started.
+      router.push(`/projects/${result.projectId}`);
       // Membership decides what the shell renders, so the cached tree has to go.
       router.refresh();
     } catch (error) {
@@ -81,8 +82,10 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
           >
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{invitation.projectName}</p>
+              {/* The name is on the line above. This line used to carry the
+                  workspace the project sat in; with nothing above a project,
+                  repeating its name here said the same thing twice. */}
               <p className="truncate text-xs text-muted-foreground">
-                {invitation.projectName} ·{" "}
                 {invitation.roles.map((role) => PROJECT_ROLE_LABELS[role] ?? role).join(", ")}
                 {invitation.invitedByName ? ` · invited by ${invitation.invitedByName}` : ""}
               </p>

@@ -75,10 +75,13 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
     await actor.page.getByRole("button", { name: "New asset" }).first().click();
     const second = actor.page.getByRole("dialog");
     await second.getByLabel("File", { exact: true }).setInputFiles(longFile);
-    await second.getByLabel("This upload is").click();
-    await actor.page.getByRole("option", { name: /new version of something already here/ }).click();
-    await second.getByLabel("Asset", { exact: true }).click();
-    await actor.page.getByRole("option").first().click();
+    // A script is the one file that can be either thing, so this is the one
+    // case where the dialog still asks — and the picker under test only appears
+    // on the answer that attaches it to a card already here.
+    await second.getByLabel("This script is").click();
+    await actor.page.getByRole("option", { name: /rewrite of a script already here/ }).click();
+    await second.getByLabel("Script", { exact: true }).click();
+    await actor.page.getByRole("listbox").getByRole("option").first().click();
     await actor.page.waitForTimeout(400);
 
     expect(await overflowWithin(actor.page, '[role="dialog"]')).toBeLessThanOrEqual(1);

@@ -173,11 +173,17 @@ export function VideoCard({
   // wrong there: it named a number that only the file being picked decides,
   // and it described making a cut as revising the script it came from.
   const openMediaKinds = video.acceptsKinds.filter((kind) => kind !== "script");
-  const hasMedia = video.versions.some((version) => version.kind !== "script");
-  const isFirstMedia = !hasMedia && openMediaKinds.length > 0;
-  const uploadLabel = isFirstMedia
-    ? `Add ${openMediaKinds.map((kind) => KIND_LABEL[kind].toLowerCase()).join(", ")}`
-    : "Upload a new version";
+  // Whether any line that is *open* already has something on it. Asking whether
+  // the card has media at all was wrong while a cut sat in review: the video
+  // line is shut, sound and stills are not, and "Upload a new version" named
+  // the one thing that could not be uploaded.
+  const addingToAnExistingLine = openMediaKinds.some((kind) =>
+    video.versions.some((version) => version.kind === kind),
+  );
+  const uploadLabel =
+    openMediaKinds.length > 0 && !addingToAnExistingLine
+      ? `Add ${openMediaKinds.map((kind) => KIND_LABEL[kind].toLowerCase()).join(", ")}`
+      : "Upload a new version";
 
   const canDelete = mayDeleteVideo({
     canArchiveAny: canAdminister,

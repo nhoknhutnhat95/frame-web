@@ -137,6 +137,16 @@ export function NewVersionDialog({
   // than left to the server to refuse after the bytes have moved.
   const nowhereToPutIt = mustAttach && !forVideo && revisable.length === 0;
 
+  // Where this file would land on the card the dialog was opened from. Only
+  // knowable once the kind is: each kind is its own line of versions, so a card
+  // showing v2 of a cut still takes a first piece of audio as v1.
+  const nextOnItsLine =
+    forVideo && pickedKind
+      ? forVideo.versions
+          .filter((version) => version.kind === pickedKind)
+          .reduce((top, version) => Math.max(top, version.versionNumber), 0) + 1
+      : null;
+
   function reset() {
     setFile(null);
     setTitle("");
@@ -185,11 +195,21 @@ export function NewVersionDialog({
           <DialogDescription>
             {forVideo ? (
               <>
-                This becomes v{forVideo.currentVersionNumber + 1} of{" "}
+                {pickedKind && nextOnItsLine ? (
+                  <>
+                    This becomes {KIND_LABEL[pickedKind].toLowerCase()} v{nextOnItsLine} of{" "}
+                  </>
+                ) : (
+                  <>Adding to </>
+                )}
                 <span className="font-medium text-foreground">{forVideo.title}</span>.
+                {pickedKind ? null : " Which version it becomes depends on the file."}
               </>
             ) : (
-              "Video, audio or an image. Start a new asset, or add a version to something already in the project."
+              // Said plainly, because the old wording invited exactly the
+              // mistake the rule refuses: it offered to start an asset from a
+              // video, and everything starts from a script.
+              "A script starts an asset. Video, audio and images join a script the client has approved."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -290,19 +310,31 @@ export function NewVersionDialog({
                 <Select value={videoId} onValueChange={setVideoId}>
                   {/* Titles run to 200 characters; without a cap the trigger
                       grows to fit one and takes the dialog with it. */}
+                  {/* The trigger draws its own text. Radix otherwise clones the
+                      chosen item into it, and the item carries what is already
+                      on the card — which belongs in the list, not in a
+                      one-line control that a long name then pushes wider. */}
                   <SelectTrigger id="version-video" className="w-full min-w-0">
-                    <SelectValue placeholder="Choose a script" className="truncate" />
+                    <SelectValue placeholder="Choose a script" className="truncate">
+                      {revisable.find((video) => video.id === videoId)?.title}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {revisable.map((video) => (
                       <SelectItem key={video.id} value={video.id}>
-                        <span className="flex flex-col items-start gap-0.5">
-                          <span className="truncate">{video.title}</span>
-                          {/* Cards are named after the script that made them,
-                              so two runs at the same script produce two rows
-                              with the same name. What is already on each one
-                              is what tells them apart. */}
-                          <span className="text-xs text-muted-foreground">
+                        {/* One line, and truncating. Radix clones the chosen
+                            item into the trigger, so a two-line layout here
+                            became two lines in a one-line control — and a long
+                            name pushed the dialog 139 pixels wider than itself.
+
+                            Cards are named after the script that made them, so
+                            two runs at the same script produce two rows with
+                            one name; what is already on each is what tells
+                            them apart. */}
+                        <span className="block truncate">
+                          {video.title}
+                          <span className="text-muted-foreground">
+                            {" · "}
                             {summarise(video.versions)}
                           </span>
                         </span>
