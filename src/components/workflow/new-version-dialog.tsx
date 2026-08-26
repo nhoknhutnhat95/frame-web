@@ -29,6 +29,11 @@ import {
   MEDIA_KINDS,
   type MediaKind,
 } from "@/lib/media-kind";
+import {
+  kindsThatWouldStartALine,
+  nextNumberOnLine,
+  startsALine,
+} from "@/lib/version-lines";
 import { KIND_ICON, KIND_LABEL } from "@/components/media/kind-icon";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
@@ -60,6 +65,12 @@ interface NewVersionDialogProps {
    * instead, with the only remaining question on screen.
    */
   initialFile?: File | null;
+  /**
+   * A script chosen already, because the dialog was opened from its card. The
+   * picker still shows — this is the same form as any other upload, with one
+   * answer filled in rather than a different form with the answer hidden.
+   */
+  initialVideoId?: string;
   /** What was already read off that file, so it is not read twice. */
   initialCodecNotice?: CodecNotice | null;
   onEnqueue: (files: File[], options: UploadOptions) => void;
@@ -89,13 +100,14 @@ export function NewVersionDialog({
   videos,
   forVideo,
   initialFile,
+  initialVideoId,
   initialCodecNotice,
   onEnqueue,
 }: NewVersionDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [mode, setMode] = useState<"new" | "existing">("new");
-  const [videoId, setVideoId] = useState<string>("");
+  const [videoId, setVideoId] = useState<string>(initialVideoId ?? "");
   const [title, setTitle] = useState(initialFile ? stripExtension(initialFile.name) : "");
   const [changeSummary, setChangeSummary] = useState("");
   const [reviewType, setReviewType] = useState<ClientReviewTypeDto>("standard");
@@ -141,17 +153,29 @@ export function NewVersionDialog({
   // knowable once the kind is: each kind is its own line of versions, so a card
   // showing v2 of a cut still takes a first piece of audio as v1.
   const nextOnItsLine =
-    forVideo && pickedKind
-      ? forVideo.versions
-          .filter((version) => version.kind === pickedKind)
-          .reduce((top, version) => Math.max(top, version.versionNumber), 0) + 1
-      : null;
+    forVideo && pickedKind ? nextNumberOnLine(forVideo.versions, pickedKind) : null;
+
+
+  // Whether this upload starts a line or revises one — the same question the
+  // card menu answers, from the same function, so the row that opens this
+  // dialog cannot say one thing while the dialog says another.
+  //
+  // Before a file is picked the card answers it; after, the file does. A first
+  // cut is not a revision of anything, so it is not asked what changed: there
+  // is no previous version of it for anything to have changed from.
+  const target = forVideo ?? videos.find((video) => video.id === videoId) ?? null;
+  const startingALine = target
+    ? pickedKind
+      ? startsALine(target.versions, pickedKind)
+      : kindsThatWouldStartALine(target.acceptsKinds, target.versions) != null
+    : false;
+  const isRevision = effectiveMode === "existing" && !startingALine;
 
   function reset() {
     setFile(null);
     setTitle("");
     setChangeSummary("");
-    setVideoId("");
+    setVideoId(initialVideoId ?? "");
     setMode("new");
     setError(null);
     // Both of these outlived the file they were about: a codec warning from
@@ -181,7 +205,10 @@ export function NewVersionDialog({
       setError(mustAttach ? "Choose the script this was made from" : "Choose the script to revise");
       return;
     }
-    if (effectiveMode === "existing" && changeSummary.trim().length === 0) {
+    // Only a revision has something to have changed. A first cut on a card is
+    // new work, and demanding a change summary for it asked about a previous
+    // version that does not exist.
+    if (isRevision && changeSummary.trim().length === 0) {
       setError("Describe what changed in this version");
       return;
     }
@@ -363,7 +390,7 @@ export function NewVersionDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="version-summary">
-              {effectiveMode === "existing" ? "What changed" : "Notes (optional)"}
+              {isRevision ? "What changed" : "Notes (optional)"}
             </Label>
             <Textarea
               id="version-summary"
@@ -372,7 +399,7 @@ export function NewVersionDialog({
               rows={3}
               maxLength={1000}
               placeholder={
-                effectiveMode === "existing"
+                isRevision
                   ? "Trimmed the intro, moved the logo to 00:03"
                   : "Anything the reviewers should know"
               }

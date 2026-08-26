@@ -1789,3 +1789,30 @@ leaves nothing in the history to review — the diff that ships is already the
 narrowed one. There is now a test that walks the menu, the picker and the
 dialog, so the path has a name in the suite rather than living in the gap
 between two edits.
+
+## D076 — Adding the shoot is not a version of anything
+
+A card whose script is approved and which holds nothing else was offering
+"Add video, audio, image" — and opening a dialog headed "Upload a new version"
+that demanded to know what had changed. Nothing had. There was no previous cut
+for anything to have changed from.
+
+**The card menu opens the ordinary upload form.** Same dialog, same fields, with
+the script it was started from already chosen in the picker. Not a different
+form with the answer hidden: the picker still shows, so a card opened by mistake
+can be corrected without closing anything.
+
+**A version form only where there is a version.** `forVideo` is passed now only
+when the kind's line already has something on it. That is also what makes
+"What changed" required — it is asked when there is a previous version to
+compare against, and offered as optional notes when there is not.
+
+**Three places were working this out separately.** The card menu, the dialog and
+the project screen each decided whether an upload starts a line or revises one,
+and they disagreed — which is how a row saying "Add video" opened a dialog
+saying "new version". It lives in `version-lines.ts` now, with its own tests,
+and all three read it.
+
+**The first fix was a rename.** Retitling the dialog left every other part of it
+still asking version questions. Changing what something is called, when the
+complaint is about what it does, moves the inconsistency rather than removing it.

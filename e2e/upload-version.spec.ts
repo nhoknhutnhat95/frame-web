@@ -50,7 +50,7 @@ test("the card's menu uploads a version without asking which video", async ({ br
   await dialog.getByRole("button", { name: "Upload" }).click();
   await expect(dialog).toContainText(/describe what changed/i);
 
-  await dialog.getByLabel("What changed").fill("Regraded the opening");
+  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Regraded the opening");
   await dialog.getByRole("button", { name: "Upload" }).click();
 
   await waitForUploadsToSettle(admin.page);

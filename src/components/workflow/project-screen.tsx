@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDropzone } from "react-dropzone";
 import { describeCodec, type CodecNotice } from "@/lib/media-probe";
+import { kindsThatWouldStartALine } from "@/lib/version-lines";
 import { toast } from "sonner";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
@@ -74,6 +75,8 @@ export function ProjectScreen(props: ProjectScreenProps) {
   // questions it raises can be put rather than refused.
   const [pickedFile, setPickedFile] = useState<File | null>(null);
   const [pickedNotice, setPickedNotice] = useState<CodecNotice | null>(null);
+  // The card an upload was started from, when that upload is not a revision.
+  const [preselectedScript, setPreselectedScript] = useState<string | null>(null);
 
   const queue = useUploadQueue({ projectId: props.projectId });
 
@@ -286,7 +289,16 @@ export function ProjectScreen(props: ProjectScreenProps) {
         onUploadVersion={
           props.canUpload
             ? (video) => {
-                setVersionFor(video);
+                // Adding the first cut to an approved script is not a version
+                // of anything — it is the work the script asked for. So it gets
+                // the ordinary upload form with that script already chosen,
+                // rather than a version form with the choice hidden and a
+                // "what changed" nobody can answer about a thing that has no
+                // previous version.
+                const starting =
+                  kindsThatWouldStartALine(video.acceptsKinds, video.versions) != null;
+                setVersionFor(starting ? null : video);
+                setPreselectedScript(starting ? video.id : null);
                 setDialogOpen(true);
               }
             : undefined
@@ -307,7 +319,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
       <NewVersionDialog
         // Remounts when a different file is handed in, which is how the dialog
         // takes its initial state from props without an effect that sets it.
-        key={pickedFile ? `${pickedFile.name}:${pickedFile.size}` : "picked-here"}
+        key={`${pickedFile ? `${pickedFile.name}:${pickedFile.size}` : "picked-here"}:${preselectedScript ?? ""}`}
         open={dialogOpen}
         onOpenChange={(open) => {
           setDialogOpen(open);
@@ -315,12 +327,14 @@ export function ProjectScreen(props: ProjectScreenProps) {
             setVersionFor(null);
             setPickedFile(null);
             setPickedNotice(null);
+            setPreselectedScript(null);
           }
         }}
         projectId={props.projectId}
         videos={props.videos}
         forVideo={versionFor}
         initialFile={pickedFile}
+        initialVideoId={preselectedScript ?? undefined}
         initialCodecNotice={pickedNotice}
         onEnqueue={(files, options) => queue.enqueue(files, options)}
       />

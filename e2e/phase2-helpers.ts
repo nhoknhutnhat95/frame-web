@@ -305,7 +305,7 @@ async function addVersionToNewestCard(page: Page, fixture: string): Promise<void
   await page.getByRole("listbox").getByRole("option").first().click();
   await expect(scriptSelect).not.toContainText("Choose a script");
 
-  await dialog.getByLabel("What changed").fill("Made from the script");
+  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Made from the script");
   await dialog.getByRole("button", { name: "Upload" }).click();
 
   // The dialog closes only when it accepted; if it refused, say so here rather

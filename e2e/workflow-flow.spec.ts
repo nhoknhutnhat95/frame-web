@@ -83,7 +83,7 @@ test("internal review, client review and version history", async ({ browser }) =
   // A cut joins the script it came from; there is no "is this new?" to answer.
   await uploadDialog.getByLabel("Made from the script").click();
   await creator.page.getByRole("listbox").getByRole("option").first().click();
-  await uploadDialog.getByLabel("What changed").fill("Trimmed the opening as requested");
+  await uploadDialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Trimmed the opening as requested");
   await uploadDialog.getByLabel("Client review deadline").click();
   await creator.page.getByRole("option", { name: /Urgent/ }).click();
   await uploadDialog.getByRole("button", { name: "Upload" }).click();

@@ -56,6 +56,7 @@ import { ASSET_COLUMNS, NotApplicable } from "@/components/workflow/asset-column
 import { RatingStars } from "@/components/workflow/rating-stars";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { KIND_ICON, KIND_LABEL, KindTag } from "@/components/media/kind-icon";
+import { kindsThatWouldStartALine } from "@/lib/version-lines";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
 import { versionRefusalHint } from "@/lib/video-versioning";
@@ -172,18 +173,14 @@ export function VideoCard({
   // waiting for the work, not for a revision — and "Upload v2" was doubly
   // wrong there: it named a number that only the file being picked decides,
   // and it described making a cut as revising the script it came from.
-  const openMediaKinds = video.acceptsKinds.filter((kind) => kind !== "script");
-  // Whether any line that is *open* already has something on it. Asking whether
-  // the card has media at all was wrong while a cut sat in review: the video
-  // line is shut, sound and stills are not, and "Upload a new version" named
-  // the one thing that could not be uploaded.
-  const addingToAnExistingLine = openMediaKinds.some((kind) =>
-    video.versions.some((version) => version.kind === kind),
-  );
-  const uploadLabel =
-    openMediaKinds.length > 0 && !addingToAnExistingLine
-      ? `Add ${openMediaKinds.map((kind) => KIND_LABEL[kind].toLowerCase()).join(", ")}`
-      : "Upload a new version";
+  // The one place that decides whether an upload starts a line or revises one,
+  // shared with the dialog this opens — they used to answer it apart, and the
+  // menu offering "Add video, audio, image" opened a dialog that called the
+  // same upload a new version.
+  const starting = kindsThatWouldStartALine(video.acceptsKinds, video.versions);
+  const uploadLabel = starting
+    ? `Add ${starting.map((kind) => KIND_LABEL[kind].toLowerCase()).join(", ")}`
+    : "Upload a new version";
 
   const canDelete = mayDeleteVideo({
     canArchiveAny: canAdminister,

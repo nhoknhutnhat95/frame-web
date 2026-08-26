@@ -31,7 +31,7 @@ async function uploadAnotherVersion(page: Page, note: string) {
   // is one. The only question is which script it came from.
   await dialog.getByLabel("Made from the script").click();
   await page.getByRole("listbox").getByRole("option").first().click();
-  await dialog.getByLabel("What changed").fill(note);
+  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill(note);
   await dialog.getByRole("button", { name: "Upload" }).click();
   await waitForUploadsToSettle(page);
 }

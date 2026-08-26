@@ -182,9 +182,17 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   await expect(uploadNext).toBeVisible();
   await uploadNext.click();
 
+  // The ordinary upload form, with the script already chosen. Not a version
+  // form: there is no previous cut for anything to be a version of, and nothing
+  // to answer "what changed" about.
   const dialog = creator.page.getByRole("dialog");
+  await expect(dialog.getByRole("heading")).toHaveText("New asset");
   await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
-  await dialog.getByLabel("What changed").fill("Bản dựng đầu tiên từ kịch bản");
+  // Already answered, because the upload was started from that script's card.
+  await expect(dialog.getByLabel("Made from the script")).toContainText(/sample-script/);
+  await expect(dialog.getByRole("textbox", { name: "Notes (optional)" })).toBeVisible();
+  await expect(dialog.getByText("What changed")).toHaveCount(0);
+  await dialog.getByRole("textbox", { name: /Notes/ }).fill("Bản dựng đầu tiên từ kịch bản");
   await dialog.getByRole("button", { name: "Upload" }).click();
   await waitForUploadsToSettle(creator.page);
 
@@ -251,7 +259,7 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   await expect(option).toContainText("Script v1");
   await option.click();
 
-  await dialog.getByLabel("What changed").fill("Bản dựng từ kịch bản đã duyệt");
+  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Bản dựng từ kịch bản đã duyệt");
   await dialog.getByRole("button", { name: "Upload" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(admin.page);
