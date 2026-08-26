@@ -1709,3 +1709,27 @@ at least now beside the state it clears.
 that only touched state, choosing the *same* file again fired no change event —
 so the dialog stayed empty and Upload refused a file the person had just picked.
 It clears `inputRef.current.value` too.
+
+## D073 — One gesture, one outcome
+
+The drop overlay said "Drop a script to start something. A Word document. The
+video, audio and images come after it." Every kind is welcome on the board —
+what differs is where it lands — so to somebody already holding a video that
+read as a refusal of the file in their hand. It says what actually happens now:
+a script opens a new asset, video, audio and images join one.
+
+**And the same drag had two outcomes.** A script uploaded itself straight into
+the queue; anything else opened a dialog. The gesture was identical and the
+result depended on what was inside the file, which is not something you can
+predict before letting go. One dragged file opens the dialog whatever kind it
+is — which is also the only place a name and a note can be given, and the
+straight-to-queue path never offered either.
+
+**Scoped to drags, not to the picker.** Both land in the same `onDrop`, and a
+change event carries no `dataTransfer` — which is what `isDragEvent` reads. The
+picker is the quick path and going straight to the queue is the point of it;
+several files at once are a batch, and a dialog can only ask about one.
+
+**The reported symptom was not a bug.** A real dragged-file test proves the
+dialog opens with the file in it, and did before this change. What was wrong was
+the sentence over the top of it, which is why the page looked like a dead end.

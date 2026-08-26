@@ -304,3 +304,49 @@ test("closing the dialog leaves nothing behind for the next person", async ({ br
   await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
   await expect(dialog.getByRole("button", { name: /sample-script\.docx/ })).toBeVisible();
 });
+
+test("dropping a cut on the board opens the dialog instead of stopping", async ({ browser }) => {
+  const admin = await createActor(browser, "dropcut");
+  const projectId = await createProject(admin.page, "Drop A Cut");
+  await admin.page.goto(`/projects/${projectId}`);
+
+  // A real drag of a real file, because the thing under test is what the
+  // dropzone does with one — not what a helper can be told to do instead.
+  const transfer = await admin.page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array([0, 1, 2, 3])], "IMG_7402.MP4", { type: "video/mp4" }));
+    return data;
+  });
+
+  const board = admin.page.locator('[data-testid="upload-input"]').locator("..");
+  await board.dispatchEvent("dragenter", { dataTransfer: transfer });
+  await expect(admin.page.getByText("Drop a file to start")).toBeVisible();
+
+  await board.dispatchEvent("drop", { dataTransfer: transfer });
+
+  // The overlay lets go, and the question the file raises is put in a dialog
+  // rather than left as a refusal the person cannot act on.
+  await expect(admin.page.getByText("Drop a file to start")).toBeHidden();
+  const dialog = admin.page.getByRole("dialog");
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+  await expect(dialog.getByRole("button", { name: /IMG_7402\.MP4/ })).toBeVisible();
+  await expect(dialog.getByRole("alert")).toContainText(/No script here has been approved/);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  // A script dragged in reaches the same dialog. The gesture means one thing
+  // now: before, a script uploaded itself and everything else asked first.
+  const withScript = await admin.page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(
+      new File([new Uint8Array([80, 75, 3, 4])], "brief.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+    );
+    return data;
+  });
+  await board.dispatchEvent("drop", { dataTransfer: withScript });
+
+  const second = admin.page.getByRole("dialog");
+  await expect(second).toBeVisible({ timeout: 10_000 });
+  await expect(second.getByLabel("Title")).toHaveValue("brief");
+});

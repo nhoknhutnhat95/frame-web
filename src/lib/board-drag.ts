@@ -42,6 +42,18 @@ export function isBoardDrag(event: MaybeDrag): boolean {
 }
 
 /**
+ * Whether the files arrived by being dragged in, rather than chosen in a picker.
+ *
+ * The two land in the same handler and mean different things: a drag is one
+ * considered gesture and can afford a dialog, while the picker is the quick
+ * path and going straight to the queue is the point of it. A change event
+ * carries no `dataTransfer` at all, which is what separates them.
+ */
+export function isDragEvent(event: unknown): boolean {
+  return (event as MaybeDrag)?.dataTransfer != null;
+}
+
+/**
  * Whether an event should be treated as files arriving for upload.
  *
  * The file picker fires a change event with no `dataTransfer` at all, and that

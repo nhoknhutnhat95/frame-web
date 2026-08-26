@@ -9,7 +9,7 @@ import { describeCodec, type CodecNotice } from "@/lib/media-probe";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
-import { isFileDrag, isUploadSource } from "@/lib/board-drag";
+import { isDragEvent, isFileDrag, isUploadSource } from "@/lib/board-drag";
 import { planDirectoryUpload, splitPath } from "@/lib/directory-upload";
 import {
   ACCEPTED_FORMATS_SENTENCE,
@@ -96,16 +96,16 @@ export function ProjectScreen(props: ProjectScreenProps) {
           `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. ${ACCEPTED_FORMATS_SENTENCE}`,
         );
       }
-      // A card begins with its script, so anything else has to join one. That
-      // is a question, not a refusal: the file goes into the dialog with the
-      // list of scripts that can take it, instead of ending at a toast that
-      // states the rule and leaves the person where they were.
-      const notScripts = accepted.filter((file) => formatForFile(file)?.kind !== "script");
-      if (notScripts.length > 0) {
-        if (notScripts.length > 1) {
-          toast.info(`Taking ${notScripts[0].name} first — each one joins a script of its own.`);
-        }
-        const chosen = notScripts[0];
+      setIsFileDragActive(false);
+      if (accepted.length === 0) return;
+
+      // One dragged file goes into the dialog, whatever kind it is. The gesture
+      // used to mean two different things — a script uploaded itself and
+      // everything else opened a dialog — so the same drag had two outcomes
+      // depending on what was in it. The dialog is also where a name and a note
+      // can be given, which a straight-to-queue upload never offered.
+      if (accepted.length === 1 && isDragEvent(event)) {
+        const chosen = accepted[0];
         setDroppedFile(chosen);
         setVersionFor(null);
         setDialogOpen(true);
@@ -113,13 +113,19 @@ export function ProjectScreen(props: ProjectScreenProps) {
         // and an effect that set state from it is exactly what the compiler
         // rules forbid. This is an event handler, so it may simply wait.
         void describeCodec(chosen).then(setDroppedNotice);
+        return;
       }
 
+      // Several at once is a different intent — a batch, not one considered
+      // upload — and a dialog can only ask about one of them. Scripts each open
+      // a card; the rest need a script to join and cannot be placed in bulk.
       const scripts = accepted.filter((file) => formatForFile(file)?.kind === "script");
       if (scripts.length > 0) {
         queue.enqueue(scripts, { folderId: props.currentFolderId ?? undefined });
       }
-      setIsFileDragActive(false);
+      if (scripts.length < accepted.length) {
+        toast.error(SCRIPT_FIRST_REFUSAL);
+      }
     },
     [queue, props.currentFolderId],
   );
@@ -300,9 +306,12 @@ export function ProjectScreen(props: ProjectScreenProps) {
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
           <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-panel px-16 py-12">
             <CloudUpload className="size-8 text-primary" aria-hidden />
-            <p className="text-lg font-medium">Drop a script to start something</p>
+            {/* Every kind is welcome here; what differs is where it lands. The
+                old wording named only the script, which read as a refusal of
+                the file the person was already holding. */}
+            <p className="text-lg font-medium">Drop a file to start</p>
             <p className="text-sm text-muted-foreground">
-              A Word document. The video, audio and images come after it.
+              A script opens a new asset. Video, audio and images join one.
             </p>
           </div>
         </div>
