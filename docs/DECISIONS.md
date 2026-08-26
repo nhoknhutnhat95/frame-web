@@ -1955,3 +1955,34 @@ development database, with the owner's agreement.
 to the browser, but running the document through a parser at upload is what
 refuses a file nobody can open at the moment it is uploaded, rather than a
 reviewer finding a blank page days later.
+
+## D082 — Choosing a comment travels to the passage
+
+Clicking a highlight selected its comment; the reverse did nothing. On a script
+long enough to scroll, a comment named a passage the reader then had to find.
+
+**It scrolls rather than jumps.** A page that arrives somewhere else instantly
+leaves the reader working out where they are. `prefers-reduced-motion` turns the
+journey off, because for the people who set it the travelling is the problem.
+
+**`block: "nearest"`, so a highlight already on screen does not move.** This is
+for finding the passage, not for recentring the page on it.
+
+**Once per choice.** The marking pass also runs while somebody types a comment;
+without remembering what it last travelled to, every keystroke dragged the
+document out from under them.
+
+## D083 — The marking pass had no way to run late
+
+Comments almost always arrive before the document does: they come with the page,
+and `docx-preview` renders after a fetch. The pass that draws them ran once, saw
+nothing rendered, returned — and had no reason to run again, so a page opened on
+a comment showed no highlights at all.
+
+The reload test covered exactly this and passed anyway, on luck: React
+re-rendered for an unrelated reason and the pass happened to run a second time.
+A test that passes because something else moved is not covering the thing it
+names.
+
+The render now calls the marking pass when it finishes, through a ref, so the
+order the two arrive in stops mattering.

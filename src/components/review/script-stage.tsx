@@ -119,6 +119,16 @@ export function ScriptStage({
   const containerRef = useRef<HTMLDivElement>(null);
   /** Each paragraph as the renderer left it, so highlights can be undone. */
   const cleanRef = useRef<string[]>([]);
+  /**
+   * The marking pass, so the render can run it the moment it finishes.
+   *
+   * Comments usually arrive before the document does. Without this the pass
+   * that draws them had already run and returned early, and a page opened on a
+   * comment showed none of them until something else changed.
+   */
+  const applyRef = useRef<() => void>(() => {});
+  /** The comment last scrolled to, so typing does not keep yanking the page. */
+  const scrolledToRef = useRef<string | null>(null);
 
   const assetId = asset.id;
   const isReady = asset.status === "ready";
@@ -158,6 +168,7 @@ export function ScriptStage({
           return block.innerHTML;
         });
         container.dataset.rendered = "true";
+        applyRef.current();
       } catch (error) {
         if (cancelled) return;
         container.replaceChildren();
@@ -177,43 +188,64 @@ export function ScriptStage({
   // Re-applied from scratch every time: applying on top of the last set is how
   // a paragraph ends up wrapped twice.
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container || container.dataset.rendered !== "true") return;
+    const apply = () => {
+      const container = containerRef.current;
+      if (!container || container.dataset.rendered !== "true") return;
 
-    const byBlock = new Map<number, Anchor[]>();
-    const add = (blockIndex: number, anchor: Anchor) => {
-      const list = byBlock.get(blockIndex) ?? [];
-      list.push(anchor);
-      byBlock.set(blockIndex, list);
+      const byBlock = new Map<number, Anchor[]>();
+      const add = (blockIndex: number, anchor: Anchor) => {
+        const list = byBlock.get(blockIndex) ?? [];
+        list.push(anchor);
+        byBlock.set(blockIndex, list);
+      };
+
+      for (const comment of comments) {
+        const anchor = comment.textAnchor;
+        if (!anchor) continue;
+        add(anchor.blockIndex, {
+          commentId: comment.id,
+          start: anchor.start,
+          end: anchor.end,
+          isSelected: comment.id === selectedCommentId,
+        });
+      }
+
+      if (pendingAnchor) {
+        add(pendingAnchor.blockIndex, {
+          commentId: "pending",
+          start: pendingAnchor.start,
+          end: pendingAnchor.end,
+          isSelected: true,
+        });
+      }
+
+      blocksIn(container).forEach((block, index) => {
+        const clean = cleanRef.current[index];
+        if (clean === undefined) return;
+        block.innerHTML = clean;
+        const anchors = byBlock.get(index);
+        if (anchors && anchors.length > 0) highlight(block, anchors);
+      });
+
+      // Bring the chosen one into view, once per choice. The pass also runs
+      // while somebody types a comment, and scrolling on every keystroke would
+      // drag the document out from under them.
+      if (selectedCommentId && selectedCommentId !== scrolledToRef.current) {
+        // Travelled, not jumped: a page that arrives somewhere else instantly
+        // leaves the reader working out where they are. Unless they have asked
+        // the system for less motion, in which case the journey is the problem.
+        const stillness = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        container
+          .querySelector(`[data-comment-id="${CSS.escape(selectedCommentId)}"]`)
+          // `nearest` so a highlight already on screen stays where it is: this
+          // is for finding the passage, not for recentring the page on it.
+          ?.scrollIntoView({ behavior: stillness ? "auto" : "smooth", block: "nearest" });
+      }
+      scrolledToRef.current = selectedCommentId;
     };
 
-    for (const comment of comments) {
-      const anchor = comment.textAnchor;
-      if (!anchor) continue;
-      add(anchor.blockIndex, {
-        commentId: comment.id,
-        start: anchor.start,
-        end: anchor.end,
-        isSelected: comment.id === selectedCommentId,
-      });
-    }
-
-    if (pendingAnchor) {
-      add(pendingAnchor.blockIndex, {
-        commentId: "pending",
-        start: pendingAnchor.start,
-        end: pendingAnchor.end,
-        isSelected: true,
-      });
-    }
-
-    blocksIn(container).forEach((block, index) => {
-      const clean = cleanRef.current[index];
-      if (clean === undefined) return;
-      block.innerHTML = clean;
-      const anchors = byBlock.get(index);
-      if (anchors && anchors.length > 0) highlight(block, anchors);
-    });
+    applyRef.current = apply;
+    apply();
   }, [comments, selectedCommentId, pendingAnchor]);
 
   const readSelection = useCallback(() => {

@@ -111,7 +111,29 @@ test("highlighting a line is what a comment on a script points at", async ({ bro
   await expect(marked).toHaveText("Mặt trời nhô lên khỏi mặ");
 
   // And the comment carries the quote so the panel says what it is about.
-  await expect(admin.page.getByRole("button", { name: /^Show the highlighted text/ })).toBeVisible();
+  const quote = admin.page.getByRole("button", { name: /^Show the highlighted text/ });
+  await expect(quote).toBeVisible();
+
+  // --- Choosing the comment travels to the passage -------------------------
+  // A viewport short enough that the document runs off it, so there is
+  // somewhere to travel from.
+  await admin.page.setViewportSize({ width: 1280, height: 320 });
+  const stage = admin.page.getByTestId("script-stage");
+
+  const bottom = await stage.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+    return element.scrollTop;
+  });
+  expect(bottom).toBeGreaterThan(0);
+
+  await quote.click();
+
+  // It goes back up to the passage rather than leaving the reader to find it.
+  // Asserted on the scroll position, not on a screenshot: the animation is the
+  // point, so what matters is that the container ends up somewhere else.
+  await expect
+    .poll(async () => stage.evaluate((element) => element.scrollTop), { timeout: 10_000 })
+    .toBeLessThan(bottom);
 });
 
 test("an approved script opens the shoot instead of locking the card", async ({ browser }) => {
