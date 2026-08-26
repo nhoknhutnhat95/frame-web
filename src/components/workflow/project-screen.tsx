@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDropzone } from "react-dropzone";
 import { describeCodec, type CodecNotice } from "@/lib/media-probe";
-import { kindsThatWouldStartALine } from "@/lib/version-lines";
 import { toast } from "sonner";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
@@ -289,16 +288,20 @@ export function ProjectScreen(props: ProjectScreenProps) {
         onUploadVersion={
           props.canUpload
             ? (video) => {
-                // Adding the first cut to an approved script is not a version
-                // of anything — it is the work the script asked for. So it gets
-                // the ordinary upload form with that script already chosen,
-                // rather than a version form with the choice hidden and a
-                // "what changed" nobody can answer about a thing that has no
-                // previous version.
-                const starting =
-                  kindsThatWouldStartALine(video.acceptsKinds, video.versions) != null;
-                setVersionFor(starting ? null : video);
-                setPreselectedScript(starting ? video.id : null);
+                setVersionFor(video);
+                setPreselectedScript(null);
+                setDialogOpen(true);
+              }
+            : undefined
+        }
+        // Making something from an approved script is a different act from
+        // revising it: the ordinary upload form opens with that script already
+        // chosen, and what it produces is an asset of its own.
+        onStartAsset={
+          props.canUpload
+            ? (video) => {
+                setVersionFor(null);
+                setPreselectedScript(video.id);
                 setDialogOpen(true);
               }
             : undefined

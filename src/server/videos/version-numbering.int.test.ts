@@ -4,25 +4,25 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeAsset,
-  makeProject,
   makeOwner,
+  makeProject,
   type TestOwner,
 } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
-import { assetsCollection, videosCollection, type ProjectDocument } from "@/server/db/collections";
-import { allocateVersionNumber, latestVersionOfKind } from "@/server/videos/version-service";
+import { videosCollection, type ProjectDocument } from "@/server/db/collections";
+import { allocateVersionNumber, kindOfCard } from "@/server/videos/version-service";
 
 /**
  * How version numbers are handed out.
  *
- * Each kind is its own line, so the numbers repeat across a card and the two
- * things that used to be true of them — unique within the card, and equal to
- * how many there are — are both false now.
+ * A card holds one kind of asset and one line of versions of it, so the number
+ * belongs to the card. They briefly ran per kind within a shared card, which
+ * made a card's script and its first cut both v1 and forced every list that
+ * crossed them to spell out the kind.
  */
 describe("version numbering", () => {
   let owner: TestOwner;
   let project: ProjectDocument;
-  let videoId: ObjectId;
 
   beforeAll(async () => {
     await ensureTestDatabase();
@@ -37,27 +37,34 @@ describe("version numbering", () => {
     await clearTestDatabase();
     owner = await makeOwner();
     project = await makeProject(owner.userId);
+  });
 
-    videoId = new ObjectId();
+  async function makeCard(): Promise<ObjectId> {
+    const videoId = new ObjectId();
     await (await videosCollection()).insertOne({
       _id: videoId,
       projectId: project._id,
       title: "Card",
       description: "",
+      lifecycleStatus: "active",
       folderId: null,
       tagIds: [],
+      internalReviewerIds: [],
+      clientReviewerIds: [],
       currentAssetId: null,
       approvedAssetId: null,
       latestVersionNumber: 0,
+      scriptVideoId: null,
       createdBy: owner.userId,
       createdAt: new Date(),
       updatedAt: new Date(),
+      archivedAt: null,
       deletedAt: null,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } as any);
-  });
+    });
+    return videoId;
+  }
 
-  const put = (kind: string, mimeType: string, versionNumber: number, extra = {}) =>
+  const put = (videoId: ObjectId, kind: string, mimeType: string, versionNumber: number, extra = {}) =>
     makeAsset(project, owner.userId, {
       videoId,
       versionNumber,
@@ -68,42 +75,40 @@ describe("version numbering", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
-  it("starts every kind at its own v1", async () => {
-    await put("script", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1);
+  const SCRIPT_MIME =
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-    // The script is on v1, and a video arriving next is not v2 of it.
-    expect(await allocateVersionNumber(videoId, "video")).toBe(1);
-    expect(await allocateVersionNumber(videoId, "script")).toBe(2);
+  it("counts within the card, so every asset starts at v1", async () => {
+    const script = await makeCard();
+    const cut = await makeCard();
+    await put(script, "script", SCRIPT_MIME, 1);
+
+    // The cut is a card of its own, so it is v1 — not v2 of the words.
+    expect(await allocateVersionNumber(cut)).toBe(1);
+    expect(await allocateVersionNumber(script)).toBe(2);
   });
 
   it("does not hand out a number that a deleted version already used", async () => {
-    await put("video", "video/mp4", 1, { status: "deleted" });
-    await put("video", "video/mp4", 2);
+    const card = await makeCard();
+    await put(card, "video", "video/mp4", 1, { status: "deleted" });
+    await put(card, "video", "video/mp4", 2);
 
     // Counting what survives says "one video, so the next is v2" — and v2 is
     // taken. The line remembers how far it got, not how much of it is left.
-    expect(await allocateVersionNumber(videoId, "video")).toBe(3);
+    expect(await allocateVersionNumber(card)).toBe(3);
   });
 
-  it("finds the newest of a kind without being confused by another line", async () => {
-    await put("script", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1);
-    const firstCut = await put("video", "video/mp4", 1);
-    const secondCut = await put("video", "video/mp4", 2);
+  it("reads what kind of asset a card is from what is on it", async () => {
+    const script = await makeCard();
+    const cut = await makeCard();
+    const empty = await makeCard();
 
-    expect(String((await latestVersionOfKind(videoId, "video"))?._id)).toBe(String(secondCut._id));
-    expect(String((await latestVersionOfKind(videoId, "script"))?._id)).not.toBe(
-      String(firstCut._id),
-    );
-  });
+    await put(script, "script", SCRIPT_MIME, 1);
+    await put(cut, "video", "video/mp4", 1);
 
-  it("lets a script and a cut share a number on one card", async () => {
-    // They collided on a unique index that assumed one line per card, and the
-    // write failed where nobody was watching: the upload reported success and
-    // attached itself to nothing.
-    await put("script", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", 1);
-    await expect(put("video", "video/mp4", 1)).resolves.toBeDefined();
-
-    const rows = await (await assetsCollection()).find({ videoId }).toArray();
-    expect(rows).toHaveLength(2);
+    expect(await kindOfCard(script)).toBe("script");
+    expect(await kindOfCard(cut)).toBe("video");
+    // A card with nothing on it yet has no kind, and the first upload decides.
+    expect(await kindOfCard(empty)).toBeNull();
   });
 });

@@ -8,6 +8,8 @@ import {
   uploadVideo,
   FIXTURE_SCRIPT,
   waitForUploadsToSettle,
+  cardOfKind,
+  uploadNextVersion,
   waitForVersionCount,
 } from "./phase2-helpers";
 
@@ -22,22 +24,15 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
-/** Adds a version to the video already on the board. */
+/** Adds a version to the cut already on the board. */
 async function uploadAnotherVersion(page: Page, note: string) {
-  await page.getByRole("button", { name: "New asset" }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
-  // A cut cannot start a card of its own, so the dialog does not ask whether it
-  // is one. The only question is which script it came from.
-  await dialog.getByLabel("Made from the script").click();
-  await page.getByRole("listbox").getByRole("option").first().click();
-  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill(note);
-  await dialog.getByRole("button", { name: "Upload" }).click();
-  await waitForUploadsToSettle(page);
+  await uploadNextVersion(page, "video", FIXTURE, note);
 }
 
-async function openCardMenu(page: Page) {
-  await page.getByTestId("video-card").first().click({ button: "right" });
+async function openCardMenu(page: Page, kind = "video") {
+  // Named, not positional: the board groups by script, so the first card on it
+  // is the words rather than the work.
+  await cardOfKind(page, kind).click({ button: "right" });
   return page.getByRole("menuitem");
 }
 
@@ -46,13 +41,12 @@ test("a single version downloads without asking which", async ({ browser }) => {
   const projectId = await createProject(admin.page, "Download One");
 
   await admin.page.goto(`/projects/${projectId}`);
-  // A card with one version is now a card that is still only its script: the
-  // media arrives as the version after it, so anything with a cut on it has
-  // two and gets the submenu the next test covers.
+  // One asset with one version. A cut is a card of its own, so a card only
+  // ever gets the submenu once it has been revised.
   await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
-  await openCardMenu(admin.page);
+  await openCardMenu(admin.page, "script");
   const [download] = await Promise.all([
     admin.page.waitForEvent("download", { timeout: 30_000 }),
     admin.page.getByRole("menuitem", { name: "Download" }).click(),
@@ -77,27 +71,25 @@ test("several versions become a submenu, and each row fetches its own", async ({
   // Clicking Download now opens a choice rather than acting.
   await openCardMenu(admin.page);
   await admin.page.getByRole("menuitem", { name: "Download" }).hover();
-  // Four rows: the script the card began with, and three cuts after it. The
-  // cuts are their own line of versions, so they run v1..v3 and the script is
-  // a v1 of its own — which is why every row has to name its kind.
-  await expect(admin.page.getByRole("menuitem", { name: /^Video v3/ })).toBeVisible({
+  // Three rows, all of them cuts. The script is a card of its own, and its
+  // versions are not mixed into this list — which is why the number alone
+  // names a row again.
+  await expect(admin.page.getByRole("menuitem", { name: /^v3/ })).toBeVisible({
     timeout: 10_000,
   });
 
   const rows = await admin.page.getByRole("menuitem").allInnerTexts();
-  const versions = rows.filter((row) => /^(Video|Script|Audio|Image) v\d/.test(row));
+  const versions = rows.filter((row) => /^v\d/.test(row));
   // Newest first, and each says how big it is.
-  expect(versions).toHaveLength(4);
-  expect(versions[0]).toMatch(/^Video v3 · Current/);
+  expect(versions).toHaveLength(3);
+  expect(versions[0]).toMatch(/^v3 · Current/);
   expect(versions.every((row) => /\d+(\.\d+)? [KMG]?B/.test(row))).toBe(true);
-  // Two rows are numbered v1. Nothing but the kind separates them.
-  expect(versions.filter((row) => /v1/.test(row))).toHaveLength(2);
 
   // Each row has to ask for its own version. Collected by the URL the browser
   // was sent to, because the same fixture is uploaded three times and the file
   // sizes cannot tell them apart.
   const asked: string[] = [];
-  for (const label of ["Script v1", "Video v1", "Video v2", "Video v3"]) {
+  for (const label of ["v1", "v2", "v3"]) {
     await admin.page.keyboard.press("Escape");
     await openCardMenu(admin.page);
     await admin.page.getByRole("menuitem", { name: "Download" }).hover();
@@ -111,7 +103,7 @@ test("several versions become a submenu, and each row fetches its own", async ({
     asked.push(download.url().split("/assets/")[1].split("/")[0]);
   }
 
-  expect(new Set(asked).size).toBe(4);
+  expect(new Set(asked).size).toBe(3);
 });
 
 test("a client reviewer is not offered versions they cannot see", async ({ browser }) => {
@@ -126,8 +118,11 @@ test("a client reviewer is not offered versions they cannot see", async ({ brows
   await uploadAnotherVersion(admin.page, "Internal only");
   await waitForVersionCount(videoId, 2);
 
-  // Neither version reached the client stage, so the board holds nothing for
-  // them — and no version list to disclose how many cuts exist.
+  // The script was approved, so they see it — they approved it. Neither cut
+  // reached the client stage, so the cut's card is absent entirely: not an
+  // empty card, and no version list to disclose how many cuts exist.
   await client.page.goto(`/projects/${projectId}`);
-  await expect(client.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
+  await expect(client.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
+  await expect(cardOfKind(client.page, "script")).toHaveCount(1);
+  await expect(cardOfKind(client.page, "video")).toHaveCount(0);
 });

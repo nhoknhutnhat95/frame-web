@@ -13,7 +13,6 @@ import {
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { KIND_LABEL } from "@/components/media/kind-icon";
 import type { VersionSummaryDto } from "@/types/workflow-dto";
 
 interface VersionSelectorProps {
@@ -44,9 +43,7 @@ export function VersionSelector({ versions, selectedId }: VersionSelectorProps) 
     <DropdownMenu>
       <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-lg border border-border bg-panel px-2 py-1 text-xs transition-colors duration-150 hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <History className="size-3.5" aria-hidden />
-        <span className="font-medium">
-          {KIND_LABEL[selected.kind]} v{selected.versionNumber}
-        </span>
+        <span className="font-medium">v{selected.versionNumber}</span>
         <span className="text-muted-foreground">of {versions.length}</span>
         <ChevronDown className="size-3 opacity-60" aria-hidden />
       </DropdownMenuTrigger>
@@ -65,12 +62,10 @@ export function VersionSelector({ versions, selectedId }: VersionSelectorProps) 
                 className={cn("size-3.5", version.id === selectedId ? "opacity-100" : "opacity-0")}
                 aria-hidden
               />
-              {/* The kind leads. Numbers run per kind now, so a card's script
-                  and its first cut are both v1 and the number alone names two
-                  different rows in this list. */}
-              <span className="font-medium">
-                {KIND_LABEL[version.kind]} v{version.versionNumber}
-              </span>
+              {/* Just the number. Every version in this list is the same kind,
+                  because a card holds one asset — the kind used to lead here,
+                  when a card's script and its first cut were both v1. */}
+              <span className="font-medium">v{version.versionNumber}</span>
               {version.isCurrent ? (
                 <span className="rounded bg-primary/15 px-1 py-0.5 text-[10px] text-primary">
                   Current

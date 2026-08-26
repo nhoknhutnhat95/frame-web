@@ -1,6 +1,10 @@
 import "server-only";
 import { ObjectId } from "mongodb";
-import { assetsCollection, type AssetVersionDocument } from "@/server/db/collections";
+import {
+  assetsCollection,
+  videosCollection,
+  type AssetVersionDocument,
+} from "@/server/db/collections";
 import { mediaKindOf } from "@/lib/media-kind";
 
 /**
@@ -18,8 +22,15 @@ import { mediaKindOf } from "@/lib/media-kind";
 export async function resolveScriptSourceFor(videoId: ObjectId): Promise<ObjectId | null> {
   const assets = await assetsCollection();
 
+  // Every asset is its own card, so the script is not on this one — the card
+  // points at the script's card instead. A card that points at nothing either
+  // is a script itself or predates the link, and both answer null below.
+  const videos = await videosCollection();
+  const video = await videos.findOne({ _id: videoId }, { projection: { scriptVideoId: 1 } });
+  const scriptCard = video?.scriptVideoId ?? videoId;
+
   const scripts = (await assets
-    .find({ videoId, status: { $ne: "deleted" } })
+    .find({ videoId: scriptCard, status: { $ne: "deleted" } })
     .sort({ versionNumber: -1 })
     .toArray()) as AssetVersionDocument[];
 

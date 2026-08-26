@@ -7,7 +7,6 @@ import {
   createProject,
   grantRoles,
   uploadMedia,
-  uploadVideo,
   FIXTURE_SCRIPT,
   waitForUploadsToSettle,
 } from "./phase2-helpers";
@@ -38,8 +37,11 @@ test("folders hold videos, and both menus offer the same actions", async ({ brow
   const projectId = await createProject(admin.page, "Folder Flow");
   const board = `/projects/${projectId}`;
 
+  // One asset, so the counts here are about folders rather than about how many
+  // cards an upload happens to produce. A cut is a card of its own beside the
+  // script it came from, and this test is not about that.
   await admin.page.goto(board);
-  await uploadVideo(admin.page);
+  await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
   // --- Create a folder ----------------------------------------------------
@@ -124,7 +126,8 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
   const board = `/projects/${projectId}`;
 
   await admin.page.goto(board);
-  await uploadVideo(admin.page);
+  // One asset: this is about the drag, not about how many cards an upload makes.
+  await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
   await admin.page.getByRole("button", { name: "New folder" }).click();
@@ -212,7 +215,7 @@ test("the board has its own menu, and a card's menu wins on a card", async ({ br
   const projectId = await createProject(admin.page, "Board Menu");
 
   await admin.page.goto(`/projects/${projectId}`);
-  await uploadVideo(admin.page);
+  await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
   // Empty space below the cards.
@@ -316,7 +319,7 @@ test("deleting a folder keeps the videos it held", async ({ browser }) => {
   const board = `/projects/${projectId}`;
 
   await admin.page.goto(board);
-  await uploadVideo(admin.page);
+  await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
   await admin.page.getByRole("button", { name: "New folder" }).click();
@@ -348,7 +351,7 @@ test("a client reviewer is not told what a folder holds", async ({ browser }) =>
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
   await admin.page.goto(`/projects/${projectId}`);
-  await uploadVideo(admin.page);
+  await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
   await admin.page.getByRole("button", { name: "New folder" }).click();

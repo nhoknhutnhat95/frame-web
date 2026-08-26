@@ -4,7 +4,7 @@ import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
-import { mediaKindOf, MEDIA_KINDS, type MediaKind } from "@/lib/media-kind";
+import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
 import type { ProjectRole } from "@/server/db/collections";
 import {
   assetsCollection,
@@ -114,8 +114,15 @@ export interface VideoDto {
    * carry.
    */
   isWaitingOnViewer: boolean;
-  /** Kinds this card could take a new version of right now. */
-  acceptsKinds: MediaKind[];
+  /** Whether this card can take another version of what it already is. */
+  acceptsVersion: boolean;
+  /**
+   * Whether a new asset can be started from this card — an approved script,
+   * and nothing else. What it makes is an asset of its own, not a version here.
+   */
+  canStartAssets: boolean;
+  /** The script this was made from, for grouping. Null on a script itself. */
+  scriptVideoId: string | null;
   /** The average score, how many gave one, and what the viewer gave. */
   rating: RatingSummary;
   waitingOnNames: string[];
@@ -263,24 +270,32 @@ function waitingOn(video: VideoDocument, status: VideoVersionWorkflowStatus | nu
  * been approved. The screen cannot work that out — it sees one status per card —
  * so the answer is computed here and the upload dialog reads it.
  */
-function acceptsKindsFor(
+/**
+ * Whether this card can take another version of what it already is.
+ *
+ * One kind per card, so this is one question, not one per kind. It briefly was
+ * a list — several kinds shared a card then — and every screen that read it had
+ * to work out which of them the person meant.
+ */
+function acceptsVersionOf(
+  versions: Array<{ workflowStatus: VideoVersionWorkflowStatus }>,
+): boolean {
+  const newest = versions[0] ?? null;
+  return mayUploadNewVersion(newest?.workflowStatus ?? null);
+}
+
+/**
+ * Whether a new asset can be started from this card.
+ *
+ * Only an approved script. Nothing is made before the words are signed off, and
+ * the thing made is an asset of its own rather than another version of them.
+ */
+function canStartAssetsFrom(
   versions: Array<{ workflowStatus: VideoVersionWorkflowStatus; kind?: MediaKind | null; mimeType?: string }>,
-): MediaKind[] {
-  const newestOf = (kind: MediaKind) =>
-    versions.find((version) => mediaKindOf(version) === kind) ?? null;
-
-  const script = newestOf("script");
-  const scriptApproved = script?.workflowStatus === "approved";
-
-  return MEDIA_KINDS.filter((kind) => {
-    const newest = newestOf(kind);
-    // An existing line: the ordinary rule, which locks anything approved or
-    // sitting in somebody's queue.
-    if (newest) return mayUploadNewVersion(newest.workflowStatus);
-    // A line that does not exist yet. Nothing is made before the words are
-    // signed off; a card with no script at all predates this and is left open.
-    return kind === "script" || script == null || scriptApproved;
-  });
+): boolean {
+  const newest = versions[0] ?? null;
+  if (!newest) return false;
+  return mediaKindOf(newest) === "script" && newest.workflowStatus === "approved";
 }
 
 /** Who is looking, so a video can answer whether it is their turn. */
@@ -531,7 +546,9 @@ async function decorateVideos(
       waitingOnIds,
       waitingOnNames: waitingOnIds.map((id) => names.get(id) ?? "Unknown user"),
       isWaitingOnViewer: waitsOnViewer(video, status, options.viewer),
-      acceptsKinds: acceptsKindsFor(versionsByVideo.get(video._id.toHexString()) ?? []),
+      acceptsVersion: acceptsVersionOf(versionsByVideo.get(video._id.toHexString()) ?? []),
+      canStartAssets: canStartAssetsFrom(versionsByVideo.get(video._id.toHexString()) ?? []),
+      scriptVideoId: video.scriptVideoId ? idToString(video.scriptVideoId) : null,
       rating: ratings.get(video._id.toHexString()) ?? NO_RATING,
       updatedAt: video.updatedAt.toISOString(),
       createdAt: video.createdAt.toISOString(),
@@ -548,6 +565,8 @@ export async function getVideoDto(
 }
 
 export interface CreateVideoInput {
+  /** The script card this was made from, when it is not a script itself. */
+  scriptVideoId?: ObjectId | null;
   project: ProjectDocument;
   folderId?: ObjectId | null;
   title: string;
@@ -584,6 +603,7 @@ export async function createVideo(input: CreateVideoInput): Promise<VideoDocumen
     currentAssetId: null,
     approvedAssetId: null,
     latestVersionNumber: 0,
+    scriptVideoId: input.scriptVideoId ?? null,
     createdBy: input.createdBy,
     createdAt: now,
     updatedAt: now,

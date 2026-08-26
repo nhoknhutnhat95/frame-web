@@ -1816,3 +1816,53 @@ and all three read it.
 **The first fix was a rename.** Retitling the dialog left every other part of it
 still asking version questions. Changing what something is called, when the
 complaint is about what it does, moves the inconsistency rather than removing it.
+
+## D077 — One card, one asset
+
+A card used to hold a script, the cut made from it, the voiceover and the
+stills, each on its own line of version numbers inside it. Every asset has a
+card of its own now, and a card made from a script points back at it through
+`scriptVideoId`.
+
+**This removed more than it added.** Per-kind lines were the source of a week of
+defects: two versions on one card both numbered v1, a unique index that rejected
+the second of them while the error was swallowed, every list that crossed lines
+having to spell out the kind before the number, `acceptsKinds` as an array that
+each screen had to interpret, and a card menu whose label had to guess which
+kind the person meant. All of it is gone. Numbering is max-plus-one on the card.
+`acceptsVersion` is a boolean. The version selector shows "v2" again.
+
+**Two acts, not one row that renames itself.** "Upload a new version" revises
+this asset. "Make an asset from this" appears only on an approved script and
+produces a card of its own. They were one menu item that changed its wording,
+which is what let a row saying "Add video" open a dialog saying "new version".
+
+**The board groups by script by default.** That is the shape the work has: the
+words, and everything made from them. Grouping by tag, by status or not at all
+is still there.
+
+**One consequence nearly shipped.** The board disabled selection, drag-to-move
+and the New folder button whenever grouping was on, so making script grouping
+the default turned folders off for everybody. The rule's reason only applies to
+grouping by tag, where a card carrying two tags is listed under both; by script
+or by status each card appears exactly once. Only tag grouping narrows now.
+
+**And one link broke silently.** `resolveScriptSourceFor` looked for the script
+on the same card. With the script on a card of its own it found nothing, so
+every new asset recorded no source at all — losing the one thing the script rule
+exists to guarantee. It follows `scriptVideoId` now.
+
+## D078 — Tests that point at a position, not at a thing
+
+Nearly every E2E failure in this change was a test selecting the wrong card
+rather than the product behaving wrongly. They reached for `.first()`, or
+filtered on the file name — position and appearance, not identity. Grouping by
+script puts the script first, so `.first()` silently became "the script" in a
+dozen places, and some of those kept passing while asserting about the wrong
+object.
+
+The card carries `data-kind` and `data-video-id` now, and the helpers are
+`cardOfKind` and `cardById`. The clearest case: a test filtered on
+`hasText: "sample-script"` to find the asset it had just submitted — but every
+card is named after the file that created it, so all four matched, and it
+asserted `approved` on a script instead of `internal` on the cut.

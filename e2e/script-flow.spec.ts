@@ -178,7 +178,7 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // and nothing else, so what it wants next is the shoot. "Upload v2" was wrong
   // twice over — the number belongs to whichever line the file joins, and a cut
   // is not a revision of the script it came from.
-  const uploadNext = creator.page.getByRole("menuitem", { name: /^Add video/ });
+  const uploadNext = creator.page.getByRole("menuitem", { name: "Make an asset from this" });
   await expect(uploadNext).toBeVisible();
   await uploadNext.click();
 
@@ -196,13 +196,28 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   await dialog.getByRole("button", { name: "Upload" }).click();
   await waitForUploadsToSettle(creator.page);
 
-  // The cut records which script it came from — the approved one.
-  const cut = await withDb(async (db) => {
+  // A card of its own, pointing back at the script — not another version of it.
+  const { card, cut } = await withDb(async (db) => {
+    const made = await db
+      .collection("videos")
+      .findOne({ scriptVideoId: new ObjectId(videoId) });
+    return {
+      card: made,
+      cut: made ? await db.collection("assets").findOne({ _id: made.currentAssetId }) : null,
+    };
+  });
+  expect(card).not.toBeNull();
+  expect(cut?.kind).toBe("video");
+  // Its own v1: nothing precedes it on its own card.
+  expect(cut?.versionNumber).toBe(1);
+  expect(String(cut?.scriptAssetId)).toBe(scriptAssetId);
+
+  // And the script's card still holds only the script, untouched by the shoot.
+  const script = await withDb(async (db) => {
     const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
     return db.collection("assets").findOne({ _id: video!.currentAssetId });
   });
-  expect(cut?.kind).toBe("video");
-  expect(String(cut?.scriptAssetId)).toBe(scriptAssetId);
+  expect(script?.kind).toBe("script");
 });
 
 test("the dialog asks which script a cut came from, not whether it is new", async ({
@@ -255,8 +270,10 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   // Cards are named after the script that made them, so the row also says what
   // is already on it — two runs at the same script would otherwise be one name
   // twice over.
+  // Named, with where its own line has got to. Only scripts are listed, so the
+  // kind no longer needs saying.
   const option = admin.page.getByRole("listbox").getByRole("option").first();
-  await expect(option).toContainText("Script v1");
+  await expect(option).toContainText(/sample-script · v1/);
   await option.click();
 
   await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Bản dựng từ kịch bản đã duyệt");
@@ -264,15 +281,15 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(admin.page);
 
-  // It landed on the script's card as its own v1, not as v2 of the script.
-  const rows = await withDb(async (db) =>
-    db
-      .collection("assets")
-      .find({ videoId: new ObjectId(videoId), status: { $ne: "deleted" } })
-      .toArray(),
+  // A card of its own, pointing back at the script, holding its own v1.
+  const made = await withDb(async (db) =>
+    db.collection("videos").findOne({ scriptVideoId: new ObjectId(videoId) }),
   );
-  const cut = rows.find((row) => row.kind === "video");
-  expect(cut).toBeDefined();
+  expect(made).not.toBeNull();
+  const cut = await withDb(async (db) =>
+    db.collection("assets").findOne({ videoId: made!._id, status: { $ne: "deleted" } }),
+  );
+  expect(cut!.kind).toBe("video");
   expect(cut!.versionNumber).toBe(1);
 });
 

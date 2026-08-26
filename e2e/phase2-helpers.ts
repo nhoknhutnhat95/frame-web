@@ -233,6 +233,45 @@ export async function uploadVideo(page: Page): Promise<string> {
  * The id comes from the database rather than from the first card on the board:
  * the board sorts by recent activity, so adding a version reorders it.
  */
+/**
+ * The card holding one kind of asset.
+ *
+ * Every asset is its own card, and the board groups them under the script they
+ * were made from — so the script comes first and `.first()` is the script,
+ * whatever the test was reaching for.
+ */
+export function cardById(page: Page, videoId: string) {
+  return page.locator(`[data-testid="video-card"][data-video-id="${videoId}"]`);
+}
+
+export function cardOfKind(page: Page, kind: string) {
+  return page.locator(`[data-testid="video-card"][data-kind="${kind}"]`);
+}
+
+/**
+ * Another version of an asset already on the board.
+ *
+ * Through that card's own menu, because that is the only thing that means "one
+ * more of this". The New Asset dialog makes a *new* asset from a script, which
+ * is a different act and lands on a card of its own.
+ */
+export async function uploadNextVersion(
+  page: Page,
+  kind: string,
+  fixture: string,
+  note: string,
+): Promise<void> {
+  await cardOfKind(page, kind).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Upload a new version" }).click();
+
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(fixture);
+  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill(note);
+  await dialog.getByRole("button", { name: "Upload" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await waitForUploadsToSettle(page);
+}
+
 export async function uploadMedia(page: Page, fixture: string): Promise<string> {
   // Counted before, waited for after. "A ready card exists" is already true on
   // a board that has one, so the second upload in a test sailed past this and
@@ -269,7 +308,7 @@ export async function uploadMedia(page: Page, fixture: string): Promise<string> 
 }
 
 /** Marks the newest card's script approved, which is what opens everything else. */
-async function approveScriptOf(page: Page): Promise<void> {
+export async function approveScriptOf(page: Page): Promise<void> {
   const videoId = await newestCardId(page);
   await withDb(async (db) => {
     const video = await db

@@ -342,6 +342,16 @@ export interface VideoDocument {
   approvedAssetId: ObjectId | null;
   latestVersionNumber: number;
 
+  /**
+   * The script this was made from, when it is not one itself.
+   *
+   * A card holds one kind of asset and one line of versions of it. The script
+   * is its own card; the cut, the voiceover and the stills made from it are
+   * theirs, each pointing back here. Optional because a script points at
+   * nothing, and because cards made before this did not record it.
+   */
+  scriptVideoId?: ObjectId | null;
+
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;

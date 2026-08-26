@@ -36,51 +36,45 @@ export function assertIsVersion(asset: AssetDocument): AssetVersionDocument {
 }
 
 /**
- * The newest version of one kind on this card, or null if it has none yet.
+ * The newest version on this card, or null if it has none yet.
  *
- * A card holds a line of versions per kind: the script has its own v1, v2, and
- * so does the cut made from it. Asking "may I upload another one" is a question
- * about the line being added to, never about whichever version the card happens
- * to be showing.
+ * A card holds one kind of asset and one line of versions of it. This used to
+ * take a kind, because several lines shared a card — which is what made two
+ * versions on the same card both v1, and needed the kind spelled out in every
+ * list that crossed them.
  */
-export async function latestVersionOfKind(
-  videoId: ObjectId,
-  kind: MediaKind,
-): Promise<AssetVersionDocument | null> {
+export async function latestVersionOn(videoId: ObjectId): Promise<AssetVersionDocument | null> {
   const assets = await assetsCollection();
   const rows = (await assets
     .find({ videoId, status: { $ne: "deleted" } })
     .sort({ _id: -1 })
+    .limit(1)
     .toArray()) as AssetVersionDocument[];
+  return rows[0] ?? null;
+}
 
-  return rows.find((row) => mediaKindOf(row) === kind) ?? null;
+/** What kind of asset this card is, or null before its first upload. */
+export async function kindOfCard(videoId: ObjectId): Promise<MediaKind | null> {
+  const newest = await latestVersionOn(videoId);
+  return newest ? mediaKindOf(newest) : null;
 }
 
 /**
- * The next version number on one kind's line.
+ * The next version number on this card.
  *
- * Counted from that line rather than from a counter on the card, so a script
- * and the video made from it both start at v1 — and neither is described as a
- * revision of the other, which is what a shared counter said.
+ * The highest number reached, not how many survive: deleting a version in the
+ * middle of the line lowered a count and handed out a number already in use.
  */
-export async function allocateVersionNumber(
-  videoId: ObjectId,
-  kind: MediaKind,
-): Promise<number> {
+export async function allocateVersionNumber(videoId: ObjectId): Promise<number> {
   const assets = await assetsCollection();
   const rows = (await assets
-    .find({ videoId, status: { $ne: "deleted" } })
+    .find({ videoId, status: { $ne: "deleted" } }, { projection: { versionNumber: 1 } })
     .toArray()) as AssetVersionDocument[];
 
-  // The highest number reached on this line, not how many survive on it.
-  // Counting handed out a number that was already taken as soon as a version
-  // in the middle of the line was deleted.
-  const highest = rows
-    .filter((row) => mediaKindOf(row) === kind)
-    .reduce((top, row) => Math.max(top, row.versionNumber ?? 0), 0);
+  const highest = rows.reduce((top, row) => Math.max(top, row.versionNumber ?? 0), 0);
 
-  // The card's own counter still moves, because the review queue and the
-  // activity feed order by it and neither cares which line a version is on.
+  // The card's own counter still moves: the review queue and the activity feed
+  // order by it.
   const videos = await videosCollection();
   const updated = await videos.findOneAndUpdate(
     { _id: videoId },
@@ -93,20 +87,18 @@ export async function allocateVersionNumber(
 }
 
 /**
- * Whether the words have been signed off.
+ * Whether a script card has been signed off.
  *
- * Nothing is made until the script is approved, so the first version of any
- * other kind waits on it. A card that has no script at all predates this and is
- * left alone rather than being retrospectively blocked.
+ * Nothing is made until the words are approved, so starting an asset from a
+ * script waits on the client's decision about it.
  */
 export async function assertScriptApproved(video: VideoDocument): Promise<void> {
-  const script = await latestVersionOfKind(video._id, "script");
-  if (!script) return;
-  if (script.workflowStatus === "approved") return;
+  const newest = await latestVersionOn(video._id);
+  if (newest?.workflowStatus === "approved") return;
 
   throw conflict(
     ERROR_CODES.CONFLICT,
-    "The script has not been approved yet. Everything else on this card waits for it.",
+    "The script has not been approved yet. Everything made from it waits for that.",
   );
 }
 
@@ -213,10 +205,8 @@ export async function assertCanCreateVersionFrom(
     throw validationFailed("That version belongs to a different asset");
   }
 
-  // Only the newest of its own kind may be built on. `video.latestVersionNumber`
-  // counts every line at once, so comparing a per-line number against it said a
-  // script at v1 was stale the moment a cut existed.
-  const newest = await latestVersionOfKind(video._id, mediaKindOf(basedOn));
+  // Only the newest may be built on.
+  const newest = await latestVersionOn(video._id);
   if (newest && !newest._id.equals(basedOn._id)) {
     throw conflict(
       ERROR_CODES.CONFLICT,

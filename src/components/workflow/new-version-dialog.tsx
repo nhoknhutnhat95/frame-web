@@ -26,14 +26,8 @@ import { describeCodec, type CodecNotice } from "@/lib/media-probe";
 import {
   FILE_INPUT_ACCEPT,
   formatForFile,
-  MEDIA_KINDS,
-  type MediaKind,
 } from "@/lib/media-kind";
-import {
-  kindsThatWouldStartALine,
-  nextNumberOnLine,
-  startsALine,
-} from "@/lib/version-lines";
+import { nextVersionNumber } from "@/lib/version-lines";
 import { KIND_ICON, KIND_LABEL } from "@/components/media/kind-icon";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
@@ -76,19 +70,6 @@ interface NewVersionDialogProps {
   onEnqueue: (files: File[], options: UploadOptions) => void;
 }
 
-/** What a card already holds, one line of versions per kind. */
-function summarise(versions: VideoSummaryDto["versions"]): string {
-  const newest = new Map<MediaKind, number>();
-  for (const version of versions) {
-    newest.set(version.kind, Math.max(newest.get(version.kind) ?? 0, version.versionNumber));
-  }
-  return (
-    MEDIA_KINDS.filter((kind) => newest.has(kind))
-      .map((kind) => `${KIND_LABEL[kind]} v${newest.get(kind)}`)
-      .join(" · ") || "Nothing yet"
-  );
-}
-
 /** A file name without its extension, which is what a card is called by default. */
 function stripExtension(name: string): string {
   return name.replace(/\.[^.]+$/, "");
@@ -106,7 +87,6 @@ export function NewVersionDialog({
 }: NewVersionDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(initialFile ?? null);
-  const [mode, setMode] = useState<"new" | "existing">("new");
   const [videoId, setVideoId] = useState<string>(initialVideoId ?? "");
   const [title, setTitle] = useState(initialFile ? stripExtension(initialFile.name) : "");
   const [changeSummary, setChangeSummary] = useState("");
@@ -124,59 +104,31 @@ export function NewVersionDialog({
     setCodecNotice(await describeCodec(chosen));
   }
 
-  // Only videos that can currently take a new version are offered, by the same
-  // rule the server enforces.
-  // Per line, not per card: a card whose script is approved is closed to
-  // another script and open to its first video. Once a file is picked the list
-  // narrows to the cards that could take *that* kind.
   const pickedKind = file ? (formatForFile(file)?.kind ?? null) : null;
-  const revisable = videos.filter((video) =>
-    pickedKind ? video.acceptsKinds.includes(pickedKind) : video.acceptsKinds.length > 0,
-  );
 
-  // A card names its own target; the general dialog asks for one.
-  //
-  // For anything but a script the file has already answered it. Nothing is made
-  // before the words are signed off, so a video, a sound or a picture always
-  // joins a script that exists — it can never start a card of its own. Only a
-  // script is genuinely ambiguous: it either opens a new card or revises the
-  // one already there, and that is the only case still worth asking about.
-  const mustAttach = pickedKind != null && pickedKind !== "script";
-  const effectiveMode = forVideo || mustAttach ? "existing" : mode;
-  const effectiveVideoId = forVideo ? forVideo.id : videoId;
+  // A card holds one kind of asset, so an upload is one of exactly two things
+  // and the dialog is told which by whoever opened it. A version of this asset,
+  // or a new asset — and a new asset made from a script is not a version of the
+  // script, which is what the old shared-card model kept implying.
+  const isNewVersion = forVideo != null;
 
-  // Nothing on the board can take this file. Said here, with the reason, rather
-  // than left to the server to refuse after the bytes have moved.
-  const nowhereToPutIt = mustAttach && !forVideo && revisable.length === 0;
+  // Scripts that have been signed off, which are the only things a new video,
+  // sound or picture can be made from.
+  const startableFrom = videos.filter((video) => video.canStartAssets);
 
-  // Where this file would land on the card the dialog was opened from. Only
-  // knowable once the kind is: each kind is its own line of versions, so a card
-  // showing v2 of a cut still takes a first piece of audio as v1.
-  const nextOnItsLine =
-    forVideo && pickedKind ? nextNumberOnLine(forVideo.versions, pickedKind) : null;
+  // Only a script stands on its own. Everything else is made from one, so it
+  // has to say which — and if none is approved there is nowhere to put it.
+  const needsAScript = pickedKind != null && pickedKind !== "script";
+  const nowhereToPutIt = !isNewVersion && needsAScript && startableFrom.length === 0;
 
-
-  // Whether this upload starts a line or revises one — the same question the
-  // card menu answers, from the same function, so the row that opens this
-  // dialog cannot say one thing while the dialog says another.
-  //
-  // Before a file is picked the card answers it; after, the file does. A first
-  // cut is not a revision of anything, so it is not asked what changed: there
-  // is no previous version of it for anything to have changed from.
-  const target = forVideo ?? videos.find((video) => video.id === videoId) ?? null;
-  const startingALine = target
-    ? pickedKind
-      ? startsALine(target.versions, pickedKind)
-      : kindsThatWouldStartALine(target.acceptsKinds, target.versions) != null
-    : false;
-  const isRevision = effectiveMode === "existing" && !startingALine;
+  // What this becomes on the card it was opened from.
+  const nextNumber = forVideo ? nextVersionNumber(forVideo.versions) : null;
 
   function reset() {
     setFile(null);
     setTitle("");
     setChangeSummary("");
     setVideoId(initialVideoId ?? "");
-    setMode("new");
     setError(null);
     // Both of these outlived the file they were about: a codec warning from
     // the last pick sat over a dialog with nothing in it, and an urgent
@@ -201,21 +153,23 @@ export function NewVersionDialog({
       setError("Choose a file");
       return;
     }
-    if (effectiveMode === "existing" && !effectiveVideoId) {
-      setError(mustAttach ? "Choose the script this was made from" : "Choose the script to revise");
+    if (!isNewVersion && needsAScript && !videoId) {
+      setError("Choose the script this was made from");
       return;
     }
-    // Only a revision has something to have changed. A first cut on a card is
-    // new work, and demanding a change summary for it asked about a previous
-    // version that does not exist.
-    if (isRevision && changeSummary.trim().length === 0) {
+    // Only a version has something to have changed. A new asset is new work,
+    // and asking what changed about it named a previous version that does not
+    // exist.
+    if (isNewVersion && changeSummary.trim().length === 0) {
       setError("Describe what changed in this version");
       return;
     }
 
     onEnqueue([file], {
-      videoId: effectiveMode === "existing" ? effectiveVideoId : undefined,
-      videoTitle: effectiveMode === "new" ? title.trim() || file.name : undefined,
+      // The card to act on: the one being revised, or the script this is made
+      // from — which the server turns into a card of its own.
+      videoId: isNewVersion ? forVideo.id : needsAScript ? videoId : undefined,
+      videoTitle: isNewVersion ? undefined : title.trim() || file.name,
       changeSummary: changeSummary.trim(),
       clientReviewType: reviewType,
     });
@@ -237,21 +191,14 @@ export function NewVersionDialog({
           <DialogDescription>
             {forVideo ? (
               <>
-                {pickedKind && nextOnItsLine ? (
-                  <>
-                    This becomes {KIND_LABEL[pickedKind].toLowerCase()} v{nextOnItsLine} of{" "}
-                  </>
-                ) : (
-                  <>Adding to </>
-                )}
+                This becomes v{nextNumber} of{" "}
                 <span className="font-medium text-foreground">{forVideo.title}</span>.
-                {pickedKind ? null : " Which version it becomes depends on the file."}
               </>
             ) : (
-              // Said plainly, because the old wording invited exactly the
-              // mistake the rule refuses: it offered to start an asset from a
-              // video, and everything starts from a script.
-              "A script starts an asset. Video, audio and images join a script the client has approved."
+              // Every upload here makes an asset of its own. A script stands
+              // alone; everything else names the approved script it was made
+              // from, and gets its own card and its own versions under it.
+              "A script stands on its own. Video, audio and images are made from one the client has approved."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -305,40 +252,26 @@ export function NewVersionDialog({
             ) : null}
           </div>
 
-          {/* Only a script can be either thing. Asking about the rest would be
-              a question with one possible answer. */}
-          <div className={cn("flex flex-col gap-2", (forVideo || mustAttach) && "hidden")}>
-            <Label htmlFor="version-mode">This script is</Label>
-            <Select value={mode} onValueChange={(value) => setMode(value as "new" | "existing")}>
-              <SelectTrigger id="version-mode">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="new">A new asset, starting from this script</SelectItem>
-                <SelectItem value="existing" disabled={revisable.length === 0}>
-                  A rewrite of a script already here
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {effectiveMode === "new" ? (
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="version-title">Title</Label>
+          {/* A new asset always needs a name, whatever kind it is. It used to
+              be asked for only when the upload was starting a card, because a
+              cut joined one that already had a name. */}
+          <div className={cn("flex flex-col gap-2", isNewVersion && "hidden")}>
+            <Label htmlFor="version-title">Title</Label>
               <Input
                 id="version-title"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 maxLength={200}
-                placeholder="TVC Summer Campaign 30s"
-              />
-            </div>
-          ) : (
-            <div className={cn("flex flex-col gap-2", forVideo && "hidden")}>
+              placeholder="TVC Summer Campaign 30s"
+            />
+          </div>
+
+          {needsAScript && !isNewVersion ? (
+            <div className="flex flex-col gap-2">
               {/* Named for what the person is actually choosing. Attaching a
                   cut is not picking "an asset" out of a list — it is saying
                   which script the cut was made from. */}
-              <Label htmlFor="version-video">{mustAttach ? "Made from the script" : "Script"}</Label>
+              <Label htmlFor="version-video">Made from the script</Label>
               {nowhereToPutIt ? (
                 <p
                   role="alert"
@@ -358,26 +291,22 @@ export function NewVersionDialog({
                       one-line control that a long name then pushes wider. */}
                   <SelectTrigger id="version-video" className="w-full min-w-0">
                     <SelectValue placeholder="Choose a script" className="truncate">
-                      {revisable.find((video) => video.id === videoId)?.title}
+                      {startableFrom.find((video) => video.id === videoId)?.title}
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {revisable.map((video) => (
+                    {startableFrom.map((video) => (
                       <SelectItem key={video.id} value={video.id}>
                         {/* One line, and truncating. Radix clones the chosen
                             item into the trigger, so a two-line layout here
                             became two lines in a one-line control — and a long
-                            name pushed the dialog 139 pixels wider than itself.
-
-                            Cards are named after the script that made them, so
-                            two runs at the same script produce two rows with
-                            one name; what is already on each is what tells
-                            them apart. */}
+                            name pushed the dialog 139 pixels wider than
+                            itself. */}
                         <span className="block truncate">
                           {video.title}
                           <span className="text-muted-foreground">
-                            {" · "}
-                            {summarise(video.versions)}
+                            {" · v"}
+                            {video.currentVersionNumber}
                           </span>
                         </span>
                       </SelectItem>
@@ -386,11 +315,11 @@ export function NewVersionDialog({
                 </Select>
               )}
             </div>
-          )}
+          ) : null}
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="version-summary">
-              {isRevision ? "What changed" : "Notes (optional)"}
+              {isNewVersion ? "What changed" : "Notes (optional)"}
             </Label>
             <Textarea
               id="version-summary"
@@ -399,7 +328,7 @@ export function NewVersionDialog({
               rows={3}
               maxLength={1000}
               placeholder={
-                isRevision
+                isNewVersion
                   ? "Trimmed the intro, moved the logo to 00:03"
                   : "Anything the reviewers should know"
               }

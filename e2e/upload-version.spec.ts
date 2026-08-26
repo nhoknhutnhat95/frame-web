@@ -7,6 +7,7 @@ import {
   reviewUrl,
   uploadVideo,
   waitForUploadsToSettle,
+  cardOfKind,
   waitForVersionCount,
 } from "./phase2-helpers";
 
@@ -36,17 +37,16 @@ test("the card's menu uploads a version without asking which video", async ({ br
   const dialog = admin.page.getByRole("dialog");
   await expect(dialog.getByRole("heading")).toHaveText("Upload a new version");
   // It names the target instead of asking for it.
-  await expect(dialog).toContainText("Adding to");
-  await expect(dialog.getByLabel("This script is")).toBeHidden();
+  // It names the version and the card, and asks nothing else: a version of
+  // this asset can only be this kind, on this card.
+  await expect(dialog).toContainText("This becomes v2 of");
   await expect(dialog.getByLabel("Made from the script")).toBeHidden();
+  await expect(dialog.getByLabel("Title")).toBeHidden();
 
   // What changed is still required: a version with no note is a version nobody
   // can review against the last one.
   await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
 
-  // Only now can it say which version this is: the number belongs to the line
-  // the file joins, and the card holds a script as well as a cut.
-  await expect(dialog).toContainText("This becomes video v2 of");
   await dialog.getByRole("button", { name: "Upload" }).click();
   await expect(dialog).toContainText(/describe what changed/i);
 
@@ -54,12 +54,12 @@ test("the card's menu uploads a version without asking which video", async ({ br
   await dialog.getByRole("button", { name: "Upload" }).click();
 
   await waitForUploadsToSettle(admin.page);
-  await waitForVersionCount(videoId, 3);
+  await waitForVersionCount(videoId, 2);
 
   await admin.page.goto(reviewUrl(projectId, videoId));
-  // v2 of the cut, on a card that also holds a script at v1. The numbers run
-  // per kind, so three versions on the card is not a v3 on any of its lines.
-  await expect(admin.page.getByText("Video v2").first()).toBeVisible({ timeout: 120_000 });
+  // v2 of the cut. The script is a card of its own and its versions are not
+  // counted here.
+  await expect(admin.page.getByText("v2").first()).toBeVisible({ timeout: 120_000 });
 });
 
 test("the row is offered exactly when a version would be accepted", async ({ browser }) => {
@@ -74,10 +74,12 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   const videoId = await uploadVideo(creator.page);
   await waitForUploadsToSettle(creator.page);
 
-  const row = () => creator.page.getByRole("menuitem").filter({ hasText: /^(Upload a new version|Add )/ });
+  const row = () => creator.page.getByRole("menuitem").filter({ hasText: /^(Upload a new version|Make an asset)/ });
   async function openMenu() {
     await creator.page.reload();
-    await creator.page.getByTestId("video-card").first().click({ button: "right" });
+    // The cut, not the script it was made from: the board groups by script, so
+    // the first card is the words.
+    await cardOfKind(creator.page, "video").click({ button: "right" });
   }
 
   // Draft: the work is the creator's, so it takes a new version.
@@ -97,11 +99,17 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
 
   await creator.page.goto(`/projects/${projectId}`);
   await openMenu();
-  // The cut's line is shut, and the row says so by naming what is left rather
-  // than offering "a new version" of the one thing that cannot take one. Sound
-  // and stills are their own lines and were never in this reviewer's queue.
-  await expect(row()).toContainText("Add audio, image");
-  await expect(row()).not.toContainText("video");
+  // This card is shut while it waits, and says why.
+  await expect(row()).toBeDisabled();
+  await expect(row()).toContainText("In review");
+  await creator.page.keyboard.press("Escape");
+
+  // The script is a card of its own and was never in this reviewer's queue, so
+  // sound and stills can still be started from it while the cut waits.
+  await cardOfKind(creator.page, "script").click({ button: "right" });
+  await expect(
+    creator.page.getByRole("menuitem", { name: "Make an asset from this" }),
+  ).toBeVisible();
   await creator.page.keyboard.press("Escape");
 
   // Changes requested: the ball is back with the creator.
@@ -132,11 +140,18 @@ test("a reviewer is never offered it", async ({ browser }) => {
   await waitForUploadsToSettle(admin.page);
 
   await reviewer.page.goto(`/projects/${projectId}`);
-  await expect(reviewer.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
-  await reviewer.page.getByTestId("video-card").first().click({ button: "right" });
+  // The script and the cut made from it, each a card of its own.
+  await expect(reviewer.page.getByTestId("video-card")).toHaveCount(2, { timeout: 20_000 });
 
-  // Not disabled — absent. A reviewer does not upload at all.
-  await expect(
-    reviewer.page.getByRole("menuitem").filter({ hasText: /^(Upload a new version|Add )/ }),
-  ).toHaveCount(0);
+  // Not disabled — absent, on both. A reviewer does not upload at all, and the
+  // approved script would otherwise offer to start something from it.
+  for (const kind of ["script", "video"]) {
+    await cardOfKind(reviewer.page, kind).click({ button: "right" });
+    await expect(
+      reviewer.page
+        .getByRole("menuitem")
+        .filter({ hasText: /^(Upload a new version|Make an asset)/ }),
+    ).toHaveCount(0);
+    await reviewer.page.keyboard.press("Escape");
+  }
 });

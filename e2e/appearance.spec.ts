@@ -145,24 +145,28 @@ test("flattening folders shows everything at once, and says so in the URL", asyn
   await admin.page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(1, { timeout: 20_000 });
 
-  await admin.page.getByTestId("video-card").first().click({ button: "right" });
-  await admin.page.getByRole("menuitem", { name: "Move to…" }).click();
-  await admin.page.getByRole("button", { name: /^Rushes/ }).click();
-  await admin.page.getByRole("button", { name: "Move", exact: true }).click();
+  // The board holds two cards: the script, and the cut made from it. Each asset
+  // is its own card now, so filing one away leaves the other where it was.
+  await expect(admin.page.getByTestId("video-card")).toHaveCount(2, { timeout: 20_000 });
 
-  // Filed away, so the top level holds a folder and no loose video.
-  await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
+  for (let moved = 0; moved < 2; moved += 1) {
+    await admin.page.getByTestId("video-card").first().click({ button: "right" });
+    await admin.page.getByRole("menuitem", { name: "Move to…" }).click();
+    await admin.page.getByRole("button", { name: /^Rushes/ }).click();
+    await admin.page.getByRole("button", { name: "Move", exact: true }).click();
+    await expect(admin.page.getByTestId("video-card")).toHaveCount(1 - moved, { timeout: 20_000 });
+  }
 
   await openAppearance(admin.page);
   await admin.page.getByLabel("Flatten folders").click();
   await closePanel(admin.page);
 
   // Everything in the project at once, and the folder chrome steps aside.
-  await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
+  await expect(admin.page.getByTestId("video-card")).toHaveCount(2, { timeout: 20_000 });
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(0);
   // In the URL, not in storage: it changes what is fetched, so a link carries it.
   expect(admin.page.url()).toContain("flatten=1");
 
   await admin.page.reload();
-  await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
+  await expect(admin.page.getByTestId("video-card")).toHaveCount(2, { timeout: 20_000 });
 });

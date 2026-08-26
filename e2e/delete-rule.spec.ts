@@ -6,6 +6,7 @@ import {
   reviewUrl,
   uploadVideo,
   waitForUploadsToSettle,
+  cardOfKind,
 } from "./phase2-helpers";
 
 /**
@@ -49,7 +50,9 @@ test("a creator can delete their own draft", async ({ browser }) => {
   await waitForUploadsToSettle(creator.page);
   await creator.page.reload();
 
-  await creator.page.getByTestId("video-card").first().click({ button: "right" });
+  // The cut, not the script above it: the script is approved, and an approved
+  // asset is nobody's to delete.
+  await cardOfKind(creator.page, "video").click({ button: "right" });
   const items = await menuOf(creator.page);
   expect(items).toContain("Delete");
   // Archiving is still an admin action; only the delete was loosened.
@@ -57,7 +60,8 @@ test("a creator can delete their own draft", async ({ browser }) => {
 
   await creator.page.getByRole("menuitem", { name: "Delete" }).click();
   await creator.page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(creator.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
+  // The script it was made from is a card of its own and stays where it is.
+  await expect(creator.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
 });
 
 test("a creator cannot delete their own work once a reviewer has it", async ({ browser }) => {
@@ -109,8 +113,9 @@ test("a creator cannot delete somebody else's video", async ({ browser }) => {
   await waitForUploadsToSettle(admin.page);
 
   await creator.page.goto(`/projects/${projectId}`);
-  await expect(creator.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
-  await creator.page.getByTestId("video-card").first().click({ button: "right" });
+  // Two cards: the script and the cut. The cut is the one that is not theirs.
+  await expect(creator.page.getByTestId("video-card")).toHaveCount(2, { timeout: 20_000 });
+  await cardOfKind(creator.page, "video").click({ button: "right" });
   expect(await menuOf(creator.page)).not.toContain("Delete");
   await creator.page.keyboard.press("Escape");
 
@@ -130,8 +135,8 @@ test("a reviewer is never offered a delete, and is refused if they ask", async (
   await waitForUploadsToSettle(admin.page);
 
   await reviewer.page.goto(`/projects/${projectId}`);
-  await expect(reviewer.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
-  await reviewer.page.getByTestId("video-card").first().click({ button: "right" });
+  await expect(reviewer.page.getByTestId("video-card")).toHaveCount(2, { timeout: 20_000 });
+  await cardOfKind(reviewer.page, "video").click({ button: "right" });
 
   const items = await menuOf(reviewer.page);
   expect(items).not.toContain("Delete");

@@ -55,8 +55,7 @@ import {
 import { ASSET_COLUMNS, NotApplicable } from "@/components/workflow/asset-columns";
 import { RatingStars } from "@/components/workflow/rating-stars";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
-import { KIND_ICON, KIND_LABEL, KindTag } from "@/components/media/kind-icon";
-import { kindsThatWouldStartALine } from "@/lib/version-lines";
+import { KIND_ICON, KindTag } from "@/components/media/kind-icon";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
 import { versionRefusalHint } from "@/lib/video-versioning";
@@ -108,6 +107,8 @@ interface VideoCardProps {
   selectedCount: number;
   /** Opens the upload dialog aimed at this video. Absent without the right. */
   onUploadVersion?: () => void;
+  /** Starts a new asset from this one. Only an approved script offers it. */
+  onStartAsset?: () => void;
   appearance: BoardAppearance;
 }
 
@@ -137,6 +138,7 @@ export function VideoCard({
   onDragStart,
   selectedCount,
   onUploadVersion,
+  onStartAsset,
   appearance,
 }: VideoCardProps) {
   const isList = appearance.layout === "list";
@@ -164,23 +166,9 @@ export function VideoCard({
   const sizeCaption = captionFor(video);
 
   const isApproved = stageProgressFor(video.workflowStatus).isComplete;
-  // Whether any line on this card is open, which is not the same as whether the
-  // version being shown happens to be a draft.
-  const canRevise = video.acceptsKinds.length > 0;
-
-  // What the menu should offer, said in the words of the thing being added.
-  // A card whose script is approved and which has nothing else on it yet is
-  // waiting for the work, not for a revision — and "Upload v2" was doubly
-  // wrong there: it named a number that only the file being picked decides,
-  // and it described making a cut as revising the script it came from.
-  // The one place that decides whether an upload starts a line or revises one,
-  // shared with the dialog this opens — they used to answer it apart, and the
-  // menu offering "Add video, audio, image" opened a dialog that called the
-  // same upload a new version.
-  const starting = kindsThatWouldStartALine(video.acceptsKinds, video.versions);
-  const uploadLabel = starting
-    ? `Add ${starting.map((kind) => KIND_LABEL[kind].toLowerCase()).join(", ")}`
-    : "Upload a new version";
+  // One kind per card, so this is one question. It used to be a list of kinds,
+  // and every screen that read it had to work out which of them was meant.
+  const canRevise = video.acceptsVersion;
 
   const canDelete = mayDeleteVideo({
     canArchiveAny: canAdminister,
@@ -264,10 +252,10 @@ export function VideoCard({
       ? {
           items: video.versions.map((version) => ({
             key: version.id,
-            // The kind leads, because the numbers no longer separate these
-            // rows: a card's script and its first cut are both v1, and a menu
-            // offering "v1" twice is a menu that cannot be used.
-            label: `${KIND_LABEL[version.kind]} v${version.versionNumber}${
+            // Every row here is the same kind, because a card holds one asset.
+            // The kind used to lead, back when a card's script and its first
+            // cut were both v1 and the number named two different rows.
+            label: `v${version.versionNumber}${
               version.isApproved ? " · Approved" : version.isCurrent ? " · Current" : ""
             }`,
             icon: version.isApproved ? Check : KIND_ICON[version.kind],
@@ -300,11 +288,14 @@ export function VideoCard({
     // Not gated on the current version being playable: when a re-upload fails
     // processing, the older versions are still there and still worth saving.
     ...(video.versions.length > 0 ? [downloadAction] : []),
+    // Two different things, which used to be one row that changed its name.
+    // Revising this asset is not the same act as making something new from it,
+    // and an approved script can do the second while being closed to the first.
     ...(onUploadVersion
       ? ([
           {
             key: "new-version",
-            label: uploadLabel,
+            label: "Upload a new version",
             icon: Upload,
             separatorBefore: true,
             // Offered only when the card can actually take one, by the rule
@@ -314,8 +305,18 @@ export function VideoCard({
             hint: canRevise
               ? undefined
               : (versionRefusalHint(video.workflowStatus) ??
-                "Every version here is approved or waiting on a decision."),
+                "This version is approved or waiting on a decision."),
             onSelect: onUploadVersion,
+          },
+        ] as CardAction[])
+      : []),
+    ...(onStartAsset && video.canStartAssets
+      ? ([
+          {
+            key: "start-asset",
+            label: "Make an asset from this",
+            icon: Sparkles,
+            onSelect: onStartAsset,
           },
         ] as CardAction[])
       : []),
@@ -561,6 +562,8 @@ export function VideoCard({
       data-testid="video-card"
       data-selected={selected ? "true" : "false"}
       data-processing={processing ?? "unknown"}
+      data-kind={video.kind}
+      data-video-id={video.id}
       data-approved={isApproved ? "true" : "false"}
     >
       {isList ? (

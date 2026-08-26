@@ -176,14 +176,15 @@ export interface VideoSummaryDto {
   clientReviewerIds: string[];
   /** Whether it is the viewer's turn to act on this. */
   isWaitingOnViewer: boolean;
+  /** Whether this card can take another version of what it already is. */
+  acceptsVersion: boolean;
   /**
-   * Kinds this card could take a new version of right now.
-   *
-   * Per line, not per card: a card whose script is approved is closed to
-   * another script and open to a first video, and one status could never say
-   * both.
+   * Whether a new asset can be started from this card — an approved script,
+   * and nothing else. What it makes is an asset of its own, not a version here.
    */
-  acceptsKinds: MediaKind[];
+  canStartAssets: boolean;
+  /** The script this was made from, for grouping. Null on a script itself. */
+  scriptVideoId: string | null;
   /**
    * How the team scored it. The row shows `average`; the stars highlight
    * `mine`, which is the only part the viewer can change.

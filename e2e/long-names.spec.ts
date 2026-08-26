@@ -2,7 +2,7 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { createActor, createProject } from "./phase2-helpers";
+import { approveScriptOf, createActor, createProject, FIXTURE } from "./phase2-helpers";
 
 /**
  * Long names must not break a layout.
@@ -72,15 +72,15 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
       timeout: 180_000,
     });
 
+    // The other control that renders a name is the script picker, and it lists
+    // approved scripts for a piece of media to be made from — so the long name
+    // has to be on the script, and the second file has to be a cut.
+    await approveScriptOf(actor.page);
+
     await actor.page.getByRole("button", { name: "New asset" }).first().click();
     const second = actor.page.getByRole("dialog");
-    await second.getByLabel("File", { exact: true }).setInputFiles(longFile);
-    // A script is the one file that can be either thing, so this is the one
-    // case where the dialog still asks — and the picker under test only appears
-    // on the answer that attaches it to a card already here.
-    await second.getByLabel("This script is").click();
-    await actor.page.getByRole("option", { name: /rewrite of a script already here/ }).click();
-    await second.getByLabel("Script", { exact: true }).click();
+    await second.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
+    await second.getByLabel("Made from the script").click();
     await actor.page.getByRole("listbox").getByRole("option").first().click();
     await actor.page.waitForTimeout(400);
 

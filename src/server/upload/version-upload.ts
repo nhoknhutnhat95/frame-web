@@ -1,6 +1,6 @@
 import "server-only";
 import { ObjectId } from "mongodb";
-import { ERROR_CODES, notFound } from "@/lib/errors";
+import { conflict, ERROR_CODES, notFound } from "@/lib/errors";
 import {
   assetsCollection,
   videosCollection,
@@ -12,12 +12,13 @@ import {
 import { idToString } from "@/server/db/serialize";
 import { recordActivity } from "@/server/activity/activity-service";
 import { createVideo } from "@/server/videos/video-service";
-import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
+import type { MediaKind } from "@/lib/media-kind";
 import {
   allocateVersionNumber,
   assertCanCreateVersionFrom,
   assertScriptApproved,
-  latestVersionOfKind,
+  kindOfCard,
+  latestVersionOn,
   attachVersionFields,
   promoteToCurrentVersion,
 } from "@/server/videos/version-service";
@@ -68,20 +69,40 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
     });
     if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
 
-    // A new version belongs to its own kind's line. Basing it on whatever the
-    // card is currently showing meant uploading a cut was treated as revising
-    // the approved script it came from.
-    const basedOn = await latestVersionOfKind(video._id, input.kind);
+    const cardKind = await kindOfCard(video._id);
 
-    if (basedOn) {
-      await assertCanCreateVersionFrom(video, basedOn);
-    } else if (input.kind !== "script") {
-      // The first of its kind on this card, which is the moment the script has
-      // to have been signed off.
-      await assertScriptApproved(video);
+    // Same kind as the card: a new version of it.
+    if (cardKind == null || cardKind === input.kind) {
+      const basedOn = await latestVersionOn(video._id);
+      if (basedOn) await assertCanCreateVersionFrom(video, basedOn);
+      return { video, basedOn };
     }
 
-    return { video, basedOn };
+    // A different kind. The only sense that makes is media made from a script,
+    // and that is not a version of the script — it is a new asset, with its own
+    // card and its own line of versions, pointing back at the words it came
+    // from. Anything else is a mistake worth refusing plainly.
+    if (cardKind !== "script") {
+      throw conflict(
+        ERROR_CODES.CONFLICT,
+        `This asset is a ${cardKind}. A ${input.kind} belongs to an asset of its own.`,
+      );
+    }
+    await assertScriptApproved(video);
+
+    const made = await createVideo({
+      project: input.project,
+      folderId: video.folderId ?? null,
+      scriptVideoId: video._id,
+      title: (input.videoTitle ?? input.displayName).trim(),
+      description: "",
+      tagIds: [],
+      internalReviewerIds: video.internalReviewerIds,
+      clientReviewerIds: video.clientReviewerIds,
+      createdBy: input.userId,
+    });
+
+    return { video: made, basedOn: null };
   }
 
   // No video id: this upload starts a new piece of content, and it belongs in
@@ -116,11 +137,7 @@ export interface ClaimVersionInput {
  * the same moment get distinct numbers.
  */
 export async function claimAssetAsVersion(input: ClaimVersionInput): Promise<void> {
-  const asset = await (await assetsCollection()).findOne({ _id: input.assetId });
-  const versionNumber = await allocateVersionNumber(
-    input.video._id,
-    asset ? mediaKindOf(asset) : "video",
-  );
+  const versionNumber = await allocateVersionNumber(input.video._id);
 
   await attachVersionFields({
     assetId: input.assetId,

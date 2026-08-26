@@ -7,6 +7,7 @@ import {
   reviewUrl,
   uploadVideo,
   waitForUploadsToSettle,
+  cardOfKind,
   waitForVersionCount,
 } from "./phase2-helpers";
 
@@ -76,27 +77,24 @@ test("internal review, client review and version history", async ({ browser }) =
   await creator.page.goto(`/dashboard`);
   await expect(creator.page.getByText("Changes requested")).toBeVisible({ timeout: 20_000 });
 
+  // Another version of the cut, through that card's own menu. The New Asset
+  // dialog makes a *new* asset from a script, which is a different act.
   await creator.page.goto(`/projects/${projectId}`);
-  await creator.page.getByRole("button", { name: "New asset" }).first().click();
+  await cardOfKind(creator.page, "video").click({ button: "right" });
+  await creator.page.getByRole("menuitem", { name: "Upload a new version" }).click();
+
   const uploadDialog = creator.page.getByRole("dialog");
   await uploadDialog.getByLabel("File", { exact: true }).setInputFiles("src/test/fixtures/sample-5s.mp4");
-  // A cut joins the script it came from; there is no "is this new?" to answer.
-  await uploadDialog.getByLabel("Made from the script").click();
-  await creator.page.getByRole("listbox").getByRole("option").first().click();
   await uploadDialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Trimmed the opening as requested");
   await uploadDialog.getByLabel("Client review deadline").click();
   await creator.page.getByRole("option", { name: /Urgent/ }).click();
   await uploadDialog.getByRole("button", { name: "Upload" }).click();
 
-  // Navigating away mid-upload would abort it, and the review screen renders on
-  // the server, so both halves have to finish before the page is fetched.
   await waitForUploadsToSettle(creator.page);
   await waitForVersionCount(videoId, 2);
 
   await creator.page.goto(reviewUrl(projectId, videoId));
-  // v2 of the cut. The card holds three versions but they sit on two lines, so
-  // no line ever reached v3.
-  await expect(creator.page.getByText("Video v2").first()).toBeVisible({ timeout: 120_000 });
+  await expect(creator.page.getByText("v2").first()).toBeVisible({ timeout: 120_000 });
 
   await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
   dialog = creator.page.getByRole("dialog");
@@ -131,13 +129,12 @@ test("internal review, client review and version history", async ({ browser }) =
     { timeout: 20_000 },
   );
 
-  // --- History shows every version, the script included -------------------
-  // Three of them, on two lines: the script the card began with, the first cut,
-  // and the revision that was just approved. Two are numbered v1, so the kind
-  // is the only thing that tells those two apart.
+  // --- History shows this asset's versions, and only its own ---------------
+  // Two: the first cut and the revision just approved. The script is a card of
+  // its own and its history is not mixed into this one.
   await reviewer.page.goto(reviewUrl(projectId, videoId));
-  await reviewer.page.getByRole("button", { name: /Video v2/ }).first().click();
-  for (const label of [/Script v1/, /Video v1/, /Video v2/]) {
+  await reviewer.page.getByRole("button", { name: /v2/ }).first().click();
+  for (const label of [/v1/, /v2/]) {
     await expect(reviewer.page.getByRole("menuitem", { name: label })).toBeVisible();
   }
 

@@ -69,6 +69,8 @@ interface ProjectTabsProps {
   onCreateVideo?: () => void;
   /** Opens the upload dialog already aimed at one video. */
   onUploadVersion?: (video: VideoSummaryDto) => void;
+  /** Starts a new asset from an approved script. */
+  onStartAsset?: (video: VideoSummaryDto) => void;
   /** Opens the file picker for one or more videos. */
   onUploadAsset?: () => void;
   /** Opens the directory picker, which rebuilds the folder tree it finds. */
@@ -217,6 +219,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
           viewerId={props.viewerId}
           onCreate={props.onCreateVideo}
           onUploadVersion={props.onUploadVersion}
+          onStartAsset={props.onStartAsset}
           onUploadAsset={props.onUploadAsset}
           onUploadDirectory={props.onUploadDirectory}
         />

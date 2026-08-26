@@ -82,6 +82,13 @@ const SORT_LABELS: Record<string, string> = {
   "created-desc": "Newest first",
 };
 
+const GROUP_LABEL: Record<string, string> = {
+  script: "By script",
+  none: "No grouping",
+  tag: "By tag",
+  status: "By status",
+};
+
 const STATUS_OPTIONS: WorkflowStatusDto[] = [
   "draft",
   "pending_internal_review",
@@ -109,6 +116,8 @@ interface ProjectVideosTabProps {
   canManageFolders: boolean;
   onCreate?: () => void;
   onUploadVersion?: (video: VideoSummaryDto) => void;
+  /** Starts a new asset from an approved script. */
+  onStartAsset?: (video: VideoSummaryDto) => void;
   onUploadAsset?: () => void;
   onUploadDirectory?: () => void;
 }
@@ -130,6 +139,7 @@ export function ProjectVideosTab({
   canManageFolders,
   onCreate,
   onUploadVersion,
+  onStartAsset,
   onUploadAsset,
   onUploadDirectory,
 }: ProjectVideosTabProps) {
@@ -166,7 +176,10 @@ export function ProjectVideosTab({
     [searchParams],
   );
   const sort = searchParams.get("sort") ?? "updated-desc";
-  const groupBy = searchParams.get("groupBy") ?? "none";
+  // Grouped by script unless asked otherwise. Every asset is made from one, so
+  // that is the shape the work actually has: the words, and everything shot,
+  // recorded or drawn from them, together.
+  const groupBy = searchParams.get("groupBy") ?? "script";
 
   const setParams = useCallback(
     (changes: Record<string, string | null>) => {
@@ -198,14 +211,19 @@ export function ProjectVideosTab({
     return query ? `?${query}` : "?";
   };
 
-  // Filtering or grouping reaches across folders, so a selection made in that
-  // view has no single place to move out of. Rather than move things somewhere
-  // the person cannot see, selection turns itself off.
+  // A view where one card can appear twice, or where what is on screen is not
+  // what the folder holds. Selecting in either has no single meaning: filtering
+  // reaches across folders, and grouping by tag lists a card once per tag it
+  // carries. Grouping by script or by status does neither — each card has one
+  // script and one status, so it appears exactly once and selection still means
+  // what it says. This used to refuse every grouping, which turned off folders,
+  // multi-select and drag-to-move for everybody the moment grouping by script
+  // became the default.
   const isNarrowed =
     Boolean(searchParams.get("search")) ||
     selectedTagIds.size > 0 ||
     selectedStatuses.size > 0 ||
-    groupBy !== "none";
+    groupBy === "tag";
   const selectable = canManageFolders && !isNarrowed;
 
   const selectedCount = selectedVideoIds.size + selectedFolderIds.size;
@@ -305,6 +323,34 @@ export function ProjectVideosTab({
         label: workflowStatusLabel(status),
         videos: videos.filter((video) => video.workflowStatus === status),
       })).filter((group) => group.videos.length > 0);
+    }
+
+    if (groupBy === "script") {
+      // A script and everything made from it. The script keys its own group, so
+      // it heads the list of what came out of it rather than sitting apart.
+      const order: string[] = [];
+      const byScript = new Map<string, VideoSummaryDto[]>();
+      for (const video of videos) {
+        const key = video.scriptVideoId ?? video.id;
+        if (!byScript.has(key)) {
+          byScript.set(key, []);
+          order.push(key);
+        }
+        byScript.get(key)!.push(video);
+      }
+
+      return order.map((key) => {
+        const members = byScript.get(key)!;
+        // Named after the script itself when it is on the board. It may not be:
+        // a folder view can hold what was made from a script without holding
+        // the script, and older assets record no script at all.
+        const script = members.find((video) => video.id === key);
+        return {
+          key,
+          label: script ? script.title : "Made elsewhere",
+          videos: members,
+        };
+      });
     }
 
     return [{ key: "all", label: "", videos }];
@@ -429,11 +475,12 @@ export function ProjectVideosTab({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <Layers className="size-4" aria-hidden />
-            {groupBy === "none" ? "No grouping" : groupBy === "tag" ? "By tag" : "By status"}
+            {GROUP_LABEL[groupBy] ?? "Group by script"}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {(
               [
+                ["script", "Group by script"],
                 ["none", "No grouping"],
                 ["tag", "Group by tag"],
                 ["status", "Group by status"],
@@ -644,6 +691,7 @@ export function ProjectVideosTab({
                           onUploadVersion={
                             onUploadVersion ? () => onUploadVersion(video) : undefined
                           }
+                          onStartAsset={onStartAsset ? () => onStartAsset(video) : undefined}
                         />
                       ))}
                     </div>

@@ -5,6 +5,8 @@ import {
   createProject,
   grantRoles,
   reviewUrl,
+  cardById,
+  cardOfKind,
   uploadVideo,
 } from "./phase2-helpers";
 
@@ -48,7 +50,12 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await admin.page.reload();
   await uploadVideo(admin.page);
 
-  const cards = admin.page.locator('[data-testid="video-card"]');
+  // Four cards: two scripts and the cut made from each. Tags go on the cuts,
+  // so the rest of this test speaks about those.
+  await expect(admin.page.locator('[data-testid="video-card"]')).toHaveCount(4, {
+    timeout: 120_000,
+  });
+  const cards = cardOfKind(admin.page, "video");
   await expect(cards).toHaveCount(2, { timeout: 120_000 });
 
   // Tag the first video "Hero", the second "Cutdown".
@@ -91,16 +98,13 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await expect(admin.page.getByRole("heading", { name: /Hero/ })).toBeVisible({ timeout: 20_000 });
   await expect(admin.page.getByRole("heading", { name: /Cutdown/ })).toBeVisible();
 
-  // --- The card says which stage each video is at --------------------------
-  const heroCard = admin.page
-    .locator('[data-testid="video-card"]')
-    .filter({ hasText: "sample-script" })
-    .first();
+  // --- The card says which stage each asset is at --------------------------
+  const heroCard = cardById(admin.page, heroId);
 
   // Every card carries a stage track and a status panel, both keyed to the
-  // workflow rather than to a label someone typed. The cards are named after
-  // the script that created them, which is the file a card begins with.
-  await expect(admin.page.locator('[data-testid="video-status-panel"]')).toHaveCount(2);
+  // workflow rather than to a label someone typed. Four cards, because each
+  // asset has one of its own — the two scripts and the two cuts.
+  await expect(admin.page.locator('[data-testid="video-status-panel"]')).toHaveCount(4);
   await expect(heroCard.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
     "data-stage",
     "draft",
@@ -121,10 +125,9 @@ test("tags organise a project and workflow actions move the dashboard", async ({
 
   // Back on the grid, the stage track has moved on without a reload trick.
   await admin.page.goto(`/projects/${projectId}`);
-  const submitted = admin.page
-    .locator('[data-testid="video-card"]')
-    .filter({ hasText: "sample-script" })
-    .first();
+  // Named, not positional: four cards carry a stage track and only one of them
+  // is the asset that was just submitted.
+  const submitted = cardById(admin.page, heroId);
   await expect(submitted.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
     "data-stage",
     "internal",
