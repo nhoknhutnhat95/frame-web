@@ -65,6 +65,25 @@ async function createAuth() {
       requireEmailVerification: false,
     },
 
+    /**
+     * Whether this account administers the installation, said out loud in the
+     * session.
+     *
+     * A browser never has to ask: every administration screen is rendered by
+     * the server behind `requireAdmin`, which reads the flag off the account.
+     * The app has no such moment — it decides whether to draw the way in before
+     * it calls anything — and finding out by making a request and being told
+     * 403 is a poor way to learn it.
+     *
+     * `input: false` because it is not the account holder's to set: an
+     * administrator grants it through `/api/admin/users/[userId]`.
+     */
+    user: {
+      additionalFields: {
+        isAdmin: { type: "boolean", required: false, input: false },
+      },
+    },
+
     session: {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
