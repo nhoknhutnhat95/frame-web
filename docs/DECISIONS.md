@@ -1986,3 +1986,16 @@ names.
 
 The render now calls the marking pass when it finishes, through a ref, so the
 order the two arrive in stops mattering.
+
+## D084 — The review queue says what each row is
+
+A queue mixes kinds, and a card is named after the file that created it — so a
+row reading `IMG_7402` did not say whether opening it would give a script or a
+cut. The kind tag sits beside the name, the same one the cards carry.
+
+**The queue had no end-to-end coverage at all.** Not this addition — the whole
+screen. A test now walks to it from the submit step that was already there, and
+it fails when the tag is removed. Still thin, but it exists.
+
+The dashboard lists assets the same way and has the same gap. Left alone: it is
+a different screen, and nobody asked for it yet.

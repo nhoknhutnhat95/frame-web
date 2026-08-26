@@ -5,6 +5,7 @@ import { Check, MessageSquare, RotateCcw, Send, TriangleAlert, Users } from "luc
 import { EmptyState } from "@/components/common/empty-state";
 import { WorkflowStageTrack } from "@/components/workflow/workflow-stage-track";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
+import { KindTag } from "@/components/media/kind-icon";
 import { formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { VideoSummaryDto, WorkflowStatusDto } from "@/types/workflow-dto";
@@ -119,7 +120,13 @@ export function ReviewQueueTab({
                     )}
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{video.title}</span>
+                      {/* Beside the name, because a queue mixes kinds: what to
+                          open a row expecting is not something the title says,
+                          and cards are named after the file that made them. */}
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-medium">{video.title}</span>
+                        <KindTag kind={video.kind} className="shrink-0 bg-transparent" />
+                      </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         v{video.currentVersionNumber} · {video.createdByName ?? "Unknown"} ·{" "}
                         {formatRelativeTime(video.updatedAt)}

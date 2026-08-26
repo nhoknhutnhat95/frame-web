@@ -134,6 +134,14 @@ test("tags organise a project and workflow actions move the dashboard", async ({
     { timeout: 20_000 },
   );
 
+  // --- The queue says what each row is ------------------------------------
+  // A queue mixes kinds, and a card is named after the file that made it — so
+  // the title alone does not say what you are about to open.
+  await admin.page.goto(`/projects/${projectId}?tab=queue`);
+  const row = admin.page.getByTestId("queue-row").first();
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await expect(row).toContainText("Video");
+
   await admin.page.goto(`/dashboard`);
   await expect(stat(admin.page, "Internal review")).toHaveText(String(before + 1), {
     timeout: 20_000,
