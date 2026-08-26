@@ -193,3 +193,22 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * A rendered Word document, wherever one is shown.
+ *
+ * `docx-preview` centres the page with `align-items: center`, which is fine
+ * until the page is wider than what holds it — a flex item centred in a box too
+ * small for it overflows *both* ways, and the half that hangs off the left
+ * cannot be scrolled to. That is content silently gone: a reader saw paragraphs
+ * beginning mid-word with no way to reach the start of the line.
+ *
+ * An auto inline margin on the page is the whole fix: on a flex item it beats
+ * `align-items`, it centres the page while there is room to spare, and it
+ * resolves to zero when there is not — leaving the page against the start edge,
+ * where every line can still be scrolled to. Overriding `align-items` as well
+ * changes nothing, which a mutation of this rule proved.
+ */
+.docx-wrapper > section.docx {
+  margin-inline: auto;
+}

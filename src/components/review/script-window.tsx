@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
-import { ExternalLink, GripHorizontal, X } from "lucide-react";
+import { ExternalLink, GripHorizontal, X, ZoomIn, ZoomOut } from "lucide-react";
 import { ScriptStage } from "@/components/review/script-stage";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ScriptSourceDto } from "@/types/workflow-dto";
@@ -25,7 +25,16 @@ import type { ScriptSourceDto } from "@/types/workflow-dto";
  * pointer move and fight the renderer for the same paragraphs.
  */
 
-const WIDTH = 560;
+const WIDTH = 720;
+
+/**
+ * What the zoom buttons step through.
+ *
+ * 1 is the page drawn to fit the panel, which is where it opens; the steps
+ * below it are for skimming the shape of a long document, the ones above for
+ * reading it at a comfortable size in a narrow window.
+ */
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 /** Clear of the app's left rail, which is a strip of controls like any other. */
 const OPENS_AT_X = 80;
 /** Kept on screen, so a panel pushed to the edge can always be grabbed back. */
@@ -54,6 +63,7 @@ export function ScriptWindow({
   projectId: string;
   onClose: () => void;
 }) {
+  const [zoom, setZoom] = useState(1);
   const panelRef = useRef<HTMLDivElement>(null);
   /** Pointer offset inside the handle, so the panel does not jump on grab. */
   const grabRef = useRef<{ dx: number; dy: number } | null>(null);
@@ -171,6 +181,43 @@ export function ScriptWindow({
           <GripHorizontal className="size-3.5" aria-hidden />
         </button>
 
+        <div className="flex shrink-0 items-center">
+          <button
+            type="button"
+            onClick={() => setZoom((at) => ZOOM_STEPS[Math.max(0, ZOOM_STEPS.indexOf(at) - 1)])}
+            disabled={zoom === ZOOM_STEPS[0]}
+            aria-label="Zoom out"
+            className="flex size-6 items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
+          >
+            <ZoomOut className="size-3.5" aria-hidden />
+          </button>
+
+          {/* The number is the way back: a reader who has zoomed somewhere odd
+              should not have to count clicks to undo it. */}
+          <button
+            type="button"
+            onClick={() => setZoom(1)}
+            aria-label="Fit the script to the panel"
+            className="min-w-11 rounded px-1 text-center font-mono text-[11px] text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setZoom((at) =>
+                ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, ZOOM_STEPS.indexOf(at) + 1)],
+              )
+            }
+            disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+            aria-label="Zoom in"
+            className="flex size-6 items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
+          >
+            <ZoomIn className="size-3.5" aria-hidden />
+          </button>
+        </div>
+
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
@@ -207,6 +254,8 @@ export function ScriptWindow({
           onAnchorChange={() => {}}
           onSelectComment={() => {}}
           canComment={false}
+          zoom={zoom}
+          compact
         />
       </div>
     </div>

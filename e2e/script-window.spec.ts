@@ -71,6 +71,68 @@ test("the script opens over the player, moves, and leaves it working", async ({ 
   await expect(panel).toBeHidden();
 });
 
+test("zooming in pans to the rest of the line rather than losing it", async ({ browser }) => {
+  const admin = await createActor(browser, "scriptzoom");
+  const projectId = await createProject(admin.page, "Script Zoom");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  await admin.page.goto(reviewUrl(projectId, videoId));
+  await admin.page.getByRole("button", { name: "Script", exact: true }).click();
+
+  const panel = admin.page.getByTestId("script-window");
+  const stage = panel.getByTestId("script-stage");
+  await expect(stage).toContainText("MÙA HÈ RỰC RỠ", { timeout: 20_000 });
+
+  /** Where the page sits inside what is holding it, scrolled fully left. */
+  const measure = () =>
+    stage.evaluate((node) => {
+      node.scrollLeft = 0;
+      const page = node.querySelector("section.docx");
+      if (!page) throw new Error("The document did not render");
+      return {
+        pageLeft: page.getBoundingClientRect().left,
+        stageLeft: node.getBoundingClientRect().left,
+        pageWidth: page.getBoundingClientRect().width,
+        scrollWidth: node.scrollWidth,
+        clientWidth: node.clientWidth,
+      };
+    });
+
+  // It opens fitted: nothing to pan to, because nothing hangs off the edge.
+  const fitted = await measure();
+  expect(fitted.scrollWidth).toBeLessThanOrEqual(fitted.clientWidth + 1);
+  await expect(panel.getByRole("button", { name: "Fit the script to the panel" })).toHaveText(
+    "100%",
+  );
+
+  await panel.getByRole("button", { name: "Zoom in" }).click();
+  await panel.getByRole("button", { name: "Zoom in" }).click();
+  await panel.getByRole("button", { name: "Zoom in" }).click();
+
+  const zoomed = await measure();
+  expect(zoomed.pageWidth).toBeGreaterThan(fitted.pageWidth * 1.4);
+  // Now it is wider than the panel, which is the point of zooming in...
+  expect(zoomed.scrollWidth).toBeGreaterThan(zoomed.clientWidth);
+
+  // ...and the bug this replaced: the renderer centres the page, so a page too
+  // wide for its box hung off *both* sides and the left half could not be
+  // scrolled to. Lines began mid-word with no way to reach their start.
+  expect(zoomed.pageLeft).toBeGreaterThanOrEqual(zoomed.stageLeft - 1);
+
+  // The percentage is the way back to fitted.
+  await panel.getByRole("button", { name: "Fit the script to the panel" }).click();
+  const back = await measure();
+  expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth + 1);
+
+  await panel.getByRole("button", { name: "Zoom out" }).click();
+  await expect(panel.getByRole("button", { name: "Fit the script to the panel" })).toHaveText(
+    "75%",
+  );
+});
+
 test("a script is not offered a script of its own", async ({ browser }) => {
   const admin = await createActor(browser, "scriptown");
   const projectId = await createProject(admin.page, "Script Has No Script");

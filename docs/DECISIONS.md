@@ -2166,3 +2166,42 @@ panel links to the script's own page rather than carrying a composer: comments
 belong to the thing being reviewed. The client visibility check is the same one
 the review page already applies to versions — opening a panel onto an internal
 draft would disclose it just as surely as showing the document would.
+
+## D090 — A page wider than its box lost its left half
+
+The script panel showed paragraphs beginning mid-word, with no way to reach the
+start of the line. `docx-preview` centres the page with `align-items: center`,
+and a flex item centred in a box too small for it overflows **both** ways — the
+half hanging off the left cannot be scrolled to. Not a rendering glitch:
+content, silently gone.
+
+**An auto inline margin on the page is the whole fix.** On a flex item it beats
+`align-items`, centres the page while there is room to spare, and resolves to
+zero when there is not — leaving the page against the start edge with every line
+reachable. Overriding `align-items` as well changed nothing, which a mutation of
+that rule proved; it was removed rather than left in looking load-bearing. The
+same applies to widening `overflow-y` to `overflow`: CSS already promotes the
+other axis to `auto`, so that line is for the reader, not the browser.
+
+**The page is drawn to fit what holds it.** `zoom`, not `transform: scale` — a
+transform leaves the layout box at full size, so the panel would keep a
+page-height of empty room below a document drawn half that tall. Never enlarged
+on its own: a document with room to spare is drawn the size it was written.
+
+**Zoom in and out, stepping from fitted.** The percentage is also the way back:
+100% is the page fitted to the panel, and clicking the number returns to it. The
+panel opens at 720px rather than 560, because an A4 page in a 560px window
+fitted to something too small to read.
+
+## D091 — The script fixture was not a Word document anybody would recognise
+
+`sample-script.docx` carried an empty `<w:sectPr/>` — a section declaring no
+paper size at all. Every real `.docx` states one, and without it `docx-preview`
+renders a fluid column that resizes with its container instead of a page.
+
+That is why the overflow above was never caught: the fixture **could not**
+overflow, and a zoom test written against it measured a page that got *smaller*
+as it zoomed in, because the text was reflowing into a box the zoom had
+narrowed. The fixture now declares A4 with one-inch margins, and the whole
+script suite runs against something shaped like the files people actually
+upload.

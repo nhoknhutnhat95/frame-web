@@ -106,6 +106,8 @@ export function ScriptStage({
   onAnchorChange,
   onSelectComment,
   canComment,
+  zoom = 1,
+  compact = false,
 }: {
   asset: AssetDto;
   comments: CommentDto[];
@@ -115,8 +117,21 @@ export function ScriptStage({
   onAnchorChange: (anchor: TextAnchorDto | null) => void;
   onSelectComment: (comment: CommentDto) => void;
   canComment: boolean;
+  /**
+   * How large to draw the page, as a multiple of the size that fits.
+   *
+   * At 1 the page is drawn at its natural size, or shrunk to the width
+   * available when there is not room for it — never enlarged, so a document on
+   * a wide screen looks exactly as it was written. Above 1 it is drawn larger
+   * and the reader pans, which is what the zoom controls ask for.
+   */
+  zoom?: number;
+  /** Tighter, and without the file name: a panel says that in its own header. */
+  compact?: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  /** The page's width before anything scaled it, measured once per render. */
+  const naturalRef = useRef(0);
   /** Each paragraph as the renderer left it, so highlights can be undone. */
   const cleanRef = useRef<string[]>([]);
   /**
@@ -127,11 +142,59 @@ export function ScriptStage({
    * comment showed none of them until something else changed.
    */
   const applyRef = useRef<() => void>(() => {});
+  /** The same, for the sizing pass: a page cannot be fitted before it exists. */
+  const zoomRef = useRef<() => void>(() => {});
   /** The comment last scrolled to, so typing does not keep yanking the page. */
   const scrolledToRef = useRef<string | null>(null);
 
   const assetId = asset.id;
   const isReady = asset.status === "ready";
+
+  /**
+   * Draws the page at a size that fits what is holding it.
+   *
+   * `zoom` rather than `transform: scale`, because a transform leaves the
+   * layout box at full size — the panel would keep a page-height of empty room
+   * below a document drawn half that tall, and scroll to nothing.
+   *
+   * The natural width is measured with the scaling off and then kept: reading
+   * it back afterwards would return the scaled figure and every pass would
+   * shrink the page again.
+   */
+  const applyZoom = useCallback(() => {
+    const container = containerRef.current;
+    const wrapper = container?.querySelector<HTMLElement>(".docx-wrapper");
+    const page = wrapper?.querySelector<HTMLElement>("section.docx");
+    if (!container || !wrapper || !page) return;
+
+    if (naturalRef.current === 0) {
+      wrapper.style.zoom = "1";
+      const box = getComputedStyle(wrapper);
+      const padding = parseFloat(box.paddingLeft) + parseFloat(box.paddingRight);
+      naturalRef.current = page.offsetWidth + padding;
+    }
+
+    const available = container.clientWidth;
+    if (naturalRef.current === 0 || available === 0) return;
+
+    // Never enlarged on its own: a document with room to spare is drawn the
+    // size it was written, and only the reader asks for more than that.
+    wrapper.style.zoom = String(zoom * Math.min(1, available / naturalRef.current));
+  }, [zoom]);
+
+  /** Re-fitted whenever what holds it changes width — a drag, or the window. */
+  useEffect(() => {
+    // Kept here rather than written during render, so the render effect can
+    // reach the current one the moment a document finishes drawing.
+    zoomRef.current = applyZoom;
+    applyZoom();
+    const container = containerRef.current;
+    if (!container) return;
+
+    const observer = new ResizeObserver(() => applyZoom());
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [applyZoom]);
 
   useEffect(() => {
     if (!isReady) return;
@@ -168,6 +231,8 @@ export function ScriptStage({
           return block.innerHTML;
         });
         container.dataset.rendered = "true";
+        naturalRef.current = 0;
+        zoomRef.current();
         applyRef.current();
       } catch (error) {
         if (cancelled) return;
@@ -318,12 +383,16 @@ export function ScriptStage({
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-stage" data-testid="script-stage">
-      <div className="mx-auto max-w-4xl px-8 py-10">
-        <p className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
-          <FileText className="size-3.5" aria-hidden />
-          {asset.displayName}
-        </p>
+    // Both ways: at a zoom past what fits, the reader pans to the rest of the
+    // line rather than losing it off the edge.
+    <div className="min-h-0 flex-1 overflow-auto bg-stage" data-testid="script-stage">
+      <div className={cn("mx-auto max-w-4xl", compact ? "px-3 py-4" : "px-8 py-10")}>
+        {compact ? null : (
+          <p className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
+            <FileText className="size-3.5" aria-hidden />
+            {asset.displayName}
+          </p>
+        )}
 
         <div ref={containerRef} onMouseUp={readSelection} onKeyUp={readSelection} onClick={onClick}>
           <div className="flex items-center justify-center gap-3 py-16">
