@@ -154,6 +154,22 @@ export function NewVersionDialog({
     setVideoId("");
     setMode("new");
     setError(null);
+    // Both of these outlived the file they were about: a codec warning from
+    // the last pick sat over a dialog with nothing in it, and an urgent
+    // deadline chosen once became the default for everything after.
+    setCodecNotice(null);
+    setReviewType("standard");
+    // The element keeps its own value, and React state cannot clear it.
+    // Left set, choosing the *same* file again fires no change event, so the
+    // dialog stayed empty and the Upload button refused a file the person had
+    // just picked.
+    if (inputRef.current) inputRef.current.value = "";
+  }
+
+  /** Every way out of the dialog, so none of them can skip the clearing. */
+  function close() {
+    reset();
+    onOpenChange(false);
   }
 
   function submit() {
@@ -177,16 +193,15 @@ export function NewVersionDialog({
       clientReviewType: reviewType,
     });
 
-    reset();
-    onOpenChange(false);
+    close();
   }
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) reset();
+        if (next) onOpenChange(true);
+        else close();
       }}
     >
       <DialogContent className="sm:max-w-md">
@@ -387,7 +402,10 @@ export function NewVersionDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          {/* Through `close`, not straight to the prop. Cancel used to reach
+              past the clearing and leave the next person the last one's file,
+              title and notes. */}
+          <Button variant="ghost" onClick={close}>
             Cancel
           </Button>
           {/* A codec the server will refuse is not worth uploading. */}

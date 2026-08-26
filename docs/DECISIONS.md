@@ -1688,3 +1688,24 @@ it and approved the previous card's current version — which was a cut, not a
 script. The helper counts before and waits for the count after. And a dialog
 step that no longer exists was waited on for five minutes in four specs: the
 suite's slowest failures were all the same removed control.
+
+## D072 — Four ways a dialog kept the last person's work
+
+One symptom, four causes, and only the first was new.
+
+**Cancel reached past the clearing.** It called the `onOpenChange` prop
+directly; the reset lived in the `<Dialog>` wrapper's own handler. Closing by X,
+Escape or a click outside cleared the form and closing by the button did not,
+which is why it read as intermittent. Every exit goes through one `close()` now,
+so a new way out cannot be added that skips it.
+
+**`reset()` had drifted behind the form.** It cleared what existed when it was
+written. The codec warning added later outlived the file it was about, and the
+client review deadline made an urgent choice the default for everything after
+it. A reset that names fields one by one is a reset that goes stale; this one is
+at least now beside the state it clears.
+
+**The file input keeps its own value, and React cannot clear it.** After a reset
+that only touched state, choosing the *same* file again fired no change event —
+so the dialog stayed empty and Upload refused a file the person had just picked.
+It clears `inputRef.current.value` too.

@@ -267,3 +267,40 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   expect(cut).toBeDefined();
   expect(cut!.versionNumber).toBe(1);
 });
+
+test("closing the dialog leaves nothing behind for the next person", async ({ browser }) => {
+  const admin = await createActor(browser, "dialogreset");
+  const projectId = await createProject(admin.page, "Dialog Reset");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  await uploadMedia(admin.page, FIXTURE_SCRIPT);
+  await waitForUploadsToSettle(admin.page);
+
+  const open = async () => {
+    await admin.page.getByRole("button", { name: "New asset" }).first().click();
+    return admin.page.getByRole("dialog");
+  };
+
+  // Fill it in, then leave by the button that used to reach past the clearing.
+  let dialog = await open();
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
+  await dialog.getByLabel("Title").fill("A title nobody else should see");
+  await dialog.getByLabel("Notes (optional)").fill("Notes nobody else should see");
+  await dialog.getByLabel("Client review deadline").click();
+  await admin.page.getByRole("option", { name: /Urgent/ }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+
+  dialog = await open();
+  await expect(dialog.getByRole("button", { name: /Choose a file/ })).toBeVisible();
+  await expect(dialog.getByLabel("Title")).toHaveValue("");
+  await expect(dialog.getByLabel("Notes (optional)")).toHaveValue("");
+  // An urgent deadline chosen once must not become the default for everything
+  // after it.
+  await expect(dialog.getByLabel("Client review deadline")).not.toContainText("Urgent");
+
+  // And the same file can be chosen again: the input element keeps its own
+  // value, so a reset that only cleared React state left it unable to fire.
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
+  await expect(dialog.getByRole("button", { name: /sample-script\.docx/ })).toBeVisible();
+});
