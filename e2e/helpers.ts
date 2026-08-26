@@ -24,7 +24,7 @@ export async function signUp(page: Page, account: TestAccount): Promise<void> {
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Password").fill(account.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL(/\/w\//, { timeout: 30_000 });
+  await page.waitForURL(/\/projects/, { timeout: 30_000 });
 }
 
 export async function signIn(page: Page, account: TestAccount): Promise<void> {
@@ -32,7 +32,7 @@ export async function signIn(page: Page, account: TestAccount): Promise<void> {
   await page.getByLabel("Email").fill(account.email);
   await page.getByLabel("Password").fill(account.password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.waitForURL(/\/w\//, { timeout: 30_000 });
+  await page.waitForURL(/\/projects/, { timeout: 30_000 });
 }
 
 export async function createProject(page: Page, name: string): Promise<void> {

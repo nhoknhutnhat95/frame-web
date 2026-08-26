@@ -7,7 +7,6 @@ import {
   uploadVideo,
   waitForUploadsToSettle,
   withDb,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -56,13 +55,12 @@ async function closeMenus(page: Page) {
 
 test("one gear holds quality, speed, guides and zoom", async ({ browser }) => {
   const admin = await createActor(browser, "settings");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Player Settings");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
 
   await openGear(admin.page);
@@ -85,13 +83,12 @@ test("one gear holds quality, speed, guides and zoom", async ({ browser }) => {
 
 test("zoom moves the picture, from the menu and from the keyboard", async ({ browser }) => {
   const admin = await createActor(browser, "settingszoom");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Player Zoom");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
 
   const stage = admin.page.getByTestId("video-stage");
   await expect(stage).toHaveAttribute("data-zoom", "fit");
@@ -120,13 +117,12 @@ test("zoom moves the picture, from the menu and from the keyboard", async ({ bro
 
 test("a stroke lands under the cursor however far the picture is zoomed", async ({ browser }) => {
   const admin = await createActor(browser, "settingsdraw");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Player Draw");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
 
   // Magnified, so the overlay on screen is twice its own coordinate space.
@@ -180,13 +176,12 @@ test("a stroke lands under the cursor however far the picture is zoomed", async 
 
 test("guides draw over the frame and can be turned off again", async ({ browser }) => {
   const admin = await createActor(browser, "settingsguides");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Player Guides");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
 
   await expect(admin.page.getByTestId("stage-guides")).toHaveCount(0);
@@ -209,15 +204,13 @@ test("guides draw over the frame and can be turned off again", async ({ browser 
 test("the frame can be saved, and only an editor can put it on the card", async ({ browser }) => {
   const admin = await createActor(browser, "settingsframe");
   const reviewer = await createActor(browser, "settingsreviewer");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Player Frame");
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
 
   await admin.page.getByTestId("review-video").evaluate((video: HTMLVideoElement) => {
@@ -238,7 +231,7 @@ test("the frame can be saved, and only an editor can put it on the card", async 
 
   // A reviewer may watch and may save a still, but the card is not theirs to
   // change — and the row is absent rather than disabled.
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await expect(reviewer.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
   await openGear(reviewer.page);
   const rows = await reviewer.page.getByRole("menuitem").allInnerTexts();

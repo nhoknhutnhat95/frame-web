@@ -62,13 +62,11 @@ function remainingLabel(dueAt: string): { text: string; isOverdue: boolean } {
 }
 
 interface ReviewQueueTabProps {
-  workspaceSlug: string;
   projectId: string;
   videos: VideoSummaryDto[];
 }
 
 export function ReviewQueueTab({
-  workspaceSlug,
   projectId,
   videos,
 }: ReviewQueueTabProps) {
@@ -110,7 +108,7 @@ export function ReviewQueueTab({
                 return (
                   <Link
                     key={video.id}
-                    href={`/w/${workspaceSlug}/projects/${projectId}/videos/${video.id}`}
+                    href={`/projects/${projectId}/videos/${video.id}`}
                     data-testid="queue-row"
                     data-waiting-on-viewer={isWaitingOnViewer ? "true" : "false"}
                     className={cn(

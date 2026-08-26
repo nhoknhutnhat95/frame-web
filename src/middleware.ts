@@ -12,8 +12,8 @@ import { getSessionCookie } from "better-auth/cookies";
  *
  * What it buys is the return path. A page guard can send somebody to sign-in
  * with `?next=`, but the app layout renders alongside the page and redirects
- * first, and it only knows the workspace, not the deep link inside it. Here the
- * whole URL is still in hand, so following a notification link while signed out
+ * first, and it only knows the section, not the deep link inside
+ * it. Here the whole URL is still in hand, so following a notification link while signed out
  * lands on the thing the notification was about rather than on the home page.
  */
 export function middleware(request: NextRequest) {
@@ -29,5 +29,5 @@ export function middleware(request: NextRequest) {
 export const config = {
   // Only the signed-in surfaces. Public review links, the invitation page and
   // the auth pages themselves have to stay reachable while signed out.
-  matcher: ["/home", "/w/:path*", "/videos/:path*"],
+  matcher: ["/projects/:path*", "/dashboard", "/videos/:path*"],
 };

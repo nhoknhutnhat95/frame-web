@@ -31,7 +31,6 @@ const NAV_BUTTON =
   "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:pointer-events-none aria-disabled:opacity-35";
 
 interface VideoReviewScreenProps {
-  workspaceSlug: string;
   projectId: string;
   projectName: string;
   video: { id: string; title: string; currentVersionId: string | null };
@@ -55,7 +54,6 @@ interface VideoReviewScreenProps {
 }
 
 export function VideoReviewScreen({
-  workspaceSlug,
   projectId,
   projectName,
   video,
@@ -77,7 +75,7 @@ export function VideoReviewScreen({
   nextHref,
 }: VideoReviewScreenProps) {
   const [showChanges, setShowChanges] = useState(false);
-  const projectHref = `/w/${workspaceSlug}/projects/${projectId}`;
+  const projectHref = `/projects/${projectId}`;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

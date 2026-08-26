@@ -19,11 +19,11 @@ function access(overrides: {
   internalReviewerIds?: string[];
   clientReviewerIds?: string[];
   userId?: string;
-  isWorkspaceAdmin?: boolean;
+  isProjectAdmin?: boolean;
 }): VersionAccess {
   return {
     user: { id: overrides.userId ?? REVIEWER },
-    isWorkspaceAdmin: overrides.isWorkspaceAdmin ?? false,
+    isProjectAdmin: overrides.isProjectAdmin ?? false,
     video: {
       internalReviewerIds: overrides.internalReviewerIds ?? [],
       clientReviewerIds: overrides.clientReviewerIds ?? [],
@@ -54,7 +54,7 @@ describe("the assigned-reviewer guard", () => {
     for (const assigned of [[], ["somebody-else"]]) {
       expect(() =>
         assertAssignedReviewer(
-          access({ internalReviewerIds: assigned, isWorkspaceAdmin: true }),
+          access({ internalReviewerIds: assigned, isProjectAdmin: true }),
           "internal",
         ),
       ).not.toThrow();

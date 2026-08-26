@@ -5,8 +5,8 @@ import {
   ensureTestDatabase,
   makeAsset,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
 import type { AssetDocument, ProjectDocument } from "@/server/db/collections";
@@ -20,7 +20,7 @@ import {
 import { AppError } from "@/lib/errors";
 
 describe("comment service", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
   let asset: AssetDocument;
 
@@ -42,20 +42,20 @@ describe("comment service", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("owner", "c");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
-    asset = await makeAsset(project, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
+    asset = await makeAsset(project, owner.userId);
   });
 
   async function addComment(overrides: Partial<Parameters<typeof createComment>[0]> = {}) {
     return createComment({
       asset,
-      author: { type: "user", userId: workspace.userId },
+      author: { type: "user", userId: owner.userId },
       body: "Looks good",
       timeMs: 2500,
       audience: "internal",
       annotation: null,
-      viewer: viewerFor(workspace.userId, "moderator"),
+      viewer: viewerFor(owner.userId, "moderator"),
       ...overrides,
     });
   }
@@ -66,14 +66,14 @@ describe("comment service", () => {
 
     const timeline = await listComments({
       assetId: asset._id,
-      viewer: viewerFor(workspace.userId, "moderator"),
+      viewer: viewerFor(owner.userId, "moderator"),
       sort: "timeline",
     });
     expect(timeline.map((comment) => comment.body)).toEqual(["First", "Second"]);
 
     const newest = await listComments({
       assetId: asset._id,
-      viewer: viewerFor(workspace.userId, "moderator"),
+      viewer: viewerFor(owner.userId, "moderator"),
       sort: "newest",
     });
     expect(newest[0].body).toBe("First");
@@ -116,7 +116,7 @@ describe("comment service", () => {
 
     const [listed] = await listComments({
       assetId: asset._id,
-      viewer: viewerFor(workspace.userId, "moderator"),
+      viewer: viewerFor(owner.userId, "moderator"),
     });
     expect(listed.annotation?.shapes).toHaveLength(1);
   });
@@ -131,7 +131,7 @@ describe("comment service", () => {
     const updated = await updateComment(
       {
         commentId: ObjectId.createFromHexString(created.id),
-        userId: workspace.userId,
+        userId: owner.userId,
         canModerate: true,
         canComment: true,
       },
@@ -179,7 +179,7 @@ describe("comment service", () => {
     const created = await addComment();
     const ctx = {
       commentId: ObjectId.createFromHexString(created.id),
-      userId: workspace.userId,
+      userId: owner.userId,
       canModerate: true,
       canComment: true,
     };
@@ -198,7 +198,7 @@ describe("comment service", () => {
     await expect(
       toggleResolveComment({
         commentId: ObjectId.createFromHexString(created.id),
-        userId: workspace.userId,
+        userId: owner.userId,
         canModerate: false,
         canComment: false,
       }),
@@ -209,14 +209,14 @@ describe("comment service", () => {
     const created = await addComment();
     await deleteComment({
       commentId: ObjectId.createFromHexString(created.id),
-      userId: workspace.userId,
+      userId: owner.userId,
       canModerate: true,
       canComment: true,
     });
 
     const remaining = await listComments({
       assetId: asset._id,
-      viewer: viewerFor(workspace.userId, "moderator"),
+      viewer: viewerFor(owner.userId, "moderator"),
     });
     expect(remaining).toHaveLength(0);
   });
@@ -260,14 +260,14 @@ describe("comment service", () => {
 
     await toggleResolveComment({
       commentId: ObjectId.createFromHexString(second.id),
-      userId: workspace.userId,
+      userId: owner.userId,
       canModerate: true,
       canComment: true,
     });
 
     const open = await listComments({
       assetId: asset._id,
-      viewer: viewerFor(workspace.userId, "moderator"),
+      viewer: viewerFor(owner.userId, "moderator"),
       status: "open",
     });
     expect(open.map((comment) => comment.id)).toEqual([first.id]);

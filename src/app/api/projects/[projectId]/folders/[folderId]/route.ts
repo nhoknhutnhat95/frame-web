@@ -31,7 +31,6 @@ export async function PATCH(
     if (input.name != null && input.name !== folder.name) {
       folder = await renameFolder(folder, input.name);
       await recordActivity({
-        workspaceId: context.workspace._id,
         projectId: context.project._id,
         actor: { type: "user", userId: context.user.id },
         action: "folder.renamed",
@@ -48,7 +47,6 @@ export async function PATCH(
       const moved = await moveFolder(folder, destination);
       if (moved.parentFolderId !== folder.parentFolderId) {
         await recordActivity({
-          workspaceId: context.workspace._id,
           projectId: context.project._id,
           actor: { type: "user", userId: context.user.id },
           action: "folder.moved",
@@ -88,7 +86,6 @@ export async function DELETE(
     const lifted = await deleteFolder(folder);
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       actor: { type: "user", userId: context.user.id },
       action: "folder.deleted",

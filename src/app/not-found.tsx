@@ -13,7 +13,7 @@ export default function NotFound() {
         The page you are looking for does not exist, or you do not have access to it.
       </p>
       <Button asChild>
-        <Link href="/home">Back to projects</Link>
+        <Link href="/projects">Back to projects</Link>
       </Button>
     </main>
   );

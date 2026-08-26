@@ -3,8 +3,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { addProjectMember, makeVersion, makeVideo, type TestActor } from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
@@ -24,7 +24,7 @@ import { AppError } from "@/lib/errors";
  */
 
 describe("uploading a new version", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
   let creator: TestActor;
   let reviewer: TestActor;
@@ -42,8 +42,8 @@ describe("uploading a new version", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("workspace_owner", "lock");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
 
     creator = await addProjectMember(project, ["content_creator"]);
     reviewer = await addProjectMember(project, ["internal_reviewer"]);
@@ -59,7 +59,7 @@ describe("uploading a new version", () => {
   const actorOf = (actor: TestActor) => ({
     userId: actor.userId,
     roles: actor.roles,
-    isWorkspaceAdmin: false,
+    isProjectAdmin: false,
   });
 
   /** Drives a fresh version to the given stage and returns it. */
@@ -106,8 +106,8 @@ describe("uploading a new version", () => {
   it("is allowed while the work is still in the creator's hands", async () => {
     for (const stage of ["draft", "changes"] as const) {
       await clearTestDatabase();
-      workspace = await makeWorkspace("workspace_owner", "lock");
-      project = await makeProject(workspace.workspaceId, workspace.userId);
+      owner = await makeOwner();
+      project = await makeProject(owner.userId);
       creator = await addProjectMember(project, ["content_creator"]);
       reviewer = await addProjectMember(project, ["internal_reviewer"]);
       client = await addProjectMember(project, ["client_reviewer"]);
@@ -152,7 +152,7 @@ describe("uploading a new version", () => {
       video,
       version: approved,
       action: "reopen",
-      actor: { userId: workspace.userId, roles: ["project_admin"], isWorkspaceAdmin: true },
+      actor: { userId: owner.userId, roles: ["project_admin"], isProjectAdmin: true },
       overrideReason: "Client asked for one more change after sign-off",
     });
 

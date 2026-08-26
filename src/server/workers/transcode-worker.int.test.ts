@@ -4,8 +4,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
 import { assetsCollection, type ProjectDocument } from "@/server/db/collections";
@@ -22,7 +22,7 @@ import { runTranscodePass } from "@/server/workers/transcode-worker";
  */
 
 describe("the transcode queue", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
 
   beforeAll(async () => {
@@ -36,8 +36,8 @@ describe("the transcode queue", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace();
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
   });
 
   /** An asset row shaped like one a finished upload leaves behind. */
@@ -46,9 +46,8 @@ describe("the transcode queue", () => {
     const id = new ObjectId();
     await assets.insertOne({
       _id: id,
-      workspaceId: project.workspaceId,
       projectId: project._id,
-      uploadedBy: workspace.userId,
+      uploadedBy: owner.userId,
       displayName: "clip.mp4",
       originalName: "clip.mp4",
       safeExtension: "mp4",

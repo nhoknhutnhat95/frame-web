@@ -30,7 +30,7 @@ const COPY = {
   },
   "sign-up": {
     title: "Create your account",
-    subtitle: "Set up a workspace and start reviewing work with your team.",
+    subtitle: "Start a project and review work with your team.",
     submit: "Create account",
     switchPrompt: "Already have an account?",
     switchLabel: "Sign in",
@@ -46,8 +46,8 @@ const COPY = {
  * else entirely.
  */
 export function safeRedirect(value: string | null): string {
-  if (!value) return "/home";
-  if (!value.startsWith("/") || value.startsWith("//")) return "/home";
+  if (!value) return "/projects";
+  if (!value.startsWith("/") || value.startsWith("//")) return "/projects";
   return value;
 }
 
@@ -204,7 +204,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         {copy.switchPrompt}{" "}
         <Link
           href={
-            next === "/home"
+            next === "/projects"
               ? copy.switchHref
               : `${copy.switchHref}?next=${encodeURIComponent(next)}`
           }

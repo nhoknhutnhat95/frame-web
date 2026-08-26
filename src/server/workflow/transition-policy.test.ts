@@ -24,7 +24,7 @@ function check(overrides: Partial<TransitionCheck> = {}): TransitionCheck {
     action: "internal_approve",
     currentStatus: "pending_internal_review",
     actorRoles: ["internal_reviewer"],
-    isWorkspaceAdmin: false,
+    isProjectAdmin: false,
     actorUserId: REVIEWER,
     versionUploadedBy: CREATOR,
     hasInternalApproval: false,
@@ -134,7 +134,7 @@ describe("evaluateTransition — self-approval guard", () => {
       "viewer",
     ];
     const verdict = evaluateTransition(
-      check({ actorUserId: CREATOR, actorRoles: everyRole, isWorkspaceAdmin: true }),
+      check({ actorUserId: CREATOR, actorRoles: everyRole, isProjectAdmin: true }),
     );
     expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
   });
@@ -144,7 +144,7 @@ describe("evaluateTransition — self-approval guard", () => {
       check({
         actorUserId: CREATOR,
         actorRoles: [],
-        isWorkspaceAdmin: true,
+        isProjectAdmin: true,
         overrideReason: "Restoring operations after an incident",
       }),
     );
@@ -201,7 +201,7 @@ describe("evaluateTransition — internal approval guard", () => {
 
 describe("evaluateTransition — admin override", () => {
   it("requires a reason of a sensible length", () => {
-    const base = check({ actorRoles: [], isWorkspaceAdmin: true, actorUserId: "admin" });
+    const base = check({ actorRoles: [], isProjectAdmin: true, actorUserId: "admin" });
 
     expect(evaluateTransition({ ...base, overrideReason: "too short" })).toMatchObject({
       allowed: false,
@@ -221,7 +221,7 @@ describe("evaluateTransition — admin override", () => {
     const verdict = evaluateTransition(
       check({
         actorRoles: [],
-        isWorkspaceAdmin: true,
+        isProjectAdmin: true,
         actorUserId: "admin",
         overrideReason: "Reviewer is unavailable and the deadline is today",
       }),
@@ -230,7 +230,7 @@ describe("evaluateTransition — admin override", () => {
   });
 
   it("does not mark an in-role action as an override", () => {
-    const verdict = evaluateTransition(check({ isWorkspaceAdmin: true }));
+    const verdict = evaluateTransition(check({ isProjectAdmin: true }));
     expect(verdict).toEqual({ allowed: true, isOverride: false });
   });
 
@@ -242,7 +242,7 @@ describe("evaluateTransition — admin override", () => {
         action: "submit_internal",
         currentStatus: "draft",
         actorRoles: [],
-        isWorkspaceAdmin: true,
+        isProjectAdmin: true,
         actorUserId: CREATOR,
         versionUploadedBy: CREATOR,
       }),
@@ -252,7 +252,7 @@ describe("evaluateTransition — admin override", () => {
 
   it("still treats an admin review decision as an override", () => {
     const verdict = evaluateTransition(
-      check({ actorRoles: [], isWorkspaceAdmin: true, actorUserId: "admin" }),
+      check({ actorRoles: [], isProjectAdmin: true, actorUserId: "admin" }),
     );
     expect(verdict).toMatchObject({ allowed: false, code: "OVERRIDE_REASON_REQUIRED" });
   });
@@ -263,7 +263,7 @@ describe("evaluateTransition — admin override", () => {
         action: "reopen",
         currentStatus: "approved",
         actorRoles: [],
-        isWorkspaceAdmin: true,
+        isProjectAdmin: true,
         actorUserId: "admin",
       }),
     );
@@ -298,7 +298,7 @@ describe("evaluateTransition — system actor", () => {
         action: "auto_approve",
         currentStatus: "pending_client_review",
         actorRoles: ["project_admin"],
-        isWorkspaceAdmin: true,
+        isProjectAdmin: true,
         overrideReason: "Trying to force the automatic path",
       }),
     );
@@ -429,7 +429,7 @@ describe("reviewer assignment", () => {
     const admin: Partial<TransitionCheck> = {
       actorUserId: "user-admin",
       actorRoles: ["internal_reviewer"],
-      isWorkspaceAdmin: true,
+      isProjectAdmin: true,
       assignedReviewerIds: [REVIEWER],
     };
 
@@ -546,8 +546,8 @@ describe("who may decide at a stage", () => {
   // The review screen draws its buttons from this, so anything it says yes to
   // must be something evaluateTransition would also allow. The screen used to
   // apply its own rule and hid the buttons on every video that named nobody.
-  const may = (assignedReviewerIds: string[], actorUserId: string, isWorkspaceAdmin = false) =>
-    mayDecideAtStage({ assignedReviewerIds, actorUserId, isWorkspaceAdmin });
+  const may = (assignedReviewerIds: string[], actorUserId: string, isProjectAdmin = false) =>
+    mayDecideAtStage({ assignedReviewerIds, actorUserId, isProjectAdmin });
 
   it("opens an unassigned stage to anyone holding the role", () => {
     expect(may([], REVIEWER)).toBe(true);

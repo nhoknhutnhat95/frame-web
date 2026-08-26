@@ -50,7 +50,7 @@ import { getVersion } from "@/server/videos/version-service";
 export interface TransitionActor {
   userId: string | null;
   roles: ProjectRole[];
-  isWorkspaceAdmin: boolean;
+  isProjectAdmin: boolean;
   isSystem?: boolean;
 }
 
@@ -131,7 +131,7 @@ export async function performTransition(input: TransitionInput): Promise<Transit
     action,
     currentStatus: version.workflowStatus,
     actorRoles: actor.roles,
-    isWorkspaceAdmin: actor.isWorkspaceAdmin,
+    isProjectAdmin: actor.isProjectAdmin,
     actorUserId: actor.userId,
     versionUploadedBy: version.uploadedBy,
     hasInternalApproval: internalApproved,
@@ -230,7 +230,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
     switch (action) {
       case "submit_internal": {
         await recordActivity({
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -248,7 +247,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         await notify({
           recipientIds: video.internalReviewerIds,
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -275,7 +273,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         });
 
         await recordActivity({
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -290,7 +287,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         await notify({
           recipientIds: [updated.uploadedBy, ...video.internalReviewerIds],
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -339,7 +335,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         );
 
         await recordActivity({
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -360,7 +355,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         await notify({
           recipientIds: [...video.clientReviewerIds, updated.uploadedBy],
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -400,7 +394,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           : "review.client_changes_requested";
 
         await recordActivity({
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -418,7 +411,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         await notify({
           recipientIds: [updated.uploadedBy, ...video.internalReviewerIds],
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -450,7 +442,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         await setApprovedVersion(video._id, updated._id);
 
         await recordActivity({
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -475,7 +466,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
             ...video.internalReviewerIds,
             updated.uploadedBy,
           ],
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -491,7 +481,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
       case "reopen": {
         await recordActivity({
-          workspaceId: video.workspaceId,
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -555,7 +544,7 @@ export async function autoApproveExpiredRequest(
       video,
       version,
       action: "auto_approve",
-      actor: { userId: null, roles: [], isWorkspaceAdmin: false, isSystem: true },
+      actor: { userId: null, roles: [], isProjectAdmin: false, isSystem: true },
       claimedRequest: claimed,
     });
 

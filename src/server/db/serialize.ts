@@ -5,10 +5,8 @@ import type {
   CommentDocument,
   ProjectDocument,
   ShareLinkDocument,
-  WorkspaceDocument,
-  WorkspaceRole,
 } from "@/server/db/collections";
-import type { AssetDto, CommentDto, ProjectDto, ShareLinkDto, WorkspaceDto } from "@/types/dto";
+import type { AssetDto, CommentDto, ProjectDto, ShareLinkDto } from "@/types/dto";
 import { mediaKindOf } from "@/lib/media-kind";
 
 /**
@@ -23,33 +21,27 @@ export const dateToIso = (date: Date): string => date.toISOString();
 export const nullableDate = (date: Date | null): string | null =>
   date ? date.toISOString() : null;
 
-export function serializeWorkspace(
-  workspace: WorkspaceDocument,
-  role: WorkspaceRole,
-): WorkspaceDto {
-  return {
-    id: idToString(workspace._id),
-    name: workspace.name,
-    slug: workspace.slug,
-    role,
-    createdAt: dateToIso(workspace.createdAt),
-    updatedAt: dateToIso(workspace.updatedAt),
-  };
-}
-
 export function serializeProject(
   project: ProjectDocument,
-  extra: { assetCount?: number; coverAssetId?: ObjectId | null } = {},
+  extra: {
+    assetCount?: number;
+    coverAssetId?: ObjectId | null;
+    canEdit?: boolean;
+    canDelete?: boolean;
+  } = {},
 ): ProjectDto {
   const coverId = extra.coverAssetId ?? project.coverAssetId;
   return {
     id: idToString(project._id),
-    workspaceId: idToString(project.workspaceId),
     name: project.name,
     description: project.description,
     status: project.status,
     accent: project.accent,
     assetCount: extra.assetCount ?? 0,
+    // Absent means no, so a caller that does not know who is looking cannot
+    // accidentally offer the edit and delete controls to everyone.
+    canEdit: extra.canEdit ?? false,
+    canDelete: extra.canDelete ?? false,
     coverPosterUrl: coverId ? `/api/assets/${idToString(coverId)}/poster` : null,
     defaultInternalReviewerIds: project.defaultInternalReviewerIds ?? [],
     defaultClientReviewerIds: project.defaultClientReviewerIds ?? [],
@@ -67,7 +59,6 @@ export function serializeAsset(
   return {
     id,
     projectId: idToString(asset.projectId),
-    workspaceId: idToString(asset.workspaceId),
     displayName: asset.displayName,
     originalName: asset.originalName,
     extension: asset.safeExtension,
@@ -124,7 +115,7 @@ export function serializeAsset(
  */
 export interface CommentViewer {
   userId: string | null;
-  /** May act on any comment in the project (project or workspace admin). */
+  /** May act on any comment in the project (a project admin). */
   canModerate: boolean;
   /** May write comments at all, and so may act on their own. */
   canComment: boolean;

@@ -26,7 +26,6 @@ export interface PendingInvitation {
   id: string;
   projectId: string;
   projectName: string;
-  workspaceName: string;
   roles: ProjectRoleDto[];
   invitedByName: string | null;
   expiresAt: string;
@@ -52,7 +51,7 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
       toast.success(`You have joined "${invitation.projectName}"`);
 
       if (result.workspaceSlug) {
-        router.push(`/w/${result.workspaceSlug}/projects/${result.projectId}`);
+        router.push(`/projects/${result.projectId}`);
       }
       // Membership decides what the shell renders, so the cached tree has to go.
       router.refresh();
@@ -83,7 +82,7 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">{invitation.projectName}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {invitation.workspaceName} ·{" "}
+                {invitation.projectName} ·{" "}
                 {invitation.roles.map((role) => PROJECT_ROLE_LABELS[role] ?? role).join(", ")}
                 {invitation.invitedByName ? ` · invited by ${invitation.invitedByName}` : ""}
               </p>

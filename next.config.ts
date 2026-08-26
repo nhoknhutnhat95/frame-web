@@ -1,5 +1,25 @@
 import type { NextConfig } from "next";
 
+/**
+ * Origins allowed to request dev-only assets.
+ *
+ * The LAN address is read from the same URLs the app is configured with, so a
+ * phone or emulator on the network works without anyone editing this file.
+ */
+function devOrigins(): string[] {
+  const hosts = [process.env.PUBLIC_APP_URL, process.env.BETTER_AUTH_URL].flatMap((value) => {
+    if (!value) return [];
+    try {
+      return [new URL(value).hostname];
+    } catch {
+      return [];
+    }
+  });
+
+  // Playwright drives the app on 127.0.0.1, so both loopback spellings stay.
+  return [...new Set(["localhost", "127.0.0.1", ...hosts])];
+}
+
 const nextConfig: NextConfig = {
   // The Docker build sets BUILD_STANDALONE=1 to emit a self-contained server
   // bundle. Left off elsewhere so `next start` works without warnings.
@@ -12,8 +32,7 @@ const nextConfig: NextConfig = {
   // requires and native bindings that a bundler cannot statically resolve.
   serverExternalPackages: ["mongodb", "file-type"],
   // Next 16 blocks dev asset requests from origins it does not recognise.
-  // Playwright drives the app on 127.0.0.1, so both spellings are listed.
-  allowedDevOrigins: ["localhost", "127.0.0.1"],
+  allowedDevOrigins: devOrigins(),
   // The default bottom-left indicator sits exactly on the account button at the
   // foot of the rail, swallowing its clicks in development.
   devIndicators: { position: "bottom-right" },

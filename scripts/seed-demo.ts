@@ -14,14 +14,10 @@ import {
   tagsCollection,
   foldersCollection,
   videosCollection,
-  workspaceMembersCollection,
-  workspacesCollection,
   type AssetVersionDocument,
   type ProjectDocument,
   type ProjectRole,
   type VideoDocument,
-  type WorkspaceDocument,
-  type WorkspaceRole,
 } from "@/server/db/collections";
 import { getAuth } from "@/server/auth/auth";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
@@ -41,9 +37,9 @@ config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
 
 /**
- * A demo workspace with one account per role, for trying the workflow out.
+ * A demo project with one account per role, for trying the workflow out.
  *
- * Every account shares one workspace and one project, because the Phase 2
+ * Every account shares one project, because the Phase 2
  * features only mean anything between people: a creator cannot approve their
  * own upload, and the client's view is defined by what it does not contain.
  *
@@ -57,7 +53,6 @@ config({ path: ".env", quiet: true });
  */
 
 const PASSWORD = process.env.DEMO_ROLE_PASSWORD ?? "1";
-const WORKSPACE_NAME = "Frame Review Demo";
 const PROJECT_NAME = "Summer Campaign";
 const RESET = process.argv.includes("--reset");
 
@@ -65,7 +60,6 @@ interface SeedAccount {
   key: string;
   name: string;
   email: string;
-  workspaceRole: WorkspaceRole;
   projectRoles: ProjectRole[];
   summary: string;
 }
@@ -81,7 +75,6 @@ const ACCOUNTS: SeedAccount[] = [
     key: "owner",
     name: "Olivia Owner",
     email: "owner@demo.test",
-    workspaceRole: "workspace_owner",
     projectRoles: ["project_admin"],
     summary: "Everything, including deleting projects and overriding decisions",
   },
@@ -89,15 +82,13 @@ const ACCOUNTS: SeedAccount[] = [
     key: "admin",
     name: "Adam Admin",
     email: "admin@demo.test",
-    workspaceRole: "workspace_admin",
     projectRoles: ["project_admin"],
-    summary: "Runs the workspace: members, roles, tags, overrides",
+    summary: "Runs the project: members, roles, tags, overrides",
   },
   {
     key: "projectadmin",
     name: "Petra Project",
     email: "projectadmin@demo.test",
-    workspaceRole: "workspace_member",
     projectRoles: ["project_admin"],
     summary: "Admin of this project only, nothing outside it",
   },
@@ -105,7 +96,6 @@ const ACCOUNTS: SeedAccount[] = [
     key: "creator",
     name: "Chris Creator",
     email: "creator@demo.test",
-    workspaceRole: "workspace_member",
     projectRoles: ["content_creator"],
     summary: "Uploads versions and submits them; cannot approve",
   },
@@ -113,7 +103,6 @@ const ACCOUNTS: SeedAccount[] = [
     key: "creator2",
     name: "Cass Cutter",
     email: "creator2@demo.test",
-    workspaceRole: "workspace_member",
     projectRoles: ["content_creator"],
     summary: "A second creator, so uploads have more than one author",
   },
@@ -121,7 +110,6 @@ const ACCOUNTS: SeedAccount[] = [
     key: "reviewer",
     name: "Ivan Internal",
     email: "reviewer@demo.test",
-    workspaceRole: "workspace_member",
     projectRoles: ["internal_reviewer"],
     summary: "Approves internally, or sends it back for changes",
   },
@@ -129,7 +117,6 @@ const ACCOUNTS: SeedAccount[] = [
     key: "reviewer2",
     name: "Priya Second",
     email: "reviewer2@demo.test",
-    workspaceRole: "workspace_member",
     projectRoles: ["internal_reviewer"],
     summary: "A second internal reviewer",
   },
@@ -137,7 +124,6 @@ const ACCOUNTS: SeedAccount[] = [
     key: "client",
     name: "Clara Client",
     email: "client@demo.test",
-    workspaceRole: "workspace_member",
     projectRoles: ["client_reviewer"],
     summary: "Sees only what passed internal review; never internal comments",
   },
@@ -145,7 +131,6 @@ const ACCOUNTS: SeedAccount[] = [
     key: "viewer",
     name: "Vera Viewer",
     email: "viewer@demo.test",
-    workspaceRole: "workspace_member",
     projectRoles: ["viewer"],
     summary: "Reads everything internal, comments on nothing",
   },
@@ -175,9 +160,6 @@ async function ensureAccount(seed: SeedAccount): Promise<{ id: string; created: 
     return { id: String(existing.user.id), created: false };
   }
 
-  // The user.create hook gives every new account its own personal workspace.
-  // That is correct for a real sign-up and unhelpful here, so it is removed
-  // below once the shared workspace exists.
   const user = await context.internalAdapter.createUser({
     name: seed.name,
     email: seed.email,
@@ -192,28 +174,6 @@ async function ensureAccount(seed: SeedAccount): Promise<{ id: string; created: 
   });
 
   return { id: String(user.id), created: true };
-}
-
-/** Drops the personal workspace a sign-up creates, for everyone but the owner. */
-async function removePersonalWorkspaces(cast: Cast, keep: ObjectId): Promise<number> {
-  const workspaces = await workspacesCollection();
-  const members = await workspaceMembersCollection();
-  const projects = await projectsCollection();
-
-  let removed = 0;
-  for (const person of Object.values(cast)) {
-    const owned = await workspaces.find({ ownerId: person.id }).toArray();
-    for (const workspace of owned) {
-      if (workspace._id.equals(keep)) continue;
-      // Never delete a workspace that has picked up real content.
-      if ((await projects.countDocuments({ workspaceId: workspace._id })) > 0) continue;
-
-      await members.deleteMany({ workspaceId: workspace._id });
-      await workspaces.deleteOne({ _id: workspace._id });
-      removed += 1;
-    }
-  }
-  return removed;
 }
 
 /* --- Media --------------------------------------------------------------- */
@@ -256,7 +216,6 @@ async function renderClip(label: string, seconds: number): Promise<string | null
 
 /** Writes a rendered clip into storage and inserts the asset row. */
 async function storeAsset(
-  workspace: WorkspaceDocument,
   project: ProjectDocument,
   uploadedBy: string,
   displayName: string,
@@ -265,19 +224,18 @@ async function storeAsset(
   const storage = getMediaStorage();
   const assetId = new ObjectId();
   const ids = {
-    workspaceId: workspace._id.toHexString(),
     projectId: project._id.toHexString(),
     assetId: assetId.toHexString(),
   };
 
-  const key = originalKey(ids.workspaceId, ids.projectId, ids.assetId, "mp4");
+  const key = originalKey(ids.projectId, ids.assetId, "mp4");
   const bytes = await readFile(sourcePath);
   await storage.writeFile(key, bytes);
 
   const info = await stat(storage.resolvePath(key));
   const metadata = await probeVideo(storage.resolvePath(key));
 
-  const poster = posterKey(ids.workspaceId, ids.projectId, ids.assetId);
+  const poster = posterKey(ids.projectId, ids.assetId);
   const posterCreated = await generatePoster({
     sourcePath: storage.resolvePath(key),
     outputPath: storage.resolvePath(poster),
@@ -288,7 +246,6 @@ async function storeAsset(
   const assets = await assetsCollection();
   await assets.insertOne({
     _id: assetId,
-    workspaceId: workspace._id,
     projectId: project._id,
     uploadedBy,
     displayName,
@@ -333,8 +290,8 @@ async function reloadVideo(videoId: ObjectId): Promise<VideoDocument> {
 }
 
 /** An actor shaped the way `performTransition` expects. */
-function actorFor(userId: string, roles: ProjectRole[], isWorkspaceAdmin = false) {
-  return { userId, roles, isWorkspaceAdmin };
+function actorFor(userId: string, roles: ProjectRole[], isProjectAdmin = false) {
+  return { userId, roles, isProjectAdmin };
 }
 
 function viewerFor(roles: ProjectRole[], userId: string) {
@@ -451,7 +408,6 @@ async function seedFolders(
 async function seedVideo(
   plan: VideoPlan,
   cast: Cast,
-  workspace: WorkspaceDocument,
   project: ProjectDocument,
   tagIds: Map<string, ObjectId>,
   folders: Map<string, ObjectId>,
@@ -475,7 +431,7 @@ async function seedVideo(
     return `${plan.title}: skipped, ffmpeg is unavailable`;
   }
 
-  const assetId = await storeAsset(workspace, project, uploader.id, `${plan.title}.mp4`, clip);
+  const assetId = await storeAsset(project, uploader.id, `${plan.title}.mp4`, clip);
   await rm(path.dirname(clip), { recursive: true, force: true });
 
   await claimAssetAsVersion({
@@ -560,40 +516,23 @@ async function seedVideo(
 /* --- Reset --------------------------------------------------------------- */
 
 async function resetDemo(): Promise<void> {
-  const workspaces = await workspacesCollection();
-  const workspace = await workspaces.findOne({ name: WORKSPACE_NAME });
-  if (!workspace) return;
-
   const projects = await projectsCollection();
+  const project = await projects.findOne({ name: PROJECT_NAME });
+  if (!project) return;
+
   const assets = await assetsCollection();
   const storage = getMediaStorage();
 
-  const projectIds = (await projects.find({ workspaceId: workspace._id }).toArray()).map(
-    (project) => project._id,
-  );
-
-  for (const asset of await assets.find({ workspaceId: workspace._id }).toArray()) {
+  for (const asset of await assets.find({ projectId: project._id }).toArray()) {
     await storage
       .deleteAssetDirectory({
-        workspaceId: workspace._id.toHexString(),
         projectId: asset.projectId.toHexString(),
         assetId: asset._id.toHexString(),
       })
       .catch(() => undefined);
   }
 
-  const byWorkspace = { workspaceId: workspace._id };
-  const collections = await Promise.all([
-    assetsCollection(),
-    videosCollection(),
-    tagsCollection(),
-    projectMembersCollection(),
-    workspaceMembersCollection(),
-  ]);
-  for (const collection of collections) {
-    await collection.deleteMany(byWorkspace as never);
-  }
-
+  const byProject = { projectId: project._id };
   const {
     commentsCollection,
     activityLogsCollection,
@@ -605,6 +544,10 @@ async function resetDemo(): Promise<void> {
     projectInvitationsCollection,
   } = await import("@/server/db/collections");
   for (const factory of [
+    assetsCollection,
+    videosCollection,
+    tagsCollection,
+    projectMembersCollection,
     commentsCollection,
     activityLogsCollection,
     notificationsCollection,
@@ -615,11 +558,10 @@ async function resetDemo(): Promise<void> {
     projectInvitationsCollection,
   ]) {
     const collection = await factory();
-    await collection.deleteMany(byWorkspace as never);
+    await collection.deleteMany(byProject as never);
   }
 
-  if (projectIds.length > 0) await projects.deleteMany({ workspaceId: workspace._id });
-  await workspaces.deleteOne({ _id: workspace._id });
+  await projects.deleteOne({ _id: project._id });
 }
 
 /* --- Main ---------------------------------------------------------------- */
@@ -646,53 +588,12 @@ async function main() {
   }
   console.log(`Accounts: ${created} created, ${ACCOUNTS.length - created} already existed.`);
 
-  // --- Shared workspace ---------------------------------------------------
-  const workspaces = await workspacesCollection();
-  const workspaceMembers = await workspaceMembersCollection();
-  const now = new Date();
-
-  let workspace = await workspaces.findOne({ name: WORKSPACE_NAME });
-  if (!workspace) {
-    const document: WorkspaceDocument = {
-      _id: new ObjectId(),
-      name: WORKSPACE_NAME,
-      slug: "demo",
-      ownerId: cast.owner.id,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await workspaces.insertOne(document);
-    workspace = document;
-  }
-
-  for (const seed of ACCOUNTS) {
-    await workspaceMembers.updateOne(
-      { workspaceId: workspace._id, userId: cast[seed.key].id },
-      {
-        $set: { role: seed.workspaceRole, updatedAt: new Date() },
-        $setOnInsert: {
-          _id: new ObjectId(),
-          workspaceId: workspace._id,
-          userId: cast[seed.key].id,
-          createdAt: new Date(),
-        },
-      },
-      { upsert: true },
-    );
-  }
-
-  const dropped = await removePersonalWorkspaces(cast, workspace._id);
-  console.log(
-    `Workspace: ${workspace.name} (/w/${workspace.slug}), ${dropped} personal ones removed.`,
-  );
-
   // --- Project and membership --------------------------------------------
   const projects = await projectsCollection();
-  let project = await projects.findOne({ workspaceId: workspace._id, name: PROJECT_NAME });
+  let project = await projects.findOne({ name: PROJECT_NAME });
   if (!project) {
     const document: ProjectDocument = {
       _id: new ObjectId(),
-      workspaceId: workspace._id,
       name: PROJECT_NAME,
       description: "Everything for the summer launch.",
       status: "active",
@@ -717,7 +618,6 @@ async function main() {
         $set: { roles: seed.projectRoles, status: "active", updatedAt: new Date() },
         $setOnInsert: {
           _id: new ObjectId(),
-          workspaceId: workspace._id,
           projectId: project._id,
           userId: cast[seed.key].id,
           invitedBy: cast.owner.id,
@@ -775,7 +675,7 @@ async function main() {
   } else {
     console.log("Videos: rendering clips and driving the workflow...");
     for (const plan of PLAN) {
-      const outcome = await seedVideo(plan, cast, workspace, project, tagIds, folders);
+      const outcome = await seedVideo(plan, cast, project, tagIds, folders);
       console.log(`  ${outcome}`);
     }
   }
@@ -792,7 +692,7 @@ async function main() {
     console.log(`  ${" ".repeat(width)}  ${seed.summary}`);
   }
   console.log("");
-  console.log(`Workspace: ${appUrl}/w/${workspace.slug}`);
+  console.log(`Workspace: ${appUrl}/projects`);
   console.log("");
   console.log("Worth trying:");
   console.log("  - Sign in as the client and confirm the drafts are simply not there.");

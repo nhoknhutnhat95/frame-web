@@ -10,7 +10,6 @@ import {
   uploadVideo,
   FIXTURE_SCRIPT,
   waitForUploadsToSettle,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -36,9 +35,8 @@ async function wrappedItems(page: import("@playwright/test").Page): Promise<stri
 
 test("folders hold videos, and both menus offer the same actions", async ({ browser }) => {
   const admin = await createActor(browser, "foldadmin");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Folder Flow");
-  const board = `/w/${slug}/projects/${projectId}`;
+  const board = `/projects/${projectId}`;
 
   await admin.page.goto(board);
   await uploadVideo(admin.page);
@@ -122,9 +120,8 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
   browser,
 }) => {
   const admin = await createActor(browser, "folddrag");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Folder Drag");
-  const board = `/w/${slug}/projects/${projectId}`;
+  const board = `/projects/${projectId}`;
 
   await admin.page.goto(board);
   await uploadVideo(admin.page);
@@ -212,10 +209,9 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
 
 test("the board has its own menu, and a card's menu wins on a card", async ({ browser }) => {
   const admin = await createActor(browser, "foldboard");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Board Menu");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
@@ -248,10 +244,9 @@ test("the board has its own menu, and a card's menu wins on a card", async ({ br
 
 test("a card downloads the file it is showing", async ({ browser }) => {
   const admin = await createActor(browser, "folddl");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Download");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   // Only the script, so the card has one version and the menu hands it over
   // without asking which.
   await uploadMedia(admin.page, FIXTURE_SCRIPT);
@@ -270,7 +265,6 @@ test("a card downloads the file it is showing", async ({ browser }) => {
 
 test("uploading a folder rebuilds the folders it found", async ({ browser }) => {
   const admin = await createActor(browser, "folddir");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Directory Upload");
 
   // A shape worth rebuilding: nested, plus a directory holding nothing to
@@ -285,7 +279,7 @@ test("uploading a folder rebuilds the folders it found", async ({ browser }) => 
   copyFileSync(FIXTURE_SCRIPT, path.join(deep, "close.docx"));
   writeFileSync(path.join(root, "Rushes", "Stills", "notes.txt"), "nothing uploadable");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await admin.page
     .locator('[data-testid="upload-directory-input"]')
     .setInputFiles(path.join(root, "Rushes"));
@@ -318,9 +312,8 @@ test("uploading a folder rebuilds the folders it found", async ({ browser }) => 
 
 test("deleting a folder keeps the videos it held", async ({ browser }) => {
   const admin = await createActor(browser, "folddel");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Folder Delete");
-  const board = `/w/${slug}/projects/${projectId}`;
+  const board = `/projects/${projectId}`;
 
   await admin.page.goto(board);
   await uploadVideo(admin.page);
@@ -351,12 +344,10 @@ test("deleting a folder keeps the videos it held", async ({ browser }) => {
 test("a client reviewer is not told what a folder holds", async ({ browser }) => {
   const admin = await createActor(browser, "foldowner");
   const client = await createActor(browser, "foldclient");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Folder Privacy");
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
@@ -373,7 +364,7 @@ test("a client reviewer is not told what a folder holds", async ({ browser }) =>
 
   // The draft never reached the client stage, so the folder reports nothing:
   // a count would disclose the very thing the visibility rule withholds.
-  await client.page.goto(`/w/${slug}/projects/${projectId}`);
+  await client.page.goto(`/projects/${projectId}`);
   const folder = client.page.getByTestId("folder-card");
   await expect(folder).toHaveCount(1, { timeout: 20_000 });
   await expect(folder).toContainText("0 Items");

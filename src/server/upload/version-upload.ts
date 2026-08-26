@@ -136,7 +136,6 @@ export async function claimAssetAsVersion(input: ClaimVersionInput): Promise<voi
   await promoteToCurrentVersion(input.video, input.assetId, input.video.currentAssetId);
 
   await recordActivity({
-    workspaceId: input.video.workspaceId,
     projectId: input.video.projectId,
     videoId: input.video._id,
     assetId: input.assetId,

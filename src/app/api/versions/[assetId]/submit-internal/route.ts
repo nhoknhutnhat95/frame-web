@@ -37,7 +37,7 @@ export async function POST(
       actor: {
         userId: access.user.id,
         roles: access.projectRoles,
-        isWorkspaceAdmin: access.isWorkspaceAdmin,
+        isProjectAdmin: access.isProjectAdmin,
       },
       clientReviewType: input.clientReviewType,
       expectedRevision: input.expectedRevision,

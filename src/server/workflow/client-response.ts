@@ -39,7 +39,6 @@ export async function recordClientResponse(
     if (!responded) return false;
 
     await recordActivity({
-      workspaceId: request.workspaceId,
       projectId: request.projectId,
       videoId: request.videoId,
       assetId: request.assetId,
@@ -55,7 +54,6 @@ export async function recordClientResponse(
 
     await notify({
       recipientIds: [...video.internalReviewerIds, video.createdBy],
-      workspaceId: request.workspaceId,
       projectId: request.projectId,
       videoId: request.videoId,
       assetId: request.assetId,

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createActor, createProject, workspaceSlugOf } from "./phase2-helpers";
+import { createActor, createProject } from "./phase2-helpers";
 import { makeAccount } from "./helpers";
 
 /**
@@ -16,14 +16,12 @@ test.describe.configure({ mode: "serial" });
 test("an invited person signs up through the link and joins the project", async ({ browser }) => {
   const admin = await createActor(browser, "invadmin");
   const bystander = await createActor(browser, "invbystander");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Invitation Flow");
 
   const invitee = makeAccount("invitee");
 
   // --- The admin invites an address --------------------------------------
-  await admin.page.goto(`/w/${slug}/projects/${projectId}?tab=members`);
+  await admin.page.goto(`/projects/${projectId}?tab=members`);
   await admin.page
     .getByRole("button", { name: /Invite/i })
     .first()
@@ -96,14 +94,11 @@ test("an invited person signs up through the link and joins the project", async 
 test("an invitation reaches an existing account without the link", async ({ browser }) => {
   const admin = await createActor(browser, "banneradmin");
   const invitee = await createActor(browser, "bannerinvitee");
-
-  const slug = workspaceSlugOf(admin.page);
-  const inviteeSlug = workspaceSlugOf(invitee.page);
   const projectId = await createProject(admin.page, "Banner Flow");
 
   /** Invites an address to the given project and waits for the link to appear. */
   async function invite(project: string, email: string) {
-    await admin.page.goto(`/w/${slug}/projects/${project}?tab=members`);
+    await admin.page.goto(`/projects/${project}?tab=members`);
     await admin.page
       .getByRole("button", { name: /Invite/i })
       .first()
@@ -119,12 +114,12 @@ test("an invitation reaches an existing account without the link", async ({ brow
     await admin.page.keyboard.press("Escape");
   }
 
-  // --- Invited into a workspace they do not belong to yet ------------------
+  // --- Invited into a project they do not belong to yet --------------------
   await invite(projectId, invitee.account.email);
 
-  // The banner is what makes this reachable at all: the bell is scoped to a
-  // workspace, and this invitation is to one they cannot open yet.
-  await invitee.page.goto(`/w/${inviteeSlug}`);
+  // The banner is what makes this reachable at all: every other route into a
+  // project needs membership, and this invitation is the thing that grants it.
+  await invitee.page.goto(`/projects`);
   const banner = invitee.page.getByTestId("pending-invitations");
   await expect(banner).toBeVisible({ timeout: 20_000 });
   await expect(banner.getByText("Banner Flow")).toBeVisible();
@@ -135,12 +130,12 @@ test("an invitation reaches an existing account without the link", async ({ brow
   await expect(invitee.page.getByText("Banner Flow").first()).toBeVisible({ timeout: 20_000 });
 
   // --- The banner is gone, and nobody else ever saw it ---------------------
-  await invitee.page.goto(`/w/${inviteeSlug}`);
+  await invitee.page.goto(`/projects`);
   await expect(invitee.page.getByTestId("pending-invitations")).toHaveCount(0, {
     timeout: 20_000,
   });
 
-  await admin.page.goto(`/w/${slug}`);
+  await admin.page.goto(`/projects`);
   await expect(admin.page.getByTestId("pending-invitations")).toHaveCount(0);
 
   // --- Invited again, now that they are in the workspace -------------------
@@ -148,7 +143,7 @@ test("an invitation reaches an existing account without the link", async ({ brow
   const second = await createProject(admin.page, "Second Project");
   await invite(second, invitee.account.email);
 
-  await invitee.page.goto(`/w/${slug}`);
+  await invitee.page.goto(`/projects`);
   await expect(invitee.page.getByRole("button", { name: /Notifications, \d+ unread/ })).toBeVisible(
     { timeout: 20_000 },
   );

@@ -39,7 +39,6 @@ export async function PATCH(
 
     const storage = getMediaStorage();
     const posterStorageKey = buildPosterKey(
-      asset.workspaceId.toHexString(),
       asset.projectId.toHexString(),
       asset._id.toHexString(),
     );

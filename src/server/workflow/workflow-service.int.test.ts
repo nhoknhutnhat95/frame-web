@@ -4,8 +4,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import {
   addProjectMember,
@@ -36,7 +36,7 @@ import { AppError } from "@/lib/errors";
  */
 
 describe("approval workflow", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
   let creator: TestActor;
   let reviewer: TestActor;
@@ -54,8 +54,8 @@ describe("approval workflow", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("workspace_owner", "wf");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
 
     creator = await addProjectMember(project, ["content_creator"]);
     reviewer = await addProjectMember(project, ["internal_reviewer"]);
@@ -71,7 +71,7 @@ describe("approval workflow", () => {
   const actorOf = (actor: TestActor) => ({
     userId: actor.userId,
     roles: actor.roles,
-    isWorkspaceAdmin: false,
+    isProjectAdmin: false,
   });
 
   async function submitted(requestType: "standard" | "urgent" = "standard") {
@@ -114,7 +114,7 @@ describe("approval workflow", () => {
     const alsoReviewer = {
       userId: creator.userId,
       roles: ["content_creator", "internal_reviewer"] as const,
-      isWorkspaceAdmin: false,
+      isProjectAdmin: false,
     };
 
     await expect(
@@ -137,7 +137,7 @@ describe("approval workflow", () => {
         video,
         version,
         action: "internal_approve",
-        actor: { userId: creator.userId, roles: [], isWorkspaceAdmin: true },
+        actor: { userId: creator.userId, roles: [], isProjectAdmin: true },
         overrideReason: "The reviewer is on leave and the client is waiting",
       }),
     ).rejects.toMatchObject({ status: 403 });
@@ -494,7 +494,7 @@ describe("approval workflow", () => {
 
   it("requires a reason when an admin overrides", async () => {
     const version = await submitted();
-    const admin = { userId: new ObjectId().toHexString(), roles: [], isWorkspaceAdmin: true };
+    const admin = { userId: new ObjectId().toHexString(), roles: [], isProjectAdmin: true };
 
     await expect(
       performTransition({ video, version, action: "internal_approve", actor: admin }),
@@ -577,7 +577,7 @@ describe("approval workflow", () => {
     const admin = {
       userId: new ObjectId().toHexString(),
       roles: ["internal_reviewer"] as const,
-      isWorkspaceAdmin: true,
+      isProjectAdmin: true,
     };
 
     await expect(

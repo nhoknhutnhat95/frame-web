@@ -8,7 +8,6 @@ import {
   uploadVideo,
   waitForUploadsToSettle,
   waitForVersionCount,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -23,8 +22,6 @@ test("internal review, client review and version history", async ({ browser }) =
   const creator = await createActor(browser, "wfcreator");
   const reviewer = await createActor(browser, "wfreviewer");
   const client = await createActor(browser, "wfclient");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Workflow Flow");
 
   await grantRoles(projectId, creator.userId, ["content_creator"]);
@@ -32,11 +29,11 @@ test("internal review, client review and version history", async ({ browser }) =
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
   // --- Creator uploads v1 and submits -------------------------------------
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(creator.page);
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
-  await creator.page.goto(reviewUrl(slug, projectId, videoId));
+  await creator.page.goto(reviewUrl(projectId, videoId));
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "draft",
@@ -56,15 +53,15 @@ test("internal review, client review and version history", async ({ browser }) =
   await expect(creator.page.getByRole("button", { name: "Approve internal" })).toHaveCount(0);
 
   // --- Client must not see it yet -----------------------------------------
-  await client.page.goto(`/w/${slug}/projects/${projectId}`);
+  await client.page.goto(`/projects/${projectId}`);
   await expect(client.page.getByText("sample-5s")).toHaveCount(0);
 
   // The internally reviewed version is not reachable by URL either.
-  await client.page.goto(reviewUrl(slug, projectId, videoId));
+  await client.page.goto(reviewUrl(projectId, videoId));
   await expect(client.page.getByRole("button", { name: "Approve version" })).toHaveCount(0);
 
   // --- Internal reviewer requests changes ---------------------------------
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Request changes" }).click();
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByLabel("What needs to change").fill("Trim the opening two seconds");
@@ -76,10 +73,10 @@ test("internal review, client review and version history", async ({ browser }) =
   );
 
   // --- Creator sees it on the dashboard and uploads v2 ---------------------
-  await creator.page.goto(`/w/${slug}/dashboard`);
+  await creator.page.goto(`/dashboard`);
   await expect(creator.page.getByText("Changes requested")).toBeVisible({ timeout: 20_000 });
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   await creator.page.getByRole("button", { name: "New asset" }).first().click();
   const uploadDialog = creator.page.getByRole("dialog");
   await uploadDialog.getByLabel("File", { exact: true }).setInputFiles("src/test/fixtures/sample-5s.mp4");
@@ -97,7 +94,7 @@ test("internal review, client review and version history", async ({ browser }) =
   await waitForUploadsToSettle(creator.page);
   await waitForVersionCount(videoId, 2);
 
-  await creator.page.goto(reviewUrl(slug, projectId, videoId));
+  await creator.page.goto(reviewUrl(projectId, videoId));
   await expect(creator.page.getByText("v3").first()).toBeVisible({ timeout: 120_000 });
 
   await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
@@ -110,7 +107,7 @@ test("internal review, client review and version history", async ({ browser }) =
   );
 
   // --- Internal approve sends it to the client ----------------------------
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve and send" }).click();
@@ -121,7 +118,7 @@ test("internal review, client review and version history", async ({ browser }) =
   );
 
   // --- Client approves v2 --------------------------------------------------
-  await client.page.goto(reviewUrl(slug, projectId, videoId));
+  await client.page.goto(reviewUrl(projectId, videoId));
   await expect(client.page.getByText("automatically approved")).toBeVisible({ timeout: 20_000 });
 
   await client.page.getByRole("button", { name: "Approve version" }).first().click();
@@ -136,7 +133,7 @@ test("internal review, client review and version history", async ({ browser }) =
   // --- History shows every version, the script included -------------------
   // Three of them now: the script the card began with, the first cut, and the
   // revision that was just approved.
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: /v3/ }).first().click();
   for (const label of [/v1/, /v2/, /v3/]) {
     await expect(reviewer.page.getByRole("menuitem", { name: label })).toBeVisible();
@@ -155,16 +152,14 @@ test("an unassigned video can still be reviewed by anyone holding the role", asy
   // policy behind it would have allowed.
   const creator = await createActor(browser, "unassignedcreator");
   const reviewer = await createActor(browser, "unassignedreviewer");
-
-  const slug = workspaceSlugOf(creator.page);
   const projectId = await createProject(creator.page, "Unassigned Flow");
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(creator.page);
   // Deliberately no assignReviewers call.
 
-  await creator.page.goto(reviewUrl(slug, projectId, videoId));
+  await creator.page.goto(reviewUrl(projectId, videoId));
   await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
   await creator.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
@@ -174,7 +169,7 @@ test("an unassigned video can still be reviewed by anyone holding the role", asy
   );
 
   // The screen offers the decision...
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Request changes" }).click();
 
   const dialog = reviewer.page.getByRole("dialog");

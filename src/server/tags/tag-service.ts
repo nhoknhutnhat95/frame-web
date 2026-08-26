@@ -85,7 +85,6 @@ export async function createTag(input: CreateTagInput): Promise<TagDocument> {
 
   const document: TagDocument = {
     _id: new ObjectId(),
-    workspaceId: input.project.workspaceId,
     projectId: input.project._id,
     name,
     nameNormalized: normalizeTagName(name),

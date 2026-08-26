@@ -9,7 +9,6 @@ import {
   uploadMedia,
   waitForUploadsToSettle,
   withDb,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -52,10 +51,9 @@ async function qualityOptions(page: Page): Promise<string[]> {
 
 test("a worker makes smaller copies and the player can choose one", async ({ browser }) => {
   const admin = await createActor(browser, "quality");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Quality");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   // Through the shared helper: a card begins with its script, and the video
   // arrives as the version after it.
   const videoId = await uploadMedia(admin.page, FIXTURE_720P);
@@ -79,7 +77,7 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
   expect(afterWorker?.renditions?.map((r: { height: number }) => r.height)).toEqual([480]);
 
   // --- The picker, and keeping your place across a switch -----------------
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   const video = admin.page.getByTestId("review-video");
   await expect(video).toBeVisible({ timeout: 30_000 });
 
@@ -121,17 +119,16 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
 
 test("an open page picks the copies up without being reloaded", async ({ browser }) => {
   const admin = await createActor(browser, "qualitylive");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Quality Live");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   // Through the shared helper: a card begins with its script, and the video
   // arrives as the version after it.
   const videoId = await uploadMedia(admin.page, FIXTURE_720P);
   await waitForUploadsToSettle(admin.page);
 
   // Opened while the encode is still queued.
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("player-settings")).toBeVisible({ timeout: 30_000 });
 
   await openQuality(admin.page);
@@ -152,10 +149,9 @@ test("an open page picks the copies up without being reloaded", async ({ browser
 
 test("a queue nothing is working on stops claiming to be working", async ({ browser }) => {
   const admin = await createActor(browser, "qualitystalled");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Quality Stalled");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   // Through the shared helper: a card begins with its script, and the video
   // arrives as the version after it.
   const videoId = await uploadMedia(admin.page, FIXTURE_720P);
@@ -179,7 +175,7 @@ test("a queue nothing is working on stops claiming to be working", async ({ brow
     );
   });
 
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
 
   // A spinner here would promise something that is not coming.
@@ -196,16 +192,15 @@ test("a queue nothing is working on stops claiming to be working", async ({ brow
 
 test("a source too small to shrink offers no choice at all", async ({ browser }) => {
   const admin = await createActor(browser, "qualitysmall");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Quality Small");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   // The 360p fixture: there is nothing below it on the ladder.
   const videoId = await uploadMedia(admin.page, "src/test/fixtures/sample-5s.mp4");
   await waitForUploadsToSettle(admin.page);
   await runTranscodeOnce();
 
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
 
   // The row still names what is playing, but there is nothing else to pick and

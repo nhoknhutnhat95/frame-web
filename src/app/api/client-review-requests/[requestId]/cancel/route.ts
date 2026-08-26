@@ -33,7 +33,6 @@ export async function POST(
     const cancelled = await cancelRequest(reviewRequest._id, context.user.id, input.reason);
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       videoId: reviewRequest.videoId,
       assetId: reviewRequest.assetId,

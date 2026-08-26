@@ -55,7 +55,7 @@ async function signUp(page: Page, who: Account) {
   await page.getByLabel("Email").fill(who.email);
   await page.getByLabel("Password").fill(who.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL(/\/w\//, { timeout: 60_000 });
+  await page.waitForURL(/\/projects/, { timeout: 60_000 });
 }
 
 /** A signed-up account in its own browser context. */
@@ -160,12 +160,11 @@ async function main() {
   const reviewer = await actor(browser, REVIEWER);
   const client = await actor(browser, CLIENT);
 
-  const slug = new URL(owner.page.url()).pathname.split("/")[2];
   const page = owner.page;
 
-  await page.goto(`${BASE_URL}/w/${slug}`);
+  await page.goto(`${BASE_URL}/projects`);
   const projectId = await createProject(page, "Summer Campaign");
-  await page.goto(`${BASE_URL}/w/${slug}`);
+  await page.goto(`${BASE_URL}/projects`);
   await createProject(page, "Product Launch");
 
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
@@ -173,7 +172,7 @@ async function main() {
 
   /* --- Tags, so the project screen is not bare --------------------------- */
 
-  await page.goto(`${BASE_URL}/w/${slug}/projects/${projectId}?tab=settings`);
+  await page.goto(`${BASE_URL}/projects/${projectId}?tab=settings`);
   const tagInput = page.getByLabel("New tag");
   await tagInput.waitFor({ state: "visible" });
   for (const tag of ["Hero", "Cutdown"]) {
@@ -188,7 +187,7 @@ async function main() {
 
   /* --- Upload and review ------------------------------------------------- */
 
-  await page.goto(`${BASE_URL}/w/${slug}/projects/${projectId}`);
+  await page.goto(`${BASE_URL}/projects/${projectId}`);
   const videoId = await uploadVideo(page);
   await withDb(async (db) => {
     await db.collection("videos").updateOne(
@@ -219,7 +218,7 @@ async function main() {
 
   await shot(page, "project-1440x900");
 
-  const reviewUrl = `${BASE_URL}/w/${slug}/projects/${projectId}/videos/${videoId}`;
+  const reviewUrl = `${BASE_URL}/projects/${projectId}/videos/${videoId}`;
   await page.goto(reviewUrl);
   await page.waitForTimeout(2500);
 
@@ -255,7 +254,7 @@ async function main() {
   await page.waitForTimeout(2000);
 
   // The reviewer has work waiting, so their dashboard is the one worth showing.
-  await reviewer.page.goto(`${BASE_URL}/w/${slug}/dashboard`);
+  await reviewer.page.goto(`${BASE_URL}/dashboard`);
   await shot(reviewer.page, "dashboard-reviewer-1440x900", 2500);
 
   // And they see the decision actions the uploader does not.
@@ -278,24 +277,24 @@ async function main() {
 
   // The grid again, now that the video has a stage worth showing: a draft-only
   // capture says nothing about how the status panel reads in flight.
-  await page.goto(`${BASE_URL}/w/${slug}/projects/${projectId}`);
+  await page.goto(`${BASE_URL}/projects/${projectId}`);
   await shot(page, "project-statuses-1440x900", 2000);
 
   /* --- Project tabs and dashboard ---------------------------------------- */
 
-  await page.goto(`${BASE_URL}/w/${slug}/projects/${projectId}?tab=queue`);
+  await page.goto(`${BASE_URL}/projects/${projectId}?tab=queue`);
   await shot(page, "project-queue-1440x900", 1500);
 
-  await page.goto(`${BASE_URL}/w/${slug}/projects/${projectId}?tab=activity`);
+  await page.goto(`${BASE_URL}/projects/${projectId}?tab=activity`);
   await shot(page, "project-activity-1440x900", 1500);
 
-  await page.goto(`${BASE_URL}/w/${slug}/projects/${projectId}?tab=members`);
+  await page.goto(`${BASE_URL}/projects/${projectId}?tab=members`);
   await shot(page, "project-members-1440x900", 1500);
 
-  await page.goto(`${BASE_URL}/w/${slug}/dashboard`);
+  await page.goto(`${BASE_URL}/dashboard`);
   await shot(page, "dashboard-1440x900", 2000);
 
-  await reviewer.page.goto(`${BASE_URL}/w/${slug}/dashboard`);
+  await reviewer.page.goto(`${BASE_URL}/dashboard`);
   await reviewer.page.getByRole("button", { name: /Notifications/ }).click();
   await shot(reviewer.page, "notifications-1440x900", 1200);
 

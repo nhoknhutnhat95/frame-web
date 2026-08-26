@@ -38,7 +38,7 @@ export function workflowCapabilitiesFor(
       mayDecideAtStage({
         assignedReviewerIds: context.video.internalReviewerIds,
         actorUserId: context.user.id,
-        isWorkspaceAdmin: context.isWorkspaceAdmin,
+        isProjectAdmin: context.isProjectAdmin,
       }) &&
       // The person who uploaded it can never be its internal reviewer.
       selected?.uploadedBy !== context.user.id,
@@ -47,7 +47,7 @@ export function workflowCapabilitiesFor(
       mayDecideAtStage({
         assignedReviewerIds: context.video.clientReviewerIds,
         actorUserId: context.user.id,
-        isWorkspaceAdmin: context.isWorkspaceAdmin,
+        isProjectAdmin: context.isProjectAdmin,
       }),
     // Holding the role is not the same as the work being open to a new
     // version. This was a bare capability check while its two neighbours

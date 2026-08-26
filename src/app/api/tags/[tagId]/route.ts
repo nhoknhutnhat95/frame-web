@@ -33,7 +33,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/tags/[tagI
     const updated = await updateTag(tag._id, changes, context.user.id);
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       actor: { type: "user", userId: context.user.id },
       action: "tag.updated",
@@ -62,7 +61,6 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/tags/[ta
     await archiveTag(tag._id, context.user.id);
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       actor: { type: "user", userId: context.user.id },
       action: "tag.archived",

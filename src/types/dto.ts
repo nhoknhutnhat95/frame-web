@@ -10,33 +10,19 @@ import type { ProjectAccent, TimeFormat } from "@/lib/constants";
  * paths) are deliberately absent.
  */
 
-export type WorkspaceRoleDto =
-  | "workspace_owner"
-  | "workspace_admin"
-  | "workspace_member"
-  // Legacy MVP values, still present until the Phase 2 migration runs.
-  | "owner"
-  | "editor"
-  | "commenter"
-  | "viewer";
-
-export interface WorkspaceDto {
-  id: string;
-  name: string;
-  slug: string;
-  role: WorkspaceRoleDto;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface ProjectDto {
   id: string;
-  workspaceId: string;
   name: string;
   description: string;
   status: "active" | "archived";
   accent: ProjectAccent;
   assetCount: number;
+  /**
+   * What the viewer may do to this project. Per project, because a project is
+   * the top of the tree and no wider role can answer for all of them.
+   */
+  canEdit: boolean;
+  canDelete: boolean;
   coverPosterUrl: string | null;
   /** Reviewers a new video inherits when the upload form leaves them blank. */
   defaultInternalReviewerIds: string[];
@@ -94,7 +80,6 @@ export interface StoryboardDto {
 export interface AssetDto {
   id: string;
   projectId: string;
-  workspaceId: string;
   displayName: string;
   originalName: string;
   extension: MediaExtension;
@@ -195,7 +180,6 @@ export interface SearchResultsDto {
     name: string;
     description: string;
     accent: ProjectAccent;
-    workspaceSlug: string;
   }>;
   assets: Array<{
     id: string;
@@ -203,7 +187,6 @@ export interface SearchResultsDto {
     displayName: string;
     posterUrl: string | null;
     durationMs: number | null;
-    workspaceSlug: string;
   }>;
 }
 

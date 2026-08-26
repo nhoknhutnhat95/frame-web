@@ -8,7 +8,6 @@ import {
   reviewUrl,
   uploadVideo,
   withDb,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -28,14 +27,12 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   const reviewer = await createActor(browser, "rbreviewer");
   const client = await createActor(browser, "rbclient");
   const outsider = await createActor(browser, "rboutsider");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "RBAC Project");
 
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
@@ -47,7 +44,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   });
 
   // --- A draft is invisible to the client ---------------------------------
-  await client.page.goto(reviewUrl(slug, projectId, videoId));
+  await client.page.goto(reviewUrl(projectId, videoId));
   await expect(client.page.getByRole("button", { name: "Approve version" })).toHaveCount(0);
 
   const draftRequestStatus = await client.page.evaluate(
@@ -81,7 +78,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   expect(draftVersionList.count).toBeLessThanOrEqual(0);
 
   // --- Move it to client review, then plant an internal comment -----------
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
   let dialog = admin.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Submit" }).click();
@@ -91,7 +88,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
     { timeout: 20_000 },
   );
 
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   const composer = reviewer.page.getByLabel("Comment", { exact: true });
   await composer.click();
   await composer.fill(SECRET);
@@ -108,7 +105,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   );
 
   // --- The client can now open it, but sees none of the internal thread ---
-  await client.page.goto(reviewUrl(slug, projectId, videoId));
+  await client.page.goto(reviewUrl(projectId, videoId));
   await expect(client.page.getByRole("button", { name: "Approve version" }).first()).toBeVisible({
     timeout: 20_000,
   });
@@ -159,7 +156,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   }
 
   // --- Someone with no membership at all sees nothing ---------------------
-  await outsider.page.goto(reviewUrl(slug, projectId, videoId));
+  await outsider.page.goto(reviewUrl(projectId, videoId));
   await expect(outsider.page.getByRole("button", { name: "Approve version" })).toHaveCount(0);
 
   const outsiderStatus = await outsider.page.evaluate(
@@ -174,12 +171,10 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
 test("a creator without admin rights cannot manage members", async ({ browser }) => {
   const admin = await createActor(browser, "mgadmin");
   const creator = await createActor(browser, "mgcreator");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Member Guard");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   // The tab is absent rather than present and disabled.
   await expect(creator.page.getByRole("tab", { name: "Members" })).toHaveCount(0);
 

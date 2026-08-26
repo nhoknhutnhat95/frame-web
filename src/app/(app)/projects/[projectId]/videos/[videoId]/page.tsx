@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { ObjectId } from "mongodb";
 import { VideoReviewScreen } from "@/components/workflow/video-review-screen";
 import { env } from "@/lib/env";
-import { requireWorkspaceContextBySlug } from "@/server/permissions/permission-service";
 import { guardPage } from "@/server/http/page-guard";
 import { requireVideoContext } from "@/server/permissions/permission-service";
 import { commentViewerFor } from "@/server/db/serialize";
@@ -22,7 +21,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
-}: PageProps<"/w/[workspaceSlug]/projects/[projectId]/videos/[videoId]">): Promise<Metadata> {
+}: PageProps<"/projects/[projectId]/videos/[videoId]">): Promise<Metadata> {
   try {
     const { videoId } = await params;
     const context = await requireVideoContext(videoId, "video.view");
@@ -35,25 +34,17 @@ export async function generateMetadata({
 export default async function VideoReviewPage({
   params,
   searchParams,
-}: PageProps<"/w/[workspaceSlug]/projects/[projectId]/videos/[videoId]">) {
-  const { workspaceSlug, projectId, videoId } = await params;
+}: PageProps<"/projects/[projectId]/videos/[videoId]">) {
+  const { projectId, videoId } = await params;
   const query = await searchParams;
 
-  const returnTo = `/w/${workspaceSlug}/projects/${projectId}/videos/${videoId}`;
-  const { workspace } = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug), {
-    returnTo,
-  });
+  const returnTo = `/projects/${projectId}/videos/${videoId}`;
   const context = await guardPage(() => requireVideoContext(videoId, "video.view"), {
     returnTo,
   });
 
   // The URL must describe the real hierarchy.
-  if (
-    !context.video.workspaceId.equals(workspace._id) ||
-    context.video.projectId.toHexString() !== projectId
-  ) {
-    notFound();
-  }
+  if (context.video.projectId.toHexString() !== projectId) notFound();
 
   const allVersions = await listVersions(context.video._id);
 
@@ -108,11 +99,10 @@ export default async function VideoReviewPage({
   });
   const order = siblings.items.map((entry) => entry.id);
   const index = order.indexOf(videoId);
-  const basePath = `/w/${workspace.slug}/projects/${projectId}/videos`;
+  const basePath = `/projects/${projectId}/videos`;
 
   return (
     <VideoReviewScreen
-      workspaceSlug={workspace.slug}
       projectId={projectId}
       projectName={context.project.name}
       video={{

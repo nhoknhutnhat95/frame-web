@@ -70,12 +70,11 @@ export interface AdminOverviewData {
 }
 
 interface DashboardViewProps {
-  workspaceSlug: string;
   data: DashboardData;
   overview: AdminOverviewData | null;
 }
 
-export function DashboardView({ workspaceSlug, data, overview }: DashboardViewProps) {
+export function DashboardView({ data, overview }: DashboardViewProps) {
   const cards: Array<{
     key: keyof DashboardData;
     title: string;
@@ -135,7 +134,7 @@ export function DashboardView({ workspaceSlug, data, overview }: DashboardViewPr
                   {items.slice(0, 6).map((item) => (
                     <li key={`${card.key}-${item.versionId}`}>
                       <Link
-                        href={`/w/${workspaceSlug}/projects/${item.projectId}/videos/${item.videoId}?version=${item.versionId}`}
+                        href={`/projects/${item.projectId}/videos/${item.videoId}?version=${item.versionId}`}
                         className="flex items-center gap-3 px-4 py-2.5 transition-colors duration-150 hover:bg-panel-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
                         <span className="relative h-9 w-16 shrink-0 overflow-hidden rounded bg-panel-elevated">

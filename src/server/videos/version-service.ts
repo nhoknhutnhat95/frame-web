@@ -268,7 +268,6 @@ export async function recordFeedbackResolution(
       },
       $setOnInsert: {
         _id: new ObjectId(),
-        workspaceId: input.video.workspaceId,
         projectId: input.video.projectId,
         videoId: input.video._id,
         sourceAssetId: input.sourceAssetId,

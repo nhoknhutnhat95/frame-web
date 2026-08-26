@@ -16,16 +16,6 @@ export async function createIndexes(database?: Db): Promise<string[]> {
     created.push(name);
   };
 
-  const workspaces = db.collection(COLLECTION_NAMES.workspaces);
-  await record("workspaces.slug", () => workspaces.createIndex({ slug: 1 }, { unique: true }));
-  await record("workspaces.owner", () => workspaces.createIndex({ ownerId: 1, updatedAt: -1 }));
-
-  const members = db.collection(COLLECTION_NAMES.workspaceMembers);
-  await record("workspace_members.unique", () =>
-    members.createIndex({ workspaceId: 1, userId: 1 }, { unique: true }),
-  );
-  await record("workspace_members.byUser", () => members.createIndex({ userId: 1, updatedAt: -1 }));
-
   const projects = db.collection(COLLECTION_NAMES.projects);
   await record("projects.listing", () =>
     projects.createIndex({ workspaceId: 1, status: 1, updatedAt: -1 }),

@@ -49,7 +49,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
         description="The link may have been mistyped, or the invitation was withdrawn. Ask whoever invited you to send a new one."
       >
         <Button asChild variant="outline" className="w-full">
-          <Link href="/home">Go to Frame Review</Link>
+          <Link href="/projects">Go to Frame Review</Link>
         </Button>
       </Shell>
     );
@@ -57,7 +57,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
 
   const roles = detail.roles.map((role) => PROJECT_ROLE_LABELS[role] ?? role).join(", ");
   const invitedBy = detail.invitedByName ? ` by ${detail.invitedByName}` : "";
-  const projectHref = `/w/${detail.workspaceSlug}/projects/${detail.projectId}`;
+  const projectHref = `/projects/${detail.projectId}`;
   // Come back here after signing in, so the link is not spent for nothing.
   const returnTo = encodeURIComponent(`/invitations/${token}`);
 
@@ -75,7 +75,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
         }
       >
         <Button asChild variant="outline" className="w-full">
-          <Link href="/home">Go to Frame Review</Link>
+          <Link href="/projects">Go to Frame Review</Link>
         </Button>
       </Shell>
     );
@@ -122,7 +122,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
         description={`It was sent to ${detail.email}. Sign in with that address to join "${detail.projectName}".`}
       >
         <Button asChild variant="outline" className="w-full">
-          <Link href="/home">Back to your projects</Link>
+          <Link href="/projects">Back to your projects</Link>
         </Button>
       </Shell>
     );
@@ -132,7 +132,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
     <Shell
       icon={<UserPlus className="size-6 text-primary" aria-hidden />}
       title={`Join "${detail.projectName}"`}
-      description={`You have been invited${invitedBy} to ${detail.workspaceName} as ${roles}.`}
+      description={`You have been invited${invitedBy} to ${detail.projectName} as ${roles}.`}
     >
       <dl className="flex flex-col gap-2 rounded-lg border border-border p-3 text-xs">
         <Row label="Project" value={detail.projectName} />

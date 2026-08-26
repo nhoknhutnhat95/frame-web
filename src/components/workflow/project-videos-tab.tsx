@@ -92,7 +92,6 @@ const STATUS_OPTIONS: WorkflowStatusDto[] = [
 ];
 
 interface ProjectVideosTabProps {
-  workspaceSlug: string;
   projectId: string;
   videos: VideoSummaryDto[];
   folders: FolderSummaryDto[];
@@ -115,7 +114,6 @@ interface ProjectVideosTabProps {
 }
 
 export function ProjectVideosTab({
-  workspaceSlug,
   projectId,
   videos,
   folders,
@@ -190,7 +188,7 @@ export function ProjectVideosTab({
   }
 
   const href = (video: VideoSummaryDto) =>
-    `/w/${workspaceSlug}/projects/${projectId}/videos/${video.id}`;
+    `/projects/${projectId}/videos/${video.id}`;
 
   const folderHref = (folderId: string | null) => {
     const params = new URLSearchParams(searchParams.toString());

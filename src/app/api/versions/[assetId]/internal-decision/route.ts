@@ -41,7 +41,7 @@ export async function POST(
         // An override deliberately presents no roles, so the policy takes the
         // override path and demands a reason.
         roles: input.overrideReason ? [] : access.projectRoles,
-        isWorkspaceAdmin: access.isWorkspaceAdmin,
+        isProjectAdmin: access.isProjectAdmin,
       },
       note: input.note ?? null,
       overrideReason: input.overrideReason ?? null,

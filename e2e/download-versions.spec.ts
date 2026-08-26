@@ -9,7 +9,6 @@ import {
   FIXTURE_SCRIPT,
   waitForUploadsToSettle,
   waitForVersionCount,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -44,10 +43,9 @@ async function openCardMenu(page: Page) {
 
 test("a single version downloads without asking which", async ({ browser }) => {
   const admin = await createActor(browser, "dlone");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Download One");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   // A card with one version is now a card that is still only its script: the
   // media arrives as the version after it, so anything with a cut on it has
   // two and gets the submenu the next test covers.
@@ -64,10 +62,9 @@ test("a single version downloads without asking which", async ({ browser }) => {
 
 test("several versions become a submenu, and each row fetches its own", async ({ browser }) => {
   const admin = await createActor(browser, "dlmany");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Download Many");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
@@ -120,12 +117,10 @@ test("several versions become a submenu, and each row fetches its own", async ({
 test("a client reviewer is not offered versions they cannot see", async ({ browser }) => {
   const admin = await createActor(browser, "dlclientadmin");
   const client = await createActor(browser, "dlclient");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Download Privacy");
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
   await uploadAnotherVersion(admin.page, "Internal only");
@@ -133,6 +128,6 @@ test("a client reviewer is not offered versions they cannot see", async ({ brows
 
   // Neither version reached the client stage, so the board holds nothing for
   // them — and no version list to disclose how many cuts exist.
-  await client.page.goto(`/w/${slug}/projects/${projectId}`);
+  await client.page.goto(`/projects/${projectId}`);
   await expect(client.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
 });

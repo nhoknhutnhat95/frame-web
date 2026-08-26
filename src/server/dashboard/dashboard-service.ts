@@ -10,8 +10,7 @@ import {
   type VideoVersionWorkflowStatus,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
-import { isWorkspaceAdminRole } from "@/server/permissions/role-definitions";
-import type { WorkspaceContext } from "@/server/permissions/permission-service";
+import type { SessionUser } from "@/server/auth/session";
 
 /**
  * Dashboard aggregation.
@@ -69,22 +68,23 @@ const DUE_SOON_MS = 6 * 60 * 60 * 1000;
 const STUCK_MS = 3 * 24 * 60 * 60 * 1000;
 
 interface Scope {
-  projectIds: ObjectId[] | "all";
+  projectIds: ObjectId[];
+  /** Of those, the ones this person administers. */
+  adminProjectIds: ObjectId[];
   clientOnlyProjectIds: Set<string>;
 }
 
-/** Projects the user can open, and which of them treat them as a client. */
-async function resolveScope(context: WorkspaceContext): Promise<Scope> {
-  if (isWorkspaceAdminRole(context.workspaceRole)) {
-    return { projectIds: "all", clientOnlyProjectIds: new Set() };
-  }
-
+/**
+ * Projects the user can open, and which of them treat them as a client.
+ *
+ * There is no "all" any more. A workspace administrator used to hold every
+ * project at once and the dashboard summed the lot; with the project as the
+ * top of the tree, it sums the projects this person is actually in.
+ */
+async function resolveScope(userId: string): Promise<Scope> {
   const members = await projectMembersCollection();
   const memberships = await members
-    .find(
-      { workspaceId: context.workspace._id, userId: context.user.id, status: "active" },
-      { projection: { projectId: 1, roles: 1 } },
-    )
+    .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
     .toArray();
 
   const clientOnly = new Set(
@@ -93,7 +93,13 @@ async function resolveScope(context: WorkspaceContext): Promise<Scope> {
       .map((m) => m.projectId.toHexString()),
   );
 
-  return { projectIds: memberships.map((m) => m.projectId), clientOnlyProjectIds: clientOnly };
+  return {
+    projectIds: memberships.map((m) => m.projectId),
+    adminProjectIds: memberships
+      .filter((m) => m.roles.includes("project_admin"))
+      .map((m) => m.projectId),
+    clientOnlyProjectIds: clientOnly,
+  };
 }
 
 interface QueryOptions {
@@ -112,11 +118,10 @@ interface QueryOptions {
  * video and project, so the status filter uses the indexed field.
  */
 async function queryVideos(
-  workspaceId: ObjectId,
   scope: Scope,
   options: QueryOptions,
 ): Promise<DashboardVideoSummary[]> {
-  if (scope.projectIds !== "all" && scope.projectIds.length === 0) return [];
+  if (scope.projectIds.length === 0) return [];
 
   const assets = await assetsCollection();
   const videos = await videosCollection();
@@ -124,11 +129,10 @@ async function queryVideos(
   const requests = await reviewRequestsCollection();
 
   const match: Record<string, unknown> = {
-    workspaceId,
     workflowStatus: { $in: options.statuses },
     status: { $ne: "deleted" },
   };
-  if (scope.projectIds !== "all") match.projectId = { $in: scope.projectIds };
+  match.projectId = { $in: scope.projectIds };
   if (options.uploadedBy) match.uploadedBy = options.uploadedBy;
 
   const versions = await assets
@@ -213,20 +217,19 @@ async function queryVideos(
   return summaries;
 }
 
-export async function getMyWorkDashboard(context: WorkspaceContext): Promise<MyWorkDashboard> {
-  const scope = await resolveScope(context);
-  const workspaceId = context.workspace._id;
-  const userId = context.user.id;
+export async function getMyWorkDashboard(user: SessionUser): Promise<MyWorkDashboard> {
+  const scope = await resolveScope(user.id);
+  const userId = user.id;
 
   // A client-only member never sees drafts or internal review, so those queries
   // are skipped entirely rather than filtered afterwards.
-  const seesInternal = scope.projectIds === "all" || scope.clientOnlyProjectIds.size === 0;
+  const seesInternal = scope.clientOnlyProjectIds.size === 0;
 
   const internalScope: Scope = {
-    projectIds:
-      scope.projectIds === "all"
-        ? "all"
-        : scope.projectIds.filter((id) => !scope.clientOnlyProjectIds.has(id.toHexString())),
+    projectIds: scope.projectIds.filter(
+      (id) => !scope.clientOnlyProjectIds.has(id.toHexString()),
+    ),
+    adminProjectIds: scope.adminProjectIds,
     clientOnlyProjectIds: new Set(),
   };
 
@@ -240,36 +243,36 @@ export async function getMyWorkDashboard(context: WorkspaceContext): Promise<MyW
     autoApproved,
   ] = await Promise.all([
     seesInternal
-      ? queryVideos(workspaceId, internalScope, {
+      ? queryVideos(internalScope, {
           statuses: ["draft", "internal_changes_requested"],
           uploadedBy: userId,
         })
       : Promise.resolve([]),
     seesInternal
-      ? queryVideos(workspaceId, internalScope, {
+      ? queryVideos(internalScope, {
           statuses: ["pending_internal_review"],
           assignedAs: "internal",
           userId,
         })
       : Promise.resolve([]),
-    queryVideos(workspaceId, scope, {
+    queryVideos(scope, {
       statuses: ["pending_client_review"],
       assignedAs: "client",
       userId,
     }),
-    queryVideos(workspaceId, scope, {
+    queryVideos(scope, {
       statuses: ["pending_client_review"],
       assignedAs: "client",
       userId,
     }),
     seesInternal
-      ? queryVideos(workspaceId, internalScope, {
+      ? queryVideos(internalScope, {
           statuses: ["internal_changes_requested", "client_changes_requested"],
           uploadedBy: userId,
         })
       : Promise.resolve([]),
-    queryVideos(workspaceId, scope, { statuses: ["approved"] }),
-    queryVideos(workspaceId, scope, { statuses: ["approved"] }),
+    queryVideos(scope, { statuses: ["approved"] }),
+    queryVideos(scope, { statuses: ["approved"] }),
   ]);
 
   const now = Date.now();
@@ -291,8 +294,19 @@ export async function getMyWorkDashboard(context: WorkspaceContext): Promise<MyW
   };
 }
 
-export async function getAdminOverview(context: WorkspaceContext): Promise<AdminOverview> {
-  const workspaceId = context.workspace._id;
+/**
+ * The numbers for the projects this person runs.
+ *
+ * It used to cover a whole workspace, which is the only scope a workspace
+ * administrator had. An administrator is now an administrator *of a project*,
+ * so the overview covers the ones they administer and no others.
+ */
+export async function getAdminOverview(user: SessionUser): Promise<AdminOverview> {
+  const { adminProjectIds } = await resolveScope(user.id);
+  // Two shapes of the same scope: the projects collection is keyed by its own
+  // id, everything else records which project it belongs to.
+  const scoped = { projectId: { $in: adminProjectIds } };
+  const scopedProjects = { _id: { $in: adminProjectIds } };
   const projects = await projectsCollection();
   const assets = await assetsCollection();
   const requests = await reviewRequestsCollection();
@@ -307,25 +321,25 @@ export async function getAdminOverview(context: WorkspaceContext): Promise<Admin
   const [projectCounts, statusCounts, pendingByType, decisionCounts] = await Promise.all([
     projects
       .aggregate<{ _id: string; count: number }>([
-        { $match: { workspaceId } },
+        { $match: scopedProjects },
         { $group: { _id: "$status", count: { $sum: 1 } } },
       ])
       .toArray(),
     assets
       .aggregate<{ _id: string; count: number }>([
-        { $match: { workspaceId, workflowStatus: { $exists: true }, status: { $ne: "deleted" } } },
+        { $match: { ...scoped, workflowStatus: { $exists: true }, status: { $ne: "deleted" } } },
         { $group: { _id: "$workflowStatus", count: { $sum: 1 } } },
       ])
       .toArray(),
     requests
       .aggregate<{ _id: string; count: number }>([
-        { $match: { workspaceId, status: "pending" } },
+        { $match: { ...scoped, status: "pending" } },
         { $group: { _id: "$requestType", count: { $sum: 1 } } },
       ])
       .toArray(),
     decisions
       .aggregate<{ _id: { decision: string; window: string }; count: number }>([
-        { $match: { workspaceId, stage: "client", createdAt: { $gte: thirtyDaysAgo } } },
+        { $match: { ...scoped, stage: "client", createdAt: { $gte: thirtyDaysAgo } } },
         {
           $group: {
             _id: {
@@ -341,19 +355,16 @@ export async function getAdminOverview(context: WorkspaceContext): Promise<Admin
 
   const [stuckInternal, stuckClient, dueSoonCount, overdueCount, changesCount] = await Promise.all([
     assets.countDocuments({
-      workspaceId,
       workflowStatus: "pending_internal_review",
       updatedAt: { $lte: stuckBefore },
     }),
-    requests.countDocuments({ workspaceId, status: "pending", dueAt: { $lte: stuckBefore } }),
+    requests.countDocuments({ ...scoped, status: "pending", dueAt: { $lte: stuckBefore } }),
     requests.countDocuments({
-      workspaceId,
       status: "pending",
       dueAt: { $gt: now, $lte: dueSoon },
     }),
-    requests.countDocuments({ workspaceId, status: "pending", dueAt: { $lte: now } }),
+    requests.countDocuments({ ...scoped, status: "pending", dueAt: { $lte: now } }),
     assets.countDocuments({
-      workspaceId,
       workflowStatus: { $in: ["internal_changes_requested", "client_changes_requested"] },
     }),
   ]);

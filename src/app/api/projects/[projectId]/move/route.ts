@@ -53,7 +53,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/projects/[p
         .join(" and ");
 
       await recordActivity({
-        workspaceId: context.workspace._id,
         projectId: context.project._id,
         actor: { type: "user", userId: context.user.id },
         action: "video.moved",

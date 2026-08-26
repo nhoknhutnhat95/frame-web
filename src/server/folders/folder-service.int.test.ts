@@ -4,8 +4,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { makeVersion, makeVideo } from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
@@ -39,7 +39,7 @@ import { AppError } from "@/lib/errors";
  */
 
 describe("project folders", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
 
   beforeAll(async () => {
@@ -53,12 +53,12 @@ describe("project folders", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace();
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
   });
 
   const make = (name: string, parent: FolderDocument | null = null) =>
-    createFolder({ project, name, parent, createdBy: workspace.userId });
+    createFolder({ project, name, parent, createdBy: owner.userId });
 
   const reload = async (folder: FolderDocument) =>
     (await foldersCollection()).findOne({ _id: folder._id });
@@ -237,7 +237,7 @@ describe("project folders", () => {
 
     it("lifts videos out instead of deleting them", async () => {
       const folder = await make("Folder");
-      const video = await makeVideo(project, { createdBy: workspace.userId });
+      const video = await makeVideo(project, { createdBy: owner.userId });
       await moveVideos(project._id, [video._id], folder);
 
       const lifted = await deleteFolder(folder);
@@ -267,8 +267,8 @@ describe("project folders", () => {
     const posterUrlFor = (assetId: ObjectId) => `/api/assets/${assetId.toHexString()}/poster`;
 
     async function videoIn(folder: FolderDocument | null, title: string) {
-      const video = await makeVideo(project, { createdBy: workspace.userId, title });
-      await makeVersion(project, video, { uploadedBy: workspace.userId });
+      const video = await makeVideo(project, { createdBy: owner.userId, title });
+      await makeVersion(project, video, { uploadedBy: owner.userId });
       if (folder) await moveVideos(project._id, [video._id], folder);
       return (await (await videosCollection()).findOne({ _id: video._id }))!;
     }
@@ -357,8 +357,8 @@ describe("project folders", () => {
   describe("videos inside folders", () => {
     it("lists a folder's videos without the ones outside it", async () => {
       const folder = await make("Folder");
-      const inside = await makeVideo(project, { createdBy: workspace.userId, title: "Inside" });
-      await makeVideo(project, { createdBy: workspace.userId, title: "Outside" });
+      const inside = await makeVideo(project, { createdBy: owner.userId, title: "Inside" });
+      await makeVideo(project, { createdBy: owner.userId, title: "Outside" });
       await moveVideos(project._id, [inside._id], folder);
 
       const inFolder = await listVideos({ projectId: project._id, folderId: folder._id });
@@ -369,7 +369,7 @@ describe("project folders", () => {
     });
 
     it("keeps a video written before folders existed at the root", async () => {
-      const video = await makeVideo(project, { createdBy: workspace.userId, title: "Legacy" });
+      const video = await makeVideo(project, { createdBy: owner.userId, title: "Legacy" });
       // Exactly what a pre-folders row looks like: no folderId field at all.
       await (await videosCollection()).updateOne({ _id: video._id }, { $unset: { folderId: "" } });
 
@@ -379,8 +379,8 @@ describe("project folders", () => {
 
     it("lists every folder at once when no folder is named", async () => {
       const folder = await make("Folder");
-      const inside = await makeVideo(project, { createdBy: workspace.userId, title: "Inside" });
-      await makeVideo(project, { createdBy: workspace.userId, title: "Outside" });
+      const inside = await makeVideo(project, { createdBy: owner.userId, title: "Inside" });
+      await makeVideo(project, { createdBy: owner.userId, title: "Outside" });
       await moveVideos(project._id, [inside._id], folder);
 
       const everywhere = await listVideos({ projectId: project._id });
@@ -389,7 +389,7 @@ describe("project folders", () => {
 
     it("moves a video back to the root", async () => {
       const folder = await make("Folder");
-      const video = await makeVideo(project, { createdBy: workspace.userId });
+      const video = await makeVideo(project, { createdBy: owner.userId });
       await moveVideos(project._id, [video._id], folder);
       await moveVideos(project._id, [video._id], null);
 
@@ -398,8 +398,8 @@ describe("project folders", () => {
     });
 
     it("ignores ids belonging to another project", async () => {
-      const other = await makeProject(workspace.workspaceId, workspace.userId, "Other");
-      const stranger = await makeVideo(other, { createdBy: workspace.userId });
+      const other = await makeProject(owner.userId, "Other");
+      const stranger = await makeVideo(other, { createdBy: owner.userId });
       const folder = await make("Folder");
 
       const moved = await moveVideos(project._id, [stranger._id], folder);

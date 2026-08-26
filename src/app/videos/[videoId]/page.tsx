@@ -25,6 +25,6 @@ export default async function VideoPermalinkPage({
 
   const version = typeof query.version === "string" ? `?version=${query.version}` : "";
   redirect(
-    `/w/${context.workspace.slug}/projects/${context.project._id.toHexString()}/videos/${videoId}${version}`,
+    `/projects/${context.project._id.toHexString()}/videos/${videoId}${version}`,
   );
 }

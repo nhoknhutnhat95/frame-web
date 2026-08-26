@@ -14,7 +14,6 @@ import {
 import { resolveExtension, sanitizeDisplayName } from "@/server/storage/sanitize";
 
 const ROOT = path.resolve("/srv/media");
-const WORKSPACE = "64b7f1a2c3d4e5f601020304";
 const PROJECT = "64b7f1a2c3d4e5f601020305";
 const ASSET = "64b7f1a2c3d4e5f601020306";
 
@@ -35,24 +34,25 @@ describe("resolveWithinRoot", () => {
 
 describe("storage keys", () => {
   it("builds an asset directory from ids only", () => {
-    expect(assetDirectoryKey(WORKSPACE, PROJECT, ASSET)).toBe(
-      `workspaces/${WORKSPACE}/projects/${PROJECT}/assets/${ASSET}`,
+    expect(assetDirectoryKey(PROJECT, ASSET)).toBe(
+      `projects/${PROJECT}/assets/${ASSET}`,
     );
   });
 
   it("builds original and poster keys", () => {
-    expect(originalKey(WORKSPACE, PROJECT, ASSET, "mp4")).toMatch(/\/original\.mp4$/);
-    expect(originalKey(WORKSPACE, PROJECT, ASSET, ".webm")).toMatch(/\/original\.webm$/);
-    expect(posterKey(WORKSPACE, PROJECT, ASSET)).toMatch(/\/poster\.jpg$/);
+    expect(originalKey(PROJECT, ASSET, "mp4")).toMatch(/\/original\.mp4$/);
+    expect(originalKey(PROJECT, ASSET, ".webm")).toMatch(/\/original\.webm$/);
+    expect(posterKey(PROJECT, ASSET)).toMatch(/\/poster\.jpg$/);
   });
 
   it("rejects ids that are not ObjectIds", () => {
-    expect(() => assetDirectoryKey("../../etc", PROJECT, ASSET)).toThrow(UnsafePathError);
-    expect(() => assetDirectoryKey(WORKSPACE, "short", ASSET)).toThrow(UnsafePathError);
+    expect(() => assetDirectoryKey("../etc", ASSET)).toThrow(UnsafePathError);
+    expect(() => assetDirectoryKey("short", ASSET)).toThrow(UnsafePathError);
+    expect(() => assetDirectoryKey(PROJECT, "short")).toThrow(UnsafePathError);
   });
 
   it("rejects extensions outside the whitelist", () => {
-    expect(() => originalKey(WORKSPACE, PROJECT, ASSET, "exe")).toThrow(UnsafePathError);
+    expect(() => originalKey(PROJECT, ASSET, "exe")).toThrow(UnsafePathError);
     expect(() => assertAllowedExtension("sh")).toThrow(UnsafePathError);
     expect(assertAllowedExtension(".MP4")).toBe("mp4");
   });
@@ -71,7 +71,7 @@ describe("storage keys", () => {
 
 describe("keyToAbsolutePath", () => {
   it("maps a POSIX key to a contained absolute path", () => {
-    const key = originalKey(WORKSPACE, PROJECT, ASSET, "mp4");
+    const key = originalKey(PROJECT, ASSET, "mp4");
     expect(keyToAbsolutePath(ROOT, key).startsWith(ROOT)).toBe(true);
   });
 

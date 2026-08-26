@@ -39,9 +39,6 @@ import type {
 const ACCEPT = DROPZONE_ACCEPT;
 
 interface ProjectScreenProps {
-  workspaceId: string;
-  workspaceSlug: string;
-  workspaceName: string;
   projectId: string;
   projectName: string;
   activeTab: ProjectTabKey;
@@ -191,8 +188,8 @@ export function ProjectScreen(props: ProjectScreenProps) {
     if (searchParams.get("upload") !== "1" || !props.canUpload) return;
     autoOpenedRef.current = true;
     open();
-    router.replace(`/w/${props.workspaceSlug}/projects/${props.projectId}`, { scroll: false });
-  }, [searchParams, props.canUpload, props.workspaceSlug, props.projectId, open, router]);
+    router.replace(`/projects/${props.projectId}`, { scroll: false });
+  }, [searchParams, props.canUpload, props.projectId, open, router]);
 
   // Refresh while anything is still processing so cards flip to ready.
   // The upload queue only covers the browser half; ffprobe and the poster run
@@ -239,9 +236,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
       />
 
       <ProjectTabs
-        workspaceId={props.workspaceId}
-        workspaceSlug={props.workspaceSlug}
-        workspaceName={props.workspaceName}
         projectId={props.projectId}
         projectName={props.projectName}
         activeTab={props.activeTab}

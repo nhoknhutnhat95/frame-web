@@ -19,12 +19,10 @@ import type { ProjectDto } from "@/types/dto";
 
 interface ProjectListRowProps extends ProjectCardActions {
   project: ProjectDto;
-  workspaceSlug: string;
 }
 
 export function ProjectListRow({
   project,
-  workspaceSlug,
   onRename,
   onArchiveToggle,
   onDelete,
@@ -37,7 +35,7 @@ export function ProjectListRow({
   return (
     <div className="flex items-center gap-4 px-4 py-3 transition-colors duration-150 hover:bg-panel">
       <Link
-        href={`/w/${workspaceSlug}/projects/${project.id}`}
+        href={`/projects/${project.id}`}
         className="flex min-w-0 flex-1 items-center gap-4 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span

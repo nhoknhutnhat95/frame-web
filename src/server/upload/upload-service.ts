@@ -49,7 +49,6 @@ import type { AssetDto } from "@/types/dto";
  */
 
 export interface CreateSessionInput {
-  workspaceId: ObjectId;
   projectId: ObjectId;
   userId: string;
   fileName: string;
@@ -105,7 +104,6 @@ export async function createUploadSession(
   const assets = await assetsCollection();
   const asset: AssetDocument = {
     _id: new ObjectId(),
-    workspaceId: input.workspaceId,
     projectId: input.projectId,
     uploadedBy: input.userId,
     displayName,
@@ -140,7 +138,6 @@ export async function createUploadSession(
   const session: UploadSessionDocument = {
     _id: new ObjectId(),
     assetId: asset._id,
-    workspaceId: input.workspaceId,
     projectId: input.projectId,
     userId: input.userId,
     fileName: displayName,
@@ -312,7 +309,6 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "This upload is already being finalised");
   }
 
-  const workspaceId = idToString(session.workspaceId);
   const projectId = idToString(session.projectId);
   const assetId = idToString(session.assetId);
 
@@ -368,7 +364,6 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
 
   const assembled = await storage.finalizeUpload({
     uploadId,
-    workspaceId,
     projectId,
     assetId,
     // Settled when the session was created, from the declared MIME type.
@@ -488,7 +483,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
   // and no frames to scrub through; a photograph has no timeline to strip and
   // nothing worth transcoding. Each is asked for by capability rather than by
   // kind, so a fourth kind added later inherits sensible answers.
-  const posterStorageKey = buildPosterKey(workspaceId, projectId, assetId);
+  const posterStorageKey = buildPosterKey(projectId, assetId);
   const posterPath = storage.resolvePath(posterStorageKey);
   await mkdir(path.dirname(posterPath), { recursive: true });
   const posterCreated = capabilities.hasPicture
@@ -501,7 +496,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
 
   // The scrubber's frame strip. Best-effort in the same way the poster is: a
   // failure costs the preview, never the upload.
-  const storyboardStorageKey = buildStoryboardKey(workspaceId, projectId, assetId);
+  const storyboardStorageKey = buildStoryboardKey(projectId, assetId);
   const storyboard = capabilities.hasStoryboard
     ? await generateStoryboard({
         sourcePath: absolutePath,
@@ -511,7 +506,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     : null;
 
   // The same idea for sound: something on the timeline to aim at.
-  const waveformStorageKey = buildWaveformKey(workspaceId, projectId, assetId);
+  const waveformStorageKey = buildWaveformKey(projectId, assetId);
   const waveform = capabilities.hasWaveform
     ? await generateWaveform({
         sourcePath: absolutePath,

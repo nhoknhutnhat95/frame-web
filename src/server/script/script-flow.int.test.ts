@@ -6,8 +6,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
 import { assetsCollection, type ProjectDocument } from "@/server/db/collections";
@@ -42,7 +42,7 @@ function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
 }
 
 describe("a script and what comes after it", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
 
   beforeAll(async () => {
@@ -56,25 +56,24 @@ describe("a script and what comes after it", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("owner", "s");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
   });
 
   async function upload(fileName: string, mimeType: string, filePath: string) {
     const bytes = await readFile(filePath);
     const session = await createUploadSession({
-      workspaceId: workspace.workspaceId,
       projectId: project._id,
-      userId: workspace.userId,
+      userId: owner.userId,
       fileName,
       mimeType,
       byteSize: bytes.length,
     });
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
     for (let index = 0; index < document.totalChunks; index += 1) {
       const start = index * document.chunkSize;
       const end = Math.min(start + document.chunkSize, bytes.length);
-      const current = await loadSession(session.uploadId, workspace.userId);
+      const current = await loadSession(session.uploadId, owner.userId);
       await receiveChunk({
         session: current,
         index,
@@ -82,7 +81,7 @@ describe("a script and what comes after it", () => {
         declaredBytes: end - start,
       });
     }
-    return completeUpload(session.uploadId, workspace.userId);
+    return completeUpload(session.uploadId, owner.userId);
   }
 
   const uploadScript = () =>
@@ -125,9 +124,8 @@ describe("a script and what comes after it", () => {
     // any bytes are sent rather than failing after the upload.
     await expect(
       createUploadSession({
-        workspaceId: workspace.workspaceId,
         projectId: project._id,
-        userId: workspace.userId,
+        userId: owner.userId,
         fileName: "old-script.doc",
         mimeType: "application/msword",
         byteSize: 1024,

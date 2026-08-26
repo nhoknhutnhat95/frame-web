@@ -50,7 +50,6 @@ export async function createClientReviewRequest(
   const timeoutHours = CLIENT_REVIEW_TIMEOUT_HOURS[input.requestType];
   const document: ClientReviewRequestDocument = {
     _id: new ObjectId(),
-    workspaceId: input.video.workspaceId,
     projectId: input.video.projectId,
     videoId: input.video._id,
     assetId: input.version._id,

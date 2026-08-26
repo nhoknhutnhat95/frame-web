@@ -97,7 +97,6 @@ export async function createComment(input: CreateCommentInput): Promise<CommentD
 
   const document: CommentDocument = {
     _id: new ObjectId(),
-    workspaceId: input.asset.workspaceId,
     projectId: input.asset.projectId,
     assetId: input.asset._id,
     author: input.author,

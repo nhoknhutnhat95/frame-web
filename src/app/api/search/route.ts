@@ -1,10 +1,10 @@
 import { searchQuerySchema } from "@/schemas/auth";
-import { requireWorkspaceAction } from "@/server/permissions/access";
 import {
   listAccessibleProjectIds,
   listClientOnlyProjectIds,
 } from "@/server/permissions/permission-service";
 import { searchWorkspace } from "@/server/search/search-service";
+import { requireSession } from "@/server/auth/session";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -15,23 +15,18 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const input = searchQuerySchema.parse({
       q: url.searchParams.get("q") ?? "",
-      workspaceId: url.searchParams.get("workspaceId") ?? "",
     });
 
-    const { workspace, user, role } = await requireWorkspaceAction(
-      input.workspaceId,
-      "workspace.view",
-    );
+    const user = await requireSession();
 
-    // Workspace membership alone is not permission to see every title in it.
+    // Being signed in is not permission to see every title. The scope is the
+    // projects this person is a member of, resolved before the query runs.
     const [projectScope, clientOnlyProjectIds] = await Promise.all([
-      listAccessibleProjectIds(workspace._id, user.id, role),
-      listClientOnlyProjectIds(workspace._id, user.id, role),
+      listAccessibleProjectIds(user.id),
+      listClientOnlyProjectIds(user.id),
     ]);
 
     const results = await searchWorkspace({
-      workspaceId: workspace._id,
-      workspaceSlug: workspace.slug,
       query: input.q,
       projectScope,
       clientOnlyProjectIds,

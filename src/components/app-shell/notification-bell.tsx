@@ -20,11 +20,7 @@ import type { NotificationSummaryDto } from "@/types/workflow-dto";
 
 const POLL_INTERVAL_MS = 20_000;
 
-interface NotificationBellProps {
-  workspaceId: string;
-}
-
-export function NotificationBell({ workspaceId }: NotificationBellProps) {
+export function NotificationBell() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationSummaryDto[]>([]);
@@ -36,13 +32,13 @@ export function NotificationBell({ workspaceId }: NotificationBellProps) {
       const page = await apiFetch<{
         items: NotificationSummaryDto[];
         unreadCount: number;
-      }>(`/api/notifications?workspaceId=${workspaceId}&limit=12`);
+      }>(`/api/notifications?limit=12`);
       setItems(page.items);
       setUnreadCount(page.unreadCount);
     } catch {
       // A failed poll is not worth interrupting anyone for.
     }
-  }, [workspaceId]);
+  }, []);
 
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -82,7 +78,7 @@ export function NotificationBell({ workspaceId }: NotificationBellProps) {
     try {
       await apiFetch("/api/notifications/mark-all-read", {
         method: "POST",
-        body: { workspaceId },
+        body: {},
       });
       await refresh();
     } finally {

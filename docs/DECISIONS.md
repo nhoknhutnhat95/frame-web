@@ -1593,3 +1593,63 @@ number reached instead.
 nothing else — "MongoServerError", which is a whole class of causes. Four rounds
 of diagnosis went to reconstructing what one log line already knew. It logs the
 message now.
+
+## D069 — The project is the top of the tree
+
+Workspaces are gone. A project is the largest thing there is, and membership of
+one is the whole of access: `project_members` is the only membership table, and
+somebody who has no row in a project cannot tell it apart from a project that
+does not exist.
+
+**The admin tier moved down, and only partly.** `workspace_admin` held every
+project inside its workspace without appearing in `project_members`, plus a set
+of capabilities. `project_admin` inherits `project.delete` and nothing else from
+it. The client-facing ones — `review.clientDecision`, `comment.client` — were
+deliberately left behind: whoever runs the project still may not approve in the
+client's place, and a test asserting exactly that is what caught the first
+attempt at this. A client who goes quiet is handled by the review deadline.
+
+**Nobody sees everything now.** `listAccessibleProjectIds` used to answer "all"
+for an administrator; there is no longer anyone who holds every project at once,
+so it returns a list and the dashboard sums the projects the viewer is in. The
+admin overview covers the projects they administer.
+
+**Losing the last admin became unrecoverable, so it is refused.** There used to
+be a tier above every project that could always step in. Without it, a project
+with no `project_admin` can never again have a member added, a role changed, or
+itself deleted — so demoting, suspending or removing the last one is a conflict,
+checked before the write.
+
+**Per-project answers replaced one global one.** Edit and delete are on each
+project row, and the upload rail asks which projects accept an upload, because a
+single yes or no would be right for at most one of them.
+
+**Everything else was mechanical**: `/w/[workspaceSlug]/…` became `/projects/…`,
+storage keys lost their leading `workspaces/{id}` segment, and `workspaceId`
+came off 18 collections. `dropWorkspaces` migrates an existing database, and its
+first step is the one that matters: an administrator's implicit access is
+written down as real membership *before* the evidence for it is deleted.
+
+## D070 — The file already knows what kind of upload this is
+
+The New Asset dialog asked "is this a new asset, or a new version of something
+already here?" — a question the script rule had already answered for everything
+but a script. Nothing is made before the words are signed off, so a video, a
+sound or a picture always joins a script that exists; it can never open a card
+of its own. Only a script is genuinely ambiguous, and only a script is still
+asked about.
+
+**The remaining question is named for what it is.** Not "Asset" but "Made from
+the script" — attaching a cut is not picking a row out of a list, it is saying
+which script it came from. Cards are named after the script that created them,
+so two runs at the same script produce two rows with one name; each option also
+says what is already on it.
+
+**A refusal became a question.** Dropping a cut on the board ended at a toast
+stating the rule, which is true and is not a way forward. The file now goes into
+the dialog with the list of scripts that can take it. A whole directory still
+gets the toast: dozens of files cannot each be routed through one dialog.
+
+**"Upload v2" was wrong twice.** It named a number only the picked file decides,
+and it described making a cut as revising the script it came from. A card whose
+script is approved and which holds nothing else offers "Add video, audio, image".

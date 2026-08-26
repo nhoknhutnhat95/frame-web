@@ -6,8 +6,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
 import { assetsCollection, type ProjectDocument } from "@/server/db/collections";
@@ -48,7 +48,7 @@ function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
 }
 
 describe("upload service", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
   let fixture: Buffer;
 
@@ -64,15 +64,14 @@ describe("upload service", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("owner", "u");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
   });
 
   async function newSession(byteSize = fixture.length) {
     return createUploadSession({
-      workspaceId: workspace.workspaceId,
       projectId: project._id,
-      userId: workspace.userId,
+      userId: owner.userId,
       fileName: "sample-5s.mp4",
       mimeType: "video/mp4",
       byteSize,
@@ -82,19 +81,18 @@ describe("upload service", () => {
   /** Pushes a whole file through create -> chunks -> complete. */
   async function uploadFile(fileName: string, mimeType: string, bytes: Buffer) {
     const session = await createUploadSession({
-      workspaceId: workspace.workspaceId,
       projectId: project._id,
-      userId: workspace.userId,
+      userId: owner.userId,
       fileName,
       mimeType,
       byteSize: bytes.length,
     });
 
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
     for (let index = 0; index < document.totalChunks; index += 1) {
       const start = index * document.chunkSize;
       const end = Math.min(start + document.chunkSize, bytes.length);
-      const current = await loadSession(session.uploadId, workspace.userId);
+      const current = await loadSession(session.uploadId, owner.userId);
       await receiveChunk({
         session: current,
         index,
@@ -103,7 +101,7 @@ describe("upload service", () => {
       });
     }
 
-    return completeUpload(session.uploadId, workspace.userId);
+    return completeUpload(session.uploadId, owner.userId);
   }
 
   it("creates a session with the expected chunk plan", async () => {
@@ -127,9 +125,8 @@ describe("upload service", () => {
   it("rejects an unsupported MIME type", async () => {
     await expect(
       createUploadSession({
-        workspaceId: workspace.workspaceId,
         projectId: project._id,
-        userId: workspace.userId,
+        userId: owner.userId,
         fileName: "clip.mkv",
         mimeType: "video/x-matroska",
         byteSize: 1024,
@@ -139,9 +136,8 @@ describe("upload service", () => {
 
   it("sanitises the stored display name", async () => {
     const session = await createUploadSession({
-      workspaceId: workspace.workspaceId,
       projectId: project._id,
-      userId: workspace.userId,
+      userId: owner.userId,
       fileName: "../../etc/pass<>wd.mp4",
       mimeType: "video/mp4",
       byteSize: 1024,
@@ -155,7 +151,7 @@ describe("upload service", () => {
 
   it("accepts a chunk and records progress", async () => {
     const session = await newSession();
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
 
     const status = await receiveChunk({
       session: document,
@@ -170,7 +166,7 @@ describe("upload service", () => {
 
   it("is idempotent when the same chunk is uploaded twice", async () => {
     const session = await newSession();
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
     const size = expectedChunkBytes(document, 0);
 
     await receiveChunk({
@@ -180,7 +176,7 @@ describe("upload service", () => {
       declaredBytes: size,
     });
 
-    const again = await loadSession(session.uploadId, workspace.userId);
+    const again = await loadSession(session.uploadId, owner.userId);
     const status = await receiveChunk({
       session: again,
       index: 0,
@@ -195,7 +191,7 @@ describe("upload service", () => {
 
   it("rejects a chunk whose declared size is wrong", async () => {
     const session = await newSession();
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
 
     await expect(
       receiveChunk({
@@ -209,7 +205,7 @@ describe("upload service", () => {
 
   it("rejects a chunk index outside the plan", async () => {
     const session = await newSession();
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
 
     await expect(
       receiveChunk({
@@ -223,23 +219,23 @@ describe("upload service", () => {
 
   it("refuses to complete while chunks are missing", async () => {
     const session = await newSession();
-    await expect(completeUpload(session.uploadId, workspace.userId)).rejects.toBeInstanceOf(
+    await expect(completeUpload(session.uploadId, owner.userId)).rejects.toBeInstanceOf(
       AppError,
     );
 
     // The session must fall back to uploading so the client can resume.
-    const status = await getSessionStatus(session.uploadId, workspace.userId);
+    const status = await getSessionStatus(session.uploadId, owner.userId);
     expect(status.status).toBe("uploading");
   });
 
   it("assembles, probes and readies a real video", async () => {
     const session = await newSession();
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
 
     for (let index = 0; index < document.totalChunks; index += 1) {
       const start = index * document.chunkSize;
       const end = Math.min(start + document.chunkSize, fixture.length);
-      const current = await loadSession(session.uploadId, workspace.userId);
+      const current = await loadSession(session.uploadId, owner.userId);
       await receiveChunk({
         session: current,
         index,
@@ -248,7 +244,7 @@ describe("upload service", () => {
       });
     }
 
-    const asset = await completeUpload(session.uploadId, workspace.userId);
+    const asset = await completeUpload(session.uploadId, owner.userId);
 
     expect(asset.status).toBe("ready");
     expect(asset.byteSize).toBe(fixture.length);
@@ -371,12 +367,12 @@ describe("upload service", () => {
 
   it("serves a byte range from the assembled file", async () => {
     const session = await newSession();
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
 
     for (let index = 0; index < document.totalChunks; index += 1) {
       const start = index * document.chunkSize;
       const end = Math.min(start + document.chunkSize, fixture.length);
-      const current = await loadSession(session.uploadId, workspace.userId);
+      const current = await loadSession(session.uploadId, owner.userId);
       await receiveChunk({
         session: current,
         index,
@@ -385,7 +381,7 @@ describe("upload service", () => {
       });
     }
 
-    const asset = await completeUpload(session.uploadId, workspace.userId);
+    const asset = await completeUpload(session.uploadId, owner.userId);
 
     const assets = await assetsCollection();
     const document2 = await assets.findOne({ _id: ObjectId.createFromHexString(asset.id) });
@@ -412,12 +408,12 @@ describe("upload service", () => {
 
   it("is idempotent when complete is called twice", async () => {
     const session = await newSession();
-    const document = await loadSession(session.uploadId, workspace.userId);
+    const document = await loadSession(session.uploadId, owner.userId);
 
     for (let index = 0; index < document.totalChunks; index += 1) {
       const start = index * document.chunkSize;
       const end = Math.min(start + document.chunkSize, fixture.length);
-      const current = await loadSession(session.uploadId, workspace.userId);
+      const current = await loadSession(session.uploadId, owner.userId);
       await receiveChunk({
         session: current,
         index,
@@ -426,8 +422,8 @@ describe("upload service", () => {
       });
     }
 
-    const first = await completeUpload(session.uploadId, workspace.userId);
-    const second = await completeUpload(session.uploadId, workspace.userId);
+    const first = await completeUpload(session.uploadId, owner.userId);
+    const second = await completeUpload(session.uploadId, owner.userId);
 
     expect(second.id).toBe(first.id);
     expect(second.status).toBe("ready");
@@ -435,7 +431,7 @@ describe("upload service", () => {
 
   it("cancels an upload and marks the asset deleted", async () => {
     const session = await newSession();
-    await cancelUpload(session.uploadId, workspace.userId);
+    await cancelUpload(session.uploadId, owner.userId);
 
     const assets = await assetsCollection();
     const asset = await assets.findOne({ _id: ObjectId.createFromHexString(session.assetId) });

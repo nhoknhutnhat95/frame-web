@@ -32,7 +32,6 @@ export interface ChunkInfo {
 
 export interface FinalizeUploadInput {
   uploadId: string;
-  workspaceId: string;
   projectId: string;
   assetId: string;
   extension: string;
@@ -52,7 +51,6 @@ export interface StorageStat {
 }
 
 export interface DeleteAssetInput {
-  workspaceId: string;
   projectId: string;
   assetId: string;
 }

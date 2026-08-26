@@ -6,20 +6,14 @@ import {
   projectMembersCollection,
   projectsCollection,
   videosCollection,
-  workspaceMembersCollection,
-  workspacesCollection,
   type ProjectDocument,
   type ProjectRole,
   type VideoDocument,
   type VideoVersionFields,
-  type WorkspaceDocument,
-  type WorkspaceRole,
 } from "@/server/db/collections";
 import { requireSession, type SessionUser } from "@/server/auth/session";
 import {
-  capabilitiesForWorkspaceRole,
   isClientOnly,
-  isWorkspaceAdminRole,
   unionProjectCapabilities,
   type Capability,
 } from "@/server/permissions/role-definitions";
@@ -41,31 +35,13 @@ export function toObjectId(value: string, label = "id"): ObjectId {
 
 export interface ProjectContext {
   user: SessionUser;
-  workspace: WorkspaceDocument;
   project: ProjectDocument;
-  workspaceRole: WorkspaceRole;
   projectRoles: ProjectRole[];
   capabilities: Set<Capability>;
   /** True when the only project role held is client_reviewer. */
   isClientReviewerOnly: boolean;
-  isWorkspaceAdmin: boolean;
-}
-
-export interface WorkspaceContext {
-  user: SessionUser;
-  workspace: WorkspaceDocument;
-  workspaceRole: WorkspaceRole;
-  capabilities: Set<Capability>;
-  isWorkspaceAdmin: boolean;
-}
-
-async function loadWorkspaceRole(
-  workspaceId: ObjectId,
-  userId: string,
-): Promise<WorkspaceRole | null> {
-  const members = await workspaceMembersCollection();
-  const membership = await members.findOne({ workspaceId, userId }, { projection: { role: 1 } });
-  return membership?.role ?? null;
+  /** Whoever runs this project. There is no tier above it. */
+  isProjectAdmin: boolean;
 }
 
 async function loadProjectRoles(projectId: ObjectId, userId: string): Promise<ProjectRole[]> {
@@ -77,42 +53,13 @@ async function loadProjectRoles(projectId: ObjectId, userId: string): Promise<Pr
   return membership?.roles ?? [];
 }
 
-export async function requireWorkspaceContext(
-  workspaceId: string | ObjectId,
-): Promise<WorkspaceContext> {
-  const user = await requireSession();
-  const id =
-    typeof workspaceId === "string" ? toObjectId(workspaceId, "workspace id") : workspaceId;
-
-  const workspaces = await workspacesCollection();
-  const workspace = await workspaces.findOne({ _id: id });
-  if (!workspace) throw notFound(ERROR_CODES.WORKSPACE_NOT_FOUND, "Workspace not found");
-
-  const workspaceRole = await loadWorkspaceRole(id, user.id);
-  if (!workspaceRole) throw notFound(ERROR_CODES.WORKSPACE_NOT_FOUND, "Workspace not found");
-
-  return {
-    user,
-    workspace,
-    workspaceRole,
-    capabilities: capabilitiesForWorkspaceRole(workspaceRole),
-    isWorkspaceAdmin: isWorkspaceAdminRole(workspaceRole),
-  };
-}
-
-export async function requireWorkspaceContextBySlug(slug: string): Promise<WorkspaceContext> {
-  const workspaces = await workspacesCollection();
-  const workspace = await workspaces.findOne({ slug });
-  if (!workspace) throw notFound(ERROR_CODES.WORKSPACE_NOT_FOUND, "Workspace not found");
-  return requireWorkspaceContext(workspace._id);
-}
-
 /**
  * Builds the effective capability set for a project.
  *
- * A workspace owner or admin gets the workspace capability set outright; nobody
- * has to duplicate them into `project_members` for every project. Everyone else
- * gets the union of their project roles.
+ * Membership of the project is the whole of it. There used to be a workspace
+ * above this, whose admins were granted every project inside it without
+ * appearing in `project_members`; with the project as the top of the tree, a
+ * person either belongs to it or cannot see it.
  */
 export async function requireProjectContext(projectId: string | ObjectId): Promise<ProjectContext> {
   const user = await requireSession();
@@ -122,35 +69,23 @@ export async function requireProjectContext(projectId: string | ObjectId): Promi
   const project = await projects.findOne({ _id: id });
   if (!project) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found");
 
-  const workspaces = await workspacesCollection();
-  const workspace = await workspaces.findOne({ _id: project.workspaceId });
-  if (!workspace) throw notFound(ERROR_CODES.WORKSPACE_NOT_FOUND, "Workspace not found");
-
-  const workspaceRole = await loadWorkspaceRole(project.workspaceId, user.id);
-  if (!workspaceRole) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found");
-
   const projectRoles = await loadProjectRoles(id, user.id);
-  const isAdmin = isWorkspaceAdminRole(workspaceRole);
 
-  // A workspace member with no project role cannot see the project at all.
-  if (!isAdmin && projectRoles.length === 0) {
+  // Not a member, so it reads exactly like a project that is not there.
+  if (projectRoles.length === 0) {
     throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found");
   }
 
-  const capabilities = isAdmin
-    ? capabilitiesForWorkspaceRole(workspaceRole)
-    : unionProjectCapabilities(projectRoles);
+  const isAdmin = projectRoles.includes("project_admin");
 
   return {
     user,
-    workspace,
     project,
-    workspaceRole,
     projectRoles,
-    capabilities,
-    // An admin is never treated as client-only, whatever project roles they hold.
+    capabilities: unionProjectCapabilities(projectRoles),
+    // An admin is never treated as client-only, whatever else they hold.
     isClientReviewerOnly: !isAdmin && isClientOnly(projectRoles),
-    isWorkspaceAdmin: isAdmin,
+    isProjectAdmin: isAdmin,
   };
 }
 
@@ -173,15 +108,6 @@ export async function requireProjectCapability(
   capability: Capability,
 ): Promise<ProjectContext> {
   const context = await requireProjectContext(projectId);
-  assertCan(context, capability);
-  return context;
-}
-
-export async function requireWorkspaceCapability(
-  workspaceId: string | ObjectId,
-  capability: Capability,
-): Promise<WorkspaceContext> {
-  const context = await requireWorkspaceContext(workspaceId);
   assertCan(context, capability);
   return context;
 }
@@ -238,35 +164,50 @@ async function isVideoClientVisible(video: VideoDocument): Promise<boolean> {
   return status != null && isClientVisibleStatus(status);
 }
 
-/** Projects the signed-in user can open, for listings and pickers. */
-export async function listAccessibleProjectIds(
-  workspaceId: ObjectId,
-  userId: string,
-  workspaceRole: WorkspaceRole,
-): Promise<ObjectId[] | "all"> {
-  if (isWorkspaceAdminRole(workspaceRole)) return "all";
-
+/**
+ * Projects the signed-in user can open, for listings and pickers.
+ *
+ * Always a list now. It used to answer "all" for a workspace administrator,
+ * and there is no longer anyone who holds every project at once.
+ */
+export async function listAccessibleProjectIds(userId: string): Promise<ObjectId[]> {
   const members = await projectMembersCollection();
   const memberships = await members
-    .find({ workspaceId, userId, status: "active" }, { projection: { projectId: 1 } })
+    .find({ userId, status: "active" }, { projection: { projectId: 1 } })
     .toArray();
   return memberships.map((membership) => membership.projectId);
+}
+
+/**
+ * Projects where this person may do one particular thing.
+ *
+ * The rail's upload target list asked a workspace-wide capability before, and
+ * there is no longer anywhere to ask it: the answer differs per project, so a
+ * single yes or no would either offer a project that refuses the upload or
+ * hide one that would have taken it.
+ */
+export async function listProjectIdsWithCapability(
+  userId: string,
+  capability: Capability,
+): Promise<ObjectId[]> {
+  const members = await projectMembersCollection();
+  const memberships = await members
+    .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
+    .toArray();
+
+  return memberships
+    .filter((membership) => unionProjectCapabilities(membership.roles).has(capability))
+    .map((membership) => membership.projectId);
 }
 
 /**
  * Ids of the projects where the user is *only* a client reviewer. Used to strip
  * internal data out of cross-project listings such as search and activity.
  */
-export async function listClientOnlyProjectIds(
-  workspaceId: ObjectId,
-  userId: string,
-  workspaceRole: WorkspaceRole,
-): Promise<Set<string>> {
-  if (isWorkspaceAdminRole(workspaceRole)) return new Set();
-
+export async function listClientOnlyProjectIds(userId: string): Promise<Set<string>> {
   const members = await projectMembersCollection();
   const memberships = await members
-    .find({ workspaceId, userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
+    .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
     .toArray();
 
   return new Set(

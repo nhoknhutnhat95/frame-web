@@ -67,7 +67,6 @@ export async function recordDecision(input: RecordDecisionInput): Promise<Record
 
   const document: ReviewDecisionDocument = {
     _id: new ObjectId(),
-    workspaceId: input.video.workspaceId,
     projectId: input.video.projectId,
     videoId: input.video._id,
     assetId: input.version._id,

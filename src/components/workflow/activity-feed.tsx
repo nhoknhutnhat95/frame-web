@@ -10,7 +10,6 @@ import { toast } from "sonner";
 import type { ActivitySummaryDto } from "@/types/workflow-dto";
 
 interface ActivityFeedProps {
-  workspaceId: string;
   projectId?: string;
   videoId?: string;
   initialItems: ActivitySummaryDto[];
@@ -24,7 +23,6 @@ interface ActivityFeedProps {
  * into markup.
  */
 export function ActivityFeed({
-  workspaceId,
   projectId,
   videoId,
   initialItems,
@@ -38,7 +36,7 @@ export function ActivityFeed({
     if (!cursor) return;
     setIsLoading(true);
     try {
-      const params = new URLSearchParams({ workspaceId, cursor });
+      const params = new URLSearchParams({ cursor });
       if (projectId) params.set("projectId", projectId);
       if (videoId) params.set("videoId", videoId);
 

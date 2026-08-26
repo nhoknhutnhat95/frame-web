@@ -224,7 +224,7 @@ export interface ProjectMemberSummaryDto {
   email: string | null;
   roles: ProjectRoleDto[];
   status: "active" | "suspended";
-  isWorkspaceAdmin: boolean;
+  isProjectAdmin: boolean;
   createdAt: string;
 }
 

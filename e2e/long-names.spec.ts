@@ -2,7 +2,7 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { createActor, createProject, workspaceSlugOf } from "./phase2-helpers";
+import { createActor, createProject } from "./phase2-helpers";
 
 /**
  * Long names must not break a layout.
@@ -44,7 +44,6 @@ async function overflowWithin(page: Page, selector: string): Promise<number> {
 
 test("a long file name stays inside the upload dialog", async ({ browser }) => {
   const actor = await createActor(browser, "longname");
-  const slug = workspaceSlugOf(actor.page);
   const projectId = await createProject(actor.page, "Long Names");
 
   // A copy of the fixture under a name long enough to have caused the break.
@@ -55,7 +54,7 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
   await copyFile(path.resolve("src/test/fixtures/sample-script.docx"), longFile);
 
   try {
-    await actor.page.goto(`/w/${slug}/projects/${projectId}`);
+    await actor.page.goto(`/projects/${projectId}`);
     await actor.page.getByRole("button", { name: "New asset" }).first().click();
 
     const dialog = actor.page.getByRole("dialog");
@@ -95,10 +94,9 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
 
 test("a long project name stays inside its header and its dialogs", async ({ browser }) => {
   const actor = await createActor(browser, "longproject");
-  const slug = workspaceSlugOf(actor.page);
   await createProject(actor.page, LONG_PROJECT_NAME);
 
-  await actor.page.goto(`/w/${slug}`);
+  await actor.page.goto(`/projects`);
   await expect(actor.page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 20_000 });
   expect(await overflowWithin(actor.page, "body")).toBeLessThanOrEqual(1);
 

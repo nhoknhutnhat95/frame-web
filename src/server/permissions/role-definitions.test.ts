@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   capabilitiesForProjectRole,
-  capabilitiesForWorkspaceRole,
   isClientOnly,
-  isWorkspaceAdminRole,
   PROJECT_ROLES,
   unionProjectCapabilities,
   type Capability,
@@ -15,17 +13,7 @@ import type { ProjectRole } from "@/server/db/collections";
  * fail here rather than ship.
  */
 const EXPECTED: Record<Capability, ProjectRole[]> = {
-  "workspace.view": [
-    "project_admin",
-    "content_creator",
-    "internal_reviewer",
-    "client_reviewer",
-    "viewer",
-  ],
-  "workspace.manage": [],
-  "workspace.members.manage": [],
 
-  "project.create": [],
   "project.view": [
     "project_admin",
     "content_creator",
@@ -35,7 +23,7 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
   ],
   "project.update": ["project_admin"],
   "project.archive": ["project_admin"],
-  "project.delete": [],
+  "project.delete": ["project_admin"],
   "project.members.manage": ["project_admin"],
   "project.settings.manage": ["project_admin"],
 
@@ -150,36 +138,6 @@ describe("project role capabilities", () => {
     // A project admin can act for a client when overriding, but the client
     // reviewer role itself stays distinct so client-only filtering still works.
     expect(capabilitiesForProjectRole("project_admin").has("review.clientDecision")).toBe(false);
-  });
-});
-
-describe("workspace role capabilities", () => {
-  it("gives owner and admin the administration capabilities", () => {
-    for (const role of ["workspace_owner", "workspace_admin"] as const) {
-      const capabilities = capabilitiesForWorkspaceRole(role);
-      expect(capabilities.has("workspace.members.manage")).toBe(true);
-      expect(capabilities.has("project.create")).toBe(true);
-      expect(capabilities.has("review.override")).toBe(true);
-    }
-  });
-
-  it("gives a plain workspace member nothing beyond seeing the workspace", () => {
-    const member = capabilitiesForWorkspaceRole("workspace_member");
-    expect([...member]).toEqual(["workspace.view"]);
-  });
-
-  it("maps legacy MVP roles onto sensible Phase 2 equivalents", () => {
-    expect(capabilitiesForWorkspaceRole("owner").has("workspace.members.manage")).toBe(true);
-    expect(capabilitiesForWorkspaceRole("editor").has("version.upload")).toBe(true);
-    expect(capabilitiesForWorkspaceRole("commenter").has("review.internalDecision")).toBe(true);
-    expect(capabilitiesForWorkspaceRole("viewer").has("version.upload")).toBe(false);
-  });
-
-  it("identifies which workspace roles administer the workspace", () => {
-    expect(isWorkspaceAdminRole("workspace_owner")).toBe(true);
-    expect(isWorkspaceAdminRole("workspace_admin")).toBe(true);
-    expect(isWorkspaceAdminRole("workspace_member")).toBe(false);
-    expect(isWorkspaceAdminRole("viewer")).toBe(false);
   });
 });
 

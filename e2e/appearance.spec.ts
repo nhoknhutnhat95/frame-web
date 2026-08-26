@@ -4,7 +4,6 @@ import {
   createProject,
   uploadVideo,
   waitForUploadsToSettle,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -38,10 +37,9 @@ async function mediaBox(page: Page) {
 
 test("card size and shape change the board and survive a reload", async ({ browser }) => {
   const admin = await createActor(browser, "appearance");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Appearance");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
   await admin.page.reload();
@@ -80,10 +78,9 @@ test("card size and shape change the board and survive a reload", async ({ brows
 
 test("fit and fill decide whether the thumbnail crops", async ({ browser }) => {
   const admin = await createActor(browser, "appearancefit");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Appearance Fit");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
   await admin.page.reload();
@@ -103,10 +100,9 @@ test("fit and fill decide whether the thumbnail crops", async ({ browser }) => {
 
 test("list layout puts a card on a row, and hiding info keeps its menu", async ({ browser }) => {
   const admin = await createActor(browser, "appearancelist");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Appearance List");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
   await admin.page.reload();
@@ -137,9 +133,8 @@ test("list layout puts a card on a row, and hiding info keeps its menu", async (
 
 test("flattening folders shows everything at once, and says so in the URL", async ({ browser }) => {
   const admin = await createActor(browser, "appearanceflat");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Appearance Flatten");
-  const board = `/w/${slug}/projects/${projectId}`;
+  const board = `/projects/${projectId}`;
 
   await admin.page.goto(board);
   await uploadVideo(admin.page);

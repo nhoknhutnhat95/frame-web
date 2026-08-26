@@ -4,15 +4,14 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { nameUser } from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
 import {
   projectInvitationsCollection,
   projectMembersCollection,
-  workspaceMembersCollection,
   type ProjectDocument,
 } from "@/server/db/collections";
 import {
@@ -38,7 +37,7 @@ import { AppError } from "@/lib/errors";
 const INVITEE = "invitee@example.test";
 
 describe("project invitations", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
 
   beforeAll(async () => {
@@ -52,9 +51,9 @@ describe("project invitations", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("workspace_owner", "inv");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
-    await nameUser(workspace.userId, "Ada Admin");
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
+    await nameUser(owner.userId, "Ada Admin");
   });
 
   const invite = (email = INVITEE) =>
@@ -62,7 +61,7 @@ describe("project invitations", () => {
       project,
       email,
       roles: ["content_creator"],
-      invitedBy: workspace.userId,
+      invitedBy: owner.userId,
     });
 
   /* --- What the link shows before it is redeemed ------------------------- */
@@ -107,7 +106,7 @@ describe("project invitations", () => {
 
   it("distinguishes revoked, expired and already used", async () => {
     const revoked = await invite("revoked@example.test");
-    await revokeInvitation(project._id, revoked.invitation._id, workspace.userId);
+    await revokeInvitation(project._id, revoked.invitation._id, owner.userId);
     expect((await previewInvitation(revoked.token, null)).state).toBe("revoked");
 
     const expired = await invite("expired@example.test");
@@ -154,7 +153,7 @@ describe("project invitations", () => {
 
   it("omits revoked, expired and spent invitations", async () => {
     const revoked = await invite();
-    await revokeInvitation(project._id, revoked.invitation._id, workspace.userId);
+    await revokeInvitation(project._id, revoked.invitation._id, owner.userId);
 
     const expired = await invite();
     const invitations = await projectInvitationsCollection();
@@ -186,13 +185,8 @@ describe("project invitations", () => {
     expect(membership?.roles).toEqual(["content_creator"]);
     expect(membership?.status).toBe("active");
 
-    // Project access is meaningless without belonging to the workspace.
-    const workspaceMembers = await workspaceMembersCollection();
-    const inWorkspace = await workspaceMembers.findOne({
-      workspaceId: workspace.workspaceId,
-      userId: "user-a",
-    });
-    expect(inWorkspace?.role).toBe("workspace_member");
+    // The project row is the whole of it. Accepting used to also enrol the
+    // person in a workspace, because the project sat inside one.
   });
 
   it("refuses an id whose address is not the caller's, as if it did not exist", async () => {
@@ -223,7 +217,7 @@ describe("project invitations", () => {
 
   it("refuses a revoked, expired or already used invitation", async () => {
     const revoked = await invite();
-    await revokeInvitation(project._id, revoked.invitation._id, workspace.userId);
+    await revokeInvitation(project._id, revoked.invitation._id, owner.userId);
     await expect(
       acceptInvitationById({
         invitationId: revoked.invitation._id,

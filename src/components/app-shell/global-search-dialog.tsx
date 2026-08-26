@@ -14,13 +14,12 @@ import {
 } from "@/components/ui/command";
 import { apiFetch } from "@/lib/api-client";
 import { formatDuration } from "@/lib/format";
-import type { SearchResultsDto, WorkspaceDto } from "@/types/dto";
+import type { SearchResultsDto } from "@/types/dto";
 
 const EMPTY: SearchResultsDto = { projects: [], assets: [] };
 const DEBOUNCE_MS = 300;
 
 interface SearchBodyProps {
-  workspace: WorkspaceDto;
   onNavigate: (href: string) => void;
 }
 
@@ -28,7 +27,7 @@ interface SearchBodyProps {
  * Mounted only while the dialog is open, so state starts clean on each open
  * without a reset effect.
  */
-function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
+function SearchBody({ onNavigate }: SearchBodyProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResultsDto>(EMPTY);
   const [isLoading, setIsLoading] = useState(false);
@@ -45,7 +44,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
       setIsLoading(true);
       try {
         const data = await apiFetch<SearchResultsDto>(
-          `/api/search?workspaceId=${workspace.id}&q=${encodeURIComponent(trimmed)}`,
+          `/api/search?q=${encodeURIComponent(trimmed)}`,
           { signal: controller.signal },
         );
         if (!cancelled) setResults(data);
@@ -62,7 +61,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmed, workspace.id]);
+  }, [trimmed]);
 
   // With no query there is nothing to show, whatever the last response held.
   const visible = trimmed.length === 0 ? EMPTY : results;
@@ -79,7 +78,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
       <CommandList>
         {trimmed.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground">
-            Start typing to search this workspace.
+            Start typing to search your projects.
           </div>
         ) : null}
 
@@ -100,7 +99,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
               <CommandItem
                 key={project.id}
                 value={`project-${project.id}`}
-                onSelect={() => onNavigate(`/w/${project.workspaceSlug}/projects/${project.id}`)}
+                onSelect={() => onNavigate(`/projects/${project.id}`)}
               >
                 <FolderOpen aria-hidden />
                 <span className="truncate">{project.name}</span>
@@ -117,7 +116,7 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
                 value={`asset-${asset.id}`}
                 onSelect={() =>
                   onNavigate(
-                    `/w/${asset.workspaceSlug}/projects/${asset.projectId}/videos/${asset.id}`,
+                    `/projects/${asset.projectId}/videos/${asset.id}`,
                   )
                 }
               >
@@ -140,10 +139,9 @@ function SearchBody({ workspace, onNavigate }: SearchBodyProps) {
 interface GlobalSearchDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  workspace: WorkspaceDto;
 }
 
-export function GlobalSearchDialog({ open, onOpenChange, workspace }: GlobalSearchDialogProps) {
+export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogProps) {
   const router = useRouter();
 
   return (
@@ -151,10 +149,9 @@ export function GlobalSearchDialog({ open, onOpenChange, workspace }: GlobalSear
       open={open}
       onOpenChange={onOpenChange}
       title="Search"
-      description="Find projects and assets in this workspace"
+      description="Find projects and assets you have access to"
     >
       <SearchBody
-        workspace={workspace}
         onNavigate={(href) => {
           onOpenChange(false);
           router.push(href);

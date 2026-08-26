@@ -7,7 +7,6 @@ import {
   reviewUrl,
   uploadMedia,
   waitForUploadsToSettle,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -30,17 +29,16 @@ async function openGear(page: Page) {
 
 test("an image is reviewed without a timeline", async ({ browser }) => {
   const admin = await createActor(browser, "kindimage");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Image Review");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadMedia(admin.page, FIXTURE_IMAGE);
   await waitForUploadsToSettle(admin.page);
 
   // The card names its size, because there is no length to name.
   await expect(admin.page.getByTestId("video-card").first()).toContainText("800 × 600");
 
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
 
   // The picture is an img, not a video element pretending to hold a still.
   const picture = admin.page.getByTestId("review-image");
@@ -74,13 +72,12 @@ test("an image is reviewed without a timeline", async ({ browser }) => {
 
 test("a drawing on an image is anchored where it was made", async ({ browser }) => {
   const admin = await createActor(browser, "kindimagedraw");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Image Draw");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadMedia(admin.page, FIXTURE_IMAGE);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("review-image")).toBeVisible({ timeout: 30_000 });
 
   // The whole point of putting an image through this app: marking it up.
@@ -112,13 +109,12 @@ test("a drawing on an image is anchored where it was made", async ({ browser }) 
 
 test("audio keeps its timeline and loses everything about a picture", async ({ browser }) => {
   const admin = await createActor(browser, "kindaudio");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Audio Review");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadMedia(admin.page, FIXTURE_AUDIO);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
 
   const stage = admin.page.getByTestId("audio-stage");
   await expect(stage).toBeVisible({ timeout: 30_000 });

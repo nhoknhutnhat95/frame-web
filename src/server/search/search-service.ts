@@ -32,8 +32,6 @@ export function escapeRegex(input: string): string {
 }
 
 export interface SearchInput {
-  workspaceId: ObjectId;
-  workspaceSlug: string;
   query: string;
   /** Projects the viewer may open, or "all" for a workspace admin. */
   projectScope: ObjectId[] | "all";
@@ -44,8 +42,6 @@ export interface SearchInput {
 const EMPTY: SearchResultsDto = { projects: [], assets: [] };
 
 export async function searchWorkspace({
-  workspaceId,
-  workspaceSlug,
   query,
   projectScope,
   clientOnlyProjectIds,
@@ -62,13 +58,11 @@ export async function searchWorkspace({
   const videos = await videosCollection();
 
   const projectFilter: Filter<ProjectDocument> = {
-    workspaceId,
     ...scope,
     $or: [{ name: pattern }, { description: pattern }],
   };
 
   const videoFilter: Filter<VideoDocument> = {
-    workspaceId,
     lifecycleStatus: "active",
     ...videoScope,
     $or: [{ title: pattern }, { description: pattern }],
@@ -117,7 +111,6 @@ export async function searchWorkspace({
       name: project.name,
       description: project.description,
       accent: project.accent,
-      workspaceSlug,
     })),
     assets: visible.map(({ video, version }) => ({
       id: idToString(video._id),
@@ -126,7 +119,6 @@ export async function searchWorkspace({
       posterUrl:
         version?.posterKey != null ? `/api/assets/${idToString(version!._id)}/poster` : null,
       durationMs: version?.durationMs ?? null,
-      workspaceSlug,
     })),
   };
 }

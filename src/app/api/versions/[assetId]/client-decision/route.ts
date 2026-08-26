@@ -40,7 +40,7 @@ export async function POST(
       actor: {
         userId: access.user.id,
         roles: input.overrideReason ? [] : access.projectRoles,
-        isWorkspaceAdmin: access.isWorkspaceAdmin,
+        isProjectAdmin: access.isProjectAdmin,
       },
       note: input.note ?? null,
       overrideReason: input.overrideReason ?? null,

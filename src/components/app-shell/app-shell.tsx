@@ -4,13 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { IconRail } from "@/components/app-shell/icon-rail";
 import { GlobalSearchDialog } from "@/components/app-shell/global-search-dialog";
 import { UploadTargetDialog } from "@/components/upload/upload-target-dialog";
-import type { ProjectDto, WorkspaceDto } from "@/types/dto";
+import type { ProjectDto } from "@/types/dto";
 
 interface ShellActions {
   openSearch: () => void;
   openUpload: () => void;
   canUpload: boolean;
-  workspace: WorkspaceDto;
 }
 
 const ShellContext = createContext<ShellActions | null>(null);
@@ -24,7 +23,6 @@ export function useShell(): ShellActions {
 
 interface AppShellProps {
   user: { name: string; email: string };
-  workspace: WorkspaceDto;
   /** Projects usable as upload targets; empty hides the rail upload action. */
   uploadTargets: ProjectDto[];
   children: React.ReactNode;
@@ -35,7 +33,7 @@ interface AppShellProps {
  * Each page supplies its own header, because the dashboard and the review
  * screen need different top bars.
  */
-export function AppShell({ user, workspace, uploadTargets, children }: AppShellProps) {
+export function AppShell({ user, uploadTargets, children }: AppShellProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
 
@@ -55,8 +53,8 @@ export function AppShell({ user, workspace, uploadTargets, children }: AppShellP
   }, []);
 
   const actions = useMemo<ShellActions>(
-    () => ({ openSearch, openUpload, canUpload, workspace }),
-    [openSearch, openUpload, canUpload, workspace],
+    () => ({ openSearch, openUpload, canUpload }),
+    [openSearch, openUpload, canUpload],
   );
 
   return (
@@ -64,9 +62,8 @@ export function AppShell({ user, workspace, uploadTargets, children }: AppShellP
       <div className="flex h-svh overflow-hidden">
         <IconRail
           user={user}
-          workspaceId={workspace.id}
-          homeHref={`/w/${workspace.slug}`}
-          dashboardHref={`/w/${workspace.slug}/dashboard`}
+          homeHref={`/projects`}
+          dashboardHref={`/dashboard`}
           onOpenSearch={openSearch}
           onOpenUpload={canUpload ? openUpload : undefined}
         />
@@ -77,12 +74,10 @@ export function AppShell({ user, workspace, uploadTargets, children }: AppShellP
       <GlobalSearchDialog
         open={isSearchOpen}
         onOpenChange={setIsSearchOpen}
-        workspace={workspace}
       />
       <UploadTargetDialog
         open={isUploadOpen}
         onOpenChange={setIsUploadOpen}
-        workspace={workspace}
         projects={uploadTargets}
       />
     </ShellContext.Provider>

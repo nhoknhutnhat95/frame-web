@@ -1,4 +1,4 @@
-import type { ProjectRole, WorkspaceRole } from "@/server/db/collections";
+import type { ProjectRole } from "@/server/db/collections";
 
 /**
  * The Phase 2 permission matrix, as pure data.
@@ -13,12 +13,7 @@ import type { ProjectRole, WorkspaceRole } from "@/server/db/collections";
  */
 
 export type Capability =
-  // Workspace administration
-  | "workspace.view"
-  | "workspace.manage"
-  | "workspace.members.manage"
   // Projects
-  | "project.create"
   | "project.view"
   | "project.update"
   | "project.archive"
@@ -64,7 +59,7 @@ export type Capability =
   | "notification.receiveInternal";
 
 /** Everyone who can open the project at all. */
-const BASE_VIEW: Capability[] = ["workspace.view", "project.view", "video.view"];
+const BASE_VIEW: Capability[] = ["project.view", "video.view"];
 
 const VIEWER: Capability[] = [
   ...BASE_VIEW,
@@ -124,20 +119,13 @@ const PROJECT_ADMIN: Capability[] = [
   "review.reissueRequest",
   "review.override",
   "comment.moderateAny",
-];
-
-const WORKSPACE_ADMIN: Capability[] = [
-  ...PROJECT_ADMIN,
-  "workspace.manage",
-  "workspace.members.manage",
-  "project.create",
+  // Deleting the project itself, which only the workspace tier could do. The
+  // client-facing capabilities it also held are deliberately NOT inherited:
+  // whoever runs the project still may not approve in the client's place. A
+  // client who goes quiet is handled by the review deadline, not by an
+  // administrator signing for them.
   "project.delete",
-  "review.clientDecision",
-  "comment.client",
-  "activity.viewClient",
 ];
-
-const WORKSPACE_OWNER: Capability[] = [...WORKSPACE_ADMIN];
 
 const PROJECT_ROLE_CAPABILITIES: Record<ProjectRole, readonly Capability[]> = {
   project_admin: PROJECT_ADMIN,
@@ -147,36 +135,12 @@ const PROJECT_ROLE_CAPABILITIES: Record<ProjectRole, readonly Capability[]> = {
   viewer: VIEWER,
 };
 
-/**
- * Workspace roles. `workspace_member` grants nothing on its own; a plain member
- * only sees a project once they appear in `project_members`.
- *
- * The legacy MVP role names map onto their nearest Phase 2 equivalent so a
- * database that has not been migrated yet still behaves sensibly.
- */
-const WORKSPACE_ROLE_CAPABILITIES: Record<WorkspaceRole, readonly Capability[]> = {
-  workspace_owner: WORKSPACE_OWNER,
-  workspace_admin: WORKSPACE_ADMIN,
-  workspace_member: ["workspace.view"],
-
-  owner: WORKSPACE_OWNER,
-  editor: PROJECT_ADMIN,
-  commenter: INTERNAL_REVIEWER,
-  viewer: VIEWER,
-};
-
 export const PROJECT_ROLES: readonly ProjectRole[] = [
   "project_admin",
   "content_creator",
   "internal_reviewer",
   "client_reviewer",
   "viewer",
-];
-
-export const WORKSPACE_ROLES: readonly WorkspaceRole[] = [
-  "workspace_owner",
-  "workspace_admin",
-  "workspace_member",
 ];
 
 export const PROJECT_ROLE_LABELS: Record<ProjectRole, string> = {
@@ -195,24 +159,6 @@ export const PROJECT_ROLE_DESCRIPTIONS: Record<ProjectRole, string> = {
   viewer: "Read-only access to internal content.",
 };
 
-export const WORKSPACE_ROLE_LABELS: Record<string, string> = {
-  workspace_owner: "Workspace owner",
-  workspace_admin: "Workspace admin",
-  workspace_member: "Member",
-  owner: "Workspace owner",
-  editor: "Project admin",
-  commenter: "Internal reviewer",
-  viewer: "Viewer",
-};
-
-/** Workspace roles that administer the workspace itself. */
-export function isWorkspaceAdminRole(role: WorkspaceRole): boolean {
-  return role === "workspace_owner" || role === "workspace_admin" || role === "owner";
-}
-
-export function capabilitiesForWorkspaceRole(role: WorkspaceRole): Set<Capability> {
-  return new Set(WORKSPACE_ROLE_CAPABILITIES[role] ?? []);
-}
 
 export function capabilitiesForProjectRole(role: ProjectRole): Set<Capability> {
   return new Set(PROJECT_ROLE_CAPABILITIES[role] ?? []);

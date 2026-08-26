@@ -84,7 +84,6 @@ export async function POST(
     });
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       videoId: video._id,
       actor: { type: "user", userId: context.user.id },

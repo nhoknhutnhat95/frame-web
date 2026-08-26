@@ -1,7 +1,7 @@
 import { requireSession } from "@/server/auth/session";
 import { acceptInvitationById } from "@/server/projects/project-member-service";
 import { recordActivity } from "@/server/activity/activity-service";
-import { projectsCollection, workspacesCollection } from "@/server/db/collections";
+import { projectsCollection } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import { toObjectId } from "@/server/permissions/permission-service";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
@@ -25,23 +25,16 @@ export async function POST(
     const { invitationId } = await ctx.params;
     const user = await requireSession();
 
-    const { projectId, workspaceId } = await acceptInvitationById({
+    const { projectId } = await acceptInvitationById({
       invitationId: toObjectId(invitationId, "invitation id"),
       userId: user.id,
       userEmail: user.email,
     });
 
-    const [projects, workspaces] = await Promise.all([
-      projectsCollection(),
-      workspacesCollection(),
-    ]);
-    const [project, workspace] = await Promise.all([
-      projects.findOne({ _id: projectId }),
-      workspaces.findOne({ _id: workspaceId }),
-    ]);
+    const projects = await projectsCollection();
+    const project = await projects.findOne({ _id: projectId });
 
     await recordActivity({
-      workspaceId,
       projectId,
       actor: { type: "user", userId: user.id },
       action: "member.joined",
@@ -53,8 +46,7 @@ export async function POST(
     // The slug is what the caller needs to navigate; the ids are for logging.
     return jsonOk({
       projectId: idToString(projectId),
-      workspaceId: idToString(workspaceId),
-      workspaceSlug: workspace?.slug ?? null,
+      
     });
   } catch (error) {
     return handleRouteError(error, { action: "invitation.pending.accept" });

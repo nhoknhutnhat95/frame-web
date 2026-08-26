@@ -6,7 +6,6 @@ import {
   uploadMedia,
   waitForUploadsToSettle,
   withDb,
-  workspaceSlugOf,
   FIXTURE,
   FIXTURE_AUDIO,
   FIXTURE_IMAGE,
@@ -41,30 +40,40 @@ async function currentAssetId(videoId: string): Promise<string> {
 }
 
 /**
- * Puts somebody in the workspace and nowhere else.
+ * Gives somebody a real project of their own, and no seat in this one.
  *
- * Not the same person as the outsider: this one is a colleague with a real
- * seat in the workspace who simply has no role in *this* project. It is the
- * shape a leak most plausibly takes inside a company, and it reaches a
- * different branch than a stranger does.
+ * Not the same as a stranger with no account: this is a colleague who signs in,
+ * has work of their own, and simply was never added *here*. It is the shape a
+ * leak most plausibly takes inside a company, and it reaches a different branch
+ * than somebody with nothing at all. Before, being "in the workspace" was that
+ * shape; with the project as the top of the tree, having a different project is.
  */
-async function joinWorkspaceOnly(projectId: string, userId: string): Promise<void> {
+async function giveThemTheirOwnProject(userId: string): Promise<void> {
   await withDb(async (db) => {
-    const project = await db.collection("projects").findOne({ _id: new ObjectId(projectId) });
     const now = new Date();
-    await db.collection("workspace_members").updateOne(
-      { workspaceId: project!.workspaceId, userId },
-      {
-        $set: { role: "workspace_member", updatedAt: now },
-        $setOnInsert: {
-          _id: new ObjectId(),
-          workspaceId: project!.workspaceId,
-          userId,
-          createdAt: now,
-        },
-      },
-      { upsert: true },
-    );
+    const projectId = new ObjectId();
+    await db.collection("projects").insertOne({
+      _id: projectId,
+      name: "Somewhere else",
+      description: "",
+      status: "active",
+      accent: "violet",
+      coverAssetId: null,
+      createdBy: userId,
+      createdAt: now,
+      updatedAt: now,
+      archivedAt: null,
+    });
+    await db.collection("project_members").insertOne({
+      _id: new ObjectId(),
+      projectId,
+      userId,
+      roles: ["project_admin"],
+      status: "active",
+      invitedBy: userId,
+      createdAt: now,
+      updatedAt: now,
+    });
   });
 }
 
@@ -155,17 +164,15 @@ async function setUp(browser: Parameters<typeof createActor>[0], prefix: string)
   const reviewer = await createActor(browser, `${prefix}reviewer`);
   const client = await createActor(browser, `${prefix}client`);
   const viewer = await createActor(browser, `${prefix}viewer`);
-  // Signed in, with a workspace of their own, and nothing to do with this one.
+  // Signed in, with work of their own, and nothing to do with this project.
   const outsider = await createActor(browser, `${prefix}outsider`);
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, `Authz ${prefix}`);
   await grantRoles(projectId, creator.userId, ["content_creator"]);
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
   await grantRoles(projectId, viewer.userId, ["viewer"]);
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   const videoId = await uploadMedia(creator.page, FIXTURE);
   await waitForUploadsToSettle(creator.page);
   const assetId = await currentAssetId(videoId);
@@ -210,12 +217,12 @@ test("a draft is invisible to the client and to outsiders", async ({ browser }) 
     (await post(cast.viewer, `/api/versions/${cast.assetId}/submit-internal`, {})).status,
   ).toBe(403);
 
-  // And a colleague in the same workspace who was never added to this project
-  // is as much of a stranger to it as somebody from another company.
-  await joinWorkspaceOnly(cast.projectId, cast.outsider.userId);
+  // And a colleague who runs a project of their own, but was never added to
+  // this one, is as much of a stranger to it as somebody from another company.
+  await giveThemTheirOwnProject(cast.outsider.userId);
   for (const path of ["stream", "poster", "download"]) {
     const attempt = await get(cast.outsider, `/api/assets/${cast.assetId}/${path}`);
-    expect(attempt.status, `workspace neighbour GET ${path}`).toBe(404);
+    expect(attempt.status, `neighbour GET ${path}`).toBe(404);
   }
   expect((await get(cast.outsider, `/api/videos/${cast.videoId}`)).status).toBe(404);
   expect((await get(cast.outsider, `/api/projects/${cast.projectId}/videos`)).status).toBe(404);
@@ -298,10 +305,9 @@ test("wearing both hats does not let you sign off your own upload", async ({ bro
   // Nothing moved.
   expect(await workflowStatus(cast.assetId)).toBe("pending_internal_review");
 
-  // A workspace admin has the reviewing capability outright, and is held to
+  // A project admin has the reviewing capability outright, and is held to
   // the same rule when the upload is theirs.
-  const slug = workspaceSlugOf(cast.admin.page);
-  await cast.admin.page.goto(`/w/${slug}/projects/${cast.projectId}`);
+  await cast.admin.page.goto(`/projects/${cast.projectId}`);
   await uploadMedia(cast.admin.page, FIXTURE);
   await waitForUploadsToSettle(cast.admin.page);
   const adminVideo = await newestVideoIdFor(cast.projectId, cast.admin.userId);
@@ -382,13 +388,12 @@ test("audio and images go through the same review as video", async ({ browser })
   // The workflow is about a piece of content, not about what kind of file it
   // holds — but nothing had ever pushed anything except a video through it.
   const cast = await setUp(browser, "kinds");
-  const slug = workspaceSlugOf(cast.creator.page);
 
   for (const [label, fixture] of [
     ["audio", FIXTURE_AUDIO],
     ["image", FIXTURE_IMAGE],
   ] as const) {
-    await cast.creator.page.goto(`/w/${slug}/projects/${cast.projectId}`);
+    await cast.creator.page.goto(`/projects/${cast.projectId}`);
     await uploadMedia(cast.creator.page, fixture);
     await waitForUploadsToSettle(cast.creator.page);
     const videoId = await newestVideoIdFor(cast.projectId, cast.creator.userId);

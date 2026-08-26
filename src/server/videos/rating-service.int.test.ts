@@ -3,8 +3,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { makeVideo } from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
@@ -24,7 +24,7 @@ import { AppError } from "@/lib/errors";
  */
 
 describe("ratings", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
 
   beforeAll(async () => {
@@ -38,12 +38,12 @@ describe("ratings", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("owner", "r");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
   });
 
   const newVideo = (title: string) =>
-    makeVideo(project, { createdBy: workspace.userId, title });
+    makeVideo(project, { createdBy: owner.userId, title });
 
   it("averages what everybody gave", async () => {
     const video = await newVideo("Averaged");
@@ -136,11 +136,11 @@ describe("ratings", () => {
   it("reaches the card through the listing", async () => {
     const video = await newVideo("On a card");
     await setRating({ video, userId: "ann", value: 4 });
-    await setRating({ video, userId: workspace.userId, value: 2 });
+    await setRating({ video, userId: owner.userId, value: 2 });
 
     const page = await listVideos({
       projectId: project._id,
-      viewer: { userId: workspace.userId, projectRoles: ["project_admin"] },
+      viewer: { userId: owner.userId, projectRoles: ["project_admin"] },
     });
     const card = page.items.find((item) => item.title === "On a card")!;
 

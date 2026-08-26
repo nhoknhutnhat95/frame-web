@@ -44,7 +44,6 @@ export async function POST(
     });
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       actor: { type: "user", userId: context.user.id },
       action: "member.invited",
@@ -62,7 +61,6 @@ export async function POST(
     if (existingUserId) {
       await notify({
         recipientIds: [existingUserId],
-        workspaceId: context.workspace._id,
         projectId: context.project._id,
         actorId: context.user.id,
         type: "member.invited",
@@ -71,7 +69,7 @@ export async function POST(
         // The token is never stored in the clear, so the notification cannot
         // carry the link. It points at the projects page, where the invitation
         // is waiting with its own Accept button.
-        href: "/home",
+        href: "/projects",
         dedupeKey: `invitation:${idToString(invitation._id)}`,
       });
     }

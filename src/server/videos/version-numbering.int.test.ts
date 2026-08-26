@@ -5,8 +5,8 @@ import {
   ensureTestDatabase,
   makeAsset,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
 import { assetsCollection, videosCollection, type ProjectDocument } from "@/server/db/collections";
@@ -20,7 +20,7 @@ import { allocateVersionNumber, latestVersionOfKind } from "@/server/videos/vers
  * how many there are — are both false now.
  */
 describe("version numbering", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
   let videoId: ObjectId;
 
@@ -35,13 +35,12 @@ describe("version numbering", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("owner", "n");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
 
     videoId = new ObjectId();
     await (await videosCollection()).insertOne({
       _id: videoId,
-      workspaceId: workspace.workspaceId,
       projectId: project._id,
       title: "Card",
       description: "",
@@ -50,7 +49,7 @@ describe("version numbering", () => {
       currentAssetId: null,
       approvedAssetId: null,
       latestVersionNumber: 0,
-      createdBy: workspace.userId,
+      createdBy: owner.userId,
       createdAt: new Date(),
       updatedAt: new Date(),
       deletedAt: null,
@@ -59,7 +58,7 @@ describe("version numbering", () => {
   });
 
   const put = (kind: string, mimeType: string, versionNumber: number, extra = {}) =>
-    makeAsset(project, workspace.userId, {
+    makeAsset(project, owner.userId, {
       videoId,
       versionNumber,
       kind,

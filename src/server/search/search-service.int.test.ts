@@ -3,8 +3,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { makeVersion, makeVideo } from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
@@ -24,7 +24,7 @@ import { escapeRegex, searchWorkspace } from "@/server/search/search-service";
  */
 
 describe("workspace search", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let alpha: ProjectDocument;
   let beta: ProjectDocument;
 
@@ -39,9 +39,9 @@ describe("workspace search", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("workspace_owner", "srch");
-    alpha = await makeProject(workspace.workspaceId, workspace.userId, "Alpha Campaign");
-    beta = await makeProject(workspace.workspaceId, workspace.userId, "Beta Campaign");
+    owner = await makeOwner();
+    alpha = await makeProject(owner.userId, "Alpha Campaign");
+    beta = await makeProject(owner.userId, "Beta Campaign");
   });
 
   /** A video whose current version sits at the given workflow status. */
@@ -50,9 +50,9 @@ describe("workspace search", () => {
     title: string,
     status: VideoVersionWorkflowStatus,
   ) {
-    const video = await makeVideo(project, { createdBy: workspace.userId, title });
+    const video = await makeVideo(project, { createdBy: owner.userId, title });
     const version = await makeVersion(project, video, {
-      uploadedBy: workspace.userId,
+      uploadedBy: owner.userId,
       workflowStatus: status,
     });
 
@@ -61,8 +61,6 @@ describe("workspace search", () => {
 
   const search = (query: string, overrides: Partial<Parameters<typeof searchWorkspace>[0]> = {}) =>
     searchWorkspace({
-      workspaceId: workspace.workspaceId,
-      workspaceSlug: workspace.slug,
       query,
       projectScope: "all",
       clientOnlyProjectIds: new Set(),
@@ -96,8 +94,8 @@ describe("workspace search", () => {
   it("returns one row per video, not one per version", async () => {
     const { video } = await videoAt(alpha, "Hero cut", "draft");
     // A second and third revision of the same content.
-    await makeVersion(alpha, video, { uploadedBy: workspace.userId, versionNumber: 2 });
-    await makeVersion(alpha, video, { uploadedBy: workspace.userId, versionNumber: 3 });
+    await makeVersion(alpha, video, { uploadedBy: owner.userId, versionNumber: 2 });
+    await makeVersion(alpha, video, { uploadedBy: owner.userId, versionNumber: 3 });
 
     const results = await search("hero");
     expect(results.assets).toHaveLength(1);
@@ -163,7 +161,7 @@ describe("workspace search", () => {
   });
 
   it("skips a video whose current version is missing", async () => {
-    await makeVideo(alpha, { createdBy: workspace.userId, title: "Hero placeholder" });
+    await makeVideo(alpha, { createdBy: owner.userId, title: "Hero placeholder" });
 
     const results = await search("hero");
     expect(results.assets).toHaveLength(0);

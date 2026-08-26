@@ -3,8 +3,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import {
   addProjectMember,
@@ -36,7 +36,7 @@ import { runDeadlinePass } from "@/server/workers/review-deadline-worker";
  */
 
 describe("video summaries for the project grid", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
   let creator: TestActor;
   let reviewer: TestActor;
@@ -53,8 +53,8 @@ describe("video summaries for the project grid", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("workspace_owner", "grid");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
 
     creator = await addProjectMember(project, ["content_creator"]);
     reviewer = await addProjectMember(project, ["internal_reviewer"]);
@@ -68,7 +68,7 @@ describe("video summaries for the project grid", () => {
   const actorOf = (actor: TestActor) => ({
     userId: actor.userId,
     roles: actor.roles,
-    isWorkspaceAdmin: false,
+    isProjectAdmin: false,
   });
 
   /** A video whose current version has been driven to the given stage. */

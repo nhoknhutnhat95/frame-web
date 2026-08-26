@@ -65,7 +65,7 @@ export function assertAssignedReviewer(access: VersionAccess, stage: "internal" 
     !mayDecideAtStage({
       assignedReviewerIds: assigned,
       actorUserId: access.user.id,
-      isWorkspaceAdmin: access.isWorkspaceAdmin,
+      isProjectAdmin: access.isProjectAdmin,
     })
   ) {
     throw forbidden(

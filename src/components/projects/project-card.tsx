@@ -25,21 +25,17 @@ export interface ProjectCardActions {
 
 interface ProjectCardProps extends ProjectCardActions {
   project: ProjectDto;
-  workspaceName: string;
-  workspaceSlug: string;
 }
 
 export function ProjectCard({
   project,
-  workspaceName,
-  workspaceSlug,
   onRename,
   onArchiveToggle,
   onDelete,
   canEdit,
   canDelete,
 }: ProjectCardProps) {
-  const href = `/w/${workspaceSlug}/projects/${project.id}`;
+  const href = `/projects/${project.id}`;
   const isArchived = project.status === "archived";
   const hasMenu = canEdit || canDelete;
 
@@ -70,7 +66,6 @@ export function ProjectCard({
 
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3">
             <h3 className="truncate text-sm font-semibold text-white">{project.name}</h3>
-            <p className="truncate text-xs text-white/70">{workspaceName}</p>
           </div>
 
           {isArchived ? (

@@ -139,7 +139,6 @@ async function sendReminder(request: ClientReviewRequestDocument, now: Date): Pr
   // The dedupe key is per request, so repeated passes send this exactly once.
   return notify({
     recipientIds: video.clientReviewerIds,
-    workspaceId: request.workspaceId,
     projectId: request.projectId,
     videoId: request.videoId,
     assetId: request.assetId,

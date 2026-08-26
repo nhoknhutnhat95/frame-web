@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createActor, workspaceSlugOf } from "./phase2-helpers";
+import { createActor } from "./phase2-helpers";
 
 /**
  * Where the app sends you when a page will not load.
@@ -13,8 +13,7 @@ test.describe.configure({ mode: "serial" });
 
 test("a signed-out deep link goes to sign-in and comes back", async ({ browser }) => {
   const actor = await createActor(browser, "routing");
-  const slug = workspaceSlugOf(actor.page);
-  const deepLink = `/w/${slug}/dashboard`;
+  const deepLink = `/dashboard`;
   await actor.close();
 
   const guest = await browser.newContext();
@@ -37,12 +36,14 @@ test("a signed-out deep link goes to sign-in and comes back", async ({ browser }
 
 test("a malformed id is a missing page, not a failure", async ({ browser }) => {
   const actor = await createActor(browser, "badid");
-  const slug = workspaceSlugOf(actor.page);
 
+  // Ids that cannot be ids. The third used to be a workspace slug that did not
+  // exist; with no workspace in the URL, the equivalent is a video id under a
+  // project id where neither is real.
   for (const path of [
     "/videos/not-an-id",
-    `/w/${slug}/projects/not-an-id`,
-    "/w/no-such-workspace",
+    "/projects/not-an-id",
+    "/projects/not-an-id/videos/not-an-id",
   ]) {
     await actor.page.goto(path);
     await expect(actor.page.getByRole("heading", { name: "Page not found" }), path).toBeVisible({

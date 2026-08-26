@@ -16,17 +16,14 @@ import {
   projectMembersCollection,
   projectsCollection,
   videosCollection,
-  workspaceMembersCollection,
-  workspacesCollection,
   type ProjectDocument,
   type ProjectInvitationDocument,
   type ProjectMemberDocument,
   type ProjectRole,
-  type WorkspaceRole,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import { resolveUserNames } from "@/server/db/users";
-import { isWorkspaceAdminRole, PROJECT_ROLES } from "@/server/permissions/role-definitions";
+import { PROJECT_ROLES } from "@/server/permissions/role-definitions";
 
 /**
  * Project membership and invitations.
@@ -46,7 +43,7 @@ export interface ProjectMemberDto {
   email: string | null;
   roles: ProjectRole[];
   status: "active" | "suspended";
-  isWorkspaceAdmin: boolean;
+  isProjectAdmin: boolean;
   createdAt: string;
 }
 
@@ -105,9 +102,16 @@ export function assertValidRoles(roles: string[]): ProjectRole[] {
   return asRoles;
 }
 
+/**
+ * Everyone on the project.
+ *
+ * There is no implicit membership any more. Workspace administrators used to
+ * appear here without a `project_members` row, because they held the project
+ * by virtue of holding the workspace; with the project as the top of the tree,
+ * a person is on it because a row says so.
+ */
 export async function listProjectMembers(project: ProjectDocument): Promise<ProjectMemberDto[]> {
   const members = await projectMembersCollection();
-  const workspaceMembers = await workspaceMembersCollection();
   const users = await authUsersCollection();
 
   const documents = await members
@@ -115,18 +119,9 @@ export async function listProjectMembers(project: ProjectDocument): Promise<Proj
     .sort({ createdAt: 1 })
     .limit(500)
     .toArray();
+  if (documents.length === 0) return [];
 
-  // Workspace admins have implicit access, so they belong in the list even
-  // without a project_members row.
-  const admins = await workspaceMembers
-    .find({
-      workspaceId: project.workspaceId,
-      role: { $in: ["workspace_owner", "workspace_admin", "owner"] },
-    })
-    .toArray();
-
-  const explicitIds = new Set(documents.map((member) => member.userId));
-  const allIds = [...new Set([...explicitIds, ...admins.map((admin) => admin.userId)])];
+  const allIds = [...new Set(documents.map((member) => member.userId))];
   const names = await resolveUserNames(allIds);
 
   const emails = new Map<string, string>();
@@ -139,33 +134,16 @@ export async function listProjectMembers(project: ProjectDocument): Promise<Proj
     if (user.email) emails.set(key, user.email);
   }
 
-  const adminIds = new Set(admins.map((admin) => admin.userId));
-
-  const explicit: ProjectMemberDto[] = documents.map((member) => ({
+  return documents.map((member) => ({
     id: idToString(member._id),
     userId: member.userId,
     name: names.get(member.userId) ?? "Unknown user",
     email: emails.get(member.userId) ?? null,
     roles: member.roles,
     status: member.status,
-    isWorkspaceAdmin: adminIds.has(member.userId),
+    isProjectAdmin: member.roles.includes("project_admin"),
     createdAt: member.createdAt.toISOString(),
   }));
-
-  const implicitAdmins: ProjectMemberDto[] = admins
-    .filter((admin) => !explicitIds.has(admin.userId))
-    .map((admin) => ({
-      id: `workspace-${admin.userId}`,
-      userId: admin.userId,
-      name: names.get(admin.userId) ?? "Unknown user",
-      email: emails.get(admin.userId) ?? null,
-      roles: [],
-      status: "active" as const,
-      isWorkspaceAdmin: true,
-      createdAt: admin.createdAt.toISOString(),
-    }));
-
-  return [...implicitAdmins, ...explicit];
 }
 
 export interface AddMemberInput {
@@ -178,16 +156,6 @@ export interface AddMemberInput {
 export async function addProjectMember(input: AddMemberInput): Promise<ProjectMemberDocument> {
   const roles = assertValidRoles(input.roles);
 
-  // The person must already belong to the workspace; project membership never
-  // grants workspace access on its own.
-  const workspaceMembers = await workspaceMembersCollection();
-  const existing = await workspaceMembers.findOne({
-    workspaceId: input.project.workspaceId,
-    userId: input.userId,
-  });
-  if (!existing) {
-    throw validationFailed("That person is not a member of this workspace yet");
-  }
 
   const members = await projectMembersCollection();
   const now = new Date();
@@ -198,7 +166,6 @@ export async function addProjectMember(input: AddMemberInput): Promise<ProjectMe
       $set: { roles, status: "active" as const, updatedAt: now },
       $setOnInsert: {
         _id: new ObjectId(),
-        workspaceId: input.project.workspaceId,
         projectId: input.project._id,
         userId: input.userId,
         invitedBy: input.invitedBy,
@@ -220,6 +187,36 @@ export async function addProjectMember(input: AddMemberInput): Promise<ProjectMe
   return result;
 }
 
+/**
+ * Refuses a change that would leave the project with nobody to run it.
+ *
+ * There used to be a workspace administrator above every project who could
+ * always step in, so losing the last project admin was recoverable. It is not
+ * any more: a project with no admin can never again have a member added, a
+ * role changed, or itself deleted. The check runs before the write, not after.
+ */
+async function assertKeepsAnAdmin(
+  projectId: ObjectId,
+  memberId: ObjectId,
+  nextRoles: ProjectRole[],
+): Promise<void> {
+  if (nextRoles.includes("project_admin")) return;
+
+  const members = await projectMembersCollection();
+  const remaining = await members.countDocuments({
+    projectId,
+    _id: { $ne: memberId },
+    roles: "project_admin",
+    status: "active",
+  });
+  if (remaining > 0) return;
+
+  throw conflict(
+    ERROR_CODES.CONFLICT,
+    "This is the last admin of the project. Make someone else an admin first.",
+  );
+}
+
 export async function updateMemberRoles(
   project: ProjectDocument,
   memberId: ObjectId,
@@ -227,6 +224,7 @@ export async function updateMemberRoles(
   actorId: string,
 ): Promise<ProjectMemberDocument> {
   const validated = assertValidRoles(roles);
+  await assertKeepsAnAdmin(project._id, memberId, validated);
   const members = await projectMembersCollection();
 
   const updated = await members.findOneAndUpdate(
@@ -253,6 +251,8 @@ export async function setMemberStatus(
   status: "active" | "suspended",
   actorId: string,
 ): Promise<void> {
+  // Suspending the last admin locks the project just as surely as demoting them.
+  if (status === "suspended") await assertKeepsAnAdmin(project._id, memberId, []);
   const members = await projectMembersCollection();
   const updated = await members.findOneAndUpdate(
     { _id: memberId, projectId: project._id },
@@ -281,6 +281,7 @@ export async function removeProjectMember(
   const members = await projectMembersCollection();
   const member = await members.findOne({ _id: memberId, projectId: project._id });
   if (!member) throw notFound(ERROR_CODES.NOT_FOUND, "Member not found");
+  await assertKeepsAnAdmin(project._id, memberId, []);
 
   await members.deleteOne({ _id: memberId });
   await detachFromReviewerLists(project._id, member.userId, []);
@@ -315,56 +316,6 @@ async function detachFromReviewerLists(
   }
 }
 
-/* --- Workspace-level guards ---------------------------------------------- */
-
-/**
- * Changes a workspace role, refusing anything that would leave the workspace
- * without an owner.
- */
-export async function changeWorkspaceRole(
-  workspaceId: ObjectId,
-  targetUserId: string,
-  nextRole: WorkspaceRole,
-  actor: { userId: string; role: WorkspaceRole },
-): Promise<void> {
-  if (!isWorkspaceAdminRole(actor.role)) {
-    throw forbidden("Only a workspace owner or admin can change roles");
-  }
-  // Handing over ownership is the owner's decision alone.
-  if (nextRole === "workspace_owner" && actor.role !== "workspace_owner") {
-    throw forbidden("Only the workspace owner can appoint another owner");
-  }
-
-  const members = await workspaceMembersCollection();
-  const current = await members.findOne({ workspaceId, userId: targetUserId });
-  if (!current) throw notFound(ERROR_CODES.NOT_FOUND, "Member not found");
-
-  if (current.role === "workspace_owner" && nextRole !== "workspace_owner") {
-    const owners = await members.countDocuments({
-      workspaceId,
-      role: { $in: ["workspace_owner", "owner"] },
-    });
-    if (owners <= 1) {
-      throw conflict(
-        ERROR_CODES.CONFLICT,
-        "This is the last owner. Appoint another owner before changing this role.",
-      );
-    }
-  }
-
-  await members.updateOne(
-    { workspaceId, userId: targetUserId },
-    { $set: { role: nextRole, updatedAt: new Date() } },
-  );
-
-  logger.info({
-    action: "workspace.member.role",
-    resourceId: idToString(workspaceId),
-    userId: actor.userId,
-    resultCode: nextRole,
-  });
-}
-
 /* --- Invitations ---------------------------------------------------------- */
 
 export interface CreateInvitationResult {
@@ -389,7 +340,6 @@ export async function createInvitation(input: {
 
   const document: ProjectInvitationDocument = {
     _id: new ObjectId(),
-    workspaceId: input.project.workspaceId,
     projectId: input.project._id,
     emailNormalized,
     roles,
@@ -474,7 +424,7 @@ export interface AcceptInvitationInput {
  */
 export async function acceptInvitation(
   input: AcceptInvitationInput,
-): Promise<{ projectId: ObjectId; workspaceId: ObjectId }> {
+): Promise<{ projectId: ObjectId }> {
   const invitations = await projectInvitationsCollection();
   const invitation = await invitations.findOne({ tokenHash: hashInvitationToken(input.token) });
 
@@ -507,27 +457,13 @@ export async function acceptInvitation(
 async function redeem(
   invitation: ProjectInvitationDocument,
   userId: string,
-): Promise<{ projectId: ObjectId; workspaceId: ObjectId }> {
+): Promise<{ projectId: ObjectId }> {
   const invitations = await projectInvitationsCollection();
-  const workspaceMembers = await workspaceMembersCollection();
   const now = new Date();
 
-  await workspaceMembers.updateOne(
-    { workspaceId: invitation.workspaceId, userId },
-    {
-      $setOnInsert: {
-        _id: new ObjectId(),
-        workspaceId: invitation.workspaceId,
-        userId,
-        // Plain membership only: an invitation never grants administration.
-        role: "workspace_member" as const,
-        createdAt: now,
-      },
-      $set: { updatedAt: now },
-    },
-    { upsert: true },
-  );
-
+  // An invitation used to have to enrol the person in the workspace first,
+  // because the project sat inside one. The project row below is the whole of
+  // it now.
   const members = await projectMembersCollection();
   await members.updateOne(
     { projectId: invitation.projectId, userId },
@@ -535,7 +471,6 @@ async function redeem(
       $set: { roles: invitation.roles, status: "active" as const, updatedAt: now },
       $setOnInsert: {
         _id: new ObjectId(),
-        workspaceId: invitation.workspaceId,
         projectId: invitation.projectId,
         userId,
         invitedBy: invitation.invitedBy,
@@ -557,7 +492,7 @@ async function redeem(
     userId,
   });
 
-  return { projectId: invitation.projectId, workspaceId: invitation.workspaceId };
+  return { projectId: invitation.projectId };
 }
 
 /**
@@ -581,8 +516,6 @@ export interface InvitationPreview {
     expiresAt: string;
     projectId: string;
     projectName: string;
-    workspaceSlug: string;
-    workspaceName: string;
     invitedByName: string | null;
   } | null;
 }
@@ -598,13 +531,12 @@ export async function previewInvitation(
     return { state: "invalid", detail: null };
   }
 
-  const [projects, workspaces] = await Promise.all([projectsCollection(), workspacesCollection()]);
+  const projects = await projectsCollection();
   const project = await projects.findOne({ _id: invitation.projectId });
-  const workspace = await workspaces.findOne({ _id: invitation.workspaceId });
 
-  // The project or workspace being gone makes the invitation meaningless, and
-  // is indistinguishable from a bad token as far as the reader is concerned.
-  if (!project || !workspace) return { state: "invalid", detail: null };
+  // The project being gone makes the invitation meaningless, and is
+  // indistinguishable from a bad token as far as the reader is concerned.
+  if (!project) return { state: "invalid", detail: null };
 
   const names = await resolveUserNames([invitation.invitedBy]);
   const detail = {
@@ -613,8 +545,6 @@ export async function previewInvitation(
     expiresAt: invitation.expiresAt.toISOString(),
     projectId: idToString(project._id),
     projectName: project.name,
-    workspaceSlug: workspace.slug,
-    workspaceName: workspace.name,
     invitedByName: names.get(invitation.invitedBy) ?? null,
   };
 
@@ -634,7 +564,6 @@ export interface PendingInvitationDto {
   id: string;
   projectId: string;
   projectName: string;
-  workspaceName: string;
   roles: ProjectRole[];
   invitedByName: string | null;
   expiresAt: string;
@@ -664,28 +593,24 @@ export async function listPendingInvitationsForEmail(
 
   if (rows.length === 0) return [];
 
-  const [projects, workspaces] = await Promise.all([projectsCollection(), workspacesCollection()]);
-  const [projectDocs, workspaceDocs, names] = await Promise.all([
+  const projects = await projectsCollection();
+  const [projectDocs, names] = await Promise.all([
     projects.find({ _id: { $in: rows.map((row) => row.projectId) } }).toArray(),
-    workspaces.find({ _id: { $in: rows.map((row) => row.workspaceId) } }).toArray(),
     resolveUserNames(rows.map((row) => row.invitedBy)),
   ]);
 
   const projectById = new Map(projectDocs.map((doc) => [idToString(doc._id), doc]));
-  const workspaceById = new Map(workspaceDocs.map((doc) => [idToString(doc._id), doc]));
 
   return rows.flatMap((row) => {
     const project = projectById.get(idToString(row.projectId));
-    const workspace = workspaceById.get(idToString(row.workspaceId));
     // A deleted project makes the invitation meaningless rather than broken.
-    if (!project || !workspace) return [];
+    if (!project) return [];
 
     return [
       {
         id: idToString(row._id),
         projectId: idToString(project._id),
         projectName: project.name,
-        workspaceName: workspace.name,
         roles: row.roles,
         invitedByName: names.get(row.invitedBy) ?? null,
         expiresAt: row.expiresAt.toISOString(),
@@ -707,7 +632,7 @@ export async function acceptInvitationById(input: {
   invitationId: ObjectId;
   userId: string;
   userEmail: string;
-}): Promise<{ projectId: ObjectId; workspaceId: ObjectId }> {
+}): Promise<{ projectId: ObjectId }> {
   const invitations = await projectInvitationsCollection();
   const invitation = await invitations.findOne({ _id: input.invitationId });
 

@@ -3,8 +3,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import { addProjectMember, nameUser } from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
@@ -27,7 +27,7 @@ import { AppError } from "@/lib/errors";
  */
 
 describe("reviewer assignment", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
 
   beforeAll(async () => {
@@ -41,8 +41,8 @@ describe("reviewer assignment", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("workspace_owner", "rev");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
   });
 
   it("accepts a member who holds the matching role", async () => {
@@ -86,7 +86,7 @@ describe("reviewer assignment", () => {
   });
 
   it("rejects a member of a different project", async () => {
-    const other = await makeProject(workspace.workspaceId, workspace.userId);
+    const other = await makeProject(owner.userId);
     const reviewer = await addProjectMember(other, ["internal_reviewer"]);
 
     await expect(
@@ -167,7 +167,7 @@ describe("reviewer assignment", () => {
         defaultInternalReviewerIds: [internal.userId],
         defaultClientReviewerIds: [client.userId],
       },
-      workspace.userId,
+      owner.userId,
     );
 
     expect(updated.defaultInternalReviewerIds).toEqual([internal.userId]);
@@ -181,7 +181,7 @@ describe("reviewer assignment", () => {
       updateProject(
         project._id,
         { defaultInternalReviewerIds: [creator.userId] },
-        workspace.userId,
+        owner.userId,
       ),
     ).rejects.toBeInstanceOf(AppError);
   });
@@ -192,7 +192,7 @@ describe("reviewer assignment", () => {
     const updated = await updateProject(
       project._id,
       { defaultInternalReviewerIds: [internal.userId, internal.userId] },
-      workspace.userId,
+      owner.userId,
     );
 
     expect(updated.defaultInternalReviewerIds).toEqual([internal.userId]);

@@ -1,7 +1,7 @@
 import { createProjectSchema, listProjectsQuerySchema } from "@/schemas/project";
-import { requireWorkspaceAction } from "@/server/permissions/access";
 import { listAccessibleProjectIds } from "@/server/permissions/permission-service";
 import { createProject, listProjects } from "@/server/projects/project-service";
+import { requireSession } from "@/server/auth/session";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -11,20 +11,19 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const query = listProjectsQuerySchema.parse({
-      workspaceId: url.searchParams.get("workspaceId") ?? "",
       status: url.searchParams.get("status") ?? undefined,
       sort: url.searchParams.get("sort") ?? undefined,
       limit: url.searchParams.get("limit") ?? undefined,
       cursor: url.searchParams.get("cursor") ?? undefined,
     });
 
-    const { workspace, user, role } = await requireWorkspaceAction(
-      query.workspaceId,
-      "project.view",
-    );
+    // Membership is the gate. `listAccessibleProjectIds` is what scopes the
+    // result — asking for a capability here would hide a member's own projects
+    // behind a 403, since capabilities are per project and this list spans them.
+    const user = await requireSession();
     const page = await listProjects({
-      workspaceId: workspace._id,
-      visibleProjectIds: await listAccessibleProjectIds(workspace._id, user.id, role),
+      visibleProjectIds: await listAccessibleProjectIds(user.id),
+      viewerId: user.id,
       status: query.status,
       sort: query.sort,
       limit: query.limit,
@@ -40,10 +39,11 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const input = createProjectSchema.parse(await readJsonBody(request));
-    const { workspace, user } = await requireWorkspaceAction(input.workspaceId, "project.create");
+    // Anyone signed in may start a project: it is the top of the tree, so there
+    // is nothing above it that could grant or withhold the right.
+    const user = await requireSession();
 
     const project = await createProject({
-      workspaceId: workspace._id,
       name: input.name,
       description: input.description,
       accent: input.accent,

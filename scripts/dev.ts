@@ -19,8 +19,14 @@ interface Job {
   args: string[];
 }
 
+/**
+ * Which interface the dev server listens on. Every one by default, so a phone
+ * on the same network can reach it; set DEV_HOST=localhost to keep it private.
+ */
+const DEV_HOST = process.env.DEV_HOST ?? "0.0.0.0";
+
 const JOBS: Job[] = [
-  { name: "next", command: "next", args: ["dev"] },
+  { name: "next", command: "next", args: ["dev", "-H", DEV_HOST] },
   {
     name: "transcodes",
     command: "tsx",

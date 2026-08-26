@@ -22,7 +22,7 @@
     "cleanup:uploads": "tsx --conditions react-server scripts/cleanup-uploads.ts",
     "reconcile:storage": "tsx --conditions react-server scripts/reconcile-storage.ts",
     "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "migrate:phase2": "tsx --conditions react-server scripts/migrate-phase2.ts",
+    "migrate:drop-workspaces": "tsx --conditions react-server scripts/migrate-drop-workspaces.ts",
     "worker:review-deadlines": "tsx --conditions react-server scripts/process-review-deadlines.ts --watch",
     "review-deadlines:once": "tsx --conditions react-server scripts/process-review-deadlines.ts --once",
     "a11y": "tsx scripts/a11y-sweep.ts",

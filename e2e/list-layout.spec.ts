@@ -5,7 +5,6 @@ import {
   grantRoles,
   uploadMedia,
   waitForUploadsToSettle,
-  workspaceSlugOf,
   FIXTURE,
 } from "./phase2-helpers";
 
@@ -40,10 +39,9 @@ async function useListLayout(page: Page) {
 
 test("the list layout is a table with a heading over every column", async ({ browser }) => {
   const admin = await createActor(browser, "listcols");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "List Columns");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadMedia(admin.page, FIXTURE);
   await waitForUploadsToSettle(admin.page);
 
@@ -93,16 +91,14 @@ test("somebody who cannot upload can still press things", async ({ browser }) =>
   // not upload. Which is every reviewer and every client.
   const admin = await createActor(browser, "ariaowner");
   const reviewer = await createActor(browser, "ariarev");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Aria");
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadMedia(admin.page, FIXTURE);
   await waitForUploadsToSettle(admin.page);
 
-  await reviewer.page.goto(`/w/${slug}/projects/${projectId}`);
+  await reviewer.page.goto(`/projects/${projectId}`);
   await expect(reviewer.page.getByTestId("video-card").first()).toBeVisible();
 
   // Nothing on the page claims to be disabled.
@@ -122,12 +118,10 @@ test("somebody who cannot upload can still press things", async ({ browser }) =>
 test("rating shows the team's average and takes your own score", async ({ browser }) => {
   const admin = await createActor(browser, "ratingadmin");
   const reviewer = await createActor(browser, "ratingreviewer");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Rating");
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadMedia(admin.page, FIXTURE);
   await waitForUploadsToSettle(admin.page);
 
@@ -147,7 +141,7 @@ test("rating shows the team's average and takes your own score", async ({ browse
 
   // A second person's score moves the average without touching the first.
   await useListLayout(reviewer.page);
-  await reviewer.page.goto(`/w/${slug}/projects/${projectId}`);
+  await reviewer.page.goto(`/projects/${projectId}`);
   const reviewerStars = reviewer.page.getByTestId("rating-stars").first();
   await expect(reviewerStars).toHaveAttribute("data-average", "5");
   // The average is everybody's; "mine" is empty until they say something.
@@ -173,12 +167,10 @@ test("rating shows the team's average and takes your own score", async ({ browse
 test("somebody who may only look gets stars they cannot press", async ({ browser }) => {
   const admin = await createActor(browser, "ratingowner");
   const viewer = await createActor(browser, "ratingviewer");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Rating Viewer");
   await grantRoles(projectId, viewer.userId, ["viewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadMedia(admin.page, FIXTURE);
   await waitForUploadsToSettle(admin.page);
   await useListLayout(admin.page);
@@ -186,7 +178,7 @@ test("somebody who may only look gets stars they cannot press", async ({ browser
   await admin.page.getByRole("button", { name: "Rate 4 out of 5" }).first().click();
 
   await useListLayout(viewer.page);
-  await viewer.page.goto(`/w/${slug}/projects/${projectId}`);
+  await viewer.page.goto(`/projects/${projectId}`);
 
   // They see what the team thought.
   await expect(viewer.page.getByTestId("rating-stars").first()).toHaveAttribute(

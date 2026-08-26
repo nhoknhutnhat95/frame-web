@@ -47,7 +47,6 @@ const UNMUTABLE: ReadonlySet<NotificationType> = new Set([
 
 export interface NotifyInput {
   recipientIds: string[];
-  workspaceId: ObjectId;
   projectId?: ObjectId | null;
   videoId?: ObjectId | null;
   assetId?: ObjectId | null;
@@ -73,7 +72,7 @@ export async function notify(input: NotifyInput): Promise<number> {
 
   const muted = UNMUTABLE.has(input.type)
     ? new Set<string>()
-    : await mutedRecipients(input.workspaceId, input.projectId ?? null, recipients);
+    : await mutedRecipients(input.projectId ?? null, recipients);
 
   const now = new Date();
   let delivered = 0;
@@ -84,7 +83,6 @@ export async function notify(input: NotifyInput): Promise<number> {
     const document: NotificationDocument = {
       _id: new ObjectId(),
       recipientId,
-      workspaceId: input.workspaceId,
       projectId: input.projectId ?? null,
       videoId: input.videoId ?? null,
       assetId: input.assetId ?? null,
@@ -114,7 +112,6 @@ export async function notify(input: NotifyInput): Promise<number> {
 }
 
 async function mutedRecipients(
-  workspaceId: ObjectId,
   projectId: ObjectId | null,
   recipients: string[],
 ): Promise<Set<string>> {
@@ -122,7 +119,7 @@ async function mutedRecipients(
 
   const preferences = await notificationPreferencesCollection();
   const rows = await preferences
-    .find({ workspaceId, userId: { $in: recipients }, mutedProjectIds: projectId })
+    .find({ userId: { $in: recipients }, mutedProjectIds: projectId })
     .toArray();
   return new Set(rows.map((row) => row.userId));
 }
@@ -142,7 +139,6 @@ export interface NotificationDto {
 
 export interface ListNotificationsInput {
   recipientId: string;
-  workspaceId: ObjectId;
   unreadOnly?: boolean;
   limit?: number;
   cursor?: string;
@@ -160,7 +156,6 @@ export async function listNotifications(
 
   const filter: Filter<NotificationDocument> = {
     recipientId: input.recipientId,
-    workspaceId: input.workspaceId,
     archivedAt: null,
     ...(input.unreadOnly ? { readAt: null } : {}),
     ...cursorFilter<NotificationDocument>(cursor, sortField),
@@ -174,7 +169,6 @@ export async function listNotifications(
       .toArray(),
     notifications.countDocuments({
       recipientId: input.recipientId,
-      workspaceId: input.workspaceId,
       readAt: null,
       archivedAt: null,
     }),
@@ -220,10 +214,10 @@ export async function setNotificationRead(
   return result.matchedCount > 0;
 }
 
-export async function markAllRead(recipientId: string, workspaceId: ObjectId): Promise<number> {
+export async function markAllRead(recipientId: string): Promise<number> {
   const notifications = await notificationsCollection();
   const result = await notifications.updateMany(
-    { recipientId, workspaceId, readAt: null },
+    { recipientId, readAt: null },
     { $set: { readAt: new Date() } },
   );
   return result.modifiedCount;
@@ -231,26 +225,24 @@ export async function markAllRead(recipientId: string, workspaceId: ObjectId): P
 
 export async function getMutedProjectIds(
   userId: string,
-  workspaceId: ObjectId,
 ): Promise<ObjectId[]> {
   const preferences = await notificationPreferencesCollection();
-  const row = await preferences.findOne({ userId, workspaceId });
+  const row = await preferences.findOne({ userId });
   return row?.mutedProjectIds ?? [];
 }
 
-/** Validates that every id belongs to the workspace before storing it. */
+/** Which projects this person has muted. One row per person now, not per workspace. */
 export async function setMutedProjectIds(
   userId: string,
-  workspaceId: ObjectId,
   projectIds: ObjectId[],
 ): Promise<void> {
   const preferences = await notificationPreferencesCollection();
   const now = new Date();
   await preferences.updateOne(
-    { userId, workspaceId },
+    { userId },
     {
       $set: { mutedProjectIds: projectIds.slice(0, 200), updatedAt: now },
-      $setOnInsert: { _id: new ObjectId(), userId, workspaceId, createdAt: now },
+      $setOnInsert: { _id: new ObjectId(), userId, createdAt: now },
     },
     { upsert: true },
   );

@@ -12,12 +12,11 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
 import { pluralize } from "@/lib/format";
-import type { ProjectDto, WorkspaceDto } from "@/types/dto";
+import type { ProjectDto } from "@/types/dto";
 
 interface UploadTargetDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  workspace: WorkspaceDto;
   projects: ProjectDto[];
 }
 
@@ -28,14 +27,13 @@ interface UploadTargetDialogProps {
 export function UploadTargetDialog({
   open,
   onOpenChange,
-  workspace,
   projects,
 }: UploadTargetDialogProps) {
   const router = useRouter();
 
   function choose(projectId: string) {
     onOpenChange(false);
-    router.push(`/w/${workspace.slug}/projects/${projectId}?upload=1`);
+    router.push(`/projects/${projectId}?upload=1`);
   }
 
   return (

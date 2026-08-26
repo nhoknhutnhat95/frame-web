@@ -7,47 +7,10 @@ import type { MediaExtension, MediaKind } from "@/lib/media-kind";
 
 /** Document shapes as stored. All timestamps are UTC `Date` values. */
 
-/**
- * Workspace roles.
- *
- * Phase 2 narrows workspace scope to administration: `workspace_member` simply
- * means "belongs here", and everything a person may actually do inside a
- * project comes from `project_members`. The MVP names remain in the union so
- * un-migrated rows still resolve; the migration rewrites them.
- */
-export type WorkspaceRole =
-  | "workspace_owner"
-  | "workspace_admin"
-  | "workspace_member"
-  // Legacy MVP roles, retained so a pre-migration database still reads.
-  | "owner"
-  | "editor"
-  | "commenter"
-  | "viewer";
-
-export interface WorkspaceDocument {
-  _id: ObjectId;
-  name: string;
-  slug: string;
-  ownerId: string;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
-export interface WorkspaceMemberDocument {
-  _id: ObjectId;
-  workspaceId: ObjectId;
-  userId: string;
-  role: WorkspaceRole;
-  createdAt: Date;
-  updatedAt: Date;
-}
-
 export type ProjectStatus = "active" | "archived";
 
 export interface ProjectDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   name: string;
   description: string;
   status: ProjectStatus;
@@ -68,7 +31,6 @@ export type AssetStatus = "uploading" | "assembling" | "processing" | "ready" | 
 
 export interface AssetDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   uploadedBy: string;
 
@@ -185,7 +147,6 @@ export type UploadSessionStatus =
 export interface UploadSessionDocument {
   _id: ObjectId;
   assetId: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   userId: string;
 
@@ -227,7 +188,6 @@ export type CommentAuthor = { type: "user"; userId: string } | { type: "guest"; 
 
 export interface CommentDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   assetId: ObjectId;
 
@@ -264,7 +224,6 @@ export type SharePermission = "view" | "comment";
 
 export interface ShareLinkDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   assetId: ObjectId;
   createdBy: string;
@@ -290,8 +249,6 @@ export interface AuthUserDocument {
 }
 
 export const COLLECTION_NAMES = {
-  workspaces: "workspaces",
-  workspaceMembers: "workspace_members",
   projects: "projects",
   assets: "assets",
   uploadSessions: "upload_sessions",
@@ -299,14 +256,6 @@ export const COLLECTION_NAMES = {
   shareLinks: "share_links",
   authUsers: "user",
 } as const;
-
-export async function workspacesCollection(): Promise<Collection<WorkspaceDocument>> {
-  return (await getDb()).collection<WorkspaceDocument>(COLLECTION_NAMES.workspaces);
-}
-
-export async function workspaceMembersCollection(): Promise<Collection<WorkspaceMemberDocument>> {
-  return (await getDb()).collection<WorkspaceMemberDocument>(COLLECTION_NAMES.workspaceMembers);
-}
 
 export async function projectsCollection(): Promise<Collection<ProjectDocument>> {
   return (await getDb()).collection<ProjectDocument>(COLLECTION_NAMES.projects);
@@ -341,7 +290,6 @@ export type ProjectRole =
 
 export interface ProjectMemberDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   userId: string;
   roles: ProjectRole[];
@@ -353,7 +301,6 @@ export interface ProjectMemberDocument {
 
 export interface ProjectInvitationDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   emailNormalized: string;
   roles: ProjectRole[];
@@ -374,7 +321,6 @@ export type VideoLifecycleStatus = "active" | "archived" | "deleted";
  */
 export interface VideoDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
 
   title: string;
@@ -446,7 +392,6 @@ export type ClientReviewRequestStatus =
 
 export interface ClientReviewRequestDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   videoId: ObjectId;
   assetId: ObjectId;
@@ -481,7 +426,6 @@ export type ReviewDecisionType =
 /** Immutable. A correction is a new record referencing the old one. */
 export interface ReviewDecisionDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   videoId: ObjectId;
   assetId: ObjectId;
@@ -501,7 +445,6 @@ export type FeedbackResolutionValue = "addressed" | "not_addressed" | "not_appli
 
 export interface FeedbackResolutionDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   videoId: ObjectId;
   sourceAssetId: ObjectId;
@@ -516,7 +459,6 @@ export interface FeedbackResolutionDocument {
 
 export interface TagDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   name: string;
   nameNormalized: string;
@@ -543,7 +485,6 @@ export type ActivityEntityType =
 
 export interface ActivityLogDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId | null;
   videoId: ObjectId | null;
   assetId: ObjectId | null;
@@ -565,7 +506,6 @@ export interface ActivityLogDocument {
 export interface NotificationDocument {
   _id: ObjectId;
   recipientId: string;
-  workspaceId: ObjectId;
   projectId: ObjectId | null;
   videoId: ObjectId | null;
   assetId: ObjectId | null;
@@ -585,7 +525,6 @@ export interface NotificationDocument {
 export interface NotificationPreferenceDocument {
   _id: ObjectId;
   userId: string;
-  workspaceId: ObjectId;
   mutedProjectIds: ObjectId[];
   createdAt: Date;
   updatedAt: Date;
@@ -611,7 +550,6 @@ export interface WorkerHeartbeatDocument {
  */
 export interface FolderDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   /** Null at the project root. */
   parentFolderId: ObjectId | null;
@@ -638,7 +576,6 @@ export interface FolderDocument {
  */
 export interface RatingDocument {
   _id: ObjectId;
-  workspaceId: ObjectId;
   projectId: ObjectId;
   videoId: ObjectId;
   userId: string;

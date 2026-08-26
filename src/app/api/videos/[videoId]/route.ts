@@ -70,7 +70,6 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
     );
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       videoId: updated._id,
       actor: { type: "user", userId: context.user.id },
@@ -119,7 +118,6 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/videos/[
     await softDeleteVideo(context.video, context.user.id);
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       videoId: context.video._id,
       actor: { type: "user", userId: context.user.id },

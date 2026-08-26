@@ -8,7 +8,6 @@ import {
   uploadVideo,
   waitForUploadsToSettle,
   waitForVersionCount,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -24,10 +23,9 @@ test.describe.configure({ mode: "serial" });
 
 test("the card's menu uploads a version without asking which video", async ({ browser }) => {
   const admin = await createActor(browser, "uvadmin");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Upload Version");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
   await admin.page.reload();
@@ -54,7 +52,7 @@ test("the card's menu uploads a version without asking which video", async ({ br
   await waitForUploadsToSettle(admin.page);
   await waitForVersionCount(videoId, 2);
 
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   // v3: the card began with its script at v1 and the first cut is v2.
   await expect(admin.page.getByText("v3").first()).toBeVisible({ timeout: 120_000 });
 });
@@ -63,13 +61,11 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   const admin = await createActor(browser, "uvstate");
   const creator = await createActor(browser, "uvcreator");
   const reviewer = await createActor(browser, "uvreviewer");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Upload Version States");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(creator.page);
   await waitForUploadsToSettle(creator.page);
 
@@ -85,7 +81,7 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   await creator.page.keyboard.press("Escape");
 
   // In review: uploading here would move the video on under the reviewer.
-  await creator.page.goto(reviewUrl(slug, projectId, videoId));
+  await creator.page.goto(reviewUrl(projectId, videoId));
   await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
   await creator.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
@@ -94,14 +90,14 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
     { timeout: 20_000 },
   );
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   await openMenu();
   await expect(row()).toBeDisabled();
   await expect(row()).toContainText("In review");
   await creator.page.keyboard.press("Escape");
 
   // Changes requested: the ball is back with the creator.
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Request changes" }).click();
   const note = reviewer.page.getByRole("dialog");
   await note.getByRole("textbox").fill("Trim the opening");
@@ -112,7 +108,7 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
     { timeout: 20_000 },
   );
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   await openMenu();
   await expect(row()).toBeEnabled();
 });
@@ -120,16 +116,14 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
 test("a reviewer is never offered it", async ({ browser }) => {
   const admin = await createActor(browser, "uvnoadmin");
   const reviewer = await createActor(browser, "uvnoreviewer");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Upload Version Rights");
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
-  await reviewer.page.goto(`/w/${slug}/projects/${projectId}`);
+  await reviewer.page.goto(`/projects/${projectId}`);
   await expect(reviewer.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
   await reviewer.page.getByTestId("video-card").first().click({ button: "right" });
 

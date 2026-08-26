@@ -2,14 +2,12 @@ import { ObjectId } from "mongodb";
 import {
   assetsCollection,
   commentsCollection,
+  projectMembersCollection,
   projectsCollection,
   shareLinksCollection,
   uploadSessionsCollection,
-  workspaceMembersCollection,
-  workspacesCollection,
   type AssetDocument,
   type ProjectDocument,
-  type WorkspaceRole,
 } from "@/server/db/collections";
 import { getDb } from "@/server/db/mongodb";
 import { createIndexes } from "@/server/db/indexes";
@@ -55,47 +53,29 @@ export async function clearTestDatabase(): Promise<void> {
   );
 }
 
-export interface TestWorkspace {
-  workspaceId: ObjectId;
+export interface TestOwner {
   userId: string;
-  slug: string;
 }
 
-export async function makeWorkspace(
-  role: WorkspaceRole = "owner",
-  suffix = new ObjectId().toHexString().slice(-6),
-): Promise<TestWorkspace> {
-  const workspaces = await workspacesCollection();
-  const members = await workspaceMembersCollection();
-  const now = new Date();
-
-  const workspaceId = new ObjectId();
-  const userId = new ObjectId().toHexString();
-  const slug = `test-${suffix}`;
-
-  await workspaces.insertOne({
-    _id: workspaceId,
-    name: `Test ${suffix}`,
-    slug,
-    ownerId: userId,
-    createdAt: now,
-    updatedAt: now,
-  });
-
-  await members.insertOne({
-    _id: new ObjectId(),
-    workspaceId,
-    userId,
-    role,
-    createdAt: now,
-    updatedAt: now,
-  });
-
-  return { workspaceId, userId, slug };
+/**
+ * Somebody to own the projects a test makes.
+ *
+ * This used to build a workspace and enrol the user in it, because a project
+ * could not exist outside one. A project is the top of the tree now, so all a
+ * test needs is a person.
+ */
+export async function makeOwner(): Promise<TestOwner> {
+  return { userId: new ObjectId().toHexString() };
 }
 
+/**
+ * A project, with its creator already administering it.
+ *
+ * The membership row is not optional decoration: it is the only thing that
+ * grants access now, so a project made without one is a project nobody — the
+ * creator included — can open.
+ */
 export async function makeProject(
-  workspaceId: ObjectId,
   createdBy: string,
   name = "Test Project",
 ): Promise<ProjectDocument> {
@@ -103,7 +83,6 @@ export async function makeProject(
   const now = new Date();
   const document: ProjectDocument = {
     _id: new ObjectId(),
-    workspaceId,
     name,
     description: "",
     status: "active",
@@ -115,6 +94,19 @@ export async function makeProject(
     archivedAt: null,
   };
   await projects.insertOne(document);
+
+  const members = await projectMembersCollection();
+  await members.insertOne({
+    _id: new ObjectId(),
+    projectId: document._id,
+    userId: createdBy,
+    roles: ["project_admin"],
+    status: "active",
+    invitedBy: createdBy,
+    createdAt: now,
+    updatedAt: now,
+  });
+
   return document;
 }
 
@@ -127,7 +119,6 @@ export async function makeAsset(
   const now = new Date();
   const document: AssetDocument = {
     _id: new ObjectId(),
-    workspaceId: project.workspaceId,
     projectId: project._id,
     uploadedBy,
     displayName: "clip.mp4",

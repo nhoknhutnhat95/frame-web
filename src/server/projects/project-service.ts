@@ -13,6 +13,7 @@ import {
   type ProjectDocument,
 } from "@/server/db/collections";
 import { idToString, serializeProject } from "@/server/db/serialize";
+import { unionProjectCapabilities } from "@/server/permissions/role-definitions";
 import {
   cursorFilter,
   decodeCursor,
@@ -38,15 +39,17 @@ const SORT_FIELDS: Record<ProjectSort, CursorField> = {
 };
 
 export interface ListProjectsInput {
-  workspaceId: ObjectId;
   /**
-   * Projects the viewer may open, or "all" for a workspace admin.
+   * Projects the viewer may open.
    *
-   * Required rather than optional: workspace membership is not permission to
-   * see every project in it, and a caller that forgets this would leak names,
-   * descriptions and cover frames to someone with no role in the project.
+   * Required rather than optional: a caller that forgets this would leak
+   * names, descriptions and cover frames to someone with no role in the
+   * project. It used to accept "all" for a workspace administrator; nobody
+   * holds every project at once now, so the list is the whole answer.
    */
-  visibleProjectIds: ObjectId[] | "all";
+  visibleProjectIds: ObjectId[];
+  /** Who is looking, so each row can say what they may do to it. */
+  viewerId?: string;
   status?: ProjectStatus;
   sort?: ProjectSort;
   limit?: number;
@@ -57,7 +60,10 @@ export interface ListProjectsInput {
  * Counts assets per project in one aggregation rather than N queries, and
  * picks the most recent ready asset as the cover when none is pinned.
  */
-async function decorateProjects(projects: ProjectDocument[]): Promise<ProjectDto[]> {
+async function decorateProjects(
+  projects: ProjectDocument[],
+  viewerId?: string,
+): Promise<ProjectDto[]> {
   if (projects.length === 0) return [];
 
   const assets = await assetsCollection();
@@ -83,17 +89,42 @@ async function decorateProjects(projects: ProjectDocument[]): Promise<ProjectDto
 
   const statById = new Map(stats.map((stat) => [stat._id.toHexString(), stat]));
 
+  // What this person may do here. It is a per-project answer: the workspace
+  // role that used to settle it for every project at once is gone, so a single
+  // flag on the screen would be wrong for all but one of the rows.
+  const canByProject = new Map<string, { edit: boolean; remove: boolean }>();
+  if (viewerId) {
+    const members = await projectMembersCollection();
+    const memberships = await members
+      .find(
+        { projectId: { $in: projectIds }, userId: viewerId, status: "active" },
+        { projection: { projectId: 1, roles: 1 } },
+      )
+      .toArray();
+    for (const membership of memberships) {
+      const capabilities = unionProjectCapabilities(membership.roles);
+      canByProject.set(membership.projectId.toHexString(), {
+        edit: capabilities.has("project.update"),
+        remove: capabilities.has("project.delete"),
+      });
+    }
+  }
+
   return projects.map((project) => {
-    const stat = statById.get(project._id.toHexString());
+    const key = project._id.toHexString();
+    const stat = statById.get(key);
+    const may = canByProject.get(key);
     return serializeProject(project, {
       assetCount: stat?.count ?? 0,
       coverAssetId: project.coverAssetId ?? stat?.coverId ?? null,
+      canEdit: may?.edit ?? false,
+      canDelete: may?.remove ?? false,
     });
   });
 }
 
 export async function listProjects(input: ListProjectsInput): Promise<PaginatedDto<ProjectDto>> {
-  if (input.visibleProjectIds !== "all" && input.visibleProjectIds.length === 0) {
+  if (input.visibleProjectIds.length === 0) {
     return { items: [], nextCursor: null };
   }
 
@@ -103,8 +134,7 @@ export async function listProjects(input: ListProjectsInput): Promise<PaginatedD
   const cursor = decodeCursor(input.cursor);
 
   const filter: Filter<ProjectDocument> = {
-    workspaceId: input.workspaceId,
-    ...(input.visibleProjectIds === "all" ? {} : { _id: { $in: input.visibleProjectIds } }),
+    _id: { $in: input.visibleProjectIds },
     ...(input.status ? { status: input.status } : {}),
     ...cursorFilter<ProjectDocument>(cursor, sortField),
   };
@@ -121,7 +151,7 @@ export async function listProjects(input: ListProjectsInput): Promise<PaginatedD
   const last = page[page.length - 1];
 
   return {
-    items: await decorateProjects(page),
+    items: await decorateProjects(page, input.viewerId),
     nextCursor:
       hasMore && last
         ? encodeCursor(sortField.field === "name" ? last.name : last.updatedAt, last._id)
@@ -135,7 +165,6 @@ export async function getProjectDto(project: ProjectDocument): Promise<ProjectDt
 }
 
 export interface CreateProjectInput {
-  workspaceId: ObjectId;
   name: string;
   description: string;
   accent: ProjectDocument["accent"];
@@ -148,7 +177,6 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectD
 
   const document: ProjectDocument = {
     _id: new ObjectId(),
-    workspaceId: input.workspaceId,
     name: input.name,
     description: input.description,
     status: "active",
@@ -171,7 +199,6 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectD
   const members = await projectMembersCollection();
   await members.insertOne({
     _id: new ObjectId(),
-    workspaceId: input.workspaceId,
     projectId: document._id,
     userId: input.createdBy,
     roles: ["project_admin"],
@@ -281,7 +308,6 @@ export async function deleteProjectCascade(
   for (const asset of projectAssets) {
     try {
       await storage.deleteAssetDirectory({
-        workspaceId: idToString(project.workspaceId),
         projectId: idToString(project._id),
         assetId: idToString(asset._id),
       });

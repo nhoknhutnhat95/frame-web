@@ -42,9 +42,6 @@ import type {
 export type ProjectTabKey = "videos" | "queue" | "activity" | "members" | "settings";
 
 interface ProjectTabsProps {
-  workspaceId: string;
-  workspaceSlug: string;
-  workspaceName: string;
   projectId: string;
   projectName: string;
   activeTab: ProjectTabKey;
@@ -144,10 +141,9 @@ export function ProjectTabs(props: ProjectTabsProps) {
         <div className="flex h-12 items-center gap-3">
           <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
             <Link
-              href={`/w/${props.workspaceSlug}`}
+              href={`/projects`}
               className="truncate text-muted-foreground transition-colors duration-150 hover:text-foreground"
             >
-              {props.workspaceName}
             </Link>
             <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="truncate font-medium" aria-current="page">
@@ -205,7 +201,6 @@ export function ProjectTabs(props: ProjectTabsProps) {
 
       {props.activeTab === "videos" ? (
         <ProjectVideosTab
-          workspaceSlug={props.workspaceSlug}
           projectId={props.projectId}
           videos={props.videos}
           tags={props.tags}
@@ -229,7 +224,6 @@ export function ProjectTabs(props: ProjectTabsProps) {
 
       {props.activeTab === "queue" ? (
         <ReviewQueueTab
-          workspaceSlug={props.workspaceSlug}
           projectId={props.projectId}
           videos={props.videos}
         />
@@ -237,7 +231,6 @@ export function ProjectTabs(props: ProjectTabsProps) {
 
       {props.activeTab === "activity" ? (
         <ActivityFeed
-          workspaceId={props.workspaceId}
           projectId={props.projectId}
           initialItems={props.activity}
           initialCursor={props.activityCursor}

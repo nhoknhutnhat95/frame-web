@@ -8,7 +8,6 @@ import {
   uploadMedia,
   waitForUploadsToSettle,
   withDb,
-  workspaceSlugOf,
   FIXTURE,
   FIXTURE_SCRIPT,
 } from "./phase2-helpers";
@@ -44,13 +43,12 @@ async function highlight(page: import("@playwright/test").Page, blockIndex: numb
 
 test("a script is read on the page, not downloaded to be read", async ({ browser }) => {
   const admin = await createActor(browser, "scriptread");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Script Read");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
 
   const stage = admin.page.getByTestId("script-stage");
   await expect(stage).toBeVisible({ timeout: 30_000 });
@@ -67,13 +65,12 @@ test("a script is read on the page, not downloaded to be read", async ({ browser
 
 test("highlighting a line is what a comment on a script points at", async ({ browser }) => {
   const admin = await createActor(browser, "scriptmark");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Script Mark");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByTestId("script-stage")).toBeVisible({ timeout: 30_000 });
 
   await highlight(admin.page, 2, 24);
@@ -114,14 +111,12 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   const creator = await createActor(browser, "scriptcreator");
   const reviewer = await createActor(browser, "scriptreviewer");
   const client = await createActor(browser, "scriptclient");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Script Flow");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   const videoId = await uploadMedia(creator.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(creator.page);
 
@@ -161,7 +156,7 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
 
   // Now the cut. An approved *video* would refuse this; an approved script is
   // the point at which the work it describes can start.
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   await creator.page.getByRole("button", { name: /^Actions for/ }).first().click();
 
   // The row is offered rather than greyed out, and going through it is what

@@ -572,7 +572,6 @@ export async function createVideo(input: CreateVideoInput): Promise<VideoDocumen
 
   const document: VideoDocument = {
     _id: new ObjectId(),
-    workspaceId: input.project.workspaceId,
     projectId: input.project._id,
     title: input.title,
     description: input.description,
@@ -697,7 +696,6 @@ export async function purgeVideo(video: VideoDocument): Promise<void> {
   for (const version of versions) {
     try {
       await storage.deleteAssetDirectory({
-        workspaceId: idToString(video.workspaceId),
         projectId: idToString(video.projectId),
         assetId: idToString(version._id),
       });

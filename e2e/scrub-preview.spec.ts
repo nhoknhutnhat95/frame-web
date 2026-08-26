@@ -7,7 +7,6 @@ import {
   uploadVideo,
   waitForUploadsToSettle,
   withDb,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -33,10 +32,9 @@ async function hoverTimelineAt(page: Page, ratio: number) {
 
 test("hovering the timeline shows the frame at that point", async ({ browser }) => {
   const admin = await createActor(browser, "scrubadmin");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Scrub Preview");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
@@ -48,7 +46,7 @@ test("hovering the timeline shows the frame at that point", async ({ browser }) 
   expect(stored?.storyboardKey).toBeTruthy();
   expect(stored?.storyboard).toMatchObject({ columns: expect.any(Number), count: 10 });
 
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await hoverTimelineAt(admin.page, 0.5);
 
   const preview = admin.page.getByTestId("scrub-preview");
@@ -90,13 +88,12 @@ test("hovering the timeline shows the frame at that point", async ({ browser }) 
 
 test("the preview stays inside the player at either end", async ({ browser }) => {
   const admin = await createActor(browser, "scrubedge");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Scrub Edges");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
 
   const preview = admin.page.getByTestId("scrub-preview");
   await hoverTimelineAt(admin.page, 0.5);
@@ -113,9 +110,8 @@ test("the preview stays inside the player at either end", async ({ browser }) =>
 
 test("sweeping across a card thumbnail scrubs the video", async ({ browser }) => {
   const admin = await createActor(browser, "scrubcard");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Card Scrub");
-  const board = `/w/${slug}/projects/${projectId}`;
+  const board = `/projects/${projectId}`;
 
   await admin.page.goto(board);
   await uploadVideo(admin.page);
@@ -157,10 +153,9 @@ test("sweeping across a card thumbnail scrubs the video", async ({ browser }) =>
 
 test("a card with no storyboard keeps its poster", async ({ browser }) => {
   const admin = await createActor(browser, "scrubcardnone");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Card Scrub Fallback");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
@@ -174,7 +169,7 @@ test("a card with no storyboard keeps its poster", async ({ browser }) => {
       );
   });
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const card = admin.page.getByTestId("video-card").first();
   const thumb = (await card.locator("img").first().boundingBox())!;
 
@@ -188,10 +183,9 @@ test("a card with no storyboard keeps its poster", async ({ browser }) => {
 
 test("a version with no storyboard still shows the timecode", async ({ browser }) => {
   const admin = await createActor(browser, "scrubnone");
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Scrub Fallback");
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
@@ -207,7 +201,7 @@ test("a version with no storyboard still shows the timecode", async ({ browser }
       );
   });
 
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await hoverTimelineAt(admin.page, 0.4);
 
   // No picture, but the timeline is not left saying nothing.

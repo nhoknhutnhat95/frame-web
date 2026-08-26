@@ -50,7 +50,6 @@ export async function setRating(input: {
       $set: { value: input.value, updatedAt: now },
       $setOnInsert: {
         _id: new ObjectId(),
-        workspaceId: input.video.workspaceId,
         projectId: input.video.projectId,
         videoId: input.video._id,
         userId: input.userId,

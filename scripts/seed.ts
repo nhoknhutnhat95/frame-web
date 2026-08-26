@@ -8,7 +8,6 @@ import { createIndexes } from "@/server/db/indexes";
 import { closeMongoClient } from "@/server/db/mongodb";
 import { assetsCollection, projectsCollection, videosCollection } from "@/server/db/collections";
 import { getAuth } from "@/server/auth/auth";
-import { ensureWorkspaceForUser } from "@/server/workspaces/bootstrap";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { originalKey, posterKey } from "@/server/storage/paths";
 import { probeVideo } from "@/server/video/metadata";
@@ -23,7 +22,7 @@ config({ path: ".env", quiet: true });
 /**
  * Idempotent development seed.
  *
- * Creates a demo user, workspace and project, and — when ffmpeg is available —
+ * Creates a demo user and project, and — when ffmpeg is available —
  * a short synthetic clip generated on the spot. No copyrighted media is used.
  * Running this repeatedly leaves the database in the same state.
  */
@@ -95,17 +94,14 @@ async function main() {
   console.log("Indexes ready.");
 
   const user = await ensureDemoUser();
-  const workspace = await ensureWorkspaceForUser(user);
-  console.log(`Workspace: ${workspace.name} (/w/${workspace.slug})`);
 
   const projects = await projectsCollection();
   const now = new Date();
 
-  let project = await projects.findOne({ workspaceId: workspace._id, name: "Demo Project" });
+  let project = await projects.findOne({ name: "Demo Project" });
   if (!project) {
     const document = {
       _id: new ObjectId(),
-      workspaceId: workspace._id,
       name: "Demo Project",
       description: "A starter project created by the seed script.",
       status: "active" as const,
@@ -140,12 +136,11 @@ async function main() {
       const storage = getMediaStorage();
       const assetId = new ObjectId();
       const ids = {
-        workspaceId: workspace._id.toHexString(),
         projectId: project._id.toHexString(),
         assetId: assetId.toHexString(),
       };
 
-      const storageKey = originalKey(ids.workspaceId, ids.projectId, ids.assetId, "mp4");
+      const storageKey = originalKey(ids.projectId, ids.assetId, "mp4");
       const { readFile, stat } = await import("node:fs/promises");
       const { createHash } = await import("node:crypto");
 
@@ -156,7 +151,7 @@ async function main() {
 
       const metadata = await probeVideo(storage.resolvePath(storageKey));
 
-      const poster = posterKey(ids.workspaceId, ids.projectId, ids.assetId);
+      const poster = posterKey(ids.projectId, ids.assetId);
       const posterCreated = await generatePoster({
         sourcePath: storage.resolvePath(storageKey),
         outputPath: storage.resolvePath(poster),
@@ -165,7 +160,6 @@ async function main() {
 
       await assets.insertOne({
         _id: assetId,
-        workspaceId: workspace._id,
         projectId: project._id,
         uploadedBy: user.id,
         displayName: SAMPLE_NAME,

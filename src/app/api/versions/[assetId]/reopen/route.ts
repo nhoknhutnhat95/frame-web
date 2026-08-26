@@ -24,7 +24,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/versions/[a
       actor: {
         userId: access.user.id,
         roles: access.projectRoles,
-        isWorkspaceAdmin: access.isWorkspaceAdmin,
+        isProjectAdmin: access.isProjectAdmin,
       },
       overrideReason: input.reason,
       note: input.reason,

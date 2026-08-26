@@ -69,7 +69,6 @@ export type ActivityAction =
   | "share.revoked";
 
 export interface RecordActivityInput {
-  workspaceId: ObjectId;
   projectId?: ObjectId | null;
   videoId?: ObjectId | null;
   assetId?: ObjectId | null;
@@ -97,7 +96,6 @@ export async function recordActivity(input: RecordActivityInput): Promise<boolea
     const activity = await activityLogsCollection();
     const document: ActivityLogDocument = {
       _id: new ObjectId(),
-      workspaceId: input.workspaceId,
       projectId: input.projectId ?? null,
       videoId: input.videoId ?? null,
       assetId: input.assetId ?? null,
@@ -153,7 +151,6 @@ export interface ActivityDto {
 }
 
 export interface ListActivityInput {
-  workspaceId: ObjectId;
   projectId?: ObjectId;
   videoId?: ObjectId;
   /** Restricts the feed to projects the viewer can open. */
@@ -175,7 +172,6 @@ export async function listActivity(
   const sortField = { field: "createdAt", direction: -1 } as const;
 
   const filter: Filter<ActivityLogDocument> = {
-    workspaceId: input.workspaceId,
     ...cursorFilter<ActivityLogDocument>(cursor, sortField),
   };
 

@@ -159,10 +159,6 @@ export async function signInAs(browser: Browser, account: TestAccount): Promise<
   return page;
 }
 
-export function workspaceSlugOf(page: Page): string {
-  return new URL(page.url()).pathname.split("/")[2];
-}
-
 export async function createProject(page: Page, name: string): Promise<string> {
   await page.getByRole("button", { name: "New Project" }).first().click();
   const dialog = page.getByRole("dialog");
@@ -336,8 +332,8 @@ export async function assignReviewers(
   });
 }
 
-export function reviewUrl(slug: string, projectId: string, videoId: string): string {
-  return `/w/${slug}/projects/${projectId}/videos/${videoId}`;
+export function reviewUrl(projectId: string, videoId: string): string {
+  return `/projects/${projectId}/videos/${videoId}`;
 }
 
 /** Pushes the live client review request past its deadline. */

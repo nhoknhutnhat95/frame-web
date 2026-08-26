@@ -1,6 +1,5 @@
-import { badRequest } from "@/lib/errors";
 import { listNotifications } from "@/server/notifications/notification-service";
-import { requireWorkspaceContext } from "@/server/permissions/permission-service";
+import { requireSession } from "@/server/auth/session";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -9,15 +8,11 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
-    const workspaceId = url.searchParams.get("workspaceId");
-    if (!workspaceId) throw badRequest("workspaceId is required");
-
-    const context = await requireWorkspaceContext(workspaceId);
+    const user = await requireSession();
 
     const page = await listNotifications({
       // Always the signed-in user: one person can never read another's inbox.
-      recipientId: context.user.id,
-      workspaceId: context.workspace._id,
+      recipientId: user.id,
       unreadOnly: url.searchParams.get("unread") === "1",
       cursor: url.searchParams.get("cursor") ?? undefined,
       limit: Number(url.searchParams.get("limit") ?? 25),

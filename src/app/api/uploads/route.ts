@@ -44,7 +44,6 @@ export async function POST(request: Request) {
     });
 
     const session = await createUploadSession({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       userId: context.user.id,
       fileName: input.fileName,

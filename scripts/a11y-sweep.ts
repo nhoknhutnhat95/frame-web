@@ -90,7 +90,7 @@ async function signUp(page: Page, who: { name: string; email: string; password: 
   await page.getByLabel("Email").fill(who.email);
   await page.getByLabel("Password").fill(who.password);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL(/\/w\//, { timeout: 60_000 });
+  await page.waitForURL(/\/projects/, { timeout: 60_000 });
 }
 
 const results: Array<{ label: string; problems: string[] }> = [];
@@ -114,7 +114,6 @@ async function main(): Promise<number> {
 
   const owner = { name: "A11y Owner", email: `a11y-${stamp}@local.test`, password: "A11y1234!" };
   await signUp(page, owner);
-  const slug = new URL(page.url()).pathname.split("/")[2];
 
   await audit(page, "projects");
 
@@ -137,11 +136,11 @@ async function main(): Promise<number> {
   await audit(page, "project · videos");
 
   for (const tab of ["queue", "activity", "members", "settings"]) {
-    await page.goto(`${BASE}/w/${slug}/projects/${projectId}?tab=${tab}`);
+    await page.goto(`${BASE}/projects/${projectId}?tab=${tab}`);
     await audit(page, `project · ${tab}`);
   }
 
-  await page.goto(`${BASE}/w/${slug}/projects/${projectId}`);
+  await page.goto(`${BASE}/projects/${projectId}`);
   await page
     .locator('[data-testid="video-card"]')
     .first()
@@ -158,7 +157,7 @@ async function main(): Promise<number> {
     return String(video!._id);
   });
 
-  await page.goto(`${BASE}/w/${slug}/projects/${projectId}/videos/${videoId}`);
+  await page.goto(`${BASE}/projects/${projectId}/videos/${videoId}`);
   await audit(page, "review screen");
 
   await page.getByRole("button", { name: "Submit for internal review" }).click();
@@ -167,11 +166,11 @@ async function main(): Promise<number> {
   await page.waitForTimeout(2000);
   await audit(page, "review screen · internal review");
 
-  await page.goto(`${BASE}/w/${slug}/dashboard`);
+  await page.goto(`${BASE}/dashboard`);
   await audit(page, "dashboard");
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${BASE}/w/${slug}/projects/${projectId}/videos/${videoId}`);
+  await page.goto(`${BASE}/projects/${projectId}/videos/${videoId}`);
   await audit(page, "review screen · mobile 390px");
 
   await context.close();

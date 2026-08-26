@@ -3,8 +3,8 @@ import {
   clearTestDatabase,
   ensureTestDatabase,
   makeProject,
-  makeWorkspace,
-  type TestWorkspace,
+  makeOwner,
+  type TestOwner,
 } from "@/test/helpers/db";
 import {
   addProjectMember,
@@ -36,7 +36,7 @@ import { getWorkerHealth, runDeadlinePass } from "@/server/workers/review-deadli
  */
 
 describe("review deadline worker", () => {
-  let workspace: TestWorkspace;
+  let owner: TestOwner;
   let project: ProjectDocument;
   let creator: TestActor;
   let reviewer: TestActor;
@@ -54,8 +54,8 @@ describe("review deadline worker", () => {
 
   beforeEach(async () => {
     await clearTestDatabase();
-    workspace = await makeWorkspace("workspace_owner", "wk");
-    project = await makeProject(workspace.workspaceId, workspace.userId);
+    owner = await makeOwner();
+    project = await makeProject(owner.userId);
 
     creator = await addProjectMember(project, ["content_creator"]);
     reviewer = await addProjectMember(project, ["internal_reviewer"]);
@@ -71,7 +71,7 @@ describe("review deadline worker", () => {
   const actorOf = (actor: TestActor) => ({
     userId: actor.userId,
     roles: actor.roles,
-    isWorkspaceAdmin: false,
+    isProjectAdmin: false,
   });
 
   /** Drives a fresh version all the way to client review. */

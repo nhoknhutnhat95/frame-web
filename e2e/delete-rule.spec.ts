@@ -6,7 +6,6 @@ import {
   reviewUrl,
   uploadVideo,
   waitForUploadsToSettle,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -42,12 +41,10 @@ function menuOf(page: Page) {
 test("a creator can delete their own draft", async ({ browser }) => {
   const admin = await createActor(browser, "deladmin");
   const creator = await createActor(browser, "delcreator");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Delete Own Draft");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   await uploadVideo(creator.page);
   await waitForUploadsToSettle(creator.page);
   await creator.page.reload();
@@ -67,17 +64,15 @@ test("a creator cannot delete their own work once a reviewer has it", async ({ b
   const admin = await createActor(browser, "delrevadmin");
   const creator = await createActor(browser, "delrevcreator");
   const reviewer = await createActor(browser, "delrevreviewer");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Delete In Review");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(creator.page);
   await waitForUploadsToSettle(creator.page);
 
-  await creator.page.goto(reviewUrl(slug, projectId, videoId));
+  await creator.page.goto(reviewUrl(projectId, videoId));
   await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
   await creator.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
@@ -87,7 +82,7 @@ test("a creator cannot delete their own work once a reviewer has it", async ({ b
   );
 
   // The menu stops offering it...
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   await creator.page.getByTestId("video-card").first().click({ button: "right" });
   expect(await menuOf(creator.page)).not.toContain("Delete");
   await creator.page.keyboard.press("Escape");
@@ -98,24 +93,22 @@ test("a creator cannot delete their own work once a reviewer has it", async ({ b
   expect(refused.message).toMatch(/reviewer/i);
 
   // An admin is still able to, which is the whole point of the exception.
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   expect(await deleteViaApi(admin.page, videoId)).toMatchObject({ status: 204 });
 });
 
 test("a creator cannot delete somebody else's video", async ({ browser }) => {
   const admin = await createActor(browser, "delotheradmin");
   const creator = await createActor(browser, "delothercreator");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Delete Someone Else");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
 
   // Uploaded by the admin, so it is not the creator's to remove.
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
-  await creator.page.goto(`/w/${slug}/projects/${projectId}`);
+  await creator.page.goto(`/projects/${projectId}`);
   await expect(creator.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
   await creator.page.getByTestId("video-card").first().click({ button: "right" });
   expect(await menuOf(creator.page)).not.toContain("Delete");
@@ -129,16 +122,14 @@ test("a creator cannot delete somebody else's video", async ({ browser }) => {
 test("a reviewer is never offered a delete, and is refused if they ask", async ({ browser }) => {
   const admin = await createActor(browser, "delrejadmin");
   const reviewer = await createActor(browser, "delrejreviewer");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Delete Reviewer");
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
-  await reviewer.page.goto(`/w/${slug}/projects/${projectId}`);
+  await reviewer.page.goto(`/projects/${projectId}`);
   await expect(reviewer.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
   await reviewer.page.getByTestId("video-card").first().click({ button: "right" });
 

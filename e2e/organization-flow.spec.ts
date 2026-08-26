@@ -6,7 +6,6 @@ import {
   grantRoles,
   reviewUrl,
   uploadVideo,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 
 /**
@@ -27,13 +26,11 @@ function stat(page: import("@playwright/test").Page, label: string) {
 test("tags organise a project and workflow actions move the dashboard", async ({ browser }) => {
   const admin = await createActor(browser, "orgadmin");
   const reviewer = await createActor(browser, "orgreviewer");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Organisation Flow");
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
   // --- Two tags, created through the UI ------------------------------------
-  await admin.page.goto(`/w/${slug}/projects/${projectId}?tab=settings`);
+  await admin.page.goto(`/projects/${projectId}?tab=settings`);
 
   for (const name of ["Hero", "Cutdown"]) {
     await admin.page.getByLabel("New tag").fill(name);
@@ -44,7 +41,7 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   }
 
   // --- Two videos, tagged differently --------------------------------------
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const heroId = await uploadVideo(admin.page);
   await assignReviewers(heroId, [reviewer.userId], []);
 
@@ -90,7 +87,7 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   });
 
   // --- Grouping by tag shows both groups, and an Untagged group ------------
-  await admin.page.goto(`/w/${slug}/projects/${projectId}?groupBy=tag`);
+  await admin.page.goto(`/projects/${projectId}?groupBy=tag`);
   await expect(admin.page.getByRole("heading", { name: /Hero/ })).toBeVisible({ timeout: 20_000 });
   await expect(admin.page.getByRole("heading", { name: /Cutdown/ })).toBeVisible();
 
@@ -110,10 +107,10 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   );
 
   // --- A workflow action moves the dashboard count -------------------------
-  await admin.page.goto(`/w/${slug}/dashboard`);
+  await admin.page.goto(`/dashboard`);
   const before = Number(await stat(admin.page, "Internal review").innerText());
 
-  await admin.page.goto(reviewUrl(slug, projectId, heroId));
+  await admin.page.goto(reviewUrl(projectId, heroId));
   await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
   await admin.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
@@ -123,7 +120,7 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   );
 
   // Back on the grid, the stage track has moved on without a reload trick.
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const submitted = admin.page
     .locator('[data-testid="video-card"]')
     .filter({ hasText: "sample-script" })
@@ -134,20 +131,20 @@ test("tags organise a project and workflow actions move the dashboard", async ({
     { timeout: 20_000 },
   );
 
-  await admin.page.goto(`/w/${slug}/dashboard`);
+  await admin.page.goto(`/dashboard`);
   await expect(stat(admin.page, "Internal review")).toHaveText(String(before + 1), {
     timeout: 20_000,
   });
 
   // --- Activity records the actor and the action ---------------------------
-  await admin.page.goto(`/w/${slug}/projects/${projectId}?tab=activity`);
+  await admin.page.goto(`/projects/${projectId}?tab=activity`);
   await expect(admin.page.getByText(/submitted .* for internal review/i).first()).toBeVisible({
     timeout: 20_000,
   });
   await expect(admin.page.getByText("Test orgadmin").first()).toBeVisible();
 
   // --- The reviewer is notified, and mark-read persists --------------------
-  await reviewer.page.goto(`/w/${slug}/dashboard`);
+  await reviewer.page.goto(`/dashboard`);
   const bell = reviewer.page.getByRole("button", { name: /Notifications, \d+ unread/ });
   await expect(bell).toBeVisible({ timeout: 30_000 });
 

@@ -4,7 +4,6 @@ import {
   authUsersCollection,
   projectMembersCollection,
   videosCollection,
-  workspaceMembersCollection,
   type AssetVersionDocument,
   type ClientReviewRequestType,
   type ProjectDocument,
@@ -31,7 +30,6 @@ export async function addProjectMember(
 
   await members.insertOne({
     _id: new ObjectId(),
-    workspaceId: project.workspaceId,
     projectId: project._id,
     userId,
     roles,
@@ -42,23 +40,6 @@ export async function addProjectMember(
   });
 
   return { userId, roles };
-}
-
-export async function setWorkspaceRole(
-  workspaceId: ObjectId,
-  userId: string,
-  role: "workspace_owner" | "workspace_admin" | "workspace_member",
-): Promise<void> {
-  const members = await workspaceMembersCollection();
-  const now = new Date();
-  await members.updateOne(
-    { workspaceId, userId },
-    {
-      $set: { role, updatedAt: now },
-      $setOnInsert: { _id: new ObjectId(), workspaceId, userId, createdAt: now },
-    },
-    { upsert: true },
-  );
 }
 
 export async function makeVideo(
@@ -75,7 +56,6 @@ export async function makeVideo(
 
   const document: VideoDocument = {
     _id: new ObjectId(),
-    workspaceId: project.workspaceId,
     projectId: project._id,
     title: options.title ?? "Test Video",
     description: "",

@@ -1,21 +1,20 @@
-import { badRequest } from "@/lib/errors";
-import { requireWorkspaceContext } from "@/server/permissions/permission-service";
+import { requireSession } from "@/server/auth/session";
+import { listProjectIdsWithCapability } from "@/server/permissions/permission-service";
 import { getAdminOverview, getMyWorkDashboard } from "@/server/dashboard/dashboard-service";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const workspaceId = new URL(request.url).searchParams.get("workspaceId");
-    if (!workspaceId) throw badRequest("workspaceId is required");
+    const user = await requireSession();
+    const myWork = await getMyWorkDashboard(user);
 
-    const context = await requireWorkspaceContext(workspaceId);
-    const myWork = await getMyWorkDashboard(context);
-
-    // The workspace overview is admin-only, so it is simply absent otherwise.
-    const overview = context.isWorkspaceAdmin ? await getAdminOverview(context) : null;
+    // The overview belongs to whoever runs a project, so it is simply absent
+    // for someone who runs none.
+    const administers = await listProjectIdsWithCapability(user.id, "project.members.manage");
+    const overview = administers.length > 0 ? await getAdminOverview(user) : null;
 
     return jsonOk({ myWork, overview });
   } catch (error) {

@@ -49,13 +49,10 @@ export function resolveWithinRoot(root: string, ...segments: string[]): string {
 
 /** Storage keys are always POSIX-style so they are portable across platforms. */
 export function assetDirectoryKey(
-  workspaceId: string,
   projectId: string,
   assetId: string,
 ): string {
   return [
-    "workspaces",
-    assertId(workspaceId, "workspace id", OBJECT_ID_PATTERN),
     "projects",
     assertId(projectId, "project id", OBJECT_ID_PATTERN),
     "assets",
@@ -64,33 +61,31 @@ export function assetDirectoryKey(
 }
 
 export function originalKey(
-  workspaceId: string,
   projectId: string,
   assetId: string,
   extension: string,
 ): string {
-  return `${assetDirectoryKey(workspaceId, projectId, assetId)}/original.${assertAllowedExtension(extension)}`;
+  return `${assetDirectoryKey(projectId, assetId)}/original.${assertAllowedExtension(extension)}`;
 }
 
-export function posterKey(workspaceId: string, projectId: string, assetId: string): string {
-  return `${assetDirectoryKey(workspaceId, projectId, assetId)}/poster.jpg`;
+export function posterKey(projectId: string, assetId: string): string {
+  return `${assetDirectoryKey(projectId, assetId)}/poster.jpg`;
 }
 
-export function storyboardKey(workspaceId: string, projectId: string, assetId: string): string {
-  return `${assetDirectoryKey(workspaceId, projectId, assetId)}/storyboard.jpg`;
+export function storyboardKey(projectId: string, assetId: string): string {
+  return `${assetDirectoryKey(projectId, assetId)}/storyboard.jpg`;
 }
 
 /**
  * The waveform strip. PNG rather than JPEG because it is drawn white on a
  * transparent background, so the screen can tint it to match either theme.
  */
-export function waveformKey(workspaceId: string, projectId: string, assetId: string): string {
-  return `${assetDirectoryKey(workspaceId, projectId, assetId)}/waveform.png`;
+export function waveformKey(projectId: string, assetId: string): string {
+  return `${assetDirectoryKey(projectId, assetId)}/waveform.png`;
 }
 
 /** A transcoded copy. The height is the name, so the set is self-describing. */
 export function renditionKey(
-  workspaceId: string,
   projectId: string,
   assetId: string,
   height: number,
@@ -98,7 +93,7 @@ export function renditionKey(
   if (!Number.isInteger(height) || height < 120 || height > 4320) {
     throw new UnsafePathError("Invalid rendition height");
   }
-  return `${assetDirectoryKey(workspaceId, projectId, assetId)}/rendition-${height}.mp4`;
+  return `${assetDirectoryKey(projectId, assetId)}/rendition-${height}.mp4`;
 }
 
 export function uploadSessionKey(uploadId: string): string {

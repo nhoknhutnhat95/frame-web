@@ -13,14 +13,14 @@ import { safeRedirect } from "@/components/auth/auth-form";
 describe("post sign-in redirect", () => {
   it("follows a path within the app", () => {
     expect(safeRedirect("/invitations/abc")).toBe("/invitations/abc");
-    expect(safeRedirect("/w/demo/projects/123?tab=members")).toBe(
-      "/w/demo/projects/123?tab=members",
+    expect(safeRedirect("/projects/123?tab=members")).toBe(
+      "/projects/123?tab=members",
     );
   });
 
   it("falls back home when nothing was asked for", () => {
-    expect(safeRedirect(null)).toBe("/home");
-    expect(safeRedirect("")).toBe("/home");
+    expect(safeRedirect(null)).toBe("/projects");
+    expect(safeRedirect("")).toBe("/projects");
   });
 
   it("refuses another origin", () => {
@@ -32,7 +32,7 @@ describe("post sign-in redirect", () => {
       "javascript:alert(1)",
       "evil.test",
     ]) {
-      expect(safeRedirect(hostile), hostile).toBe("/home");
+      expect(safeRedirect(hostile), hostile).toBe("/projects");
     }
   });
 });

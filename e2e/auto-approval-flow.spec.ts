@@ -10,7 +10,6 @@ import {
   reviewUrl,
   uploadVideo,
   withDb,
-  workspaceSlugOf,
 } from "./phase2-helpers";
 import { ObjectId } from "mongodb";
 
@@ -28,19 +27,17 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
   const admin = await createActor(browser, "aaadmin");
   const reviewer = await createActor(browser, "aareviewer");
   const client = await createActor(browser, "aaclient");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Auto Approval");
 
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
   // Submit as Urgent, so the stored timeout is 5 hours.
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
   let dialog = admin.page.getByRole("dialog");
   await dialog.getByLabel("Client review deadline").click();
@@ -52,7 +49,7 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
     { timeout: 20_000 },
   );
 
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve and send" }).click();
@@ -71,7 +68,7 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
   expect(request!.dueAt.getTime() - request!.submittedAt.getTime()).toBe(5 * 60 * 60 * 1000);
 
   // The client is warned before it happens.
-  await client.page.goto(reviewUrl(slug, projectId, videoId));
+  await client.page.goto(reviewUrl(projectId, videoId));
   await expect(client.page.getByText("automatically approved")).toBeVisible({ timeout: 20_000 });
 
   // --- The deadline passes with no response -------------------------------
@@ -110,7 +107,7 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
   });
 
   // The UI labels it as automatic rather than pretending someone approved.
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "auto_approved",
@@ -124,18 +121,16 @@ test("a client comment before the deadline stops automatic approval", async ({ b
   const admin = await createActor(browser, "cradmin");
   const reviewer = await createActor(browser, "crreviewer");
   const client = await createActor(browser, "crclient");
-
-  const slug = workspaceSlugOf(admin.page);
   const projectId = await createProject(admin.page, "Client Responded");
 
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
-  await admin.page.goto(`/w/${slug}/projects/${projectId}`);
+  await admin.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(admin.page);
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
-  await admin.page.goto(reviewUrl(slug, projectId, videoId));
+  await admin.page.goto(reviewUrl(projectId, videoId));
   await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
   let dialog = admin.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Submit" }).click();
@@ -145,7 +140,7 @@ test("a client comment before the deadline stops automatic approval", async ({ b
     { timeout: 20_000 },
   );
 
-  await reviewer.page.goto(reviewUrl(slug, projectId, videoId));
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
   dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Approve and send" }).click();
@@ -156,7 +151,7 @@ test("a client comment before the deadline stops automatic approval", async ({ b
   );
 
   // --- The client comments, which stops the clock -------------------------
-  await client.page.goto(reviewUrl(slug, projectId, videoId));
+  await client.page.goto(reviewUrl(projectId, videoId));
   const composer = client.page.getByLabel("Comment", { exact: true });
   await composer.click();
   await composer.fill("The colour looks warm to me");

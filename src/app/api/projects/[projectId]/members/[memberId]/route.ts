@@ -34,7 +34,6 @@ export async function PATCH(
       const updated = await updateMemberRoles(context.project, id, changes.roles, context.user.id);
 
       await recordActivity({
-        workspaceId: context.workspace._id,
         projectId: context.project._id,
         actor: { type: "user", userId: context.user.id },
         action: "member.roles_changed",
@@ -48,13 +47,12 @@ export async function PATCH(
       // one of the notification types a project mute cannot suppress.
       await notify({
         recipientIds: [updated.userId],
-        workspaceId: context.workspace._id,
         projectId: context.project._id,
         actorId: context.user.id,
         type: "member.roles_changed",
         title: "Your access changed",
         body: `Your roles on "${context.project.name}" are now ${changes.roles.join(", ")}.`,
-        href: `/w/${context.workspace.slug}/projects/${idToString(context.project._id)}`,
+        href: `/projects/${idToString(context.project._id)}`,
       });
     }
 
@@ -62,7 +60,6 @@ export async function PATCH(
       await setMemberStatus(context.project, id, changes.status, context.user.id);
 
       await recordActivity({
-        workspaceId: context.workspace._id,
         projectId: context.project._id,
         actor: { type: "user", userId: context.user.id },
         action: "member.suspended",
@@ -91,7 +88,6 @@ export async function DELETE(
     await removeProjectMember(context.project, id, context.user.id);
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       actor: { type: "user", userId: context.user.id },
       action: "member.removed",

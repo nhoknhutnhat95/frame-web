@@ -105,7 +105,7 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   <span className="truncate">{member.name}</span>
-                  {member.isWorkspaceAdmin ? (
+                  {member.isProjectAdmin ? (
                     <Badge variant="secondary" className="gap-1 text-[10px]">
                       <ShieldCheck className="size-3" aria-hidden />
                       Workspace admin
@@ -121,7 +121,7 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
                   {member.email ?? "No email"}
                   {member.roles.length > 0
                     ? ` · ${member.roles.map((role) => ROLE_LABELS[role]).join(", ")}`
-                    : member.isWorkspaceAdmin
+                    : member.isProjectAdmin
                       ? " · Access through workspace administration"
                       : ""}
                 </p>

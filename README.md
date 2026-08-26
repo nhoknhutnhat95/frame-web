@@ -197,6 +197,7 @@ Upgrading a database created by the MVP? See
 | `FFMPEG_PATH`                                     | no       | `ffmpeg`               | ffmpeg binary                                                                           |
 | `FFPROBE_PATH`                                    | no       | `ffprobe`              | ffprobe binary                                                                          |
 | `COMMENT_POLL_INTERVAL_MS`                        | no       | `10000`                | Comment refresh interval                                                                |
+| `MOBILE_APP_SCHEME`                               | no       | `framer://`            | Deep-link scheme the React Native app sends as its Origin                               |
 | `REVIEW_DEADLINE_INTERVAL_SECONDS`                | no       | `45`                   | How often the worker sweeps. Operational only — it does not change the 24h/5h deadlines |
 | `AUTH_SIGNIN_MAX` / `AUTH_SIGNUP_MAX`             | no       | `8` / `5`              | Auth attempts per window. Raise only for automated test runs                            |
 | `DEMO_EMAIL` / `DEMO_PASSWORD` / `DEMO_USER_NAME` | no       | see `.env.example`     | Seed account                                                                            |

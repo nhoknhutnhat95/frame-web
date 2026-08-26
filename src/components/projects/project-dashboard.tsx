@@ -20,8 +20,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -33,13 +31,12 @@ import { LoadMore } from "@/components/common/load-more";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { STORAGE_KEYS, type ProjectAccent } from "@/lib/constants";
-import { initialsOf } from "@/lib/format";
 import {
   PendingInvitations,
   type PendingInvitation,
 } from "@/components/projects/pending-invitations";
 import { cn } from "@/lib/utils";
-import type { ProjectDto, WorkspaceDto } from "@/types/dto";
+import type { ProjectDto } from "@/types/dto";
 import type { ProjectSort, ProjectStatus } from "@/schemas/project";
 
 type ViewMode = "grid" | "list";
@@ -57,7 +54,6 @@ const FILTER_LABELS: Record<ProjectStatus, string> = {
 };
 
 interface ProjectDashboardProps {
-  workspace: WorkspaceDto;
   /** Invitations waiting for this account, across every workspace. */
   invitations: PendingInvitation[];
   projects: ProjectDto[];
@@ -65,20 +61,15 @@ interface ProjectDashboardProps {
   status: ProjectStatus;
   sort: ProjectSort;
   canCreate: boolean;
-  canEdit: boolean;
-  canDelete: boolean;
 }
 
 export function ProjectDashboard({
-  workspace,
   invitations,
   projects,
   nextCursor,
   status,
   sort,
   canCreate,
-  canEdit,
-  canDelete,
 }: ProjectDashboardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -144,12 +135,12 @@ export function ProjectDashboard({
       } else {
         const created = await apiFetch<ProjectDto>("/api/projects", {
           method: "POST",
-          body: { workspaceId: workspace.id, ...values },
+          body: values,
         });
         toast.success("Project created", {
           action: {
             label: "Open",
-            onClick: () => router.push(`/w/${workspace.slug}/projects/${created.id}`),
+            onClick: () => router.push(`/projects/${created.id}`),
           },
         });
       }
@@ -194,24 +185,20 @@ export function ProjectDashboard({
     }
   }
 
+  // Each row carries its own answer. There is no project-wide role above these
+  // any more, so one pair of flags for the whole list would be right for at
+  // most one of them.
   const cardActions = {
     onRename: openRename,
     onArchiveToggle: handleArchiveToggle,
     onDelete: setDeleting,
-    canEdit,
-    canDelete,
   };
 
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col", isNavigating && "opacity-70")}>
       <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-6 pb-4">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-semibold text-primary-foreground">
-            {initialsOf(workspace.name)}
-          </span>
-          <h1 className="truncate text-2xl font-semibold tracking-tight" title={workspace.name}>
-            {workspace.name}
-          </h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight">Projects</h1>
         </div>
 
         <div className="flex items-center gap-2">
@@ -239,10 +226,8 @@ export function ProjectDashboard({
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuLabel>{workspace.name}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href={`/w/${workspace.slug}?status=archived&sort=${sort}`}>
+                <Link href={`/projects?status=archived&sort=${sort}`}>
                   View archived projects
                 </Link>
               </DropdownMenuItem>
@@ -363,8 +348,8 @@ export function ProjectDashboard({
               <ProjectCard
                 key={project.id}
                 project={project}
-                workspaceName={workspace.name}
-                workspaceSlug={workspace.slug}
+                canEdit={project.canEdit}
+                canDelete={project.canDelete}
                 {...cardActions}
               />
             ))}
@@ -388,7 +373,8 @@ export function ProjectDashboard({
               <ProjectListRow
                 key={project.id}
                 project={project}
-                workspaceSlug={workspace.slug}
+                canEdit={project.canEdit}
+                canDelete={project.canDelete}
                 {...cardActions}
               />
             ))}
@@ -396,7 +382,7 @@ export function ProjectDashboard({
         )}
 
         <LoadMore<ProjectDto>
-          endpoint={`/api/projects?workspaceId=${workspace.id}&status=${status}&sort=${sort}`}
+          endpoint={`/api/projects?status=${status}&sort=${sort}`}
           cursor={cursor}
           label="Load more projects"
           onLoaded={(items, next) => {

@@ -58,7 +58,6 @@ function RailItem({ label, icon: Icon, onClick, href, isActive }: RailItemProps)
 
 interface IconRailProps {
   user: { name: string; email: string };
-  workspaceId: string;
   homeHref: string;
   dashboardHref: string;
   onOpenSearch?: () => void;
@@ -67,7 +66,6 @@ interface IconRailProps {
 
 export function IconRail({
   user,
-  workspaceId,
   homeHref,
   dashboardHref,
   onOpenSearch,
@@ -89,7 +87,7 @@ export function IconRail({
         isActive={isDashboard}
       />
       <RailItem label="Projects" icon={Home} href={homeHref} isActive={isHome} />
-      <NotificationBell workspaceId={workspaceId} />
+      <NotificationBell />
       {onOpenSearch ? <RailItem label="Search" icon={Search} onClick={onOpenSearch} /> : null}
       {onOpenUpload ? (
         <RailItem label="Upload an asset" icon={CloudUpload} onClick={onOpenUpload} />

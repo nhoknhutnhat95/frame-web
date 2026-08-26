@@ -142,7 +142,6 @@ export async function createFolder(input: CreateFolderInput): Promise<FolderDocu
   const now = new Date();
   const document: FolderDocument = {
     _id: new ObjectId(),
-    workspaceId: input.project.workspaceId,
     projectId: input.project._id,
     parentFolderId: input.parent?._id ?? null,
     ancestorIds,

@@ -57,7 +57,6 @@ async function main() {
 
     try {
       const storyboardStorageKey = buildStoryboardKey(
-        asset.workspaceId.toHexString(),
         asset.projectId.toHexString(),
         asset._id.toHexString(),
       );

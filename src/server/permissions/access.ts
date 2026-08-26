@@ -4,22 +4,16 @@ import { ERROR_CODES, notFound } from "@/lib/errors";
 import {
   assetsCollection,
   projectsCollection,
-  workspaceMembersCollection,
-  workspacesCollection,
   type AssetDocument,
   type AssetVersionDocument,
   type ProjectDocument,
-  type WorkspaceDocument,
-  type WorkspaceRole,
 } from "@/server/db/collections";
-import { requireSession, type SessionUser } from "@/server/auth/session";
+import { requireSession } from "@/server/auth/session";
 import {
   assertCan,
   hideBehindNotFound,
   listAccessibleProjectIds,
   requireProjectContext,
-  requireWorkspaceContext,
-  requireWorkspaceContextBySlug,
   toObjectId,
   type ProjectContext,
 } from "@/server/permissions/permission-service";
@@ -36,55 +30,10 @@ import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 
 export { toObjectId };
 
-export interface WorkspaceAccess {
-  user: SessionUser;
-  workspace: WorkspaceDocument;
-  role: WorkspaceRole;
-  capabilities: Set<Capability>;
-}
-
-export interface ProjectAccess extends ProjectContext {
-  /** Alias kept so existing call sites read naturally. */
-  role: WorkspaceRole;
-}
+export type ProjectAccess = ProjectContext;
 
 export interface AssetAccess extends ProjectAccess {
   asset: AssetDocument;
-}
-
-function withRoleAlias(context: ProjectContext): ProjectAccess {
-  return { ...context, role: context.workspaceRole };
-}
-
-export async function requireWorkspaceMember(
-  workspaceId: string | ObjectId,
-): Promise<WorkspaceAccess> {
-  const context = await requireWorkspaceContext(workspaceId);
-  return {
-    user: context.user,
-    workspace: context.workspace,
-    role: context.workspaceRole,
-    capabilities: context.capabilities,
-  };
-}
-
-export async function requireWorkspaceBySlug(slug: string): Promise<WorkspaceAccess> {
-  const context = await requireWorkspaceContextBySlug(slug);
-  return {
-    user: context.user,
-    workspace: context.workspace,
-    role: context.workspaceRole,
-    capabilities: context.capabilities,
-  };
-}
-
-export async function requireWorkspaceAction(
-  workspaceId: string | ObjectId,
-  capability: Capability,
-): Promise<WorkspaceAccess> {
-  const access = await requireWorkspaceMember(workspaceId);
-  assertCan(access, capability);
-  return access;
 }
 
 export async function requireProjectAccess(
@@ -93,7 +42,7 @@ export async function requireProjectAccess(
 ): Promise<ProjectAccess> {
   const context = await requireProjectContext(projectId);
   assertCan(context, capability);
-  return withRoleAlias(context);
+  return context;
 }
 
 /**
@@ -131,35 +80,12 @@ export async function requireAssetAccess(
     }
   }
 
-  return { ...withRoleAlias(context), asset };
+  return { ...context, asset };
 }
 
-/** Workspaces the signed-in user belongs to, most recently created first. */
-export async function listWorkspacesForUser(userId: string): Promise<WorkspaceDocument[]> {
-  const members = await workspaceMembersCollection();
-  const memberships = await members
-    .find({ userId }, { projection: { workspaceId: 1 } })
-    .sort({ updatedAt: -1 })
-    .limit(50)
-    .toArray();
-  if (memberships.length === 0) return [];
-
-  const workspaces = await workspacesCollection();
-  return workspaces
-    .find({ _id: { $in: memberships.map((membership) => membership.workspaceId) } })
-    .sort({ createdAt: 1 })
-    .toArray();
-}
-
-/**
- * Projects the user may open in a workspace. Used by listings so a plain member
- * never sees a project they have no role in.
- */
-export async function listVisibleProjects(
-  access: WorkspaceAccess,
-): Promise<ProjectDocument[] | "all"> {
-  const scope = await listAccessibleProjectIds(access.workspace._id, access.user.id, access.role);
-  if (scope === "all") return "all";
+/** Projects the user may open. A listing shows these and nothing else. */
+export async function listVisibleProjects(userId: string): Promise<ProjectDocument[]> {
+  const scope = await listAccessibleProjectIds(userId);
   if (scope.length === 0) return [];
 
   const projects = await projectsCollection();

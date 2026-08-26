@@ -39,7 +39,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invitations
     const { token } = await ctx.params;
     const user = await requireSession();
 
-    const { projectId, workspaceId } = await acceptInvitation({
+    const { projectId } = await acceptInvitation({
       token,
       userId: user.id,
       userEmail: user.email,
@@ -49,7 +49,6 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invitations
     const project = await projects.findOne({ _id: projectId });
 
     await recordActivity({
-      workspaceId,
       projectId,
       actor: { type: "user", userId: user.id },
       action: "member.joined",
@@ -58,7 +57,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invitations
       summary: `Joined "${project?.name ?? "a project"}" by invitation`,
     });
 
-    return jsonOk({ projectId: idToString(projectId), workspaceId: idToString(workspaceId) });
+    return jsonOk({ projectId: idToString(projectId) });
   } catch (error) {
     return handleRouteError(error, { action: "invitation.accept" });
   }

@@ -43,7 +43,6 @@ export async function POST(
     });
 
     await recordActivity({
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       actor: { type: "user", userId: context.user.id },
       action: "member.joined",
@@ -55,13 +54,12 @@ export async function POST(
 
     await notify({
       recipientIds: [input.userId],
-      workspaceId: context.workspace._id,
       projectId: context.project._id,
       actorId: context.user.id,
       type: "member.added",
       title: "You were added to a project",
       body: `You now have access to "${context.project.name}".`,
-      href: `/w/${context.workspace.slug}/projects/${idToString(context.project._id)}`,
+      href: `/projects/${idToString(context.project._id)}`,
       dedupeKey: `member-added:${idToString(context.project._id)}:${input.userId}`,
     });
 

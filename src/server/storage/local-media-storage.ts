@@ -180,10 +180,10 @@ export class LocalMediaStorage implements MediaStorage {
   }
 
   async finalizeUpload(input: FinalizeUploadInput): Promise<FinalizeUploadResult> {
-    const { uploadId, workspaceId, projectId, assetId, extension, totalChunks, expectedBytes } =
+    const { uploadId, projectId, assetId, extension, totalChunks, expectedBytes } =
       input;
 
-    const finalKey = originalKey(workspaceId, projectId, assetId, extension);
+    const finalKey = originalKey(projectId, assetId, extension);
     const finalPath = this.resolvePath(finalKey);
     await ensureDir(path.dirname(finalPath));
 
@@ -261,7 +261,7 @@ export class LocalMediaStorage implements MediaStorage {
   }
 
   async deleteAssetDirectory(input: DeleteAssetInput): Promise<void> {
-    const key = assetDirectoryKey(input.workspaceId, input.projectId, input.assetId);
+    const key = assetDirectoryKey(input.projectId, input.assetId);
     await rm(this.resolvePath(key), { recursive: true, force: true });
   }
 

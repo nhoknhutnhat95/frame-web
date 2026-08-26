@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 import { ProjectScreen } from "@/components/workflow/project-screen";
 import type { ProjectTabKey } from "@/components/workflow/project-tabs";
 import {
   requireProjectContext,
-  requireWorkspaceContextBySlug,
 } from "@/server/permissions/permission-service";
 import { listVideos } from "@/server/videos/video-service";
 import { guardPage } from "@/server/http/page-guard";
@@ -25,7 +23,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,
-}: PageProps<"/w/[workspaceSlug]/projects/[projectId]">): Promise<Metadata> {
+}: PageProps<"/projects/[projectId]">): Promise<Metadata> {
   try {
     const { projectId } = await params;
     const { project } = await requireProjectContext(projectId);
@@ -40,17 +38,12 @@ const VALID_TABS: ProjectTabKey[] = ["videos", "queue", "activity", "members", "
 export default async function ProjectPage({
   params,
   searchParams,
-}: PageProps<"/w/[workspaceSlug]/projects/[projectId]">) {
-  const { workspaceSlug, projectId } = await params;
+}: PageProps<"/projects/[projectId]">) {
+  const { projectId } = await params;
   const query = await searchParams;
 
-  const returnTo = `/w/${workspaceSlug}/projects/${projectId}`;
-  const { workspace } = await guardPage(() => requireWorkspaceContextBySlug(workspaceSlug), {
-    returnTo,
-  });
+  const returnTo = `/projects/${projectId}`;
   const context = await guardPage(() => requireProjectContext(projectId), { returnTo });
-
-  if (!context.project.workspaceId.equals(workspace._id)) notFound();
 
   const canManageMembers = context.capabilities.has("project.members.manage");
   const requestedTab = typeof query.tab === "string" ? (query.tab as ProjectTabKey) : "videos";
@@ -126,7 +119,6 @@ export default async function ProjectPage({
       canManageMembers ? listProjectMembers(context.project) : Promise.resolve([]),
       canManageMembers ? listInvitations(context.project._id) : Promise.resolve([]),
       listActivity({
-        workspaceId: workspace._id,
         projectId: context.project._id,
         clientOnlyProjectIds: context.isClientReviewerOnly
           ? new Set([context.project._id.toHexString()])
@@ -137,9 +129,6 @@ export default async function ProjectPage({
 
   return (
     <ProjectScreen
-      workspaceId={workspace._id.toHexString()}
-      workspaceSlug={workspace.slug}
-      workspaceName={workspace.name}
       projectId={projectId}
       projectName={context.project.name}
       activeTab={activeTab}

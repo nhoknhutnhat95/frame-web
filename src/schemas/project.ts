@@ -4,7 +4,6 @@ import {
   PROJECT_DESCRIPTION_MAX_LENGTH,
   PROJECT_NAME_MAX_LENGTH,
 } from "@/lib/constants";
-import { objectIdSchema } from "@/schemas/common";
 
 export const projectStatusSchema = z.enum(["active", "archived"]);
 export const projectAccentSchema = z.enum(PROJECT_ACCENTS);
@@ -15,7 +14,6 @@ export const projectSortSchema = z
 
 export const createProjectSchema = z
   .object({
-    workspaceId: objectIdSchema,
     name: z.string().trim().min(1, "Name is required").max(PROJECT_NAME_MAX_LENGTH),
     description: z.string().trim().max(PROJECT_DESCRIPTION_MAX_LENGTH).default(""),
     accent: projectAccentSchema.default("violet"),
@@ -38,7 +36,6 @@ export const updateProjectSchema = z
 export const deleteProjectSchema = z.object({ confirm: z.literal(true) }).strict();
 
 export const listProjectsQuerySchema = z.object({
-  workspaceId: objectIdSchema,
   status: projectStatusSchema.optional(),
   sort: projectSortSchema.optional(),
   cursor: z.string().trim().min(1).max(200).optional(),

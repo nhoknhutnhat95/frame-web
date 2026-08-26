@@ -66,7 +66,6 @@ export async function createShareLink(input: CreateShareLinkInput): Promise<Crea
 
   const document: ShareLinkDocument = {
     _id: new ObjectId(),
-    workspaceId: input.asset.workspaceId,
     projectId: input.asset.projectId,
     assetId: input.asset._id,
     createdBy: input.createdBy,

@@ -131,10 +131,10 @@ export function isStatusTransitionAllowed(
 export function mayDecideAtStage(input: {
   assignedReviewerIds: readonly string[];
   actorUserId: string | null;
-  isWorkspaceAdmin: boolean;
+  isProjectAdmin: boolean;
 }): boolean {
   if (input.assignedReviewerIds.length === 0) return true;
-  if (input.isWorkspaceAdmin) return true;
+  if (input.isProjectAdmin) return true;
   return input.actorUserId != null && input.assignedReviewerIds.includes(input.actorUserId);
 }
 
@@ -144,7 +144,7 @@ export interface TransitionCheck {
   /** Roles the actor holds in the project. */
   actorRoles: readonly ProjectRole[];
   /** Workspace owner/admin, who may override with a reason. */
-  isWorkspaceAdmin: boolean;
+  isProjectAdmin: boolean;
   actorUserId: string | null;
   /** Who uploaded the version under review. */
   versionUploadedBy: string;
@@ -228,9 +228,9 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
   const hasRole = check.actorRoles.some((role) => rule.actorRoles.includes(role));
   // An admin performing an ordinary action acts natively; only a review
   // decision made without the role counts as an override.
-  const isOverride = !hasRole && check.isWorkspaceAdmin && rule.adminNeedsOverride;
+  const isOverride = !hasRole && check.isProjectAdmin && rule.adminNeedsOverride;
 
-  if (!hasRole && !check.isWorkspaceAdmin) {
+  if (!hasRole && !check.isProjectAdmin) {
     return {
       allowed: false,
       code: "ROLE_NOT_PERMITTED",
@@ -289,10 +289,10 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     !mayDecideAtStage({
       assignedReviewerIds: assignees,
       actorUserId: check.actorUserId,
-      isWorkspaceAdmin: false,
+      isProjectAdmin: false,
     });
 
-  if (isUnassigned && !check.isWorkspaceAdmin) {
+  if (isUnassigned && !check.isProjectAdmin) {
     return {
       allowed: false,
       code: "NOT_ASSIGNED_REVIEWER",
@@ -300,7 +300,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     };
   }
 
-  const needsOverride = isOverride || (isUnassigned && check.isWorkspaceAdmin);
+  const needsOverride = isOverride || (isUnassigned && check.isProjectAdmin);
 
   if (needsOverride) {
     const reason = check.overrideReason?.trim() ?? "";
