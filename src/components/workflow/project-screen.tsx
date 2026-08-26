@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { CloudUpload } from "lucide-react";
 import { useDropzone, type DropEvent } from "react-dropzone";
 import { toast } from "sonner";
+import { describeCodec, type CodecNotice } from "@/lib/media-probe";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
@@ -71,6 +72,11 @@ export function ProjectScreen(props: ProjectScreenProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   // Set when the dialog was opened from a card, which already names its target.
   const [versionFor, setVersionFor] = useState<VideoSummaryDto | null>(null);
+  // A file dropped on the board that cannot start a card of its own. It is
+  // carried into the dialog rather than refused, because the person is one
+  // answer away from being able to upload it.
+  const [droppedFile, setDroppedFile] = useState<File | null>(null);
+  const [droppedNotice, setDroppedNotice] = useState<CodecNotice | null>(null);
 
   const queue = useUploadQueue({ projectId: props.projectId });
 
@@ -90,12 +96,23 @@ export function ProjectScreen(props: ProjectScreenProps) {
           `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. ${ACCEPTED_FORMATS_SENTENCE}`,
         );
       }
-      // A dropped file becomes a new card, and a card begins with its script.
-      // The server refuses this too — this is the same rule said before the
-      // bytes move rather than after.
+      // A card begins with its script, so anything else has to join one. That
+      // is a question, not a refusal: the file goes into the dialog with the
+      // list of scripts that can take it, instead of ending at a toast that
+      // states the rule and leaves the person where they were.
       const notScripts = accepted.filter((file) => formatForFile(file)?.kind !== "script");
       if (notScripts.length > 0) {
-        toast.error(SCRIPT_FIRST_REFUSAL);
+        if (notScripts.length > 1) {
+          toast.info(`Taking ${notScripts[0].name} first — each one joins a script of its own.`);
+        }
+        const chosen = notScripts[0];
+        setDroppedFile(chosen);
+        setVersionFor(null);
+        setDialogOpen(true);
+        // Read here rather than in the dialog: the codec check is asynchronous
+        // and an effect that set state from it is exactly what the compiler
+        // rules forbid. This is an event handler, so it may simply wait.
+        void describeCodec(chosen).then(setDroppedNotice);
       }
 
       const scripts = accepted.filter((file) => formatForFile(file)?.kind === "script");
@@ -300,14 +317,23 @@ export function ProjectScreen(props: ProjectScreenProps) {
       />
 
       <NewVersionDialog
+        // Remounts when a different file is handed in, which is how the dialog
+        // takes its initial state from props without an effect that sets it.
+        key={droppedFile ? `${droppedFile.name}:${droppedFile.size}` : "picked-here"}
         open={dialogOpen}
         onOpenChange={(open) => {
           setDialogOpen(open);
-          if (!open) setVersionFor(null);
+          if (!open) {
+            setVersionFor(null);
+            setDroppedFile(null);
+            setDroppedNotice(null);
+          }
         }}
         projectId={props.projectId}
         videos={props.videos}
         forVideo={versionFor}
+        initialFile={droppedFile}
+        initialCodecNotice={droppedNotice}
         onEnqueue={(files, options) => queue.enqueue(files, options)}
       />
     </div>

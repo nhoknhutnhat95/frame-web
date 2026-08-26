@@ -167,6 +167,18 @@ export function VideoCard({
   // version being shown happens to be a draft.
   const canRevise = video.acceptsKinds.length > 0;
 
+  // What the menu should offer, said in the words of the thing being added.
+  // A card whose script is approved and which has nothing else on it yet is
+  // waiting for the work, not for a revision — and "Upload v2" was doubly
+  // wrong there: it named a number that only the file being picked decides,
+  // and it described making a cut as revising the script it came from.
+  const openMediaKinds = video.acceptsKinds.filter((kind) => kind !== "script");
+  const hasMedia = video.versions.some((version) => version.kind !== "script");
+  const isFirstMedia = !hasMedia && openMediaKinds.length > 0;
+  const uploadLabel = isFirstMedia
+    ? `Add ${openMediaKinds.map((kind) => KIND_LABEL[kind].toLowerCase()).join(", ")}`
+    : "Upload a new version";
+
   const canDelete = mayDeleteVideo({
     canArchiveAny: canAdminister,
     canDeleteOwnDraft,
@@ -289,14 +301,17 @@ export function VideoCard({
       ? ([
           {
             key: "new-version",
-            label: `Upload v${video.currentVersionNumber + 1}`,
+            label: uploadLabel,
             icon: Upload,
             separatorBefore: true,
-            // Offered only when the video can actually take one, by the rule
+            // Offered only when the card can actually take one, by the rule
             // the server enforces — and when it cannot, the reason is on the
             // item rather than left to be discovered by trying.
             disabled: !canRevise,
-            hint: versionRefusalHint(video.workflowStatus) ?? undefined,
+            hint: canRevise
+              ? undefined
+              : (versionRefusalHint(video.workflowStatus) ??
+                "Every version here is approved or waiting on a decision."),
             onSelect: onUploadVersion,
           },
         ] as CardAction[])

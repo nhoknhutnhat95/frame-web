@@ -22,10 +22,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
-import { assessCodec, readVideoCodec, type CodecVerdict } from "@/lib/media-probe";
-import { RISKY_CODEC_WARNING } from "@/lib/constants";
-import { FILE_INPUT_ACCEPT, formatForFile } from "@/lib/media-kind";
-import { KIND_ICON } from "@/components/media/kind-icon";
+import { describeCodec, type CodecNotice } from "@/lib/media-probe";
+import {
+  FILE_INPUT_ACCEPT,
+  formatForFile,
+  MEDIA_KINDS,
+  type MediaKind,
+} from "@/lib/media-kind";
+import { KIND_ICON, KIND_LABEL } from "@/components/media/kind-icon";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
 import type { ClientReviewTypeDto, VideoSummaryDto } from "@/types/workflow-dto";
@@ -49,7 +53,34 @@ interface NewVersionDialogProps {
    * disabled: a question with one possible answer is not a question.
    */
   forVideo?: VideoSummaryDto | null;
+  /**
+   * A file already chosen elsewhere — dropped on the board, say. Dropping a cut
+   * used to end at an error toast explaining that a script comes first, which
+   * is true and is not a way forward; the file arrives here instead, with the
+   * only remaining question on screen.
+   */
+  initialFile?: File | null;
+  /** What was already read off that file, so it is not read twice. */
+  initialCodecNotice?: CodecNotice | null;
   onEnqueue: (files: File[], options: UploadOptions) => void;
+}
+
+/** What a card already holds, one line of versions per kind. */
+function summarise(versions: VideoSummaryDto["versions"]): string {
+  const newest = new Map<MediaKind, number>();
+  for (const version of versions) {
+    newest.set(version.kind, Math.max(newest.get(version.kind) ?? 0, version.versionNumber));
+  }
+  return (
+    MEDIA_KINDS.filter((kind) => newest.has(kind))
+      .map((kind) => `${KIND_LABEL[kind]} v${newest.get(kind)}`)
+      .join(" · ") || "Nothing yet"
+  );
+}
+
+/** A file name without its extension, which is what a card is called by default. */
+function stripExtension(name: string): string {
+  return name.replace(/\.[^.]+$/, "");
 }
 
 export function NewVersionDialog({
@@ -57,13 +88,15 @@ export function NewVersionDialog({
   onOpenChange,
   videos,
   forVideo,
+  initialFile,
+  initialCodecNotice,
   onEnqueue,
 }: NewVersionDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(initialFile ?? null);
   const [mode, setMode] = useState<"new" | "existing">("new");
   const [videoId, setVideoId] = useState<string>("");
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(initialFile ? stripExtension(initialFile.name) : "");
   const [changeSummary, setChangeSummary] = useState("");
   const [reviewType, setReviewType] = useState<ClientReviewTypeDto>("standard");
   const [error, setError] = useState<string | null>(null);
@@ -73,40 +106,10 @@ export function NewVersionDialog({
   const chosenFormat = file ? formatForFile(file) : null;
   const ChosenIcon = chosenFormat ? KIND_ICON[chosenFormat.kind] : Upload;
 
-  // Read from the file's own header the moment it is picked, so a codec the
-  // server would refuse is not learned after a multi-gigabyte upload.
-  const [codecNotice, setCodecNotice] = useState<{
-    verdict: CodecVerdict;
-    message: string;
-  } | null>(null);
+  const [codecNotice, setCodecNotice] = useState<CodecNotice | null>(initialCodecNotice ?? null);
 
   async function inspect(chosen: File) {
-    setCodecNotice(null);
-    // Only video has a codec this can read, and only video can be refused for
-    // one. Sound and pictures fall through to the server, which is the
-    // authority anyway — reading half a megabyte of a JPEG to learn nothing is
-    // just a slower way of proceeding.
-    if (formatForFile(chosen)?.kind !== "video") return;
-    try {
-      const codec = await readVideoCodec(chosen);
-      const verdict = assessCodec(codec);
-
-      // Unreadable containers come back unknown and are left to the server,
-      // which is the authority either way.
-      if (verdict === "refused") {
-        setCodecNotice({
-          verdict,
-          message: `This file is ${codec!.toUpperCase()}, which is not supported. Re-encode it as MP4 (H.264 or AV1) or WebM (VP8, VP9 or AV1) and upload that.`,
-        });
-      } else if (verdict === "risky") {
-        setCodecNotice({
-          verdict,
-          message: `This file is ${codec!.toUpperCase()}. ${RISKY_CODEC_WARNING}`,
-        });
-      }
-    } catch {
-      // Reading the file is a courtesy; failing at it changes nothing.
-    }
+    setCodecNotice(await describeCodec(chosen));
   }
 
   // Only videos that can currently take a new version are offered, by the same
@@ -120,8 +123,19 @@ export function NewVersionDialog({
   );
 
   // A card names its own target; the general dialog asks for one.
-  const effectiveMode = forVideo ? "existing" : mode;
+  //
+  // For anything but a script the file has already answered it. Nothing is made
+  // before the words are signed off, so a video, a sound or a picture always
+  // joins a script that exists — it can never start a card of its own. Only a
+  // script is genuinely ambiguous: it either opens a new card or revises the
+  // one already there, and that is the only case still worth asking about.
+  const mustAttach = pickedKind != null && pickedKind !== "script";
+  const effectiveMode = forVideo || mustAttach ? "existing" : mode;
   const effectiveVideoId = forVideo ? forVideo.id : videoId;
+
+  // Nothing on the board can take this file. Said here, with the reason, rather
+  // than left to the server to refuse after the bytes have moved.
+  const nowhereToPutIt = mustAttach && !forVideo && revisable.length === 0;
 
   function reset() {
     setFile(null);
@@ -138,7 +152,7 @@ export function NewVersionDialog({
       return;
     }
     if (effectiveMode === "existing" && !effectiveVideoId) {
-      setError("Choose what this is a version of");
+      setError(mustAttach ? "Choose the script this was made from" : "Choose the script to revise");
       return;
     }
     if (effectiveMode === "existing" && changeSummary.trim().length === 0) {
@@ -193,7 +207,7 @@ export function NewVersionDialog({
                 const chosen = event.target.files?.[0] ?? null;
                 setFile(chosen);
                 setCodecNotice(null);
-                if (chosen && !title) setTitle(chosen.name.replace(/\.[^.]+$/, ""));
+                if (chosen && !title) setTitle(stripExtension(chosen.name));
                 if (chosen) void inspect(chosen);
               }}
             />
@@ -229,16 +243,18 @@ export function NewVersionDialog({
             ) : null}
           </div>
 
-          <div className={cn("flex flex-col gap-2", forVideo && "hidden")}>
-            <Label htmlFor="version-mode">This upload is</Label>
+          {/* Only a script can be either thing. Asking about the rest would be
+              a question with one possible answer. */}
+          <div className={cn("flex flex-col gap-2", (forVideo || mustAttach) && "hidden")}>
+            <Label htmlFor="version-mode">This script is</Label>
             <Select value={mode} onValueChange={(value) => setMode(value as "new" | "existing")}>
               <SelectTrigger id="version-mode">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="new">A new asset</SelectItem>
+                <SelectItem value="new">A new asset, starting from this script</SelectItem>
                 <SelectItem value="existing" disabled={revisable.length === 0}>
-                  A new version of something already here
+                  A rewrite of a script already here
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -257,21 +273,44 @@ export function NewVersionDialog({
             </div>
           ) : (
             <div className={cn("flex flex-col gap-2", forVideo && "hidden")}>
-              <Label htmlFor="version-video">Asset</Label>
-              <Select value={videoId} onValueChange={setVideoId}>
-                {/* Titles run to 200 characters; without a cap the trigger
-                    grows to fit one and takes the dialog with it. */}
-                <SelectTrigger id="version-video" className="w-full min-w-0">
-                  <SelectValue placeholder="Choose an asset" className="truncate" />
-                </SelectTrigger>
-                <SelectContent>
-                  {revisable.map((video) => (
-                    <SelectItem key={video.id} value={video.id}>
-                      {video.title} (v{video.currentVersionNumber})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {/* Named for what the person is actually choosing. Attaching a
+                  cut is not picking "an asset" out of a list — it is saying
+                  which script the cut was made from. */}
+              <Label htmlFor="version-video">{mustAttach ? "Made from the script" : "Script"}</Label>
+              {nowhereToPutIt ? (
+                <p
+                  role="alert"
+                  className="rounded-md border border-warning/40 bg-warning/5 px-2 py-1.5 text-xs text-warning"
+                >
+                  No script here has been approved yet. A {KIND_LABEL[pickedKind!].toLowerCase()}{" "}
+                  joins a script once the client has approved it — upload the script first, or wait
+                  for the decision on one already in review.
+                </p>
+              ) : (
+                <Select value={videoId} onValueChange={setVideoId}>
+                  {/* Titles run to 200 characters; without a cap the trigger
+                      grows to fit one and takes the dialog with it. */}
+                  <SelectTrigger id="version-video" className="w-full min-w-0">
+                    <SelectValue placeholder="Choose a script" className="truncate" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {revisable.map((video) => (
+                      <SelectItem key={video.id} value={video.id}>
+                        <span className="flex flex-col items-start gap-0.5">
+                          <span className="truncate">{video.title}</span>
+                          {/* Cards are named after the script that made them,
+                              so two runs at the same script produce two rows
+                              with the same name. What is already on each one
+                              is what tells them apart. */}
+                          <span className="text-xs text-muted-foreground">
+                            {summarise(video.versions)}
+                          </span>
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           )}
 
@@ -320,7 +359,7 @@ export function NewVersionDialog({
             Cancel
           </Button>
           {/* A codec the server will refuse is not worth uploading. */}
-          <Button onClick={submit} disabled={codecNotice?.verdict === "refused"}>
+          <Button onClick={submit} disabled={codecNotice?.verdict === "refused" || nowhereToPutIt}>
             <Upload aria-hidden />
             Upload
           </Button>

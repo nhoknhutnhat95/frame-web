@@ -14,7 +14,12 @@
  * because a parser was too strict would be worse than the wait it saves.
  */
 
-import { RISKY_VIDEO_CODECS, SUPPORTED_VIDEO_CODECS } from "@/lib/constants";
+import {
+  RISKY_CODEC_WARNING,
+  RISKY_VIDEO_CODECS,
+  SUPPORTED_VIDEO_CODECS,
+} from "@/lib/constants";
+import { formatForFile } from "@/lib/media-kind";
 
 /** How much of each end to read. `moov` sits at one or the other. */
 const HEAD_BYTES = 512 * 1024;
@@ -195,4 +200,45 @@ export async function readVideoCodec(file: File): Promise<string | null> {
   }
 
   return findWebmCodec(tail);
+}
+
+export interface CodecNotice {
+  verdict: CodecVerdict;
+  message: string;
+}
+
+/**
+ * What to say about a file's codec, or nothing if there is nothing to say.
+ *
+ * Read from the file's own header the moment it is picked, so a codec the
+ * server would refuse is not learned after a multi-gigabyte upload. Shared
+ * because a file can be chosen in two places — the dialog's own picker and a
+ * drop on the board — and both have to say the same thing about it.
+ */
+export async function describeCodec(file: File): Promise<CodecNotice | null> {
+  // Only video has a codec this can read, and only video can be refused for
+  // one. Sound and pictures fall through to the server, which is the authority
+  // anyway — reading half a megabyte of a JPEG to learn nothing is just a
+  // slower way of proceeding.
+  if (formatForFile(file)?.kind !== "video") return null;
+
+  try {
+    const codec = await readVideoCodec(file);
+    const verdict = assessCodec(codec);
+
+    // Unreadable containers come back unknown and are left to the server.
+    if (verdict === "refused") {
+      return {
+        verdict,
+        message: `This file is ${codec!.toUpperCase()}, which is not supported. Re-encode it as MP4 (H.264 or AV1) or WebM (VP8, VP9 or AV1) and upload that.`,
+      };
+    }
+    if (verdict === "risky") {
+      return { verdict, message: `This file is ${codec!.toUpperCase()}. ${RISKY_CODEC_WARNING}` };
+    }
+    return null;
+  } catch {
+    // Reading the file is a courtesy; failing at it changes nothing.
+    return null;
+  }
 }

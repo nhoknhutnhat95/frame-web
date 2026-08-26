@@ -138,6 +138,14 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
       { path, body },
     );
 
+  // Nothing may be made from a script the client has not signed off. The menu
+  // says so before the attempt rather than after: the row is there, disabled,
+  // carrying the reason.
+  await creator.page.getByRole("button", { name: /^Actions for/ }).first().click();
+  const tooEarly = creator.page.getByRole("menuitem", { name: /^Add / });
+  await expect(tooEarly).toHaveCount(0);
+  await creator.page.keyboard.press("Escape");
+
   // The script goes through exactly the review a video does.
   expect(await call(creator, `/api/versions/${scriptAssetId}/submit-internal`, {})).toBe(200);
   expect(
@@ -145,6 +153,13 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
       decision: "approve",
     }),
   ).toBe(200);
+  // Still nothing: internal approval sends it to the client, it does not
+  // stand in for their decision.
+  await creator.page.reload();
+  await creator.page.getByRole("button", { name: /^Actions for/ }).first().click();
+  await expect(creator.page.getByRole("menuitem", { name: /^Add / })).toHaveCount(0);
+  await creator.page.keyboard.press("Escape");
+
   expect(
     await call(client, `/api/versions/${scriptAssetId}/client-decision`, { decision: "approve" }),
   ).toBe(200);
@@ -159,9 +174,11 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   await creator.page.goto(`/projects/${projectId}`);
   await creator.page.getByRole("button", { name: /^Actions for/ }).first().click();
 
-  // The row is offered rather than greyed out, and going through it is what
-  // proves the card is not locked.
-  const uploadNext = creator.page.getByRole("menuitem", { name: /Upload v2/ });
+  // The row names the work rather than a version number: the card has a script
+  // and nothing else, so what it wants next is the shoot. "Upload v2" was wrong
+  // twice over — the number belongs to whichever line the file joins, and a cut
+  // is not a revision of the script it came from.
+  const uploadNext = creator.page.getByRole("menuitem", { name: /^Add video/ });
   await expect(uploadNext).toBeVisible();
   await uploadNext.click();
 
@@ -178,4 +195,75 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   });
   expect(cut?.kind).toBe("video");
   expect(String(cut?.scriptAssetId)).toBe(scriptAssetId);
+});
+
+test("the dialog asks which script a cut came from, not whether it is new", async ({
+  browser,
+}) => {
+  const admin = await createActor(browser, "scriptpick");
+  const projectId = await createProject(admin.page, "Pick A Script");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadMedia(admin.page, FIXTURE_SCRIPT);
+  await waitForUploadsToSettle(admin.page);
+
+  const openDialog = async () => {
+    await admin.page.getByRole("button", { name: "New asset" }).first().click();
+    return admin.page.getByRole("dialog");
+  };
+
+  // --- While the script is still in draft ---------------------------------
+  let dialog = await openDialog();
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
+
+  // The file has already answered "is this a new thing?" — nothing but a script
+  // can start a card, so the question is not put.
+  await expect(dialog.getByLabel("This script is")).toBeHidden();
+
+  // And there is nowhere to put it, said here with the reason rather than left
+  // to the server to refuse after the bytes have moved.
+  await expect(dialog.getByRole("alert")).toContainText(/No script here has been approved/);
+  await expect(dialog.getByRole("button", { name: "Upload" })).toBeDisabled();
+  await admin.page.keyboard.press("Escape");
+
+  // --- Once the client has approved it ------------------------------------
+  await withDb(async (db) => {
+    const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
+    await db
+      .collection("assets")
+      .updateOne({ _id: video!.currentAssetId }, { $set: { workflowStatus: "approved" } });
+  });
+  await admin.page.reload();
+
+  dialog = await openDialog();
+  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
+
+  // The remaining question is the one that matters, and it is asked in those
+  // words: which script is this made from.
+  const script = dialog.getByLabel("Made from the script");
+  await expect(script).toBeVisible();
+  await script.click();
+
+  // Cards are named after the script that made them, so the row also says what
+  // is already on it — two runs at the same script would otherwise be one name
+  // twice over.
+  const option = admin.page.getByRole("listbox").getByRole("option").first();
+  await expect(option).toContainText("Script v1");
+  await option.click();
+
+  await dialog.getByLabel("What changed").fill("Bản dựng từ kịch bản đã duyệt");
+  await dialog.getByRole("button", { name: "Upload" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await waitForUploadsToSettle(admin.page);
+
+  // It landed on the script's card as its own v1, not as v2 of the script.
+  const rows = await withDb(async (db) =>
+    db
+      .collection("assets")
+      .find({ videoId: new ObjectId(videoId), status: { $ne: "deleted" } })
+      .toArray(),
+  );
+  const cut = rows.find((row) => row.kind === "video");
+  expect(cut).toBeDefined();
+  expect(cut!.versionNumber).toBe(1);
 });
