@@ -1754,12 +1754,38 @@ broken in front of the user. A test that drives the thing you built rather than
 the thing somebody does is a test that certifies your own assumption.
 
 **What is left is enough.** "New asset" opens the dialog, which is the only
-place a title, a note and a script can be chosen anyway; the picker beside it is
-the quick path for scripts; and directory upload is untouched. Dragging cards
-between folders is a different protocol and was never involved.
+place a title, a note and a script can be chosen anyway; the board menu's
+"Upload asset" opens a picker that hands its file to the same dialog; and
+directory upload is untouched. Dragging cards between folders is a different
+protocol and was never involved.
 
 **`getRootProps` went with it.** With nothing to drop on, react-dropzone is here
 for its file input and the `open()` that triggers it. The root had been a
 liability of its own: react-dropzone answers `disabled` by putting
 `aria-disabled="true"` on it, and on a root wrapping the whole screen that
 announced every control inside the project as disabled.
+
+## D075 — A behaviour removed on a guess, and put back
+
+"Upload asset" on the board menu opens a file picker, and for a few minutes its
+file went to the New Asset dialog. That was never committed: it was written and
+then narrowed, within the same change, to drags only — on the reasoning that the
+picker is the quick path and a dialog would slow it down. A dev server
+recompiles on save, so the user was working in exactly that window, found the
+dialog useful, and lost it when drag-and-drop went.
+
+**The reasoning was wrong on its own terms.** Straight to the queue is only
+quick when the file is a script; anything else is refused there, with a toast
+and no next step. The dialog is the only place a title, a note and a parent
+script can be given, so for every kind but one it was the *shorter* path, not
+the longer one.
+
+**One file goes to the dialog; several stay a batch.** A dialog can only ask
+about one of them, and picking a folder's worth of scripts is a different
+intent from picking one file.
+
+**What made it invisible.** Narrowing a behaviour a few minutes after writing it
+leaves nothing in the history to review — the diff that ships is already the
+narrowed one. There is now a test that walks the menu, the picker and the
+dialog, so the path has a name in the suite rather than living in the gap
+between two edits.

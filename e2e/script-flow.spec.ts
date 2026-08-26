@@ -304,3 +304,28 @@ test("closing the dialog leaves nothing behind for the next person", async ({ br
   await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
   await expect(dialog.getByRole("button", { name: /sample-script\.docx/ })).toBeVisible();
 });
+
+test("upload asset from the board menu asks in a dialog, not in the queue", async ({ browser }) => {
+  const admin = await createActor(browser, "boardmenu");
+  const projectId = await createProject(admin.page, "Board Menu");
+  await admin.page.goto(`/projects/${projectId}`);
+
+  // The path a person actually walks: right-click the board, choose the item,
+  // pick a file. It used to hand the file straight to the upload queue, which
+  // refused anything but a script and left them with a toast and no next step.
+  const [chooser] = await Promise.all([
+    admin.page.waitForEvent("filechooser"),
+    (async () => {
+      await admin.page.getByText("Nothing here yet").click({ button: "right" });
+      await admin.page.getByRole("menuitem", { name: "Upload asset" }).click();
+    })(),
+  ]);
+  await chooser.setFiles(FIXTURE);
+
+  const dialog = admin.page.getByRole("dialog");
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
+  await expect(dialog.getByRole("button", { name: /sample-5s\.mp4/ })).toBeVisible();
+
+  // And it is the same dialog, so it puts the same question about the file.
+  await expect(dialog.getByRole("alert")).toContainText(/No script here has been approved/);
+});

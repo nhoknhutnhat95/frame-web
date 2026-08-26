@@ -239,7 +239,15 @@ export async function uploadMedia(page: Page, fixture: string): Promise<string> 
   // approved the *previous* card's script — which is not a script at all.
   const before = await page.locator('[data-testid="video-card"]').count();
 
+  // The picker hands its file to the dialog rather than to the queue, so the
+  // upload is confirmed there. That is the flow a person walks: choose, then
+  // say what it is.
   await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_SCRIPT);
+  const opening = page.getByRole("dialog");
+  await expect(opening).toBeVisible({ timeout: 20_000 });
+  await opening.getByRole("button", { name: "Upload" }).click();
+  await expect(opening).toBeHidden({ timeout: 15_000 });
+
   await expect(page.locator('[data-testid="video-card"]')).toHaveCount(before + 1, {
     timeout: 180_000,
   });

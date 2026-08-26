@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDropzone } from "react-dropzone";
+import { describeCodec, type CodecNotice } from "@/lib/media-probe";
 import { toast } from "sonner";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
@@ -69,6 +70,10 @@ export function ProjectScreen(props: ProjectScreenProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   // Set when the dialog was opened from a card, which already names its target.
   const [versionFor, setVersionFor] = useState<VideoSummaryDto | null>(null);
+  // A file chosen through the board's picker, carried into the dialog so the
+  // questions it raises can be put rather than refused.
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [pickedNotice, setPickedNotice] = useState<CodecNotice | null>(null);
 
   const queue = useUploadQueue({ projectId: props.projectId });
 
@@ -83,10 +88,26 @@ export function ProjectScreen(props: ProjectScreenProps) {
         );
       }
 
+      if (accepted.length === 0) return;
+
       // Only the file picker reaches this now; dropping files onto the board is
-      // gone. Scripts each open a card. Anything else needs a card to join and
-      // the picker has no way to ask which, so it says so and stops — the New
-      // asset dialog is where that question gets put.
+      // gone. One file goes into the dialog, which is where a title, a note and
+      // the script it belongs to can be given. Handing it straight to the queue
+      // meant anything but a script was refused with nowhere to go.
+      if (accepted.length === 1) {
+        const chosen = accepted[0];
+        setPickedFile(chosen);
+        setVersionFor(null);
+        setDialogOpen(true);
+        // Read here rather than in the dialog: the codec check is asynchronous
+        // and an effect that set state from it is exactly what the compiler
+        // rules forbid. This is an event handler, so it may simply wait.
+        void describeCodec(chosen).then(setPickedNotice);
+        return;
+      }
+
+      // Several at once is a batch, and a dialog can only ask about one of
+      // them. Scripts each open a card; the rest need one to join.
       const scripts = accepted.filter((file) => formatForFile(file)?.kind === "script");
       if (scripts.length > 0) {
         queue.enqueue(scripts, { folderId: props.currentFolderId ?? undefined });
@@ -284,14 +305,23 @@ export function ProjectScreen(props: ProjectScreenProps) {
       />
 
       <NewVersionDialog
+        // Remounts when a different file is handed in, which is how the dialog
+        // takes its initial state from props without an effect that sets it.
+        key={pickedFile ? `${pickedFile.name}:${pickedFile.size}` : "picked-here"}
         open={dialogOpen}
         onOpenChange={(open) => {
           setDialogOpen(open);
-          if (!open) setVersionFor(null);
+          if (!open) {
+            setVersionFor(null);
+            setPickedFile(null);
+            setPickedNotice(null);
+          }
         }}
         projectId={props.projectId}
         videos={props.videos}
         forVideo={versionFor}
+        initialFile={pickedFile}
+        initialCodecNotice={pickedNotice}
         onEnqueue={(files, options) => queue.enqueue(files, options)}
       />
     </div>
