@@ -15,6 +15,7 @@ import { getLatestRequest, serializeReviewRequest } from "@/server/workflow/revi
 import { workflowCapabilitiesFor } from "@/server/workflow/capabilities";
 import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 import { listVideos } from "@/server/videos/video-service";
+import { scriptSourceFor } from "@/server/script/script-view";
 import { resolveUserNames } from "@/server/db/users";
 
 export const dynamic = "force-dynamic";
@@ -72,7 +73,7 @@ export default async function VideoReviewPage({
   const viewer = commentViewerFor(context);
   const audiences = readableAudiences(context);
 
-  const [comments, decisions, request, resolutions, names] = await Promise.all([
+  const [comments, decisions, request, resolutions, names, script] = await Promise.all([
     listComments({ assetId: selected._id, viewer, audiences }),
     listDecisions(selected._id, {
       stages: context.isClientReviewerOnly ? ["client"] : undefined,
@@ -80,6 +81,9 @@ export default async function VideoReviewPage({
     getLatestRequest(selected._id),
     listFeedbackResolutions(selected._id),
     resolveUserNames(versions.map((version) => version.uploadedBy)),
+    // The words this was made from, for the panel that floats over the player.
+    // Null on a script itself, and on anything that never came from one.
+    scriptSourceFor(context.video, selected, { clientOnly: context.isClientReviewerOnly }),
   ]);
 
   const sourceComments = selected.basedOnAssetId
@@ -122,6 +126,7 @@ export default async function VideoReviewPage({
       sourceComments={sourceComments}
       decisions={decisions}
       resolutions={resolutions}
+      script={script}
       request={request ? serializeReviewRequest(request) : null}
       pollIntervalMs={env().COMMENT_POLL_INTERVAL_MS}
       capabilities={workflowCapabilitiesFor(context, selected, current)}

@@ -2126,3 +2126,43 @@ upload that landed while the page sat open would otherwise be deleted in place
 of the version somebody meant. Two deletes at once are settled by the
 conditional update, and the loser is told rather than left reporting a removal
 it did not make.
+
+## D089 — The script, floating over the thing made from it
+
+A cut is reviewed against the words it came from, and until now reading them
+meant leaving the page. Every asset that is not a script carries a **Script**
+button, and it opens the document over the player.
+
+**Not a modal, which is the whole design.** An overlay would grey out the
+player and a focus trap would stop the scrubbing — and reading the script
+*while* watching the cut is the entire reason to have it on screen. It floats,
+it is dragged by its title strip, and everything underneath keeps working. The
+E2E asserts exactly that by clicking a control behind it, because “not a modal”
+is a claim about what still works, not about how it looks.
+
+**It moves by writing `left`/`top` onto the node, not through state.** The
+document is expensive to render and `docx-preview` owns that DOM; putting the
+position in React would re-render it on every pointer move and fight the
+renderer for the same paragraphs. The position is remembered in module scope, so
+moving it aside once holds for the session — it is a property of the window
+arrangement, not of any one asset.
+
+**It opens on the left.** Something has to be covered: the right holds the
+comment rail and its composer, and covering a control somebody is reaching for
+is worse than covering part of a picture they can see around. The first
+arrangement opened on the right and sat squarely on the comment box.
+
+**Which script is the one it was made from, not the newest.** Read from the
+version's own `scriptAssetId`, recorded at upload and deliberately frozen. A
+cut made from the approved v2 must not start showing v5 because somebody
+rewrote the words afterwards — the reviewer would be marking it against a
+document nobody shot from. The panel's header says which version it is showing
+and whether that version is approved, so it never has to be guessed. Anything
+uploaded before the link existed falls back to resolving the card's approved
+script.
+
+**Read-only, and a client reviewer only sees a script that reached them.** The
+panel links to the script's own page rather than carrying a composer: comments
+belong to the thing being reviewed. The client visibility check is the same one
+the review page already applies to versions — opening a panel onto an internal
+draft would disclose it just as surely as showing the document would.

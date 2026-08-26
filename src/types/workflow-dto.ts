@@ -138,6 +138,21 @@ export interface VideoVersionOptionDto {
   isApproved: boolean;
 }
 
+/**
+ * The script a piece of work is read against.
+ *
+ * Carried by the review screen for everything that is not a script itself, so
+ * the words can be opened beside the cut without leaving the page.
+ */
+export interface ScriptSourceDto {
+  asset: AssetDto;
+  /** The script's own card, for the link that goes there to comment on it. */
+  videoId: string;
+  title: string;
+  versionNumber: number;
+  isApproved: boolean;
+}
+
 export interface VideoSummaryDto {
   id: string;
   projectId: string;

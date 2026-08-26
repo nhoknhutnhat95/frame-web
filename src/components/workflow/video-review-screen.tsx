@@ -2,18 +2,20 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { VideoReviewPlayer } from "@/components/review/video-review-player";
 import { WorkflowBar } from "@/components/workflow/workflow-bar";
 import { VersionSelector } from "@/components/workflow/version-selector";
 import { ChangesPanel } from "@/components/workflow/changes-panel";
 import { ShareDialog } from "@/components/share/share-dialog";
+import { ScriptWindow } from "@/components/review/script-window";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { CommentDto } from "@/types/dto";
 import type {
   ClientReviewRequestSummaryDto,
   DecisionSummaryDto,
   FeedbackResolutionDto,
+  ScriptSourceDto,
   VersionSummaryDto,
   WorkflowCapabilitiesDto,
 } from "@/types/workflow-dto";
@@ -40,6 +42,8 @@ interface VideoReviewScreenProps {
   sourceComments: CommentDto[];
   decisions: DecisionSummaryDto[];
   resolutions: FeedbackResolutionDto[];
+  /** The script this was made from. Null on a script, and on anything without one. */
+  script: ScriptSourceDto | null;
   request: ClientReviewRequestSummaryDto | null;
   pollIntervalMs: number;
   capabilities: WorkflowCapabilitiesDto;
@@ -63,6 +67,7 @@ export function VideoReviewScreen({
   sourceComments,
   decisions,
   resolutions,
+  script,
   request,
   pollIntervalMs,
   capabilities,
@@ -75,6 +80,7 @@ export function VideoReviewScreen({
   nextHref,
 }: VideoReviewScreenProps) {
   const [showChanges, setShowChanges] = useState(false);
+  const [showScript, setShowScript] = useState(false);
   const projectHref = `/projects/${projectId}`;
 
   return (
@@ -136,6 +142,21 @@ export function VideoReviewScreen({
           </div>
         ) : null}
 
+        {/* Only where there is one to read. A script has no script of its
+            own, and neither has anything uploaded before the link existed on a
+            card that never carried one. */}
+        {script ? (
+          <button
+            type="button"
+            onClick={() => setShowScript((open) => !open)}
+            aria-pressed={showScript}
+            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <FileText className="size-3.5" aria-hidden />
+            {showScript ? "Hide script" : "Script"}
+          </button>
+        ) : null}
+
         <button
           type="button"
           onClick={() => setShowChanges((open) => !open)}
@@ -195,6 +216,17 @@ export function VideoReviewScreen({
           </aside>
         ) : null}
       </div>
+
+      {/* Last in the tree and floating over everything: it belongs to the
+          screen rather than to the player, so scrubbing, commenting and even
+          changing version all carry on underneath it. */}
+      {script && showScript ? (
+        <ScriptWindow
+          script={script}
+          projectId={projectId}
+          onClose={() => setShowScript(false)}
+        />
+      ) : null}
     </div>
   );
 }
