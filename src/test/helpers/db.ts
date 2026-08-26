@@ -31,8 +31,11 @@ export async function clearTestDatabase(): Promise<void> {
   const db = await getDb();
   await Promise.all(
     [
-      "workspaces",
-      "workspace_members",
+      // Better Auth's own, because a test that creates accounts leaves them
+      // behind otherwise and the next one collides on the email address.
+      "user",
+      "account",
+      "session",
       "projects",
       "assets",
       "comments",

@@ -23,6 +23,12 @@ import { resolveUserNames } from "@/server/db/users";
  */
 
 export type ActivityAction =
+  // Administration of the installation. These carry no project, because they
+  // do not happen inside one — which is also why only an administrator reads
+  // them: the ordinary feed is scoped to projects and skips them entirely.
+  | "user.created"
+  | "user.role_changed"
+  | "user.password_reset"
   | "project.created"
   | "project.updated"
   | "project.status_changed"

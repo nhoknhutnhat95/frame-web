@@ -12,6 +12,7 @@ import {
   type VideoVersionFields,
 } from "@/server/db/collections";
 import { requireSession, type SessionUser } from "@/server/auth/session";
+import { isAdmin as administersInstallation } from "@/server/admin/admin-role";
 import {
   isClientOnly,
   unionProjectCapabilities,
@@ -71,20 +72,29 @@ export async function requireProjectContext(projectId: string | ObjectId): Promi
 
   const projectRoles = await loadProjectRoles(id, user.id);
 
+  // An administrator of the installation runs every project in it, without
+  // being written into each one. That is the one tier above a project role,
+  // and it is what makes creating an account and then putting somebody into a
+  // project a thing anybody can do at all.
+  const administersEverything = await administersInstallation(user.id);
+
   // Not a member, so it reads exactly like a project that is not there.
-  if (projectRoles.length === 0) {
+  if (projectRoles.length === 0 && !administersEverything) {
     throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found");
   }
 
-  const isAdmin = projectRoles.includes("project_admin");
+  const roles = administersEverything
+    ? ([...new Set([...projectRoles, "project_admin"])] as ProjectRole[])
+    : projectRoles;
+  const isAdmin = roles.includes("project_admin");
 
   return {
     user,
     project,
-    projectRoles,
-    capabilities: unionProjectCapabilities(projectRoles),
+    projectRoles: roles,
+    capabilities: unionProjectCapabilities(roles),
     // An admin is never treated as client-only, whatever else they hold.
-    isClientReviewerOnly: !isAdmin && isClientOnly(projectRoles),
+    isClientReviewerOnly: !isAdmin && isClientOnly(roles),
     isProjectAdmin: isAdmin,
   };
 }
@@ -171,6 +181,12 @@ async function isVideoClientVisible(video: VideoDocument): Promise<boolean> {
  * and there is no longer anyone who holds every project at once.
  */
 export async function listAccessibleProjectIds(userId: string): Promise<ObjectId[]> {
+  // An administrator of the installation can open every project in it.
+  if (await administersInstallation(userId)) {
+    const projects = await projectsCollection();
+    return (await projects.find({}, { projection: { _id: 1 } }).toArray()).map((row) => row._id);
+  }
+
   const members = await projectMembersCollection();
   const memberships = await members
     .find({ userId, status: "active" }, { projection: { projectId: 1 } })

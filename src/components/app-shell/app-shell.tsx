@@ -25,6 +25,8 @@ interface AppShellProps {
   user: { name: string; email: string };
   /** Projects usable as upload targets; empty hides the rail upload action. */
   uploadTargets: ProjectDto[];
+  /** Administers the installation, so the rail offers the way in. */
+  canAdminister?: boolean;
   children: React.ReactNode;
 }
 
@@ -33,7 +35,7 @@ interface AppShellProps {
  * Each page supplies its own header, because the dashboard and the review
  * screen need different top bars.
  */
-export function AppShell({ user, uploadTargets, children }: AppShellProps) {
+export function AppShell({ user, uploadTargets, canAdminister, children }: AppShellProps) {
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
 
@@ -62,6 +64,7 @@ export function AppShell({ user, uploadTargets, children }: AppShellProps) {
       <div className="flex h-svh overflow-hidden">
         <IconRail
           user={user}
+          canAdminister={canAdminister}
           homeHref={`/projects`}
           dashboardHref={`/dashboard`}
           onOpenSearch={openSearch}

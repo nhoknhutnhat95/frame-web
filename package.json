@@ -22,6 +22,7 @@
     "cleanup:uploads": "tsx --conditions react-server scripts/cleanup-uploads.ts",
     "reconcile:storage": "tsx --conditions react-server scripts/reconcile-storage.ts",
     "validate": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "users:default-passwords": "tsx --conditions react-server scripts/set-default-passwords.ts",
     "migrate:split-asset-cards": "tsx --conditions react-server scripts/migrate-split-asset-cards.ts",
     "migrate:drop-workspaces": "tsx --conditions react-server scripts/migrate-drop-workspaces.ts",
     "worker:review-deadlines": "tsx --conditions react-server scripts/process-review-deadlines.ts --watch",

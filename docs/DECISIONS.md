@@ -1999,3 +1999,44 @@ it fails when the tag is removed. Still thin, but it exists.
 
 The dashboard lists assets the same way and has the same gap. Left alone: it is
 a different screen, and nobody asked for it yet.
+
+## D085 — One role that is not a project role
+
+Creating an account and reading the whole audit log do not happen inside a
+project, so no project role can grant them. An administrator of the
+*installation* is a single flag on the account, and there is nothing above it —
+the owner tier the demo cast still carried had become a second name for project
+admin the moment workspaces went.
+
+**An administrator runs every project.** Otherwise creating an account and then
+putting somebody into a project would be two things nobody could do in sequence.
+This is deliberately the readmission of "one person sees everything", which
+removing workspaces had taken away; it is now a named role rather than a
+side effect of tenancy.
+
+**The last one cannot be removed.** There is nobody above an administrator to
+put the role back, so an installation with none is one where no account can
+ever be created again. Refused at the server; the screen also disables the
+button on your own row, because that is the one case where the control looks
+available.
+
+**Passwords are written through Better Auth's own hasher**, bypassing sign-up.
+Sign-up enforces a minimum length, and that rule is about a person choosing
+their own password — not about an administrator handing somebody their first
+one. It is why a three-character password is accepted here and nowhere else.
+
+**Administration is on the record.** Creating an account, granting the role and
+setting a password are written to the same activity log as everything else, with
+no project attached — and the admin audit view is the only reader that sees
+them, because every other feed is scoped to projects and skips them.
+
+**`pnpm users:default-passwords`** sets one password across every account and
+promotes the oldest if no administrator exists. It refuses to run in production:
+handing every account in a live system the same three characters is not a
+migration.
+
+**What the tests assert is the account, not the row.** Creating a user is proved
+by signing in as them in a second browser context; a name appearing in a list
+proves nothing about whether anybody can get in. And the refusal is checked at
+the API, because the missing link in the rail is a courtesy rather than a
+control.

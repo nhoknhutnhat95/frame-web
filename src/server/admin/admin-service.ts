@@ -1,0 +1,188 @@
+import "server-only";
+import { ObjectId } from "mongodb";
+import { getAuth } from "@/server/auth/auth";
+import { authUsersCollection, projectMembersCollection } from "@/server/db/collections";
+import { conflict, ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
+import { userFilter } from "@/server/admin/admin-role";
+import { logger } from "@/lib/logger";
+import { recordActivity } from "@/server/activity/activity-service";
+
+/**
+ * Administration of the installation, as opposed to of a project.
+ *
+ * Creating an account and reading the audit log do not happen inside a project,
+ * so no project role can grant them. This is the only role that is not a
+ * project role: one flag on the account, with nothing above it.
+ */
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  isAdmin: boolean;
+  createdAt: string | null;
+  /** Which projects they are in, and as what. */
+  memberships: Array<{ projectId: string; roles: string[]; status: string }>;
+}
+
+function idOf(record: { id?: string; _id: ObjectId | string }): string {
+  return record.id ?? String(record._id);
+}
+
+export async function listUsers(): Promise<AdminUser[]> {
+  const users = await authUsersCollection();
+  const members = await projectMembersCollection();
+
+  const records = await users.find({}).sort({ createdAt: 1 }).limit(500).toArray();
+  const ids = records.map(idOf);
+
+  const memberships = await members.find({ userId: { $in: ids } }).toArray();
+  const byUser = new Map<string, AdminUser["memberships"]>();
+  for (const membership of memberships) {
+    const list = byUser.get(membership.userId) ?? [];
+    list.push({
+      projectId: String(membership.projectId),
+      roles: membership.roles,
+      status: membership.status,
+    });
+    byUser.set(membership.userId, list);
+  }
+
+  return records.map((record) => ({
+    id: idOf(record),
+    name: record.name ?? "Unnamed",
+    email: record.email ?? "",
+    isAdmin: record.isAdmin === true,
+    createdAt: record.createdAt?.toISOString() ?? null,
+    memberships: byUser.get(idOf(record)) ?? [],
+  }));
+}
+
+export interface CreateUserInput {
+  name: string;
+  email: string;
+  password: string;
+  isAdmin: boolean;
+  createdBy: string;
+}
+
+/**
+ * Creates an account that can sign in.
+ *
+ * Through Better Auth's own adapter and hasher, so the password verifies the
+ * way any other one does. Sign-up is bypassed rather than called: this is an
+ * administrator creating somebody else's account, and the flow that exists is
+ * for a person creating their own.
+ */
+export async function createUser(input: CreateUserInput): Promise<AdminUser> {
+  const email = input.email.trim().toLowerCase();
+  const name = input.name.trim();
+
+  if (!email.includes("@")) throw validationFailed("That is not an email address");
+  if (name.length === 0) throw validationFailed("A name is required");
+  if (input.password.length === 0) throw validationFailed("A password is required");
+
+  const context = await (await getAuth()).$context;
+  if (await context.internalAdapter.findUserByEmail(email)) {
+    throw conflict(ERROR_CODES.CONFLICT, "Somebody already has that email address");
+  }
+
+  const created = await context.internalAdapter.createUser({
+    name,
+    email,
+    emailVerified: true,
+  });
+  const userId = String(created.id);
+
+  await context.internalAdapter.createAccount({
+    userId,
+    providerId: "credential",
+    accountId: userId,
+    password: await context.password.hash(input.password),
+  });
+
+  if (input.isAdmin) await setAdmin(userId, true, input.createdBy);
+
+  logger.info({ action: "admin.user.create", resourceId: userId, userId: input.createdBy });
+  await recordActivity({
+    projectId: null,
+    actor: { type: "user", userId: input.createdBy },
+    action: "user.created",
+    entityType: "member",
+    entityId: userId,
+    summary: `Created the account ${email}${input.isAdmin ? " as an administrator" : ""}`,
+  });
+
+  return {
+    id: userId,
+    name,
+    email,
+    isAdmin: input.isAdmin,
+    createdAt: new Date().toISOString(),
+    memberships: [],
+  };
+}
+
+/**
+ * Makes somebody an administrator, or stops them being one.
+ *
+ * The last one cannot be removed. There is nobody above an administrator to
+ * put it back, so an installation with none is one where no account can ever
+ * be created again.
+ */
+export async function setAdmin(userId: string, next: boolean, actorId: string): Promise<void> {
+  const users = await authUsersCollection();
+  const filter = userFilter(userId);
+  const record = await users.findOne(filter);
+  if (!record) throw notFound(ERROR_CODES.NOT_FOUND, "No such user");
+
+  if (!next) {
+    const remaining = await users.countDocuments({ isAdmin: true, _id: { $ne: record._id } });
+    if (remaining === 0) {
+      throw conflict(
+        ERROR_CODES.CONFLICT,
+        "This is the last administrator. Make somebody else one first.",
+      );
+    }
+  }
+
+  await users.updateOne(filter, { $set: { isAdmin: next, updatedAt: new Date() } });
+  logger.info({
+    action: "admin.user.role",
+    resourceId: userId,
+    userId: actorId,
+    resultCode: next ? "granted" : "revoked",
+  });
+  await recordActivity({
+    projectId: null,
+    actor: { type: "user", userId: actorId },
+    action: "user.role_changed",
+    entityType: "member",
+    entityId: userId,
+    summary: `${next ? "Made" : "Stopped"} ${record.email ?? userId} ${next ? "an administrator" : "being an administrator"}`,
+  });
+}
+
+/** Sets somebody's password, hashed the way sign-in expects to read it. */
+export async function setPassword(
+  userId: string,
+  password: string,
+  actorId: string,
+): Promise<void> {
+  if (password.length === 0) throw validationFailed("A password is required");
+
+  const context = await (await getAuth()).$context;
+  const hash = await context.password.hash(password);
+  await context.internalAdapter.updatePassword(userId, hash);
+
+  logger.info({ action: "admin.user.password", resourceId: userId, userId: actorId });
+  await recordActivity({
+    projectId: null,
+    actor: { type: "user", userId: actorId },
+    action: "user.password_reset",
+    entityType: "member",
+    entityId: userId,
+    // The password itself is never written anywhere but the hash.
+    summary: "Set a new password on that account",
+  });
+}

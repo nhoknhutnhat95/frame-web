@@ -244,6 +244,16 @@ export interface AuthUserDocument {
   name?: string;
   email?: string;
   image?: string | null;
+  /**
+   * An administrator of the installation, not of a project.
+   *
+   * Creating an account and reading the audit log belong to nobody in
+   * particular otherwise: a project is the top of the tree, and neither of
+   * those is a thing that happens inside one. This is the only role that is
+   * not a project role, and it is deliberately a single flag — there is no
+   * owner above it.
+   */
+  isAdmin?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 }

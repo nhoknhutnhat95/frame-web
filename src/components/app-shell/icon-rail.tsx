@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CloudUpload, Home, LayoutDashboard, type LucideIcon, Search } from "lucide-react";
+import {
+  CloudUpload,
+  Home,
+  LayoutDashboard,
+  type LucideIcon,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AccountMenu } from "@/components/app-shell/account-menu";
 import { HelpDialog } from "@/components/app-shell/help-dialog";
@@ -60,6 +67,8 @@ interface IconRailProps {
   user: { name: string; email: string };
   homeHref: string;
   dashboardHref: string;
+  /** Administration of the installation: absent for everybody else. */
+  canAdminister?: boolean;
   onOpenSearch?: () => void;
   onOpenUpload?: () => void;
 }
@@ -68,6 +77,7 @@ export function IconRail({
   user,
   homeHref,
   dashboardHref,
+  canAdminister,
   onOpenSearch,
   onOpenUpload,
 }: IconRailProps) {
@@ -87,6 +97,14 @@ export function IconRail({
         isActive={isDashboard}
       />
       <RailItem label="Projects" icon={Home} href={homeHref} isActive={isHome} />
+      {canAdminister ? (
+        <RailItem
+          label="Administration"
+          icon={ShieldCheck}
+          href="/admin"
+          isActive={pathname === "/admin"}
+        />
+      ) : null}
       <NotificationBell />
       {onOpenSearch ? <RailItem label="Search" icon={Search} onClick={onOpenSearch} /> : null}
       {onOpenUpload ? (

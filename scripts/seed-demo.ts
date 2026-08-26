@@ -10,6 +10,7 @@ import { closeMongoClient } from "@/server/db/mongodb";
 import {
   assetsCollection,
   projectMembersCollection,
+  authUsersCollection,
   projectsCollection,
   tagsCollection,
   foldersCollection,
@@ -61,6 +62,8 @@ interface SeedAccount {
   name: string;
   email: string;
   projectRoles: ProjectRole[];
+  /** The installation's administrator. Exactly one of these in the cast. */
+  administersInstallation?: boolean;
   summary: string;
 }
 
@@ -72,18 +75,16 @@ interface SeedAccount {
  */
 const ACCOUNTS: SeedAccount[] = [
   {
-    key: "owner",
-    name: "Olivia Owner",
-    email: "owner@demo.test",
-    projectRoles: ["project_admin"],
-    summary: "Everything, including deleting projects and overriding decisions",
-  },
-  {
     key: "admin",
     name: "Adam Admin",
     email: "admin@demo.test",
     projectRoles: ["project_admin"],
-    summary: "Runs the project: members, roles, tags, overrides",
+    // The only role that is not a project role: creating accounts and reading
+    // the audit log happen outside every project, so no project role grants
+    // them. There is nothing above it — the owner tier this cast used to have
+    // was a second name for the same powers.
+    administersInstallation: true,
+    summary: "Runs the installation: accounts, roles, the audit log, and this project",
   },
   {
     key: "projectadmin",
@@ -588,6 +589,15 @@ async function main() {
   }
   console.log(`Accounts: ${created} created, ${ACCOUNTS.length - created} already existed.`);
 
+  // Written directly: the flag is not part of sign-up, and there is nobody to
+  // grant it from inside the app until the first administrator exists.
+  const users = await authUsersCollection();
+  await users.updateMany({}, { $set: { isAdmin: false } });
+  for (const seed of ACCOUNTS.filter((account) => account.administersInstallation)) {
+    await users.updateOne({ email: seed.email }, { $set: { isAdmin: true } });
+    console.log(`Administrator: ${seed.email}`);
+  }
+
   // --- Project and membership --------------------------------------------
   const projects = await projectsCollection();
   let project = await projects.findOne({ name: PROJECT_NAME });
@@ -601,7 +611,7 @@ async function main() {
       coverAssetId: null,
       defaultInternalReviewerIds: [],
       defaultClientReviewerIds: [],
-      createdBy: cast.owner.id,
+      createdBy: cast.admin.id,
       createdAt: new Date(),
       updatedAt: new Date(),
       archivedAt: null,
@@ -620,7 +630,7 @@ async function main() {
           _id: new ObjectId(),
           projectId: project._id,
           userId: cast[seed.key].id,
-          invitedBy: cast.owner.id,
+          invitedBy: cast.admin.id,
           createdAt: new Date(),
         },
       },
@@ -657,7 +667,7 @@ async function main() {
       tagIds.set(name, existing._id);
       continue;
     }
-    const tag = await createTag({ project, name, color, createdBy: cast.owner.id });
+    const tag = await createTag({ project, name, color, createdBy: cast.admin.id });
     tagIds.set(name, tag._id);
   }
   console.log(`Tags: ${tagIds.size}.`);
