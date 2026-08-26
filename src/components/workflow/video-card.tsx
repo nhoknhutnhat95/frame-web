@@ -166,6 +166,11 @@ export function VideoCard({
     status: video.workflowStatus,
   });
 
+  // Whether this is an undo of the last upload or the end of the card. The
+  // server works it out from the versions that exist; saying it in the menu and
+  // again in the dialog is what stops the second one being a surprise.
+  const removesVersion = video.deleteRemoves === "version";
+
   async function rate(value: number | null) {
     try {
       await apiFetch(`/api/videos/${video.id}/rating`, { method: "PUT", body: { value } });
@@ -187,8 +192,22 @@ export function VideoCard({
         });
         toast.success(`"${video.title}" archived`);
       } else {
-        await apiFetch(`/api/videos/${video.id}`, { method: "DELETE" });
-        toast.success(`"${video.title}" deleted`);
+        // The version this page is showing, so an upload that landed since it
+        // loaded is refused rather than deleted in place of the one meant.
+        const query = video.currentVersionId ? `?versionId=${video.currentVersionId}` : "";
+        const result = await apiFetch<{
+          removed: "version" | "asset";
+          versionNumber?: number;
+          currentVersionNumber?: number;
+        }>(`/api/videos/${video.id}${query}`, { method: "DELETE" });
+
+        // What the server did, not what the menu offered: the two can differ if
+        // somebody uploaded or deleted while this card sat on screen.
+        toast.success(
+          result.removed === "version"
+            ? `v${result.versionNumber} deleted — "${video.title}" is back on v${result.currentVersionNumber}`
+            : `"${video.title}" deleted`,
+        );
       }
       setConfirming(null);
       router.refresh();
@@ -339,7 +358,7 @@ export function VideoCard({
       ? ([
           {
             key: "delete",
-            label: "Delete",
+            label: removesVersion ? `Delete v${video.currentVersionNumber}` : "Delete",
             icon: Trash2,
             variant: "destructive",
             separatorBefore: !canAdminister,
@@ -656,12 +675,18 @@ export function VideoCard({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {confirming === "delete" ? "Delete this asset?" : "Archive this asset?"}
+              {confirming === "archive"
+                ? "Archive this asset?"
+                : removesVersion
+                  ? `Delete v${video.currentVersionNumber}?`
+                  : "Delete this asset?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {confirming === "delete"
-                ? `"${video.title}" and all of its versions, comments and decisions stop being reachable. The activity log keeps the record.`
-                : `"${video.title}" moves out of the active list. Nothing is lost, and an admin can restore it.`}
+              {confirming === "archive"
+                ? `"${video.title}" moves out of the active list. Nothing is lost, and an admin can restore it.`
+                : removesVersion
+                  ? `v${video.currentVersionNumber} and the comments on it stop being reachable. "${video.title}" goes back to the version before it, which keeps its own comments and decisions.`
+                  : `"${video.title}" and all of its versions, comments and decisions stop being reachable. The activity log keeps the record.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deleteRefusalReason, mayDeleteVideo, type DeleteVideoFacts } from "@/lib/video-deletion";
+import { deleteRefusalReason, deleteRemoves, mayDeleteVideo, type DeleteVideoFacts } from "@/lib/video-deletion";
 
 /**
  * The delete rule, which the route and the card both read.
@@ -79,5 +79,19 @@ describe("saying why not", () => {
     expect(deleteRefusalReason(facts({ createdById: "somebody-else" }))).toMatch(/somebody else/i);
     expect(deleteRefusalReason(facts({ status: "pending_client_review" }))).toMatch(/reviewer/i);
     expect(deleteRefusalReason(facts({ canDeleteOwnDraft: false }))).toMatch(/permission/i);
+  });
+});
+
+describe("what a delete takes", () => {
+  it("peels off the newest version when there is one underneath", () => {
+    expect(deleteRemoves(2)).toBe("version");
+    expect(deleteRemoves(7)).toBe("version");
+  });
+
+  it("takes the card only when there is nothing to fall back to", () => {
+    expect(deleteRemoves(1)).toBe("asset");
+    // A card whose first upload never finished has no version at all, and
+    // deleting it is the only thing delete could mean there.
+    expect(deleteRemoves(0)).toBe("asset");
   });
 });

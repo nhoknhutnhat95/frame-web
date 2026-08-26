@@ -5,8 +5,10 @@ import {
   grantRoles,
   reviewUrl,
   uploadVideo,
+  uploadNextVersion,
   waitForUploadsToSettle,
   cardOfKind,
+  FIXTURE,
 } from "./phase2-helpers";
 
 /**
@@ -26,12 +28,20 @@ async function deleteViaApi(page: Page, videoId: string) {
   return page.evaluate(async (id) => {
     const response = await fetch(`/api/videos/${id}`, { method: "DELETE" });
     let message = "";
+    let removed = "";
     try {
-      message = ((await response.json()) as { error?: { message?: string } }).error?.message ?? "";
+      // The reply says which of the two things it did, because the same call
+      // means "take this version off" on a card that has an earlier one.
+      const body = (await response.json()) as {
+        error?: { message?: string };
+        removed?: string;
+      };
+      message = body.error?.message ?? "";
+      removed = body.removed ?? "";
     } catch {
-      // 204 has no body.
+      // A refusal without a body.
     }
-    return { status: response.status, message };
+    return { status: response.status, message, removed };
   }, videoId);
 }
 
@@ -98,7 +108,12 @@ test("a creator cannot delete their own work once a reviewer has it", async ({ b
 
   // An admin is still able to, which is the whole point of the exception.
   await admin.page.goto(`/projects/${projectId}`);
-  expect(await deleteViaApi(admin.page, videoId)).toMatchObject({ status: 204 });
+  // One version on this card, so there is nothing to fall back to and the card
+  // itself goes — which the reply says rather than leaving the caller to guess.
+  expect(await deleteViaApi(admin.page, videoId)).toMatchObject({
+    status: 200,
+    removed: "asset",
+  });
 });
 
 test("a creator cannot delete somebody else's video", async ({ browser }) => {
@@ -144,4 +159,50 @@ test("a reviewer is never offered a delete, and is refused if they ask", async (
   await reviewer.page.keyboard.press("Escape");
 
   expect(await deleteViaApi(reviewer.page, videoId)).toMatchObject({ status: 403 });
+});
+
+test("deleting a later version keeps the card and everything said about the first", async ({
+  browser,
+}) => {
+  const admin = await createActor(browser, "delv2");
+  const projectId = await createProject(admin.page, "Delete One Version");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  // A note on v1 — the thing that used to disappear.
+  await admin.page.goto(reviewUrl(projectId, videoId));
+  await admin.page.getByLabel("Comment", { exact: true }).fill("The second half drags");
+  await admin.page.getByRole("button", { name: "Send comment" }).click();
+  await expect(admin.page.getByText("The second half drags")).toBeVisible({ timeout: 20_000 });
+
+  await admin.page.goto(`/projects/${projectId}`);
+  await uploadNextVersion(admin.page, "video", FIXTURE, "Tightened the middle");
+  await admin.page.reload();
+
+  // The menu says which version is going, so the dialog is not the first place
+  // anybody learns what "delete" means here.
+  await cardOfKind(admin.page, "video").click({ button: "right" });
+  const items = await menuOf(admin.page);
+  expect(items).toContain("Delete v2");
+  expect(items).not.toContain("Delete");
+
+  await admin.page.getByRole("menuitem", { name: "Delete v2" }).click();
+  await admin.page.getByRole("button", { name: "Delete", exact: true }).click();
+
+  // The card is still there, standing on v1 again.
+  const card = cardOfKind(admin.page, "video");
+  await expect(card).toHaveCount(1, { timeout: 20_000 });
+  await expect(card.getByText("v1", { exact: true })).toBeVisible({ timeout: 20_000 });
+
+  // And so is what was written about it, which is the whole reason this is not
+  // an asset delete.
+  await admin.page.goto(reviewUrl(projectId, videoId));
+  await expect(admin.page.getByText("The second half drags")).toBeVisible({ timeout: 20_000 });
+
+  // One version left, so the next delete is the card's — said in those words.
+  await admin.page.goto(`/projects/${projectId}`);
+  await cardOfKind(admin.page, "video").click({ button: "right" });
+  expect(await menuOf(admin.page)).toContain("Delete");
 });

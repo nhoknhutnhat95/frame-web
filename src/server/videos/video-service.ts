@@ -4,6 +4,7 @@ import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
+import { deleteRemoves } from "@/lib/video-deletion";
 import { computeInternalDueAt } from "@/server/workflow/transition-policy";
 import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
 import type { ProjectRole } from "@/server/db/collections";
@@ -93,6 +94,15 @@ export interface VideoDto {
   createdByName: string | null;
   /** Who uploaded it, so the delete rule can ask whether it is theirs. */
   createdById: string;
+  /**
+   * What deleting this card would take: its newest version, or all of it.
+   *
+   * Computed here rather than counted on screen, because the list of versions a
+   * card carries is only the downloadable ones — a v2 still processing is
+   * missing from it, and a card that thought it had one version would offer to
+   * delete the lot.
+   */
+  deleteRemoves: "version" | "asset";
   internalReviewerIds: string[];
   clientReviewerIds: string[];
   unresolvedFeedbackCount: number;
@@ -528,6 +538,9 @@ async function decorateVideos(
       processingError: current?.status === "error" ? (current.errorMessage ?? null) : null,
       createdByName: names.get(video.createdBy) ?? null,
       createdById: video.createdBy,
+      // Every version on the line, not the filtered list above: one still
+      // processing is as much a thing to peel off as a finished one.
+      deleteRemoves: deleteRemoves((versionsByVideo.get(video._id.toHexString()) ?? []).length),
       internalReviewerIds: video.internalReviewerIds,
       clientReviewerIds: video.clientReviewerIds,
       unresolvedFeedbackCount: current ? (openByAsset.get(current._id.toHexString()) ?? 0) : 0,

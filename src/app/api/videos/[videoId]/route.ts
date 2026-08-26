@@ -1,15 +1,16 @@
 import { ObjectId } from "mongodb";
 import { updateVideoSchema } from "@/schemas/workflow";
 import { resolveFolder } from "@/server/folders/folder-service";
-import { getVersion } from "@/server/videos/version-service";
+import { getVersion, listVersions } from "@/server/videos/version-service";
+import { deleteNewestVersion } from "@/server/videos/version-deletion";
 import { workflowCapabilitiesFor } from "@/server/workflow/capabilities";
-import { deleteRefusalReason, mayDeleteVideo } from "@/lib/video-deletion";
+import { deleteRefusalReason, deleteRemoves, mayDeleteVideo } from "@/lib/video-deletion";
 import { forbidden } from "@/lib/errors";
 import { requireVideoContext } from "@/server/permissions/permission-service";
 import { getVideoDto, softDeleteVideo, updateVideo } from "@/server/videos/video-service";
 import { recordActivity } from "@/server/activity/activity-service";
 import { idToString } from "@/server/db/serialize";
-import { handleRouteError, jsonOk, noContent, readJsonBody } from "@/server/http/respond";
+import { handleRouteError, jsonOk, readJsonBody } from "@/server/http/respond";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -93,27 +94,65 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
   }
 }
 
-export async function DELETE(_request: Request, ctx: RouteContext<"/api/videos/[videoId]">) {
+/**
+ * Deleting.
+ *
+ * One route, because "delete this" is one intent: what it takes depends on what
+ * is there, and only the server knows that for certain. A card standing on more
+ * than one version loses its newest — the comments and decisions on the ones
+ * below belong to the people who wrote them, not to whoever last uploaded. A
+ * card standing on one version has nothing to fall back to, so it goes.
+ */
+export async function DELETE(request: Request, ctx: RouteContext<"/api/videos/[videoId]">) {
   try {
     const { videoId } = await ctx.params;
     // Viewing is the floor; the rest of the rule needs the record, so the
     // capability alone cannot answer it.
     const context = await requireVideoContext(videoId, "video.view");
 
-    const current = context.video.currentAssetId
-      ? await getVersion(context.video.currentAssetId)
-      : null;
+    const line = await listVersions(context.video._id);
+    const newest = line[0] ?? null;
+    const removes = deleteRemoves(line.length);
 
     const facts = {
       canArchiveAny: context.capabilities.has("video.archive"),
       canDeleteOwnDraft: context.capabilities.has("video.deleteOwnDraft"),
       actorUserId: context.user.id,
       createdById: context.video.createdBy,
-      status: current?.workflowStatus ?? null,
+      status: newest?.workflowStatus ?? null,
     };
     // The same function the card reads before drawing the button, so the screen
     // and the server cannot disagree about who may do this.
     if (!mayDeleteVideo(facts)) throw forbidden(deleteRefusalReason(facts));
+
+    if (removes === "version") {
+      // Sent by the card so that an upload nobody on this page saw is refused
+      // rather than silently deleted in place of the version they meant.
+      const expected = new URL(request.url).searchParams.get("versionId") ?? undefined;
+      const { removed, current } = await deleteNewestVersion(
+        context.video,
+        context.user.id,
+        expected,
+      );
+
+      await recordActivity({
+        projectId: context.project._id,
+        videoId: context.video._id,
+        assetId: removed._id,
+        actor: { type: "user", userId: context.user.id },
+        action: "version.deleted",
+        entityType: "version",
+        entityId: idToString(removed._id),
+        summary: `Deleted v${removed.versionNumber} of "${context.video.title}"`,
+        metadata: { versionNumber: removed.versionNumber, fellBackTo: current.versionNumber },
+      });
+
+      return jsonOk({
+        removed: "version" as const,
+        versionNumber: removed.versionNumber,
+        currentVersionNumber: current.versionNumber,
+      });
+    }
 
     await softDeleteVideo(context.video, context.user.id);
 
@@ -127,7 +166,7 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/videos/[
       summary: `Deleted the video "${context.video.title}"`,
     });
 
-    return noContent();
+    return jsonOk({ removed: "asset" as const });
   } catch (error) {
     return handleRouteError(error, { action: "video.delete" });
   }

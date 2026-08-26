@@ -179,6 +179,15 @@ export interface VideoSummaryDto {
   createdByName: string | null;
   /** Who uploaded it, so the delete rule can ask whether it is theirs. */
   createdById: string;
+  /**
+   * What deleting this card would take: its newest version, or all of it.
+   *
+   * Computed here rather than counted on screen, because the list of versions a
+   * card carries is only the downloadable ones — a v2 still processing is
+   * missing from it, and a card that thought it had one version would offer to
+   * delete the lot.
+   */
+  deleteRemoves: "version" | "asset";
   internalReviewerIds: string[];
   clientReviewerIds: string[];
   /** Whether it is the viewer's turn to act on this. */

@@ -62,13 +62,16 @@ export async function kindOfCard(videoId: ObjectId): Promise<MediaKind | null> {
 /**
  * The next version number on this card.
  *
- * The highest number reached, not how many survive: deleting a version in the
- * middle of the line lowered a count and handed out a number already in use.
+ * The highest number ever reached, not how many survive. Deleted versions are
+ * counted for exactly that reason: v2 was announced, discussed and reviewed
+ * under that name, and handing the name to a different file later would make
+ * every record of the first one ambiguous. Deleting v2 leaves a gap, and a gap
+ * is the honest shape of what happened.
  */
 export async function allocateVersionNumber(videoId: ObjectId): Promise<number> {
   const assets = await assetsCollection();
   const rows = (await assets
-    .find({ videoId, status: { $ne: "deleted" } }, { projection: { versionNumber: 1 } })
+    .find({ videoId }, { projection: { versionNumber: 1 } })
     .toArray()) as AssetVersionDocument[];
 
   const highest = rows.reduce((top, row) => Math.max(top, row.versionNumber ?? 0), 0);

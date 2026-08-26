@@ -2077,3 +2077,52 @@ in views where one card can appear twice; now it only hides the folder path and
 a new folder to go in. `BoardDragPayload` keeps its arrays: the move API takes
 lists, and narrowing the wire format to a single id would be churn for a shape
 that wants the plural back on the day bulk actions arrive.
+
+## D088 — Delete meant the card, even when it should have meant the upload
+
+A v1 came back rejected, a v2 went up to answer it, and deleting that v2 took
+the whole card: v1, the comments on it and the decision that asked for the
+change. Delete had only ever had one meaning, because until versions could be
+peeled off there was only one thing to delete.
+
+**One route, and the server decides which of the two it is.** `DELETE
+/api/videos/:id` removes the newest version when there is an earlier one to
+fall back to, and the card itself when there is not. The screen reads the same
+rule — the menu says **Delete v3**, and the dialog says what goes — but the
+count it reads comes from the server, because a card's own version list holds
+only the downloadable ones and a v2 still processing is missing from it. When
+the two disagree, the server's answer is the less destructive one, and the
+toast reports what actually happened rather than what was offered.
+
+**Only the newest, for the same reason only the newest can be revised.** The
+versions below are what later ones were built on and what the feedback
+resolutions point at. Pulling one out of the middle would break the trail
+rather than shorten it.
+
+**The status underneath is derived, not stored.** Uploading v2 overwrites v1's
+status with `superseded`, so putting the card back on v1 needs the status it
+had before — and left as `superseded` it would be a current version nothing can
+be done with: no new version, no submission, no way forward. A decision record
+is immutable and already says what a stage concluded about that exact version,
+so the status is read back from the decisions. Recording it a second time on
+the version would be another copy to hold in step, and it would be missing from
+every row written before the field existed. A version nobody decided on was
+never reviewed, which makes it a draft.
+
+**A deleted number is never handed out again.** `allocateVersionNumber` already
+said it took “the highest number reached, not how many survive”, but it was
+filtering deleted rows out of the very query that answers that. It never showed,
+because nothing could delete a numbered version until now. v2 was announced and
+reviewed under that name; a different file wearing it later would make every
+record of the first one ambiguous. Deleting v2 leaves a gap, and the gap is the
+honest shape of what happened.
+
+**Deleting a version cancels the client review it was sitting in.** Left
+pending, the request would keep counting down towards auto-approving a file
+that is not there.
+
+**The card sends the version it is showing, and a stale one is refused.** An
+upload that landed while the page sat open would otherwise be deleted in place
+of the version somebody meant. Two deletes at once are settled by the
+conditional update, and the loser is told rather than left reporting a removal
+it did not make.

@@ -45,6 +45,7 @@ export type ActivityAction =
   | "video.restored"
   | "video.tags_changed"
   | "version.uploaded"
+  | "version.deleted"
   | "version.processing_failed"
   | "version.ready"
   | "version.submitted_internal"

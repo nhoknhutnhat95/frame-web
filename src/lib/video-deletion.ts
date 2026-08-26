@@ -41,6 +41,25 @@ export interface DeleteVideoFacts {
   status: WorkflowStatusDto | null;
 }
 
+/**
+ * What deleting takes with it.
+ *
+ * A card with an earlier version to fall back on loses only its newest one.
+ * Somebody who uploads v2 over a rejected v1 and then thinks better of v2 is
+ * undoing their own upload — not throwing away the review that asked for it.
+ * Taking the whole card would take v1's comments and decisions down too, which
+ * is what this used to do, and nobody reading “delete” expected that.
+ *
+ * The count is every version on the line, whatever state it is in: a v2 still
+ * processing is as much a thing to peel off as a finished one.
+ *
+ * Read by the menu that words the action, the dialog that says what will go,
+ * and the route that carries it out.
+ */
+export function deleteRemoves(versionCount: number): "version" | "asset" {
+  return versionCount > 1 ? "version" : "asset";
+}
+
 export function mayDeleteVideo(facts: DeleteVideoFacts): boolean {
   if (facts.canArchiveAny) return true;
   if (!facts.canDeleteOwnDraft) return false;
