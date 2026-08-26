@@ -2057,3 +2057,23 @@ worth reading before agreeing.
 **Sessions go with the accounts.** A session pointing at a deleted user is the
 same leftover for the same reason, and pruning one without the other leaves the
 job half done.
+
+## D087 — Ticking a card bought nothing
+
+Every asset and folder card carried a checkbox, and the section headings carried
+a select-all. They were built for actions that do not exist: there is no bulk
+edit and no bulk delete, so the only thing a selection could do was move — and
+moving is already on each card's own menu.
+
+**The checkboxes are gone, and so is the bar that counted them.** With that bar
+went its **Move to…** for several items at once, and the drag that carried a
+whole selection. Moving still works both ways it always did, one card at a time:
+the card's own menu, and dragging the card onto a folder. The drag chip loses
+its “N items” face for the same reason — no drag can carry more than one now.
+
+**`isNarrowed` stays, for a different reason.** It used to switch selection off
+in views where one card can appear twice; now it only hides the folder path and
+**New folder**, because a filtered or tag-grouped board has no single “here” for
+a new folder to go in. `BoardDragPayload` keeps its arrays: the move API takes
+lists, and narrowing the wire format to a single id would be churn for a shape
+that wants the plural back on the day bulk actions arrive.

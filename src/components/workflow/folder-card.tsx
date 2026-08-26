@@ -5,7 +5,6 @@ import Link from "next/link";
 import Image from "next/image";
 import { Folder, MoreHorizontal, MoveRight, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
@@ -49,9 +48,6 @@ const FOLDER_TINT = "bg-[color-mix(in_oklab,var(--primary)_18%,var(--panel))]";
 export function FolderCard({
   folder,
   href,
-  selected,
-  selectable,
-  onSelectedChange,
   canManage,
   isList = false,
   onRename,
@@ -59,25 +55,19 @@ export function FolderCard({
   onDelete,
   onDragStart,
   onDropItems,
-  selectedCount,
 }: {
   folder: FolderSummaryDto;
   href: string;
-  selected: boolean;
-  selectable: boolean;
-  onSelectedChange: (selected: boolean) => void;
   canManage: boolean;
   /** Drawn as a table row rather than a tile, to match the asset rows. */
   isList?: boolean;
   onRename: () => void;
   onMove: () => void;
   onDelete: () => void;
-  /** Writes what this drag carries — this folder, or the whole selection. */
+  /** Writes what this drag carries. */
   onDragStart: (dataTransfer: DataTransfer) => void;
   /** Something from the board was dropped on this folder. */
   onDropItems: (payload: BoardDragPayload) => void;
-  /** How many things are selected, so a group drag says so on the chip. */
-  selectedCount: number;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [isOver, setIsOver] = useState(false);
@@ -135,11 +125,11 @@ export function FolderCard({
         isList
           ? "rounded-lg hover:bg-panel-elevated"
           : "rounded-xl rounded-tl-none bg-panel hover:bg-panel-elevated",
-        (selected || menuOpen) && "bg-panel-elevated",
+        menuOpen && "bg-panel-elevated",
         // A drop target says yes with colour across the whole shape, not only
         // an outline: the eye lands on the fill before it reads the edge.
         isOver && `${FOLDER_TINT} hover:${FOLDER_TINT} ${FOLDER_OUTLINE}`,
-        (selected || menuOpen) && !isOver && FOLDER_OUTLINE,
+        menuOpen && !isOver && FOLDER_OUTLINE,
         canManage && "cursor-grab active:cursor-grabbing",
         isDragging && "opacity-40",
       )}
@@ -198,7 +188,7 @@ export function FolderCard({
             className={cn(
               // Overlaps the body so the two read as one piece of material.
               "absolute -top-2.5 left-0 h-4 w-16 rounded-t-lg bg-panel transition-colors duration-150 group-hover/folder:bg-panel-elevated",
-              (selected || menuOpen) && "bg-panel-elevated",
+              menuOpen && "bg-panel-elevated",
               isOver && `${FOLDER_TINT} group-hover/folder:${FOLDER_TINT}`,
             )}
             aria-hidden
@@ -233,22 +223,6 @@ export function FolderCard({
         </>
       )}
 
-      {selectable ? (
-        <span
-          className={cn(
-            "absolute top-5 left-5 transition-opacity duration-150",
-            selected ? "opacity-100" : "opacity-0 group-hover/folder:opacity-100",
-          )}
-        >
-          <Checkbox
-            checked={selected}
-            onCheckedChange={(next) => onSelectedChange(next === true)}
-            aria-label={`Select ${folder.name}`}
-            className="bg-background/90"
-          />
-        </span>
-      ) : null}
-
       {actions.length > 0 ? (
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
           <DropdownMenuTrigger asChild>
@@ -275,7 +249,6 @@ export function FolderCard({
       isFolder
       posterUrl={folder.previewPosterUrls[0] ?? null}
       caption={folder.name}
-      count={selected ? selectedCount : 1}
     />
   ) : null;
 

@@ -9,11 +9,9 @@ import {
   FolderPlus,
   Layers,
   ListFilter,
-  MoveRight,
   Plus,
   Tag as TagIcon,
   Upload,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,7 +25,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { VideoCard } from "@/components/workflow/video-card";
@@ -143,8 +140,6 @@ export function ProjectVideosTab({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
-  const [selectedVideoIds, setSelectedVideoIds] = useState<Set<string>>(new Set());
-  const [selectedFolderIds, setSelectedFolderIds] = useState<Set<string>>(new Set());
   const [folderDialog, setFolderDialog] = useState<{ editing: FolderSummaryDto | null } | null>(
     null,
   );
@@ -209,45 +204,20 @@ export function ProjectVideosTab({
   };
 
   // A view where one card can appear twice, or where what is on screen is not
-  // what the folder holds. Selecting in either has no single meaning: filtering
-  // reaches across folders, and grouping by tag lists a card once per tag it
-  // carries. Grouping by script or by status does neither — each card has one
-  // script and one status, so it appears exactly once and selection still means
-  // what it says. This used to refuse every grouping, which turned off folders,
-  // multi-select and drag-to-move for everybody the moment grouping by script
-  // became the default.
+  // what the folder holds: filtering reaches across folders, and grouping by
+  // tag lists a card once per tag it carries. The folder controls are hidden
+  // there, because there is no single “here” for a new folder to go in or for
+  // the path to point at. Grouping by script or by status does neither — each
+  // card has one script and one status, so it appears exactly once and the
+  // folder shown is still the folder it is in.
   const isNarrowed =
     Boolean(searchParams.get("search")) ||
     selectedTagIds.size > 0 ||
     selectedStatuses.size > 0 ||
     groupBy === "tag";
-  const selectable = canManageFolders && !isNarrowed;
 
-  const selectedCount = selectedVideoIds.size + selectedFolderIds.size;
-  const clearSelection = useCallback(() => {
-    setSelectedVideoIds(new Set());
-    setSelectedFolderIds(new Set());
-  }, []);
-
-  /**
-   * What a drag carries.
-   *
-   * Dragging a card that is part of the selection takes the whole selection
-   * with it, which is what someone who just ticked six boxes expects. Dragging
-   * an unselected card takes only that one and leaves the selection alone.
-   */
+  /** What a drag carries: the one card or folder it started from. */
   function dragPayloadFor(kind: "video" | "folder", id: string, label: string): BoardDragPayload {
-    const inSelection = kind === "video" ? selectedVideoIds.has(id) : selectedFolderIds.has(id);
-
-    if (inSelection && selectedCount > 1) {
-      return {
-        videoIds: [...selectedVideoIds],
-        folderIds: [...selectedFolderIds],
-        label: `${selectedCount} ${pluralize(selectedCount, "item")}`,
-        fromFolderId: currentFolderId,
-      };
-    }
-
     return {
       videoIds: kind === "video" ? [id] : [],
       folderIds: kind === "folder" ? [id] : [],
@@ -286,18 +256,10 @@ export function ProjectVideosTab({
           onClick: () => router.push(folderHref(destinationFolderId)),
         },
       });
-      clearSelection();
       router.refresh();
     } catch (error) {
       toast.error(messageFor(error, "Could not move that"));
     }
-  }
-
-  function toggleId(set: Set<string>, apply: (next: Set<string>) => void, id: string, on: boolean) {
-    const next = new Set(set);
-    if (on) next.add(id);
-    else next.delete(id);
-    apply(next);
   }
 
   const groups = useMemo(() => {
@@ -525,32 +487,6 @@ export function ProjectVideosTab({
         ) : null}
       </div>
 
-      {selectedCount > 0 ? (
-        <div className="mx-6 mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-panel-elevated px-3 py-2 text-sm">
-          <span className="font-medium">
-            {selectedCount} {pluralize(selectedCount, "item")} selected
-          </span>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() =>
-              setMoving({
-                videoIds: [...selectedVideoIds],
-                folderIds: [...selectedFolderIds],
-                label: `${selectedCount} ${pluralize(selectedCount, "item")}`,
-              })
-            }
-          >
-            <MoveRight aria-hidden />
-            Move to…
-          </Button>
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={clearSelection}>
-            <X aria-hidden />
-            Clear
-          </Button>
-        </div>
-      ) : null}
-
       <BoardContextMenu
         canUpload={Boolean(onUploadAsset)}
         canManageFolders={canManageFolders}
@@ -589,13 +525,6 @@ export function ProjectVideosTab({
                   <SectionHeading
                     label={`${folders.length} ${pluralize(folders.length, "Folder")}`}
                     byteSize={folders.reduce((sum, folder) => sum + folder.byteSize, 0)}
-                    selectable={selectable}
-                    allSelected={
-                      folders.length > 0 && folders.every((f) => selectedFolderIds.has(f.id))
-                    }
-                    onToggleAll={(on) =>
-                      setSelectedFolderIds(on ? new Set(folders.map((f) => f.id)) : new Set())
-                    }
                   />
                   <div className={cn("items-stretch pt-3", boardGridClass)}>
                     {folders.map((folder) => (
@@ -604,11 +533,6 @@ export function ProjectVideosTab({
                         key={folder.id}
                         folder={folder}
                         href={folderHref(folder.id)}
-                        selected={selectedFolderIds.has(folder.id)}
-                        selectable={selectable}
-                        onSelectedChange={(on) =>
-                          toggleId(selectedFolderIds, setSelectedFolderIds, folder.id, on)
-                        }
                         canManage={canManageFolders}
                         onRename={() => setFolderDialog({ editing: folder })}
                         onMove={() =>
@@ -622,7 +546,6 @@ export function ProjectVideosTab({
                           )
                         }
                         onDropItems={(payload) => void dropInto(folder.id, payload)}
-                        selectedCount={selectedCount}
                       />
                     ))}
                   </div>
@@ -660,16 +583,6 @@ export function ProjectVideosTab({
                       <SectionHeading
                         label={`${group.videos.length} ${pluralize(group.videos.length, "Asset")}`}
                         byteSize={group.videos.reduce((sum, video) => sum + video.byteSize, 0)}
-                        selectable={selectable}
-                        allSelected={
-                          group.videos.length > 0 &&
-                          group.videos.every((video) => selectedVideoIds.has(video.id))
-                        }
-                        onToggleAll={(on) =>
-                          setSelectedVideoIds(
-                            on ? new Set(group.videos.map((video) => video.id)) : new Set(),
-                          )
-                        }
                       />
                     )}
                     <div className={cn("items-stretch", boardGridClass)}>
@@ -686,11 +599,6 @@ export function ProjectVideosTab({
                           canDeleteOwnDraft={canDeleteOwnDraft}
                           canRate={canRate}
                           canManageFolders={canManageFolders}
-                          selected={selectedVideoIds.has(video.id)}
-                          selectable={selectable}
-                          onSelectedChange={(on) =>
-                            toggleId(selectedVideoIds, setSelectedVideoIds, video.id, on)
-                          }
                           onMove={() =>
                             setMoving({ videoIds: [video.id], folderIds: [], label: video.title })
                           }
@@ -700,7 +608,6 @@ export function ProjectVideosTab({
                               dragPayloadFor("video", video.id, video.title),
                             )
                           }
-                          selectedCount={selectedCount}
                           appearance={appearance}
                           onUploadVersion={
                             onUploadVersion ? () => onUploadVersion(video) : undefined
@@ -727,12 +634,7 @@ export function ProjectVideosTab({
 
       <MoveToDialog
         open={moving != null}
-        onOpenChange={(open) => {
-          if (!open) {
-            setMoving(null);
-            clearSelection();
-          }
-        }}
+        onOpenChange={(open) => !open && setMoving(null)}
         projectId={projectId}
         folders={folderOptions}
         selection={moving}
@@ -859,37 +761,16 @@ function Crumb({
 }
 
 /**
- * A section header that also selects everything under it.
+ * What a section holds, above it.
  *
  * The count and the size come from what is rendered, so they never claim more
  * than the viewer can actually see.
  */
-function SectionHeading({
-  label,
-  byteSize,
-  selectable,
-  allSelected,
-  onToggleAll,
-}: {
-  label: string;
-  byteSize: number;
-  selectable: boolean;
-  allSelected: boolean;
-  onToggleAll: (on: boolean) => void;
-}) {
+function SectionHeading({ label, byteSize }: { label: string; byteSize: number }) {
   return (
-    <div className="mb-3 flex items-center gap-2">
-      {selectable ? (
-        <Checkbox
-          checked={allSelected}
-          onCheckedChange={(next) => onToggleAll(next === true)}
-          aria-label={`Select all ${label.toLowerCase()}`}
-        />
-      ) : null}
-      <h3 className="text-xs font-medium text-muted-foreground">
-        {label}
-        {byteSize > 0 ? ` • ${formatBytes(byteSize)}` : ""}
-      </h3>
-    </div>
+    <h3 className="mb-3 text-xs font-medium text-muted-foreground">
+      {label}
+      {byteSize > 0 ? ` • ${formatBytes(byteSize)}` : ""}
+    </h3>
   );
 }

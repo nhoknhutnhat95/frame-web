@@ -38,7 +38,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { Checkbox } from "@/components/ui/checkbox";
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { VideoSettingsDialog } from "@/components/workflow/video-settings-dialog";
 import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
@@ -95,16 +94,9 @@ interface VideoCardProps {
   canRate: boolean;
   /** Moving between folders. */
   canManageFolders: boolean;
-  selected: boolean;
-  /** False in a grouped or filtered view, where a selection has no folder to
-   *  move into and the checkboxes would only be noise. */
-  selectable: boolean;
-  onSelectedChange: (selected: boolean) => void;
   onMove: () => void;
-  /** Writes what this drag carries — this card, or the whole selection. */
+  /** Writes what this drag carries. */
   onDragStart: (dataTransfer: DataTransfer) => void;
-  /** How many things are selected, so a group drag says so on the chip. */
-  selectedCount: number;
   /** Opens the upload dialog aimed at this video. Absent without the right. */
   onUploadVersion?: () => void;
   /** Starts a new asset from this one. Only an approved script offers it. */
@@ -131,12 +123,8 @@ export function VideoCard({
   canDeleteOwnDraft,
   canRate,
   canManageFolders,
-  selected,
-  selectable,
-  onSelectedChange,
   onMove,
   onDragStart,
-  selectedCount,
   onUploadVersion,
   onStartAsset,
   appearance,
@@ -405,27 +393,6 @@ export function VideoCard({
           isApproved && "ring-2 ring-success/60",
         )}
       >
-        {selectable ? (
-          <span
-            className={cn(
-              "absolute top-1.5 left-1.5 z-10 transition-opacity duration-150",
-              selected ? "opacity-100" : "opacity-0 group-hover:opacity-100",
-            )}
-            // The thumbnail is a link; the checkbox inside it is not.
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-            }}
-          >
-            <Checkbox
-              checked={selected}
-              onCheckedChange={(next) => onSelectedChange(next === true)}
-              aria-label={`Select ${video.title}`}
-              className="bg-background/90"
-            />
-          </span>
-        ) : null}
-
         {video.posterUrl ? (
           <ThumbnailScrubber
             posterUrl={video.posterUrl}
@@ -446,16 +413,11 @@ export function VideoCard({
           </div>
         )}
 
-        {/* Yields the corner to the checkbox rather than sitting under it. In a
-            row these facts each have a column of their own, and none of them
-            survives being drawn over a 56-pixel picture. */}
+        {/* In a row these facts each have a column of their own, and none of
+            them survives being drawn over a 56-pixel picture. */}
         <span
           hidden={isList}
-          className={cn(
-            "absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px] transition-opacity duration-150",
-            selectable && "group-hover:opacity-0",
-            selectable && selected && "opacity-0",
-          )}
+          className="absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]"
         >
           v{video.currentVersionNumber}
         </span>
@@ -551,16 +513,15 @@ export function VideoCard({
       className={cn(
         "group rounded-xl p-1 transition-[background-color,opacity] duration-150",
         // One component, two shapes: a row and a tile share every menu, the
-        // drag, the selection and the dialogs, so neither can drift from the
-        // other as actions come and go.
+        // drag and the dialogs, so neither can drift from the other as actions
+        // come and go.
         isList ? cn("grid items-center gap-3 px-1", ASSET_COLUMNS) : "flex flex-col gap-2",
-        (selected || menuOpen) && "bg-panel-elevated",
+        menuOpen && "bg-panel-elevated",
         canManageFolders && "cursor-grab active:cursor-grabbing",
         // Faded while it is in flight, so the board shows where it came from.
         isDragging && "opacity-40",
       )}
       data-testid="video-card"
-      data-selected={selected ? "true" : "false"}
       data-processing={processing ?? "unknown"}
       data-kind={video.kind}
       data-video-id={video.id}
@@ -729,7 +690,6 @@ export function VideoCard({
       posterUrl={video.posterUrl}
       badge={`v${video.currentVersionNumber}`}
       caption={sizeCaption}
-      count={selected ? selectedCount : 1}
     />
   ) : null;
 

@@ -22,7 +22,6 @@ export function DragPreview({
   posterUrl,
   badge,
   caption,
-  count,
   isFolder,
   ref,
 }: {
@@ -31,8 +30,6 @@ export function DragPreview({
   badge?: string | null;
   /** Duration, or the folder name. */
   caption?: string | null;
-  /** Shown instead of the badge when a whole selection is moving. */
-  count?: number;
   isFolder?: boolean;
   ref: React.Ref<HTMLDivElement>;
 }) {
@@ -64,24 +61,16 @@ export function DragPreview({
         </span>
       )}
 
-      {count && count > 1 ? (
-        <span className="absolute inset-0 flex items-center justify-center bg-background/70 text-sm font-semibold">
-          {count} items
+      {badge ? (
+        <span className="absolute top-1 right-1 rounded bg-background/85 px-1 py-0.5 font-mono text-[10px] leading-none">
+          {badge}
         </span>
-      ) : (
-        <>
-          {badge ? (
-            <span className="absolute top-1 right-1 rounded bg-background/85 px-1 py-0.5 font-mono text-[10px] leading-none">
-              {badge}
-            </span>
-          ) : null}
-          {caption ? (
-            <span className="absolute right-1 bottom-1 left-1 truncate rounded bg-background/85 px-1 py-0.5 text-center font-mono text-[10px] leading-none">
-              {caption}
-            </span>
-          ) : null}
-        </>
-      )}
+      ) : null}
+      {caption ? (
+        <span className="absolute right-1 bottom-1 left-1 truncate rounded bg-background/85 px-1 py-0.5 text-center font-mono text-[10px] leading-none">
+          {caption}
+        </span>
+      ) : null}
     </div>
   );
 }
