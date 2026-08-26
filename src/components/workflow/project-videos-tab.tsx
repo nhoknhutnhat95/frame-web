@@ -9,7 +9,6 @@ import {
   FolderPlus,
   Layers,
   ListFilter,
-  FolderUp,
   MoveRight,
   Plus,
   Tag as TagIcon,
@@ -119,7 +118,6 @@ interface ProjectVideosTabProps {
   /** Starts a new asset from an approved script. */
   onStartAsset?: (video: VideoSummaryDto) => void;
   onUploadAsset?: () => void;
-  onUploadDirectory?: () => void;
 }
 
 export function ProjectVideosTab({
@@ -141,7 +139,6 @@ export function ProjectVideosTab({
   onUploadVersion,
   onStartAsset,
   onUploadAsset,
-  onUploadDirectory,
 }: ProjectVideosTabProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -558,7 +555,6 @@ export function ProjectVideosTab({
         canUpload={Boolean(onUploadAsset)}
         canManageFolders={canManageFolders}
         onUploadAsset={onUploadAsset}
-        onUploadDirectory={onUploadDirectory}
         onNewFolder={() => setFolderDialog({ editing: null })}
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
@@ -638,9 +634,27 @@ export function ProjectVideosTab({
                 .map((group) => (
                   <section key={group.key} className="pt-4">
                     {group.label ? (
-                      <h3 className="mb-3 text-xs font-medium text-muted-foreground">
-                        {group.label}
-                        <span className="ml-1.5">{group.videos.length}</span>
+                      // A script group is named after a piece of work; a tag or
+                      // a status group is named after a category. The first
+                      // reads as a heading, the second as a label, and they had
+                      // been sharing the smaller of the two.
+                      <h3
+                        className={cn(
+                          "mb-3 flex min-w-0 items-baseline gap-2",
+                          groupBy === "script"
+                            ? "text-base font-semibold text-foreground"
+                            : "text-xs font-medium text-muted-foreground",
+                        )}
+                      >
+                        <span className="truncate">{group.label}</span>
+                        <span
+                          className={cn(
+                            "shrink-0 font-normal",
+                            groupBy === "script" && "text-sm text-muted-foreground",
+                          )}
+                        >
+                          {group.videos.length}
+                        </span>
                       </h3>
                     ) : (
                       <SectionHeading
@@ -744,14 +758,12 @@ function BoardContextMenu({
   canUpload,
   canManageFolders,
   onUploadAsset,
-  onUploadDirectory,
   onNewFolder,
   children,
 }: {
   canUpload: boolean;
   canManageFolders: boolean;
   onUploadAsset?: () => void;
-  onUploadDirectory?: () => void;
   onNewFolder: () => void;
   children: React.ReactNode;
 }) {
@@ -759,12 +771,6 @@ function BoardContextMenu({
     ...(canUpload
       ? ([
           { key: "upload", label: "Upload asset", icon: Upload, onSelect: () => onUploadAsset?.() },
-          {
-            key: "upload-folder",
-            label: "Upload folder",
-            icon: FolderUp,
-            onSelect: () => onUploadDirectory?.(),
-          },
         ] as CardAction[])
       : []),
     ...(canManageFolders

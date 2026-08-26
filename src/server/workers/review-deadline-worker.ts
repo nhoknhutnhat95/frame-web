@@ -9,19 +9,26 @@ import { idToString } from "@/server/db/serialize";
 import { notify } from "@/server/notifications/notification-service";
 import {
   cancelStaleRequest,
+  findDueInternalReviews,
   findDueRequests,
   findInconsistentRequests,
   findRequestsNeedingReminder,
 } from "@/server/workflow/review-request-service";
-import { autoApproveExpiredRequest } from "@/server/workflow/workflow-service";
-import { CLIENT_REVIEW_TYPE_LABELS } from "@/server/workflow/transition-policy";
+import {
+  autoApproveExpiredInternalReview,
+  autoApproveExpiredRequest,
+} from "@/server/workflow/workflow-service";
+import {
+  CLIENT_REVIEW_TYPE_LABELS,
+  INTERNAL_REVIEW_TIMEOUT_HOURS,
+} from "@/server/workflow/transition-policy";
 
 /**
  * Deadline worker.
  *
- * Auto-approves client review requests that reached their deadline without a
- * response, sends the reminder that precedes it, and closes requests left
- * inconsistent with their version.
+ * Auto-approves reviews that reached their deadline without a decision — the
+ * client's, and the internal one before it — sends the reminder that precedes
+ * the client's, and closes requests left inconsistent with their version.
  *
  * Safe to run in several processes at once: every state change goes through an
  * atomic claim, so the same request cannot be approved twice. Safe to restart:
@@ -35,6 +42,8 @@ const BATCH_SIZE = 25;
 export interface WorkerRunResult {
   scanned: number;
   autoApproved: number;
+  /** Internal reviews that passed on their own, which is a separate rule. */
+  internalAutoApproved: number;
   skipped: number;
   remindersSent: number;
   reconciled: number;
@@ -47,6 +56,7 @@ export async function runDeadlinePass(now: Date = new Date()): Promise<WorkerRun
   const result: WorkerRunResult = {
     scanned: 0,
     autoApproved: 0,
+    internalAutoApproved: 0,
     skipped: 0,
     remindersSent: 0,
     reconciled: 0,
@@ -74,6 +84,34 @@ export async function runDeadlinePass(now: Date = new Date()): Promise<WorkerRun
         action: "worker.auto_approve_error",
         resourceId: idToString(request._id),
         resultCode: error instanceof Error ? error.name : "unknown",
+      });
+    }
+  }
+
+  /* --- Internal reviews that ran out of time ----------------------------- */
+
+  const dueInternal = await findDueInternalReviews(now, BATCH_SIZE);
+  result.scanned += dueInternal.length;
+
+  for (const version of dueInternal) {
+    const submitted = version.internalSubmittedAt;
+    if (submitted) {
+      const delay =
+        now.getTime() - submitted.getTime() - INTERNAL_REVIEW_TIMEOUT_HOURS * 60 * 60 * 1000;
+      if (delay > result.maxDelayMs) result.maxDelayMs = delay;
+    }
+
+    try {
+      const approved = await autoApproveExpiredInternalReview(version._id);
+      if (approved) result.internalAutoApproved += 1;
+      else result.skipped += 1;
+    } catch (error) {
+      result.failed += 1;
+      logger.error({
+        action: "worker.internal_auto_approve_error",
+        resourceId: idToString(version._id),
+        resultCode: error instanceof Error ? error.name : "unknown",
+        reason: error instanceof Error ? error.message : String(error),
       });
     }
   }

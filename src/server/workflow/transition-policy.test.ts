@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateNewVersionFrom,
   CLIENT_REVIEW_TIMEOUT_HOURS,
+  allowedFromStatuses,
+  computeInternalDueAt,
   computeDueAt,
   computeReminderAt,
   evaluateTransition,
@@ -579,5 +581,22 @@ describe("who may decide at a stage", () => {
 
       expect(screenSaysYes, `${JSON.stringify(assigned)} / ${actor}`).toBe(policySaysYes);
     }
+  });
+});
+
+describe("the internal review deadline", () => {
+  it("counts a fixed window from submission", () => {
+    const submitted = new Date("2026-01-01T09:00:00.000Z");
+    expect(computeInternalDueAt(submitted).toISOString()).toBe("2026-01-02T09:00:00.000Z");
+  });
+
+  it("hands the version to the client when it passes", () => {
+    // Two automatic steps, each from its own stage. Between them an unattended
+    // version can go from submitted to approved with nobody opening it, which
+    // is what these two rules mean together.
+    expect(allowedFromStatuses("auto_approve_internal")).toEqual(["pending_internal_review"]);
+    expect(transitionTarget("auto_approve_internal")).toBe("pending_client_review");
+    expect(allowedFromStatuses("auto_approve")).toEqual(["pending_client_review"]);
+    expect(transitionTarget("auto_approve")).toBe("approved");
   });
 });

@@ -15,6 +15,7 @@ import {
   type TestActor,
 } from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
+import { assetsCollection } from "@/server/db/collections";
 import {
   notificationsCollection,
   reviewDecisionsCollection,
@@ -24,6 +25,7 @@ import {
 } from "@/server/db/collections";
 import { performTransition } from "@/server/workflow/workflow-service";
 import { getActiveRequest } from "@/server/workflow/review-request-service";
+import { INTERNAL_REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
 import { recordClientResponse } from "@/server/workflow/client-response";
 import { getWorkerHealth, runDeadlinePass } from "@/server/workers/review-deadline-worker";
 
@@ -91,6 +93,25 @@ describe("review deadline worker", () => {
       actor: actorOf(reviewer),
     });
     return approved.version;
+  }
+
+  /** A version sitting in internal review, submitted long enough ago to be late. */
+  async function inOverdueInternalReview() {
+    const version = await makeVersion(project, video, { uploadedBy: creator.userId });
+    const submitted = await performTransition({
+      video,
+      version,
+      action: "submit_internal",
+      actor: actorOf(creator),
+    });
+
+    const assets = await assetsCollection();
+    const longAgo = new Date(Date.now() - (INTERNAL_REVIEW_TIMEOUT_HOURS + 1) * 60 * 60 * 1000);
+    await assets.updateOne(
+      { _id: submitted.version._id },
+      { $set: { internalSubmittedAt: longAgo } },
+    );
+    return reloadVersion(submitted.version._id);
   }
 
   /** Moves a request's deadline into the past and returns the updated row. */
@@ -269,5 +290,49 @@ describe("review deadline worker", () => {
 
     const updated = await reloadVideo(video._id);
     expect(updated.approvedAssetId?.toHexString()).toBe(version._id.toHexString());
+  });
+
+
+    describe("an internal review that runs out of time", () => {
+    it("is approved and handed to the client", async () => {
+      const version = await inOverdueInternalReview();
+      const result = await runDeadlinePass();
+
+      expect(result.internalAutoApproved).toBe(1);
+
+      const after = await reloadVersion(version._id);
+      expect(after.workflowStatus).toBe("pending_client_review");
+      // Nobody decided it, and the record says so rather than naming somebody.
+      expect(after.internalApprovedBy).toBeNull();
+      expect(after.internalApprovedAt).not.toBeNull();
+
+      // The client's own clock starts, which is what internal approval does.
+      expect(await getActiveRequest(version._id)).not.toBeNull();
+    });
+
+    it("does nothing on a second pass", async () => {
+      await inOverdueInternalReview();
+      await runDeadlinePass();
+      const second = await runDeadlinePass();
+
+      // The claim is the conditional update: the version has moved on, so it no
+      // longer matches the status the worker read it at.
+      expect(second.internalAutoApproved).toBe(0);
+    });
+
+    it("leaves one alone that a reviewer has already decided", async () => {
+      const version = await inOverdueInternalReview();
+      await performTransition({
+        video,
+        version,
+        action: "internal_request_changes",
+        actor: actorOf(reviewer),
+        note: "Trim the opening",
+      });
+
+      const result = await runDeadlinePass();
+      expect(result.internalAutoApproved).toBe(0);
+      expect((await reloadVersion(version._id)).workflowStatus).toBe("internal_changes_requested");
+    });
   });
 });

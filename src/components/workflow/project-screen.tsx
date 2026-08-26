@@ -8,14 +8,12 @@ import { toast } from "sonner";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
-import { planDirectoryUpload, splitPath } from "@/lib/directory-upload";
 import {
   ACCEPTED_FORMATS_SENTENCE,
   DROPZONE_ACCEPT,
   formatForFile,
   SCRIPT_FIRST_REFUSAL,
 } from "@/lib/media-kind";
-import { apiFetch } from "@/lib/api-client";
 import type {
   ActivitySummaryDto,
   FolderCrumbDto,
@@ -135,68 +133,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
   });
 
   // --- Uploading a whole directory ----------------------------------------
-  const directoryInput = useRef<HTMLInputElement>(null);
 
-  /**
-   * Rebuilds the picked directory as folders, then uploads into them.
-   *
-   * Folders are created shallowest first, so a parent always exists before its
-   * child. A folder that is already there is reused rather than reported as a
-   * clash: the person asked for this shape to exist, not for it to be new.
-   */
-  const uploadDirectory = useCallback(
-    async (picked: File[]) => {
-      // Each file in a picked folder becomes its own card, and a card begins
-      // with its script — so the same rule applies here as to a single drop.
-      const plan = planDirectoryUpload(picked, (file) => formatForFile(file)?.kind === "script");
-
-      if (plan.files.length === 0) {
-        toast.error(SCRIPT_FIRST_REFUSAL);
-        return;
-      }
-
-      // Where each path lives, once it exists. "" is wherever the pick landed.
-      const folderIdByPath = new Map<string, string | null>([["", props.currentFolderId]]);
-
-      for (const path of plan.folderPaths) {
-        const { parentPath, name } = splitPath(path);
-        const parentId = folderIdByPath.get(parentPath) ?? null;
-        try {
-          const created = await apiFetch<{ id: string }>(
-            `/api/projects/${props.projectId}/folders`,
-            { method: "POST", body: { name, parentFolderId: parentId ?? "root" } },
-          );
-          folderIdByPath.set(path, created.id);
-        } catch {
-          // Most likely it already exists. Find it rather than stopping.
-          const existing = props.folderOptions.find(
-            (folder) =>
-              folder.name.toLocaleLowerCase() === name.toLocaleLowerCase() &&
-              (folder.parentFolderId ?? null) === parentId,
-          );
-          if (!existing) {
-            toast.error(`Could not create the folder "${name}".`);
-            return;
-          }
-          folderIdByPath.set(path, existing.id);
-        }
-      }
-
-      for (const entry of plan.files) {
-        queue.enqueue([entry.file], {
-          folderId: folderIdByPath.get(entry.folderPath) ?? undefined,
-        });
-      }
-
-      if (plan.skipped > 0) {
-        toast.info(
-          `${plan.skipped} file${plan.skipped === 1 ? "" : "s"} skipped. ${SCRIPT_FIRST_REFUSAL}`,
-        );
-      }
-      router.refresh();
-    },
-    [props.projectId, props.currentFolderId, props.folderOptions, queue, router],
-  );
 
   // The rail upload action routes here with ?upload=1.
   const autoOpenedRef = useRef(false);
@@ -236,22 +173,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
     // using assistive technology.
     <div className="flex min-h-0 flex-1 flex-col">
       <input {...getInputProps()} data-testid="upload-input" />
-      <input
-        ref={directoryInput}
-        type="file"
-        // Not a React prop, and not in every browser. Chrome, Edge and Safari
-        // honour it; where it is absent the picker falls back to files, which
-        // still uploads them, just without the folders.
-        {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
-        multiple
-        hidden
-        data-testid="upload-directory-input"
-        onChange={(event) => {
-          const picked = Array.from(event.target.files ?? []);
-          event.target.value = "";
-          if (picked.length > 0) void uploadDirectory(picked);
-        }}
-      />
 
       <ProjectTabs
         projectId={props.projectId}
@@ -307,7 +228,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
             : undefined
         }
         onUploadAsset={open}
-        onUploadDirectory={() => directoryInput.current?.click()}
       />
 
 

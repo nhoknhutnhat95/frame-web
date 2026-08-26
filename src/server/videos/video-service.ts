@@ -4,6 +4,7 @@ import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
+import { computeInternalDueAt } from "@/server/workflow/transition-policy";
 import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
 import type { ProjectRole } from "@/server/db/collections";
 import {
@@ -756,6 +757,13 @@ export interface VersionDto extends AssetDto {
   basedOnVersionId: string | null;
   isCurrent: boolean;
   isApproved: boolean;
+  /** When it entered internal review, which is what the clock counts from. */
+  internalSubmittedAt: string | null;
+  /**
+   * When that review reads as late. Computed from the same rule the server
+   * uses, so the screen counts down to it rather than working one out.
+   */
+  internalDueAt: string | null;
   internalApprovedAt: string | null;
   clientSubmittedAt: string | null;
   /** Chosen at submit time; the approver sees it and may change it. */
@@ -777,6 +785,10 @@ export function serializeVersion(
     basedOnVersionId: version.basedOnAssetId ? idToString(version.basedOnAssetId) : null,
     isCurrent: video.currentAssetId?.equals(version._id) ?? false,
     isApproved: video.approvedAssetId?.equals(version._id) ?? false,
+    internalSubmittedAt: version.internalSubmittedAt?.toISOString() ?? null,
+    internalDueAt: version.internalSubmittedAt
+      ? computeInternalDueAt(version.internalSubmittedAt).toISOString()
+      : null,
     internalApprovedAt: version.internalApprovedAt?.toISOString() ?? null,
     clientSubmittedAt: version.clientSubmittedAt?.toISOString() ?? null,
     requestedClientReviewType: version.requestedClientReviewType ?? null,

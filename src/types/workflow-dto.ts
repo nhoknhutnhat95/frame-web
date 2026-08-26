@@ -27,6 +27,13 @@ export interface VersionSummaryDto extends AssetDto {
   basedOnVersionId: string | null;
   isCurrent: boolean;
   isApproved: boolean;
+  /** When it entered internal review, which is what the clock counts from. */
+  internalSubmittedAt: string | null;
+  /**
+   * When that review reads as late. Computed from the same rule the server
+   * uses, so the screen counts down to it rather than working one out.
+   */
+  internalDueAt: string | null;
   internalApprovedAt: string | null;
   clientSubmittedAt: string | null;
   requestedClientReviewType: ClientReviewTypeDto | null;

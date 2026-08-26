@@ -13,6 +13,7 @@ import {
 import { idToString } from "@/server/db/serialize";
 import {
   CLIENT_REVIEW_TIMEOUT_HOURS,
+  INTERNAL_REVIEW_TIMEOUT_HOURS,
   computeDueAt,
   computeReminderAt,
 } from "@/server/workflow/transition-policy";
@@ -238,6 +239,32 @@ export async function cancelRequest(
 }
 
 /** Requests that are due and still awaiting a response, oldest deadline first. */
+/**
+ * Versions whose internal review ran out of time.
+ *
+ * Read from the version rather than from a request row: internal review has no
+ * request of its own, only the moment it was submitted. The claim that stops
+ * two workers approving the same one is the conditional update in
+ * `applyStatusChange`, which matches on status and revision.
+ */
+export async function findDueInternalReviews(
+  now: Date,
+  limit = 50,
+): Promise<AssetVersionDocument[]> {
+  const assets = await assetsCollection();
+  const cutoff = new Date(now.getTime() - INTERNAL_REVIEW_TIMEOUT_HOURS * 60 * 60 * 1000);
+
+  return (await assets
+    .find({
+      workflowStatus: "pending_internal_review",
+      internalSubmittedAt: { $lte: cutoff },
+      status: { $ne: "deleted" },
+    })
+    .sort({ internalSubmittedAt: 1 })
+    .limit(limit)
+    .toArray()) as AssetVersionDocument[];
+}
+
 export async function findDueRequests(
   now: Date,
   limit = 50,

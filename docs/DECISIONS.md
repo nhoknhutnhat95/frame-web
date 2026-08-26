@@ -1866,3 +1866,52 @@ The card carries `data-kind` and `data-video-id` now, and the helpers are
 `hasText: "sample-script"` to find the asset it had just submitted — but every
 card is named after the file that created it, so all four matched, and it
 asserted `approved` on a script instead of `internal` on the cut.
+
+## D079 — The board: a name is a heading, and folders are not uploaded
+
+**A script group heading is a name, not a label.** Group headings were
+`text-xs` muted throughout, which is right for "Hero", "Draft" or "Untagged" —
+categories. Grouping by script names a piece of work, so that one is a real
+heading. Sized between the page title and a card title, with the count left
+muted so the name leads.
+
+**Uploading a folder is gone.** It had been nearly useless since the script
+rule: it filtered out everything but `.docx` and reported the rest as skipped,
+so picking a real folder of footage created no cards at all. Its test had to
+copy `sample-script.docx` into subdirectories and name the copies `wide.docx`
+and `close.docx` to have anything to assert — a test of a situation nobody is
+in. Removed rather than kept as a shape that looks supported. Creating folders
+by hand and dragging cards into them is untouched.
+
+## D080 — Both reviews count down, and both pass the version on
+
+Every stage that waits on somebody now carries a live countdown, and both
+deadlines act when they run out.
+
+**Internal review got a deadline of its own** — `INTERNAL_REVIEW_TIMEOUT_HOURS`,
+24 hours, beside the client's rule rather than computed in the browser. Reaching
+zero does what a reviewer clicking approve does: the version goes to the client,
+and the client's clock starts.
+
+**Said plainly, because the consequence compounds.** An unattended version now
+reaches *approved* about 48 hours after submission with nobody having opened it:
+24 internal, then 24 more on the client's side. That is what the two rules mean
+together, and the comment on the constant says so.
+
+**`internalApprovedBy` stays null.** Nobody decided, so the record does not name
+anybody; the decision is stored as `auto_approved` from `system`, distinct from
+a person's `approved` and from `admin_override`.
+
+**The claim is the write itself.** The client side claims a request row; the
+internal side has none, so `applyStatusChange`'s conditional update — matching
+the status *and* the revision read at the start — is what stops two workers, or
+a worker racing a reviewer, from approving twice.
+
+**One rule had to be widened, and only in one direction.** `evaluateTransition`
+hard-coded "the system may only `auto_approve`". It now allows either automatic
+action — and still refuses both to a person, for the same reason it allows them
+to the system: nobody decided, so the record must not name somebody.
+
+**None of it happens without the worker.** `pnpm worker:review-deadlines`, or
+`review-deadlines:once` from cron. The web app never auto-approves anything; a
+deadline with no worker behind it passes in silence.

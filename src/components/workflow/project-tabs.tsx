@@ -73,8 +73,6 @@ interface ProjectTabsProps {
   onStartAsset?: (video: VideoSummaryDto) => void;
   /** Opens the file picker for one or more videos. */
   onUploadAsset?: () => void;
-  /** Opens the directory picker, which rebuilds the folder tree it finds. */
-  onUploadDirectory?: () => void;
 }
 
 export function ProjectTabs(props: ProjectTabsProps) {
@@ -221,7 +219,6 @@ export function ProjectTabs(props: ProjectTabsProps) {
           onUploadVersion={props.onUploadVersion}
           onStartAsset={props.onStartAsset}
           onUploadAsset={props.onUploadAsset}
-          onUploadDirectory={props.onUploadDirectory}
         />
       ) : null}
 

@@ -23,7 +23,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
-import { ReviewDeadline, REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
+import {
+  InternalReviewClock,
+  ReviewDeadline,
+  REQUEST_TYPE_LABEL,
+} from "@/components/workflow/review-deadline";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type {
@@ -205,11 +209,16 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           ) : null}
         </div>
 
+        {/* A countdown whenever the version is waiting on somebody. Both pass
+            the version on when they run out — the internal one to the client,
+            the client's to approved — so each tooltip says what happens. */}
         {request && status === "pending_client_review" ? (
           <ReviewDeadline
             request={request}
             showAutoApprovalWarning={capabilities.isClientReviewer}
           />
+        ) : status === "pending_internal_review" && version.internalDueAt ? (
+          <InternalReviewClock dueAt={version.internalDueAt} />
         ) : null}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">

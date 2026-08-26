@@ -109,3 +109,50 @@ export function ReviewDeadline({
     </div>
   );
 }
+
+/**
+ * How long is left on an internal review.
+ *
+ * It counts down like the client's, and reaching zero does the same thing a
+ * reviewer clicking approve would: the version goes to the client, and the
+ * client's own deadline starts. Said in the tooltip, because "approved without
+ * anybody looking" is the consequence somebody should be able to see coming.
+ */
+export function InternalReviewClock({
+  dueAt,
+  className,
+}: {
+  dueAt: string;
+  className?: string;
+}) {
+  const dueAtMs = new Date(dueAt).getTime();
+  const [remaining, setRemaining] = useState(() => dueAtMs - Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setRemaining(dueAtMs - Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [dueAtMs]);
+
+  const isPast = remaining <= 0;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            "inline-flex cursor-help items-center gap-1 text-xs",
+            isPast ? "text-destructive" : "text-muted-foreground",
+            className,
+          )}
+        >
+          <AlarmClock className="size-3" aria-hidden />
+          {isPast ? "Review overdue" : formatRemaining(remaining)}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>
+        Due {formatAbsolute(dueAt)}. If nobody decides by then it is approved automatically and
+        goes to the client.
+      </TooltipContent>
+    </Tooltip>
+  );
+}

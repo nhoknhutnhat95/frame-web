@@ -50,6 +50,10 @@ test("internal review, client review and version history", async ({ browser }) =
     { timeout: 20_000 },
   );
 
+  // Waiting on somebody, so the row carries a countdown. Internal review has a
+  // deadline of its own; what it does not have is an automatic consequence.
+  await expect(creator.page.getByText(/left$/)).toBeVisible({ timeout: 20_000 });
+
   // The uploader may not review their own work, even on their own screen.
   await expect(creator.page.getByRole("button", { name: "Approve internal" })).toHaveCount(0);
 
@@ -115,6 +119,10 @@ test("internal review, client review and version history", async ({ browser }) =
     "pending_client_review",
     { timeout: 20_000 },
   );
+
+  // And now it counts down, because this one has a deadline and passing it
+  // approves the version.
+  await expect(reviewer.page.getByText(/left$/)).toBeVisible({ timeout: 20_000 });
 
   // --- Client approves v2 --------------------------------------------------
   await client.page.goto(reviewUrl(projectId, videoId));

@@ -163,9 +163,10 @@ export async function performTransition(input: TransitionInput): Promise<Transit
     extra.internalSubmittedAt = now;
     if (input.clientReviewType) extra.requestedClientReviewType = input.clientReviewType;
   }
-  if (action === "internal_approve") {
+  if (action === "internal_approve" || action === "auto_approve_internal") {
     extra.internalApprovedAt = now;
-    extra.internalApprovedBy = actor.userId;
+    // Null when nobody decided it, which is how the record says so.
+    extra.internalApprovedBy = action === "auto_approve_internal" ? null : actor.userId;
     extra.clientSubmittedAt = now;
   }
   if (action === "client_approve" || action === "auto_approve") {
@@ -300,15 +301,19 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         break;
       }
 
+      case "auto_approve_internal":
       case "internal_approve": {
+        const isAutomatic = action === "auto_approve_internal";
         await recordDecision({
           video,
           version: updated,
           stage: "internal",
-          decision: isOverride ? "admin_override" : "approved",
-          note: input.note ?? input.overrideReason ?? null,
-          decisionSource: "user",
-          decidedBy: actor.userId,
+          decision: isAutomatic ? "auto_approved" : isOverride ? "admin_override" : "approved",
+          note: isAutomatic
+            ? "Automatically approved after no internal decision before the deadline"
+            : (input.note ?? input.overrideReason ?? null),
+          decisionSource: isAutomatic ? "system" : "user",
+          decidedBy: isAutomatic ? null : actor.userId,
           attemptKey,
         });
 
@@ -526,6 +531,38 @@ async function setApprovedVersion(videoId: ObjectId, assetId: ObjectId): Promise
  * worker got there, and this run does nothing. If the claim succeeds but the
  * transition then fails, the claim is released so the next run can retry.
  */
+/**
+ * Approves an internal review that ran out of time, and hands it to the client.
+ *
+ * There is no request row to claim here as there is on the client side, so the
+ * claim is the conditional update inside `performTransition`: it matches on the
+ * status and the revision the version had when it was read, so a second worker
+ * — or a reviewer deciding at the same moment — finds it already moved and this
+ * returns false rather than approving twice.
+ */
+export async function autoApproveExpiredInternalReview(assetId: ObjectId): Promise<boolean> {
+  const version = await getVersion(assetId);
+  if (version.workflowStatus !== "pending_internal_review") return false;
+
+  const videos = await videosCollection();
+  const video = await videos.findOne({ _id: version.videoId });
+  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+
+  try {
+    await performTransition({
+      video,
+      version,
+      action: "auto_approve_internal",
+      actor: { userId: null, roles: [], isProjectAdmin: false, isSystem: true },
+    });
+    return true;
+  } catch (error) {
+    // A reviewer got there first, or the version moved on. Not a failure.
+    if (error instanceof AppError && error.status === 409) return false;
+    throw error;
+  }
+}
+
 export async function autoApproveExpiredRequest(
   requestId: ObjectId,
   assetId: ObjectId,

@@ -21,12 +21,29 @@ export type WorkflowAction =
   | "client_approve"
   | "client_request_changes"
   | "auto_approve"
+  | "auto_approve_internal"
   | "reopen";
 
 export const CLIENT_REVIEW_TIMEOUT_HOURS: Record<ClientReviewRequestType, number> = {
   standard: 24,
   urgent: 5,
 };
+
+/**
+ * How long internal review is given before it passes on its own.
+ *
+ * Passing it approves the version internally and hands it to the client, the
+ * same as a reviewer clicking approve — after which the client's own deadline
+ * starts and can approve it again with nobody having looked. That is the point
+ * of the rule, and the cost of it: an unattended version can reach the client
+ * and then be approved outright without a person opening it.
+ */
+export const INTERNAL_REVIEW_TIMEOUT_HOURS = 24;
+
+/** When an internal review submitted at this moment reads as late. */
+export function computeInternalDueAt(submittedAt: Date): Date {
+  return new Date(submittedAt.getTime() + INTERNAL_REVIEW_TIMEOUT_HOURS * 60 * 60 * 1000);
+}
 
 export const CLIENT_REVIEW_TYPE_LABELS: Record<ClientReviewRequestType, string> = {
   standard: "Standard · 24h",
@@ -91,6 +108,12 @@ const TRANSITIONS: Record<WorkflowAction, TransitionRule> = {
   auto_approve: {
     from: ["pending_client_review"],
     to: "approved",
+    actorRoles: ["system"],
+    adminNeedsOverride: false,
+  },
+  auto_approve_internal: {
+    from: ["pending_internal_review"],
+    to: "pending_client_review",
     actorRoles: ["system"],
     adminNeedsOverride: false,
   },
@@ -205,9 +228,13 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     };
   }
 
+  // The two things a deadline passing can do, and the only two the worker may
+  // do at all. Each is refused to a person for the same reason it is allowed to
+  // the system: nobody decided, and the record must not name somebody.
+  const AUTOMATIC: readonly WorkflowAction[] = ["auto_approve", "auto_approve_internal"];
+
   if (check.isSystemActor) {
-    // Only the worker may auto-approve, and it may do nothing else.
-    if (check.action !== "auto_approve") {
+    if (!AUTOMATIC.includes(check.action)) {
       return {
         allowed: false,
         code: "ROLE_NOT_PERMITTED",
@@ -217,7 +244,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return { allowed: true, isOverride: false };
   }
 
-  if (check.action === "auto_approve") {
+  if (AUTOMATIC.includes(check.action)) {
     return {
       allowed: false,
       code: "ROLE_NOT_PERMITTED",
