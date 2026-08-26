@@ -2205,3 +2205,39 @@ as it zoomed in, because the text was reflowing into a box the zoom had
 narrowed. The fixture now declares A4 with one-inch margins, and the whole
 script suite runs against something shaped like the files people actually
 upload.
+
+## D092 — The matrix was a claim about data, not about the running system
+
+`role-definitions.test.ts` asserts the capability table exhaustively, and it
+passed the whole time. What nothing asked was whether the routes *enforce* that
+table: a handler that forgets its `assertCan`, or reaches for the wrong
+capability, satisfies every unit test in the repo.
+
+**`permission-matrix.spec.ts` drives 26 guarded routes with five real sessions,
+one per role.** The assertion is about refusal, not success — a permitted role
+may still be turned away by state (409 for the wrong status, 422 for a rule
+about the file), and what must never happen is a 403. Refused roles get 403, or
+404 where the resource is hidden from them entirely, which is the same answer
+said more quietly.
+
+**Mutation proved it bites**: removing `assertCan` from the tags route, handing
+`version.upload` to client reviewers, and swapping `folder.manage` for
+`project.view` were each caught, naming the exact roles that slipped through.
+
+**The first draft reported two findings that were not there.** A tag colour is a
+named enum, not a hex, and the reviewers route has no `PUT` — so both probes were
+answered with 400 and 405 *before any guard ran*, and my classifier read
+"not 403" as "allowed", for all five roles at once. That is precisely how an
+audit reports a clean bill of health it never took. Those statuses now fail the
+audit on their own terms instead of being counted as findings about the
+application.
+
+**The board is checked against the same matrix**, because a screen that offers a
+button the server refuses reads as a broken app, and one that hides an action
+somebody is entitled to is a feature they never find.
+
+**Result: the application was already correct.** Twenty-six routes and twenty
+board controls agree with the published matrix, and nothing in `src` had to
+change. The one thing that did was a test helper: `grantRoles` still upserted a
+`workspace_members` row and stamped a `workspaceId`, recreating a collection the
+workspace migration dropped on every E2E run.

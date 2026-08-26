@@ -171,7 +171,15 @@ export async function createProject(page: Page, name: string): Promise<string> {
   return page.url().split("/projects/")[1].split(/[?#]/)[0];
 }
 
-/** Adds someone to the workspace and gives them project roles. */
+/**
+ * Gives somebody roles in a project.
+ *
+ * Membership of the project is the whole of it. This used to upsert a
+ * `workspace_members` row and stamp a `workspaceId` as well — writes to a
+ * collection the workspace migration dropped, on a field projects no longer
+ * carry. They were inert, but they quietly recreated a dropped collection in
+ * every E2E run.
+ */
 export async function grantRoles(
   projectId: string,
   userId: string,
@@ -184,27 +192,12 @@ export async function grantRoles(
     if (!project) throw new Error("Project not found");
 
     const now = new Date();
-    await db.collection("workspace_members").updateOne(
-      { workspaceId: project.workspaceId, userId },
-      {
-        $set: { role: "workspace_member", updatedAt: now },
-        $setOnInsert: {
-          _id: new ObjectId(),
-          workspaceId: project.workspaceId,
-          userId,
-          createdAt: now,
-        },
-      },
-      { upsert: true },
-    );
-
     await db.collection("project_members").updateOne(
       { projectId: project._id, userId },
       {
         $set: { roles, status: "active", updatedAt: now },
         $setOnInsert: {
           _id: new ObjectId(),
-          workspaceId: project.workspaceId,
           projectId: project._id,
           userId,
           invitedBy: "e2e",
