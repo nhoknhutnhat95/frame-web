@@ -2040,3 +2040,20 @@ by signing in as them in a second browser context; a name appearing in a list
 proves nothing about whether anybody can get in. And the refusal is checked at
 the API, because the missing link in the rail is a courtesy rather than a
 control.
+
+## D086 — Deleting a user leaves the rest of them behind
+
+Better Auth splits a person across three collections: `user` is who they are,
+`account` is each way they can sign in, and `session` is each time they did.
+Removing a row from `user` removes none of the others — nothing joins them back,
+so what is left is unreachable rather than dangerous, but it accumulates. On the
+development database, thirteen people had accumulated thirty-one sign-in rows
+and fifty-eight sessions belonging to nobody.
+
+**`pnpm users:prune-orphans` reports; `--apply` deletes.** A script that removes
+rows should have to be asked twice, and the count it prints first is the thing
+worth reading before agreeing.
+
+**Sessions go with the accounts.** A session pointing at a deleted user is the
+same leftover for the same reason, and pruning one without the other leaves the
+job half done.
