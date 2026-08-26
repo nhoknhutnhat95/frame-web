@@ -82,6 +82,8 @@ export interface WorkflowCapabilitiesDto {
   canUploadVersion: boolean;
   /** May change the video's details, which includes the frame on its card. */
   canEditMetadata: boolean;
+  /** May score it out of five. An opinion, not an edit. */
+  canRate: boolean;
   canOverride: boolean;
   canManageMembers: boolean;
   canManageTags: boolean;

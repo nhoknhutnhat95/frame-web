@@ -1,0 +1,166 @@
+import { expect, test } from "@playwright/test";
+import {
+  cardOfKind,
+  createActor,
+  createProject,
+  uploadVideo,
+  waitForUploadsToSettle,
+} from "./phase2-helpers";
+
+/**
+ * The fields the mobile app reads, asserted against the real responses.
+ *
+ * The app lives in another repository and mirrors these shapes by hand, so its
+ * type checker can only prove that its own copy is consistent — never that the
+ * server still sends what the copy claims. A field renamed or dropped here
+ * type-checks perfectly on both sides and breaks a screen on somebody's phone.
+ *
+ * So this is a contract test, and it is deliberately about presence and type
+ * rather than value: what breaks the app is a missing key, not a different
+ * number. Anything listed here is read by a mobile screen — remove it from the
+ * app first, then from this list, then from the DTO.
+ */
+
+/** Reads one path with the session the page already holds. */
+async function get(page: import("@playwright/test").Page, url: string) {
+  return page.evaluate(async (target) => {
+    const response = await fetch(target);
+    return { status: response.status, body: (await response.json()) as Record<string, unknown> };
+  }, url);
+}
+
+function has(body: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(body, key);
+}
+
+test("the asset list carries what the app's board draws", async ({ browser }) => {
+  const admin = await createActor(browser, "contractboard");
+  const projectId = await createProject(admin.page, "Mobile Contract");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  const listed = await get(admin.page, `/api/projects/${projectId}/videos`);
+  expect(listed.status).toBe(200);
+
+  const items = listed.body.items as Record<string, unknown>[];
+  expect(items.length).toBeGreaterThan(0);
+
+  const missing = [
+    // Identity and the picture on the card.
+    "id",
+    "title",
+    "kind",
+    "posterUrl",
+    "durationMs",
+    "width",
+    "height",
+    "byteSize",
+    "folderId",
+    "createdAt",
+    // What the card says about where it has got to.
+    "workflowStatus",
+    "unresolvedFeedbackCount",
+    // The card-per-asset model: grouping, and the two upload questions.
+    "scriptVideoId",
+    "acceptsVersion",
+    "canStartAssets",
+    // What a delete would take, and the version it would take it from.
+    "deleteRemoves",
+    "currentVersionId",
+    "currentVersionNumber",
+  ].filter((key) => !has(items[0], key));
+
+  expect(missing, "fields the app's board reads that the list no longer sends").toEqual([]);
+
+  // `deleteRemoves` decides the wording of a destructive confirmation, so a
+  // value outside the two it may hold would leave the app guessing.
+  for (const item of items) {
+    expect(["version", "asset"]).toContain(item.deleteRemoves);
+  }
+});
+
+test("the asset detail carries what the app's viewer draws", async ({ browser }) => {
+  const admin = await createActor(browser, "contractviewer");
+  const projectId = await createProject(admin.page, "Mobile Contract Detail");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  const detail = await get(admin.page, `/api/videos/${videoId}`);
+  expect(detail.status).toBe(200);
+
+  const missing = [
+    "id",
+    "projectId",
+    "title",
+    "kind",
+    "currentVersionId",
+    "currentVersionNumber",
+    "workflowStatus",
+    "processingStatus",
+    "processingError",
+    "approvedVersionNumber",
+    "approvedByName",
+    "isAutoApproved",
+    "waitingOnNames",
+    "waitingOnIds",
+    "clientReview",
+    "acceptsVersion",
+    "canStartAssets",
+    "scriptVideoId",
+    // Scoring, which the app draws in its fields tab.
+    "rating",
+    "unresolvedFeedbackCount",
+    "capabilities",
+  ].filter((key) => !has(detail.body, key));
+
+  expect(missing, "fields the app's viewer reads that the detail no longer sends").toEqual([]);
+
+  const rating = detail.body.rating as Record<string, unknown>;
+  expect(["average", "count", "mine"].filter((key) => !has(rating, key))).toEqual([]);
+
+  const capabilities = detail.body.capabilities as Record<string, unknown>;
+  const missingCapabilities = [
+    "canSubmitInternal",
+    "canDecideInternal",
+    "canDecideClient",
+    "canUploadVersion",
+    "canEditMetadata",
+    // Whether to draw the stars at all, rather than finding out from a refusal.
+    "canRate",
+    "canOverride",
+    "isClientReviewer",
+    "isUploader",
+  ].filter((key) => !has(capabilities, key));
+
+  expect(missingCapabilities, "capabilities the app reads before drawing a control").toEqual([]);
+});
+
+test("the script route answers the shape the app's sheet renders", async ({ browser }) => {
+  const admin = await createActor(browser, "contractscript");
+  const projectId = await createProject(admin.page, "Mobile Contract Script");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+  await admin.page.reload();
+
+  const script = await get(admin.page, `/api/videos/${videoId}/script`);
+  expect(script.status).toBe(200);
+
+  expect(["asset", "videoId", "title", "versionNumber", "isApproved"].filter(
+    (key) => !has(script.body, key),
+  )).toEqual([]);
+
+  // The sheet hands these three straight to the renderer.
+  const asset = script.body.asset as Record<string, unknown>;
+  expect(["id", "displayName", "byteSize"].filter((key) => !has(asset, key))).toEqual([]);
+
+  // And a script has none of its own, which is what stops the app offering the
+  // sheet on a card that cannot fill it.
+  const scriptId = await cardOfKind(admin.page, "script").getAttribute("data-video-id");
+  expect((await get(admin.page, `/api/videos/${scriptId}/script`)).status).toBe(404);
+});

@@ -2241,3 +2241,29 @@ board controls agree with the published matrix, and nothing in `src` had to
 change. The one thing that did was a test helper: `grantRoles` still upserted a
 `workspace_members` row and stamped a `workspaceId`, recreating a collection the
 workspace migration dropped on every E2E run.
+
+## D093 — The app reads fields no type checker on this side can see
+
+The mobile app lives in another repository and mirrors these DTOs by hand. Its
+type checker proves its own copy is consistent; nothing proves the server still
+sends what the copy claims. A field renamed or dropped here type-checks
+perfectly on both sides and breaks a screen on somebody's phone.
+
+**`mobile-contract.spec.ts` asserts the real responses carry the keys the app
+reads** — the board's list, the viewer's detail, and the script route. It checks
+presence and shape rather than values, because what breaks an app is a missing
+key, not a different number.
+
+**A mutation proved the gap is real.** Dropping `capabilities.canRate` — a field
+nothing on the web reads — left the web build entirely green, and the contract
+test caught it. Dropping `rating` was caught by `tsc` first, because the web
+does read that one; the two guards cover different halves.
+
+**`GET /api/videos/:id/script`** exists because the app has no server render to
+resolve the script during. It answers from `scriptSourceFor`, the same resolver
+the web review page uses, so neither client can drift from the other about which
+script a cut belongs to. 404 rather than an empty body when there is none.
+
+**`capabilities.canRate`** was added for the same reason `isAdmin` reached the
+session: the app decides whether to draw a control before it calls anything, and
+learning the answer from a 403 is a poor way to find out.

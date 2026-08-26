@@ -59,6 +59,10 @@ export function workflowCapabilitiesFor(
       context.capabilities.has("version.upload") &&
       mayUploadNewVersion(current?.workflowStatus ?? null),
     canEditMetadata: context.capabilities.has("video.updateMetadata"),
+    // An opinion rather than an edit, so it is a question of its own. The web
+    // screens are handed this from the page they are rendered by; the app has
+    // no such moment and would otherwise learn it from a refused request.
+    canRate: context.capabilities.has("video.rate"),
     canOverride: context.capabilities.has("review.override"),
     canManageMembers: context.capabilities.has("project.members.manage"),
     canManageTags: context.capabilities.has("tag.manage"),

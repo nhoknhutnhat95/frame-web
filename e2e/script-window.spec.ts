@@ -151,3 +151,35 @@ test("a script is not offered a script of its own", async ({ browser }) => {
   });
   await expect(admin.page.getByRole("button", { name: "Script", exact: true })).toHaveCount(0);
 });
+
+test("the script is answerable over the API, for clients that render it themselves", async ({
+  browser,
+}) => {
+  const admin = await createActor(browser, "scriptapi");
+  const projectId = await createProject(admin.page, "Script Over The API");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+  await admin.page.reload();
+
+  const read = (id: string) =>
+    admin.page.evaluate(async (target) => {
+      const response = await fetch(`/api/videos/${target}/script`);
+      return {
+        status: response.status,
+        body: response.ok ? ((await response.json()) as Record<string, unknown>) : null,
+      };
+    }, id);
+
+  // The cut knows the words it came from, and says which version they are.
+  const forTheCut = await read(videoId);
+  expect(forTheCut.status).toBe(200);
+  expect(forTheCut.body).toMatchObject({ versionNumber: 1, isApproved: true });
+  expect((forTheCut.body?.asset as { id: string }).id).toBeTruthy();
+
+  // A script has no script of its own, and says so as an absence rather than
+  // as an empty answer a client would have to interpret.
+  const scriptId = await cardOfKind(admin.page, "script").getAttribute("data-video-id");
+  expect((await read(scriptId!)).status).toBe(404);
+});
