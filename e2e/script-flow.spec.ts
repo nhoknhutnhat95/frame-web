@@ -26,12 +26,20 @@ test.describe.configure({ mode: "serial" });
 
 /** Highlights part of one paragraph, the way dragging across it would. */
 async function highlight(page: import("@playwright/test").Page, blockIndex: number, to: number) {
-  await page.locator(`[data-block-index="${blockIndex}"]`).evaluate(
+  const block = page.locator(`[data-block-index="${blockIndex}"]`);
+  await block.waitFor({ state: "attached", timeout: 30_000 });
+  await block.evaluate(
     (element, end) => {
-      const node = element.firstChild?.firstChild ?? element.firstChild!;
+      // The document is rendered from the Word file, so a paragraph is spans
+      // inside spans rather than one text node. Walking to the first one is
+      // what a real drag lands on anyway.
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const node = walker.nextNode();
+      if (!node) throw new Error("no text in that paragraph");
+
       const range = document.createRange();
       range.setStart(node, 0);
-      range.setEnd(node, end);
+      range.setEnd(node, Math.min(end, node.textContent?.length ?? 0));
       const selection = window.getSelection()!;
       selection.removeAllRanges();
       selection.addRange(range);

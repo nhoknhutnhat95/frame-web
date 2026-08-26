@@ -112,8 +112,6 @@ export interface AssetDto {
   storyboard: StoryboardDto | null;
   /** Only ever set for audio; null for anything with a picture of its own. */
   waveform: WaveformDto | null;
-  /** The text of a script, in order. Null for anything that is not one. */
-  scriptBlocks: ScriptBlockDto[] | null;
   /** The script version this was made from, when there is one. */
   scriptAssetId: string | null;
   /**

@@ -6,21 +6,14 @@ import { logger } from "@/lib/logger";
 /**
  * Turning a Word document into something that can be read and commented on.
  *
- * The document is extracted once, when it is uploaded, and stored as an ordered
- * list of plain-text blocks. Everything downstream reads that list: the screen
- * renders it, and a comment anchors to a block index and a character range
- * inside it.
+ * The screen no longer reads this. A script is rendered in the browser from the
+ * original file by `docx-preview`, which keeps the pages, fonts and tables that
+ * a semantic converter throws away, and comments anchor into that.
  *
- * Extracting once rather than on every view is what makes the anchors mean
- * anything. If the text were re-parsed each time the page loaded, a change in
- * the parser — or in mammoth — could shift every offset in every comment ever
- * left, silently, and there would be nothing to compare against.
- *
- * The blocks are plain text on purpose. Bold and italics survive in the
- * original file, which stays downloadable, but a paragraph rendered as one text
- * node means a browser selection offset *is* the character offset. Anchoring
- * across nested inline elements is where this kind of feature usually starts
- * quietly pointing at the wrong words.
+ * What survives is the check. Running the document through a parser at upload
+ * is how a file nobody can open is refused at the moment somebody uploads it,
+ * rather than a reviewer opening it days later and finding nothing. The blocks
+ * it produces are the by-product; the character count is the size guard.
  */
 
 export type ScriptBlockType = "h1" | "h2" | "h3" | "p" | "li";

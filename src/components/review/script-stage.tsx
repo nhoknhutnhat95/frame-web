@@ -1,24 +1,22 @@
 "use client";
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { FileText, Loader2, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AssetDto, CommentDto, TextAnchorDto } from "@/types/dto";
 
 /**
- * The stage for something you read.
+ * A script, rendered as the Word document it is, and commentable by highlight.
  *
- * A script has no picture and no length, so what replaces the player is the
- * text itself: the blocks extracted when it was uploaded, rendered in order.
- * Selecting a stretch of it is how a comment gets somewhere to point.
+ * The document is drawn by `docx-preview` from the original file: pages, fonts,
+ * spacing, tables and images, rather than the plain text a semantic converter
+ * leaves behind. That is the point of it — a script's shape carries meaning,
+ * and reviewers were reading a flattened version of what somebody wrote.
  *
- * The offsets a comment stores are character offsets into a block's plain
- * text, and this is the only place that turns a browser selection into them.
- * The walk below counts text nodes because a block is not always one: as soon
- * as an earlier comment is highlighted inside it, the paragraph is split into
- * several. Reading `anchorOffset` alone would then be an offset into whichever
- * fragment the cursor happened to land in, which is right until the first time
- * anybody comments and silently wrong afterwards.
+ * Everything here is imperative on purpose. The rendered document is not
+ * React's to own: `docx-preview` writes that DOM, and highlights are applied
+ * into it by splitting text nodes. Keeping a copy in React state would mean two
+ * sources of truth for the same paragraphs.
  */
 
 /** Character offset of a DOM position, counted across the block's text nodes. */
@@ -34,61 +32,71 @@ function offsetWithin(block: HTMLElement, node: Node, offset: number): number {
   return total;
 }
 
-function blockElementFor(node: Node): HTMLElement | null {
-  const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement);
-  return element?.closest<HTMLElement>("[data-block-index]") ?? null;
+/** Every paragraph the document renders, in reading order. */
+function blocksIn(container: HTMLElement): HTMLElement[] {
+  return [...container.querySelectorAll<HTMLElement>("p, h1, h2, h3, h4, h5, h6")].filter(
+    (element) => (element.textContent ?? "").trim().length > 0,
+  );
 }
 
-interface Segment {
-  text: string;
-  commentId: string | null;
+interface Anchor {
+  commentId: string;
+  start: number;
+  end: number;
   isSelected: boolean;
 }
 
 /**
- * Splits one block's text around the comments anchored inside it.
+ * Wraps the commented stretches of one paragraph in mark elements.
  *
- * Overlaps are resolved by taking the earliest anchor and skipping anything
- * that starts before the previous one ended: two people highlighting the same
- * sentence should not produce nested marks nobody can read.
+ * The text nodes are collected fresh for each anchor, because wrapping one
+ * rearranges the list a walker would otherwise be halfway through. Overlaps
+ * clip rather than nest: two people highlighting the same sentence produce
+ * adjacent marks, not marks inside marks.
  */
-export function segmentsFor(
-  text: string,
-  anchors: Array<{ commentId: string; anchor: TextAnchorDto; isSelected: boolean }>,
-): Segment[] {
-  const ordered = [...anchors].sort((a, b) => a.anchor.start - b.anchor.start);
-  const segments: Segment[] = [];
-  let cursor = 0;
+function highlight(block: HTMLElement, anchors: Anchor[]): void {
+  const ordered = [...anchors].sort((a, b) => a.start - b.start);
+  let taken = 0;
 
-  for (const entry of ordered) {
-    const start = Math.max(cursor, Math.min(entry.anchor.start, text.length));
-    const end = Math.max(start, Math.min(entry.anchor.end, text.length));
-    if (end <= start) continue;
+  for (const anchor of ordered) {
+    const from = Math.max(taken, anchor.start);
+    const to = anchor.end;
+    if (to <= from) continue;
+    taken = to;
 
-    if (start > cursor) {
-      segments.push({ text: text.slice(cursor, start), commentId: null, isSelected: false });
+    const nodes: Text[] = [];
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      nodes.push(node as Text);
     }
-    segments.push({
-      text: text.slice(start, end),
-      commentId: entry.commentId,
-      isSelected: entry.isSelected,
-    });
-    cursor = end;
-  }
 
-  if (cursor < text.length) {
-    segments.push({ text: text.slice(cursor), commentId: null, isSelected: false });
+    let offset = 0;
+    for (const node of nodes) {
+      const length = node.data.length;
+      const nodeStart = offset;
+      offset += length;
+      if (nodeStart >= to || offset <= from) continue;
+
+      const localStart = Math.max(0, from - nodeStart);
+      const localEnd = Math.min(length, to - nodeStart);
+      const target = localStart > 0 ? node.splitText(localStart) : node;
+      if (localEnd - localStart < target.data.length) target.splitText(localEnd - localStart);
+
+      const mark = document.createElement("mark");
+      mark.dataset.commentId = anchor.commentId;
+      mark.className = cn(
+        "rounded-sm px-0.5 text-inherit",
+        anchor.isSelected ? "bg-warning/50" : "bg-warning/25",
+        anchor.commentId !== "pending" && "cursor-pointer",
+      );
+      target.replaceWith(mark);
+      mark.appendChild(target);
+    }
   }
-  return segments;
 }
 
-const BLOCK_CLASS: Record<string, string> = {
-  h1: "mt-6 text-lg font-semibold first:mt-0",
-  h2: "mt-5 text-base font-semibold first:mt-0",
-  h3: "mt-4 text-sm font-semibold first:mt-0",
-  p: "mt-3 text-sm leading-relaxed first:mt-0",
-  li: "mt-1.5 ml-5 list-disc text-sm leading-relaxed",
-};
+/** Exposed for the tests: cutting a highlight into markup somebody else wrote. */
+export const highlightForTest = highlight;
 
 export function ScriptStage({
   asset,
@@ -109,9 +117,104 @@ export function ScriptStage({
   canComment: boolean;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  // Memoised because the selection handler closes over it: a fresh array each
-  // render would rebuild the handler on every keystroke in the composer.
-  const blocks = useMemo(() => asset.scriptBlocks ?? [], [asset.scriptBlocks]);
+  /** Each paragraph as the renderer left it, so highlights can be undone. */
+  const cleanRef = useRef<string[]>([]);
+
+  const assetId = asset.id;
+  const isReady = asset.status === "ready";
+
+  useEffect(() => {
+    if (!isReady) return;
+    const container = containerRef.current;
+    if (!container) return;
+
+    let cancelled = false;
+
+    void (async () => {
+      try {
+        const response = await fetch(`/api/assets/${assetId}/download`);
+        if (!response.ok) throw new Error(`Could not load the document (${response.status})`);
+        const blob = await response.blob();
+        if (cancelled) return;
+
+        // Imported here, and only for a script: the renderer and its zip reader
+        // are a large dependency to put in the bundle of every other page.
+        const { renderAsync } = await import("docx-preview");
+        if (cancelled) return;
+
+        container.replaceChildren();
+        await renderAsync(blob, container, undefined, {
+          className: "docx",
+          inWrapper: true,
+          ignoreWidth: false,
+          ignoreHeight: true,
+          breakPages: true,
+          useBase64URL: true,
+        });
+        if (cancelled) return;
+
+        cleanRef.current = blocksIn(container).map((block, index) => {
+          block.dataset.blockIndex = String(index);
+          return block.innerHTML;
+        });
+        container.dataset.rendered = "true";
+      } catch (error) {
+        if (cancelled) return;
+        container.replaceChildren();
+        const message = document.createElement("p");
+        message.className = "p-8 text-center text-sm text-destructive";
+        message.textContent =
+          error instanceof Error ? error.message : "Could not open this document.";
+        container.appendChild(message);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assetId, isReady]);
+
+  // Re-applied from scratch every time: applying on top of the last set is how
+  // a paragraph ends up wrapped twice.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || container.dataset.rendered !== "true") return;
+
+    const byBlock = new Map<number, Anchor[]>();
+    const add = (blockIndex: number, anchor: Anchor) => {
+      const list = byBlock.get(blockIndex) ?? [];
+      list.push(anchor);
+      byBlock.set(blockIndex, list);
+    };
+
+    for (const comment of comments) {
+      const anchor = comment.textAnchor;
+      if (!anchor) continue;
+      add(anchor.blockIndex, {
+        commentId: comment.id,
+        start: anchor.start,
+        end: anchor.end,
+        isSelected: comment.id === selectedCommentId,
+      });
+    }
+
+    if (pendingAnchor) {
+      add(pendingAnchor.blockIndex, {
+        commentId: "pending",
+        start: pendingAnchor.start,
+        end: pendingAnchor.end,
+        isSelected: true,
+      });
+    }
+
+    blocksIn(container).forEach((block, index) => {
+      const clean = cleanRef.current[index];
+      if (clean === undefined) return;
+      block.innerHTML = clean;
+      const anchors = byBlock.get(index);
+      if (anchors && anchors.length > 0) highlight(block, anchors);
+    });
+  }, [comments, selectedCommentId, pendingAnchor]);
 
   const readSelection = useCallback(() => {
     if (!canComment) return;
@@ -122,18 +225,23 @@ export function ScriptStage({
     }
 
     const range = selection.getRangeAt(0);
-    const startBlock = blockElementFor(range.startContainer);
+    const blockOf = (node: Node) => {
+      const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : (node as HTMLElement);
+      return element?.closest<HTMLElement>("[data-block-index]") ?? null;
+    };
+
+    const startBlock = blockOf(range.startContainer);
     if (!startBlock || !containerRef.current?.contains(startBlock)) return;
 
     const blockIndex = Number(startBlock.dataset.blockIndex);
-    const blockText = blocks[blockIndex]?.text ?? "";
+    const blockText = startBlock.textContent ?? "";
     const start = offsetWithin(startBlock, range.startContainer, range.startOffset);
 
     // A selection that runs past this paragraph is kept as the part inside it,
     // rather than silently anchoring to text in a block the comment does not
     // name. The quote below is what gets stored, so nothing claims more than
     // was highlighted.
-    const endBlock = blockElementFor(range.endContainer);
+    const endBlock = blockOf(range.endContainer);
     const end =
       endBlock === startBlock
         ? offsetWithin(startBlock, range.endContainer, range.endOffset)
@@ -144,15 +252,21 @@ export function ScriptStage({
       return;
     }
 
-    onAnchorChange({
-      blockIndex,
-      start,
-      end,
-      quote: blockText.slice(start, end),
-    });
-  }, [blocks, canComment, onAnchorChange]);
+    onAnchorChange({ blockIndex, start, end, quote: blockText.slice(start, end) });
+  }, [canComment, onAnchorChange]);
 
-  if (asset.status !== "ready") {
+  const onClick = useCallback(
+    (event: React.MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      const id = target?.closest<HTMLElement>("[data-comment-id]")?.dataset.commentId;
+      if (!id || id === "pending") return;
+      const found = comments.find((comment) => comment.id === id);
+      if (found) onSelectComment(found);
+    },
+    [comments, onSelectComment],
+  );
+
+  if (!isReady) {
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center gap-3 bg-stage">
         <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
@@ -161,77 +275,29 @@ export function ScriptStage({
     );
   }
 
-  if (blocks.length === 0) {
+  if (asset.errorMessage) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-stage px-6 text-center">
         <TriangleAlert className="size-7 text-destructive" aria-hidden />
         <p className="text-base font-medium">This script could not be read</p>
-        <p className="max-w-md text-sm text-muted-foreground">
-          {asset.errorMessage ?? "The document has no text in it, or it could not be opened."}
-        </p>
+        <p className="max-w-md text-sm text-muted-foreground">{asset.errorMessage}</p>
       </div>
     );
   }
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-stage" data-testid="script-stage">
-      <div className="mx-auto max-w-3xl px-8 py-10">
+      <div className="mx-auto max-w-4xl px-8 py-10">
         <p className="mb-6 flex items-center gap-2 text-xs text-muted-foreground">
           <FileText className="size-3.5" aria-hidden />
           {asset.displayName}
         </p>
 
-        <div ref={containerRef} onMouseUp={readSelection} onKeyUp={readSelection}>
-          {blocks.map((block, index) => {
-            const anchors = comments
-              .filter((comment) => comment.textAnchor?.blockIndex === index)
-              .map((comment) => ({
-                commentId: comment.id,
-                anchor: comment.textAnchor!,
-                isSelected: comment.id === selectedCommentId,
-              }));
-
-            // What the reader has highlighted but not yet sent, drawn the same
-            // way so the thing they are about to comment on is visible while
-            // they type it.
-            if (pendingAnchor?.blockIndex === index) {
-              anchors.push({ commentId: "pending", anchor: pendingAnchor, isSelected: true });
-            }
-
-            const segments = segmentsFor(block.text, anchors);
-
-            return (
-              <p
-                key={index}
-                data-block-index={index}
-                className={cn(BLOCK_CLASS[block.type] ?? BLOCK_CLASS.p, "text-foreground")}
-              >
-                {segments.map((segment, segmentIndex) =>
-                  segment.commentId == null ? (
-                    <span key={segmentIndex}>{segment.text}</span>
-                  ) : (
-                    <mark
-                      key={segmentIndex}
-                      data-comment-id={segment.commentId}
-                      onClick={() => {
-                        const found = comments.find((item) => item.id === segment.commentId);
-                        if (found) onSelectComment(found);
-                      }}
-                      className={cn(
-                        "rounded-sm bg-transparent px-0.5",
-                        segment.isSelected
-                          ? "bg-warning/40 text-foreground"
-                          : "bg-warning/15 text-foreground hover:bg-warning/25",
-                        segment.commentId !== "pending" && "cursor-pointer",
-                      )}
-                    >
-                      {segment.text}
-                    </mark>
-                  ),
-                )}
-              </p>
-            );
-          })}
+        <div ref={containerRef} onMouseUp={readSelection} onKeyUp={readSelection} onClick={onClick}>
+          <div className="flex items-center justify-center gap-3 py-16">
+            <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
+            <p className="text-sm text-muted-foreground">Opening the document…</p>
+          </div>
         </div>
       </div>
     </div>

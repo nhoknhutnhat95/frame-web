@@ -97,7 +97,6 @@ export function serializeAsset(
       asset.waveformKey && asset.waveform
         ? { url: `/api/assets/${id}/waveform`, ...asset.waveform }
         : null,
-    scriptBlocks: (asset.script?.blocks as AssetDto["scriptBlocks"]) ?? null,
     scriptAssetId: asset.scriptAssetId ? idToString(asset.scriptAssetId) : null,
     streamUrl: asset.status === "ready" ? `/api/assets/${id}/stream` : null,
 

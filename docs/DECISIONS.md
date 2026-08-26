@@ -1915,3 +1915,43 @@ to the system: nobody decided, so the record must not name somebody.
 **None of it happens without the worker.** `pnpm worker:review-deadlines`, or
 `review-deadlines:once` from cron. The web app never auto-approves anything; a
 deadline with no worker behind it passes in silence.
+
+## D081 — A script is rendered as the document it is
+
+Scripts were read as plain text: mammoth converted the `.docx` to semantic HTML
+at upload, `blocksFromHtml` reduced that to `{type, text}` blocks, and the screen
+drew them. Reviewers were reading a flattened version of what somebody wrote.
+
+**The loss was in two places, and only one of them was mammoth's.** Mammoth
+already emitted `<strong>`, `<em>`, lists and tables; the extraction threw them
+away. Beneath that, mammoth by design produces *semantic* HTML — no fonts, no
+sizes, no alignment, no page breaks — so no amount of using it better would have
+given the document's shape.
+
+**The reason for flattening had expired.** Blocks were plain text so a
+paragraph would be one text node and a selection offset would be the character
+offset. But `offsetWithin` has walked text nodes for a while now — it had to,
+because a paragraph stops being one node the moment a comment is highlighted in
+it. The constraint that justified the flattening was gone and the flattening
+stayed.
+
+**`docx-preview` draws the original file in the browser**, imported on demand so
+its zip reader is not in every other page's bundle. Pages, fonts, spacing,
+tables and images.
+
+**Highlights are cut into a DOM we do not own.** No React tree to slice a string
+into: text nodes are collected, split and wrapped in `mark`. The hard case is a
+selection crossing a bold run, which is where this kind of feature starts
+pointing at the wrong words; it has a test, in jsdom, along with overlap
+clipping and an anchor running past the end of a paragraph.
+
+**Anchors are the same shape, over different blocks.** Paragraph index plus a
+character range, now counted over what `docx-preview` renders rather than over
+extracted blocks. The indices do not correspond, so the existing script comments
+were deleted rather than left pointing at the wrong lines — one comment, on a
+development database, with the owner's agreement.
+
+**The extraction stays, as the check it now is.** The blocks are no longer sent
+to the browser, but running the document through a parser at upload is what
+refuses a file nobody can open at the moment it is uploaded, rather than a
+reviewer finding a blank page days later.

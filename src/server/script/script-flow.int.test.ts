@@ -96,14 +96,17 @@ describe("a script and what comes after it", () => {
 
     expect(asset.status).toBe("ready");
     expect(asset.kind).toBe("script");
-    expect(asset.scriptBlocks).not.toBeNull();
-    expect(asset.scriptBlocks!.length).toBeGreaterThan(3);
-    expect(asset.scriptBlocks![0]).toEqual({
-      type: "h1",
-      text: "MÙA HÈ RỰC RỠ — Kịch bản TVC 30s",
-    });
+
+    // The blocks are not sent to the screen any more — the browser renders the
+    // original file — but they are still written, because reading the document
+    // once at upload is what refuses one nobody can open.
+    const stored = await (await assetsCollection()).findOne({ _id: new ObjectId(asset.id) });
+    const blocks = stored?.script?.blocks as Array<{ type: string; text: string }> | undefined;
+    expect(blocks).toBeDefined();
+    expect(blocks!.length).toBeGreaterThan(3);
+    expect(blocks![0]).toEqual({ type: "h1", text: "MÙA HÈ RỰC RỠ — Kịch bản TVC 30s" });
     // The text survives as text, accents and all.
-    expect(asset.scriptBlocks!.some((block) => block.text.includes("BÃI BIỂN"))).toBe(true);
+    expect(blocks!.some((block) => block.text.includes("BÃI BIỂN"))).toBe(true);
 
     // Nothing about streams, because there are none. Reading these off a
     // document would put a duration on a screenplay.
