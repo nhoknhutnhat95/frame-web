@@ -1733,3 +1733,33 @@ several files at once are a batch, and a dialog can only ask about one.
 **The reported symptom was not a bug.** A real dragged-file test proves the
 dialog opens with the file in it, and did before this change. What was wrong was
 the sentence over the top of it, which is why the page looked like a dead end.
+
+## D074 — Dropping files onto the board is gone
+
+Three attempts, three reports that it still did not work. Removed rather than
+fixed again.
+
+**Why it probably failed, unconfirmed.** The invitation overlay was
+`fixed inset-0` — the whole viewport, rail and header included — while the only
+thing that could accept a drop was the board beneath it. A drop a few pixels
+outside that region landed on nothing: react-dropzone never saw it, and
+`dragleave` never fired on its root either, so the invitation stayed on screen.
+"It stops right here" describes that exactly. This was not proven, because the
+feature went instead of the fix.
+
+**The test was worse than useless.** It dispatched `dragenter` and `drop`
+straight at the dropzone root, so it walked the one path that worked and never
+touched the path a person takes. It passed three times while the feature was
+broken in front of the user. A test that drives the thing you built rather than
+the thing somebody does is a test that certifies your own assumption.
+
+**What is left is enough.** "New asset" opens the dialog, which is the only
+place a title, a note and a script can be chosen anyway; the picker beside it is
+the quick path for scripts; and directory upload is untouched. Dragging cards
+between folders is a different protocol and was never involved.
+
+**`getRootProps` went with it.** With nothing to drop on, react-dropzone is here
+for its file input and the `open()` that triggers it. The root had been a
+liability of its own: react-dropzone answers `disabled` by putting
+`aria-disabled="true"` on it, and on a root wrapping the whole screen that
+announced every control inside the project as disabled.

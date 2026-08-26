@@ -2,14 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CloudUpload } from "lucide-react";
-import { useDropzone, type DropEvent } from "react-dropzone";
+import { useDropzone } from "react-dropzone";
 import { toast } from "sonner";
-import { describeCodec, type CodecNotice } from "@/lib/media-probe";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
-import { isDragEvent, isFileDrag, isUploadSource } from "@/lib/board-drag";
 import { planDirectoryUpload, splitPath } from "@/lib/directory-upload";
 import {
   ACCEPTED_FORMATS_SENTENCE,
@@ -72,53 +69,24 @@ export function ProjectScreen(props: ProjectScreenProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   // Set when the dialog was opened from a card, which already names its target.
   const [versionFor, setVersionFor] = useState<VideoSummaryDto | null>(null);
-  // A file dropped on the board that cannot start a card of its own. It is
-  // carried into the dialog rather than refused, because the person is one
-  // answer away from being able to upload it.
-  const [droppedFile, setDroppedFile] = useState<File | null>(null);
-  const [droppedNotice, setDroppedNotice] = useState<CodecNotice | null>(null);
 
   const queue = useUploadQueue({ projectId: props.projectId });
 
   // react-dropzone lights the overlay for any drag, including one that started
   // on this page, so the same question is asked before drawing it.
-  const [isFileDragActive, setIsFileDragActive] = useState(false);
 
   const onDrop = useCallback(
-    (accepted: File[], rejected: readonly { file: File }[], event: DropEvent) => {
-      // Only an external file drag is an upload. Dragging a card around the
-      // board is a move, and Chrome hands a dragged thumbnail over as an image
-      // file — which arrived here and was reported as a skipped upload.
-      if (!isUploadSource(event)) return;
-
+    (accepted: File[], rejected: readonly { file: File }[]) => {
       if (rejected.length > 0) {
         toast.error(
           `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. ${ACCEPTED_FORMATS_SENTENCE}`,
         );
       }
-      setIsFileDragActive(false);
-      if (accepted.length === 0) return;
 
-      // One dragged file goes into the dialog, whatever kind it is. The gesture
-      // used to mean two different things — a script uploaded itself and
-      // everything else opened a dialog — so the same drag had two outcomes
-      // depending on what was in it. The dialog is also where a name and a note
-      // can be given, which a straight-to-queue upload never offered.
-      if (accepted.length === 1 && isDragEvent(event)) {
-        const chosen = accepted[0];
-        setDroppedFile(chosen);
-        setVersionFor(null);
-        setDialogOpen(true);
-        // Read here rather than in the dialog: the codec check is asynchronous
-        // and an effect that set state from it is exactly what the compiler
-        // rules forbid. This is an event handler, so it may simply wait.
-        void describeCodec(chosen).then(setDroppedNotice);
-        return;
-      }
-
-      // Several at once is a different intent — a batch, not one considered
-      // upload — and a dialog can only ask about one of them. Scripts each open
-      // a card; the rest need a script to join and cannot be placed in bulk.
+      // Only the file picker reaches this now; dropping files onto the board is
+      // gone. Scripts each open a card. Anything else needs a card to join and
+      // the picker has no way to ask which, so it says so and stops — the New
+      // asset dialog is where that question gets put.
       const scripts = accepted.filter((file) => formatForFile(file)?.kind === "script");
       if (scripts.length > 0) {
         queue.enqueue(scripts, { folderId: props.currentFolderId ?? undefined });
@@ -130,10 +98,13 @@ export function ProjectScreen(props: ProjectScreenProps) {
     [queue, props.currentFolderId],
   );
 
-  const { getRootProps, getInputProps, open } = useDropzone({
-    onDragEnter: (event) => setIsFileDragActive(isFileDrag(event)),
-    onDragLeave: () => setIsFileDragActive(false),
+  const { getInputProps, open } = useDropzone({
     onDrop,
+    // Dropping files from outside is not offered. It covered the whole viewport
+    // with an invitation while only the board beneath it could actually accept
+    // one, so a drop a few pixels off landed nowhere and left the invitation on
+    // screen. Uploading is the "New asset" dialog and the picker beside it.
+    noDrag: true,
     accept: ACCEPT,
     noClick: true,
     noKeyboard: true,
@@ -234,12 +205,13 @@ export function ProjectScreen(props: ProjectScreenProps) {
   }, [hasPending, router]);
 
   return (
-    // The dropzone wraps the whole screen, so its props go on only for somebody
-    // who may actually drop something. react-dropzone answers `disabled` by
-    // putting `aria-disabled="true"` on its root — and on a root this size that
-    // announces every button, link and menu inside the project as disabled to
-    // anyone using assistive technology, and to anything else that reads ARIA.
-    <div className="flex min-h-0 flex-1 flex-col" {...(props.canUpload ? getRootProps() : {})}>
+    // No root props any more. With nothing to drop on, react-dropzone is only
+    // here for its file input and the `open()` that triggers it — and the root
+    // was a liability: react-dropzone answers `disabled` by putting
+    // `aria-disabled="true"` on it, and on a root this size that announced
+    // every button, link and menu inside the project as disabled to anyone
+    // using assistive technology.
+    <div className="flex min-h-0 flex-1 flex-col">
       <input {...getInputProps()} data-testid="upload-input" />
       <input
         ref={directoryInput}
@@ -302,20 +274,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
         onUploadDirectory={() => directoryInput.current?.click()}
       />
 
-      {isFileDragActive && props.canUpload ? (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-          <div className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary bg-panel px-16 py-12">
-            <CloudUpload className="size-8 text-primary" aria-hidden />
-            {/* Every kind is welcome here; what differs is where it lands. The
-                old wording named only the script, which read as a refusal of
-                the file the person was already holding. */}
-            <p className="text-lg font-medium">Drop a file to start</p>
-            <p className="text-sm text-muted-foreground">
-              A script opens a new asset. Video, audio and images join one.
-            </p>
-          </div>
-        </div>
-      ) : null}
 
       <UploadQueuePanel
         items={queue.items}
@@ -326,23 +284,14 @@ export function ProjectScreen(props: ProjectScreenProps) {
       />
 
       <NewVersionDialog
-        // Remounts when a different file is handed in, which is how the dialog
-        // takes its initial state from props without an effect that sets it.
-        key={droppedFile ? `${droppedFile.name}:${droppedFile.size}` : "picked-here"}
         open={dialogOpen}
         onOpenChange={(open) => {
           setDialogOpen(open);
-          if (!open) {
-            setVersionFor(null);
-            setDroppedFile(null);
-            setDroppedNotice(null);
-          }
+          if (!open) setVersionFor(null);
         }}
         projectId={props.projectId}
         videos={props.videos}
         forVideo={versionFor}
-        initialFile={droppedFile}
-        initialCodecNotice={droppedNotice}
         onEnqueue={(files, options) => queue.enqueue(files, options)}
       />
     </div>

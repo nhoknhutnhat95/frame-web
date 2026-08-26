@@ -53,15 +53,6 @@ interface NewVersionDialogProps {
    * disabled: a question with one possible answer is not a question.
    */
   forVideo?: VideoSummaryDto | null;
-  /**
-   * A file already chosen elsewhere — dropped on the board, say. Dropping a cut
-   * used to end at an error toast explaining that a script comes first, which
-   * is true and is not a way forward; the file arrives here instead, with the
-   * only remaining question on screen.
-   */
-  initialFile?: File | null;
-  /** What was already read off that file, so it is not read twice. */
-  initialCodecNotice?: CodecNotice | null;
   onEnqueue: (files: File[], options: UploadOptions) => void;
 }
 
@@ -88,15 +79,13 @@ export function NewVersionDialog({
   onOpenChange,
   videos,
   forVideo,
-  initialFile,
-  initialCodecNotice,
   onEnqueue,
 }: NewVersionDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [file, setFile] = useState<File | null>(initialFile ?? null);
+  const [file, setFile] = useState<File | null>(null);
   const [mode, setMode] = useState<"new" | "existing">("new");
   const [videoId, setVideoId] = useState<string>("");
-  const [title, setTitle] = useState(initialFile ? stripExtension(initialFile.name) : "");
+  const [title, setTitle] = useState("");
   const [changeSummary, setChangeSummary] = useState("");
   const [reviewType, setReviewType] = useState<ClientReviewTypeDto>("standard");
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +95,7 @@ export function NewVersionDialog({
   const chosenFormat = file ? formatForFile(file) : null;
   const ChosenIcon = chosenFormat ? KIND_ICON[chosenFormat.kind] : Upload;
 
-  const [codecNotice, setCodecNotice] = useState<CodecNotice | null>(initialCodecNotice ?? null);
+  const [codecNotice, setCodecNotice] = useState<CodecNotice | null>(null);
 
   async function inspect(chosen: File) {
     setCodecNotice(await describeCodec(chosen));

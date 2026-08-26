@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   BOARD_DRAG_MIME,
   isBoardDrag,
-  isFileDrag,
-  isUploadSource,
   readBoardDrag,
 } from "@/lib/board-drag";
 
@@ -20,32 +18,10 @@ import {
 const drag = (types: string[]) => ({ dataTransfer: { types } });
 
 describe("telling drags apart", () => {
-  it("recognises files arriving from outside", () => {
-    expect(isFileDrag(drag(["Files"]))).toBe(true);
-    expect(isFileDrag(drag(["text/uri-list", "text/html"]))).toBe(false);
-  });
 
   it("recognises a drag that started on the board", () => {
     expect(isBoardDrag(drag([BOARD_DRAG_MIME, "text/plain"]))).toBe(true);
     expect(isBoardDrag(drag(["Files"]))).toBe(false);
-  });
-
-  it("does not mistake a dragged thumbnail for an upload", () => {
-    // What the browser produces when a card is dragged: a link and some HTML,
-    // and never our own type unless the card wrote it.
-    expect(isUploadSource(drag(["text/uri-list", "text/html"]))).toBe(false);
-    expect(isUploadSource(drag([BOARD_DRAG_MIME, "text/plain"]))).toBe(false);
-  });
-
-  it("still treats a real file drop as an upload", () => {
-    expect(isUploadSource(drag(["Files"]))).toBe(true);
-  });
-
-  it("treats the file picker as an upload even though it has no drag data", () => {
-    // A change event from <input type="file"> carries no dataTransfer at all.
-    // Reading this as "no files" would silently break choosing a file.
-    expect(isUploadSource({ target: { files: [] } })).toBe(true);
-    expect(isUploadSource({})).toBe(true);
   });
 });
 

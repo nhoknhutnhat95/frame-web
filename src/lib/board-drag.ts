@@ -1,15 +1,12 @@
 /**
  * The drag protocol for the project board.
  *
- * Two kinds of drag land on the same page and mean opposite things: a file from
- * the desktop is an upload, and a card from the board is a move. They have to be
- * told apart during `dragover`, where the payload is unreadable — only the list
- * of types is exposed — so each kind is identified by a MIME type it carries.
- *
- * The custom type matters for a second reason: a browser will happily start its
- * own drag from an image or a link inside a card, and Chrome hands that dragged
- * thumbnail over as an image file. Without a type of our own there is no way to
- * tell that apart from someone dropping a real file.
+ * Only one kind of drag lands here: a card or a folder being moved. Files
+ * dropped from outside used to arrive on the same page and had to be told apart
+ * during `dragover`, where the payload is unreadable and only the list of types
+ * is exposed. The board no longer accepts them, so the telling-apart went with
+ * them; the custom MIME type stays, because a browser will start its own drag
+ * from an image or a link inside a card and this is what marks ours.
  */
 
 export const BOARD_DRAG_MIME = "application/x-frame-board-items";
@@ -31,39 +28,9 @@ function typesOf(event: MaybeDrag): string[] {
   return types ? Array.from(types) : [];
 }
 
-/** True for a drag of files from outside the page. */
-export function isFileDrag(event: MaybeDrag): boolean {
-  return typesOf(event).includes("Files");
-}
-
 /** True for a drag that started on this board. */
 export function isBoardDrag(event: MaybeDrag): boolean {
   return typesOf(event).includes(BOARD_DRAG_MIME);
-}
-
-/**
- * Whether the files arrived by being dragged in, rather than chosen in a picker.
- *
- * The two land in the same handler and mean different things: a drag is one
- * considered gesture and can afford a dialog, while the picker is the quick
- * path and going straight to the queue is the point of it. A change event
- * carries no `dataTransfer` at all, which is what separates them.
- */
-export function isDragEvent(event: unknown): boolean {
-  return (event as MaybeDrag)?.dataTransfer != null;
-}
-
-/**
- * Whether an event should be treated as files arriving for upload.
- *
- * The file picker fires a change event with no `dataTransfer` at all, and that
- * is still an upload — so the question is not "does this carry files" but "is
- * this a drag that does not".
- */
-export function isUploadSource(event: unknown): boolean {
-  const candidate = event as MaybeDrag;
-  if (candidate?.dataTransfer == null) return true;
-  return isFileDrag(candidate);
 }
 
 export function writeBoardDrag(dataTransfer: DataTransfer, payload: BoardDragPayload): void {
