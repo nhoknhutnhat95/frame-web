@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import {
+  PHASE2_COLLECTION_NAMES,
   assetsCollection,
   commentsCollection,
   projectMembersCollection,
@@ -27,6 +28,23 @@ export async function ensureTestDatabase(): Promise<void> {
   indexesReady = true;
 }
 
+/**
+ * Everything a test could have written.
+ *
+ * Read from the name map rather than listed here: this was a hand-kept list,
+ * and it had fallen two collections behind — `ratings` and `worker_heartbeats`
+ * survived every reset, so one suite's rows were another suite's starting
+ * state. That failure looks like a flaky test, not like a missing line here.
+ */
+const OWN_COLLECTIONS = [
+  "projects",
+  "assets",
+  "comments",
+  "share_links",
+  "upload_sessions",
+  ...Object.values(PHASE2_COLLECTION_NAMES),
+];
+
 export async function clearTestDatabase(): Promise<void> {
   const db = await getDb();
   await Promise.all(
@@ -36,22 +54,7 @@ export async function clearTestDatabase(): Promise<void> {
       "user",
       "account",
       "session",
-      "projects",
-      "assets",
-      "comments",
-      "share_links",
-      "upload_sessions",
-      "project_members",
-      "project_invitations",
-      "videos",
-      "review_requests",
-      "review_decisions",
-      "feedback_resolutions",
-      "tags",
-      "activity_logs",
-      "notifications",
-      "notification_preferences",
-      "folders",
+      ...OWN_COLLECTIONS,
     ].map((name) => db.collection(name).deleteMany({})),
   );
 }

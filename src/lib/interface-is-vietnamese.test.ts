@@ -72,7 +72,7 @@ const SHORT_LABEL = /[>}]\s*\n?\s*([A-Z][A-Za-z][A-Za-z0-9 ,.'’\-&()/]{1,80}?)
 
 /** Words that read the same in both languages, or are not words at all. */
 const SAME_IN_BOTH =
-  /^(?:Video|Email|Timecode|Admin|Frame Review|Promise|Cho|Tham gia|MP4|WebM|VFR|OK|ID|URL|API)$/;
+  /^(?:Video|Email|Timecode|Admin|Worker|Frame Review|Promise|Cho|Tham gia|MP4|WebM|VFR|OK|ID|URL|API)$/;
 
 /**
  * Strings that are addressed to a machine rather than to a reader: keyboard

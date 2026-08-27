@@ -6,7 +6,8 @@ import { assetsCollection, type AssetDocument } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { renditionKey } from "@/server/storage/paths";
-import { generateRenditions, planRenditions } from "@/server/video/renditions";
+import { generateRenditions, LADDER, planRenditions } from "@/server/video/renditions";
+import { recordHeartbeat } from "@/server/workers/heartbeat";
 
 /**
  * Makes the smaller copies of a version, one asset at a time.
@@ -23,6 +24,8 @@ import { generateRenditions, planRenditions } from "@/server/video/renditions";
 
 /** Long enough for a feature-length encode; short enough to recover from a kill. */
 const STALE_CLAIM_MS = 60 * 60_000;
+
+export const WORKER_ID = "transcode-worker";
 
 export interface TranscodePassResult {
   claimed: number;
@@ -139,6 +142,18 @@ export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> 
       });
     }
   }
+
+  // Written on every pass, including the empty ones. A worker with nothing to
+  // do and a worker that died look identical from the outside, and the second
+  // is the one that leaves uploads stuck on "đang xử lý" indefinitely.
+  await recordHeartbeat({
+    workerId: WORKER_ID,
+    now: new Date(),
+    result: result.failed > 0 ? "partial" : "ok",
+    counters: result as unknown as Record<string, number>,
+    rules: { ladder: LADDER.join(", ") },
+    intervalSeconds: Number(process.env.TRANSCODE_INTERVAL_SECONDS ?? 15),
+  });
 
   return result;
 }

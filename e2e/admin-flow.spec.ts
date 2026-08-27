@@ -80,3 +80,61 @@ test("an administrator creates an account that can sign in", async ({ browser })
     timeout: 20_000,
   });
 });
+
+/**
+ * The workers, and whether they are running the rules this build has.
+ *
+ * A worker keeps the code it loaded when it started, so changing a deadline and
+ * leaving it running gives a screen that calls a version overdue and a worker
+ * that never picks it up — with a heartbeat reading "ok" throughout. Liveness
+ * alone shows green through exactly that, which is why the page compares rules
+ * and why this test is about the comparison rather than about the tab existing.
+ */
+test("the worker page says when one is alive and enforcing an old rule", async ({ browser }) => {
+  const admin = await createActor(browser, "workerpanel");
+  await makeAdministrator(admin.userId);
+
+  await admin.page.goto("/admin");
+  await admin.page.getByRole("button", { name: /^Worker/ }).click();
+
+  // Nothing has written a heartbeat into this database, and the page still
+  // lists both workers. A table built from what has reported could not.
+  const rows = admin.page.getByTestId("worker-row");
+  await expect(rows).toHaveCount(2, { timeout: 20_000 });
+  await expect(rows.filter({ hasText: "Chưa từng chạy" })).toHaveCount(2);
+
+  // A worker that ran a moment ago, on the deadline this build no longer uses.
+  await withDb(async (db) => {
+    await db.collection("worker_heartbeats").updateOne(
+      { _id: "review-deadline-worker" as never },
+      {
+        $set: {
+          lastRunAt: new Date(),
+          lastResult: "ok",
+          counters: { scanned: 0, autoApproved: 0, failed: 0 },
+          rules: {
+            internalStandardHours: 24,
+            // What internal review was before urgent shortened it.
+            internalUrgentHours: 24,
+            clientStandardHours: 24,
+            clientUrgentHours: 5,
+          },
+          intervalSeconds: 45,
+          startedAt: new Date(Date.now() - 3_600_000),
+        },
+      },
+      { upsert: true },
+    );
+  });
+
+  await expect(
+    admin.page.locator('[data-worker="review-deadline-worker"][data-state="running"]'),
+  ).toBeVisible({ timeout: 30_000 });
+
+  // Running, reporting "ok", and still the page says what is wrong with it.
+  const stale = admin.page.getByTestId("worker-stale-rules");
+  await expect(stale).toBeVisible({ timeout: 20_000 });
+  await expect(stale).toContainText("luật cũ");
+  await expect(stale).toContainText("Nội bộ · gấp");
+  await expect(stale).toContainText("worker 24");
+});

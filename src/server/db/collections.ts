@@ -559,14 +559,31 @@ export interface NotificationPreferenceDocument {
   updatedAt: Date;
 }
 
-/** Heartbeat written by the deadline worker so /api/health can report on it. */
+/** Heartbeat written by each worker so /api/health and the admin page can report on it. */
 export interface WorkerHeartbeatDocument {
   _id: string;
   lastRunAt: Date;
   lastResult: string;
-  scanned: number;
-  autoApproved: number;
-  failed: number;
+
+  /** What the last pass looked at and did. Per worker; they count different things. */
+  counters?: Record<string, number>;
+  /**
+   * The product rules the process had loaded when it last ran.
+   *
+   * A worker keeps whatever code it started with, so this is the only way to
+   * see that one is enforcing a rule the app has since changed — which reads
+   * from outside as a deadline passing with nothing happening.
+   */
+  rules?: Record<string, number | string>;
+  /** How often the loop wakes, so a quiet worker can be told from a stalled one. */
+  intervalSeconds?: number | null;
+  /** When the process booted. Older than the last deploy means it is stale. */
+  startedAt?: Date;
+
+  /** Written by the deadline worker before counters were general. */
+  scanned?: number;
+  autoApproved?: number;
+  failed?: number;
 }
 
 /**

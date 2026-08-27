@@ -20,7 +20,7 @@ import { probeVideo } from "@/server/video/metadata";
  */
 
 /** Heights worth making, largest first. Nothing is ever upscaled. */
-const LADDER = [1080, 720, 480] as const;
+export const LADDER = [1080, 720, 480] as const;
 
 export type RenditionHeight = (typeof LADDER)[number];
 

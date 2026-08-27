@@ -18,7 +18,13 @@ import {
   autoApproveExpiredInternalReview,
   autoApproveExpiredRequest,
 } from "@/server/workflow/workflow-service";
-import { CLIENT_REVIEW_TYPE_LABELS, internalDueAtOf } from "@/server/workflow/transition-policy";
+import {
+  CLIENT_REVIEW_TIMEOUT_HOURS,
+  CLIENT_REVIEW_TYPE_LABELS,
+  INTERNAL_REVIEW_TIMEOUT_HOURS,
+  internalDueAtOf,
+} from "@/server/workflow/transition-policy";
+import { recordHeartbeat } from "@/server/workers/heartbeat";
 
 /**
  * Deadline worker.
@@ -188,25 +194,39 @@ async function sendReminder(request: ClientReviewRequestDocument, now: Date): Pr
   });
 }
 
+/**
+ * The deadlines this process is enforcing, as it loaded them.
+ *
+ * Read from the policy rather than written out again, so the heartbeat cannot
+ * claim a rule the same process is not actually using. What makes it worth
+ * reporting is that a worker holds the code it started with: once these stop
+ * matching the server's, a version goes past its deadline and nothing happens.
+ */
+function loadedRules(): Record<string, number> {
+  return {
+    internalStandardHours: INTERNAL_REVIEW_TIMEOUT_HOURS.standard,
+    internalUrgentHours: INTERNAL_REVIEW_TIMEOUT_HOURS.urgent,
+    clientStandardHours: CLIENT_REVIEW_TIMEOUT_HOURS.standard,
+    clientUrgentHours: CLIENT_REVIEW_TIMEOUT_HOURS.urgent,
+  };
+}
+
 async function writeHeartbeat(now: Date, result: WorkerRunResult): Promise<void> {
-  try {
-    const heartbeats = await workerHeartbeatsCollection();
-    await heartbeats.updateOne(
-      { _id: WORKER_ID },
-      {
-        $set: {
-          lastRunAt: now,
-          lastResult: result.failed > 0 ? "partial" : "ok",
-          scanned: result.scanned,
-          autoApproved: result.autoApproved,
-          failed: result.failed,
-        },
-      },
-      { upsert: true },
-    );
-  } catch {
-    // A missing heartbeat only degrades the health report, never the work.
-  }
+  await recordHeartbeat({
+    workerId: WORKER_ID,
+    now,
+    result: result.failed > 0 ? "partial" : "ok",
+    counters: {
+      scanned: result.scanned,
+      autoApproved: result.autoApproved,
+      internalAutoApproved: result.internalAutoApproved,
+      remindersSent: result.remindersSent,
+      reconciled: result.reconciled,
+      failed: result.failed,
+    },
+    rules: loadedRules(),
+    intervalSeconds: Number(process.env.REVIEW_DEADLINE_INTERVAL_SECONDS ?? 45),
+  });
 }
 
 export interface WorkerHealth {

@@ -2673,3 +2673,41 @@ rather than by hand, and then, when `name: "Create"` still slipped through
 because `CreateUserDialog` contains it, rebuilding the haystack out of *what the
 app can render* — string literals and JSX text — rather than out of every
 character in the source.
+
+## D107 — A worker page that reports the rules, not just the pulse
+
+A review sat seven hours past an urgent deadline with nothing happening. The
+worker was running. Its heartbeat said `ok` every forty-five seconds. It was
+also holding the code it had loaded before internal review became pace-
+dependent (D104), so it was sweeping for a flat twenty-four hours while the
+screen, on the new rule, called the same version overdue.
+
+Nothing about liveness could have shown that, and a monitor that only answered
+"is it running" would have been green throughout. So every heartbeat now
+carries the **rules the process actually loaded**, read from the policy rather
+than written out again, and the admin page compares them with the rules this
+server is running. A worker that needs restarting says so itself, and names
+which rule it disagrees about.
+
+Three smaller things came with it:
+
+**The transcode worker had no heartbeat at all**, so nothing could tell whether
+it was alive. A dead one leaves uploads on "đang xử lý" forever, which is a
+worse silence than a late deadline. It writes one on every pass now, including
+the empty ones — a worker with nothing to do and a worker that died look
+identical otherwise.
+
+**Late is measured against each worker's own interval**, four missed turns. The
+transcode loop wakes four times as often as the deadline one; a single
+threshold would either call the slow one late or let the fast one be dead for
+minutes. The first version of that test asked `lateAfterMs` where its own
+boundary was and checked it agreed — it passed against a hard-coded five
+minutes, so it is written in real numbers now.
+
+**The list is of the workers this installation has**, not of what has written a
+heartbeat. A table built from what reported can never show the one that never
+started, which is the state most worth seeing.
+
+`clearTestDatabase` was a hand-kept list of collections and had fallen two
+behind — `ratings` and `worker_heartbeats` survived every reset, so one suite's
+rows were another's starting state. It reads the name map now.

@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { WorkerPanel } from "@/components/admin/worker-panel";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -31,7 +32,7 @@ import type { ActivityDto } from "@/server/activity/activity-service";
  * role that opens this page is the only role that is not a project role.
  */
 
-type Tab = "users" | "audit";
+type Tab = "users" | "audit" | "workers";
 
 export function AdminScreen({
   users,
@@ -83,6 +84,7 @@ export function AdminScreen({
           [
             ["users", `Người dùng ${users.length}`],
             ["audit", "Nhật ký kiểm toán"],
+            ["workers", "Worker"],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -158,6 +160,8 @@ export function AdminScreen({
               </div>
             ))}
           </div>
+        ) : tab === "workers" ? (
+          <WorkerPanel />
         ) : (
           <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {activity.length === 0 ? (
