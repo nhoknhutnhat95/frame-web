@@ -33,7 +33,7 @@ export function escapeRegex(input: string): string {
 
 export interface SearchInput {
   query: string;
-  /** Projects the viewer may open, or "all" for a workspace admin. */
+  /** Projects the viewer may open, or "all" for an installation admin. */
   projectScope: ObjectId[] | "all";
   /** Projects where the viewer is only a client reviewer. */
   clientOnlyProjectIds: Set<string>;
@@ -41,7 +41,7 @@ export interface SearchInput {
 
 const EMPTY: SearchResultsDto = { projects: [], assets: [] };
 
-export async function searchWorkspace({
+export async function searchEverything({
   query,
   projectScope,
   clientOnlyProjectIds,

@@ -216,7 +216,7 @@ function AdminOverview({ overview }: { overview: AdminOverviewData }) {
 
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-xs font-medium text-muted-foreground">Workspace overview</h2>
+      <h2 className="mb-2 text-xs font-medium text-muted-foreground">Across your projects</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {stats.map((stat) => (
           <div

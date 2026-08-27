@@ -13,7 +13,7 @@ import {
   type ProjectDocument,
   type VideoVersionWorkflowStatus,
 } from "@/server/db/collections";
-import { escapeRegex, searchWorkspace } from "@/server/search/search-service";
+import { escapeRegex, searchEverything } from "@/server/search/search-service";
 
 /**
  * Search, as a listing that has to obey the same visibility rules as the rest.
@@ -59,8 +59,8 @@ describe("workspace search", () => {
     return { video, version };
   }
 
-  const search = (query: string, overrides: Partial<Parameters<typeof searchWorkspace>[0]> = {}) =>
-    searchWorkspace({
+  const search = (query: string, overrides: Partial<Parameters<typeof searchEverything>[0]> = {}) =>
+    searchEverything({
       query,
       projectScope: "all",
       clientOnlyProjectIds: new Set(),

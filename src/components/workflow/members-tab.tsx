@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy, Loader2, Mail, MoreHorizontal, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { Copy, Loader2, Mail, MoreHorizontal, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -105,12 +105,10 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 text-sm font-medium">
                   <span className="truncate">{member.name}</span>
-                  {member.isProjectAdmin ? (
-                    <Badge variant="secondary" className="gap-1 text-[10px]">
-                      <ShieldCheck className="size-3" aria-hidden />
-                      Workspace admin
-                    </Badge>
-                  ) : null}
+                  {/* No admin badge: it read "Workspace admin", a tier that
+                      stopped existing, and it was drawn from
+                      `roles.includes("project_admin")` — which the roles line
+                      directly below already spells out. */}
                   {member.status === "suspended" ? (
                     <Badge variant="destructive" className="text-[10px]">
                       Suspended
@@ -121,9 +119,7 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
                   {member.email ?? "No email"}
                   {member.roles.length > 0
                     ? ` · ${member.roles.map((role) => ROLE_LABELS[role]).join(", ")}`
-                    : member.isProjectAdmin
-                      ? " · Access through workspace administration"
-                      : ""}
+                    : ""}
                 </p>
               </div>
 

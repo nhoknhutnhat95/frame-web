@@ -493,7 +493,6 @@ export type ActivityActor =
   { type: "user"; userId: string } | { type: "guest"; name: string } | { type: "system" };
 
 export type ActivityEntityType =
-  | "workspace"
   | "project"
   | "member"
   | "video"

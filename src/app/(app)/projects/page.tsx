@@ -39,9 +39,6 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
       nextCursor={nextCursor}
       status={status}
       sort={sort}
-      // Anyone signed in may start one. A project is the top of the tree, so
-      // there is nothing above it to grant the right to create one.
-      canCreate
     />
   );
 }

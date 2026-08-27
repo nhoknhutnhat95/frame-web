@@ -3,16 +3,7 @@
 import { useCallback, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import {
-  ArrowDownAZ,
-  Check,
-  LayoutGrid,
-  List,
-  ListFilter,
-  MoreHorizontal,
-  Plus,
-  Users,
-} from "lucide-react";
+import { ArrowDownAZ, Check, LayoutGrid, List, ListFilter, MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,13 +45,13 @@ const FILTER_LABELS: Record<ProjectStatus, string> = {
 };
 
 interface ProjectDashboardProps {
-  /** Invitations waiting for this account, across every workspace. */
+  /** Invitations waiting for this account, from any project. */
   invitations: PendingInvitation[];
   projects: ProjectDto[];
   nextCursor: string | null;
   status: ProjectStatus;
   sort: ProjectSort;
-  canCreate: boolean;
+
 }
 
 export function ProjectDashboard({
@@ -69,7 +60,7 @@ export function ProjectDashboard({
   nextCursor,
   status,
   sort,
-  canCreate,
+
 }: ProjectDashboardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -202,26 +193,18 @@ export function ProjectDashboard({
         </div>
 
         <div className="flex items-center gap-2">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="flex h-8 items-center gap-1.5 rounded-lg border border-border bg-panel px-2.5 text-xs text-muted-foreground">
-                <Users className="size-3.5" aria-hidden />1
-              </span>
-            </TooltipTrigger>
-            <TooltipContent>You are the only member of this workspace</TooltipContent>
-          </Tooltip>
-
-          {canCreate ? (
-            <Button onClick={openCreate} size="sm">
-              <Plus aria-hidden />
-              New Project
-            </Button>
-          ) : null}
+          {/* A member count used to sit here. It counted the workspace, printed
+              a hard-coded 1 once there was none, and there is nobody to count
+              at this level any more: membership belongs to a project. */}
+          <Button onClick={openCreate} size="sm">
+            <Plus aria-hidden />
+            New Project
+          </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label="Workspace options"
+              aria-label="Project list options"
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
@@ -327,18 +310,12 @@ export function ProjectDashboard({
           ) : (
             <EmptyState
               title="No projects yet"
-              description={
-                canCreate
-                  ? "Create your first project to start uploading work for review."
-                  : "Ask a workspace owner to create a project for you."
-              }
+              description="Create your first project to start uploading work for review."
               action={
-                canCreate ? (
-                  <Button onClick={openCreate}>
-                    <Plus aria-hidden />
-                    New Project
-                  </Button>
-                ) : undefined
+                <Button onClick={openCreate}>
+                  <Plus aria-hidden />
+                  New Project
+                </Button>
               }
             />
           )
@@ -354,7 +331,7 @@ export function ProjectDashboard({
               />
             ))}
 
-            {canCreate && status === "active" ? (
+            {status === "active" ? (
               <button
                 type="button"
                 onClick={openCreate}

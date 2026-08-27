@@ -3,7 +3,7 @@ import {
   listAccessibleProjectIds,
   listClientOnlyProjectIds,
 } from "@/server/permissions/permission-service";
-import { searchWorkspace } from "@/server/search/search-service";
+import { searchEverything } from "@/server/search/search-service";
 import { requireSession } from "@/server/auth/session";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
 
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
       listClientOnlyProjectIds(user.id),
     ]);
 
-    const results = await searchWorkspace({
+    const results = await searchEverything({
       query: input.q,
       projectScope,
       clientOnlyProjectIds,
