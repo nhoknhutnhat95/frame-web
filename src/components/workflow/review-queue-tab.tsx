@@ -6,7 +6,8 @@ import { EmptyState } from "@/components/common/empty-state";
 import { WorkflowStageTrack } from "@/components/workflow/workflow-stage-track";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { KindTag } from "@/components/media/kind-icon";
-import { formatRelativeTime } from "@/lib/format";
+import { useNow } from "@/hooks/use-now";
+import { formatRemaining, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { VideoSummaryDto, WorkflowStatusDto } from "@/types/workflow-dto";
 
@@ -49,28 +50,15 @@ const GROUPS: Array<{
   },
 ];
 
-/** Hours and minutes left, or how overdue it is. */
-function remainingLabel(dueAt: string): { text: string; isOverdue: boolean } {
-  const ms = new Date(dueAt).getTime() - Date.now();
-  if (ms <= 0) return { text: "Deadline passed", isOverdue: true };
-
-  const minutes = Math.floor(ms / 60_000);
-  const days = Math.floor(minutes / (60 * 24));
-  const hours = Math.floor((minutes % (60 * 24)) / 60);
-  if (days > 0) return { text: `${days}d ${hours}h left`, isOverdue: false };
-  if (hours > 0) return { text: `${hours}h ${minutes % 60}m left`, isOverdue: false };
-  return { text: `${minutes}m left`, isOverdue: false };
-}
-
 interface ReviewQueueTabProps {
   projectId: string;
   videos: VideoSummaryDto[];
 }
 
-export function ReviewQueueTab({
-  projectId,
-  videos,
-}: ReviewQueueTabProps) {
+export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
+  // Null until the browser has a clock of its own, which is what keeps the
+  // server-rendered row and the first client render identical.
+  const now = useNow();
   const inFlight = videos.filter((video) => video.workflowStatus != null);
 
   if (inFlight.length === 0) {
@@ -102,8 +90,14 @@ export function ReviewQueueTab({
             <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
               {items.map((video) => {
                 const isWaitingOnViewer = video.isWaitingOnViewer;
-                const deadline = video.clientReview
-                  ? remainingLabel(video.clientReview.dueAt)
+                const clock = video.reviewClock;
+                // Both stages, not just the client's: this is the screen that
+                // exists to say what is about to happen on its own, and
+                // internal review passes on its own too.
+                const remaining = clock
+                  ? now == null
+                    ? clock.msRemaining
+                    : new Date(clock.dueAt).getTime() - now
                   : null;
 
                 return (
@@ -146,18 +140,18 @@ export function ReviewQueueTab({
                       className="hidden w-24 shrink-0 lg:flex"
                     />
 
-                    {deadline ? (
+                    {remaining != null ? (
                       <span
                         className={cn(
                           "hidden shrink-0 items-center gap-1 text-xs tabular-nums sm:flex",
-                          deadline.isOverdue ? "text-destructive" : "text-muted-foreground",
+                          remaining <= 0 ? "text-destructive" : "text-muted-foreground",
                         )}
                       >
                         <TriangleAlert
-                          className={cn("size-3", !deadline.isOverdue && "hidden")}
+                          className={cn("size-3", remaining > 0 && "hidden")}
                           aria-hidden
                         />
-                        {deadline.text}
+                        {formatRemaining(remaining)}
                       </span>
                     ) : null}
 

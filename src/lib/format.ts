@@ -68,6 +68,25 @@ export function formatAbsoluteDate(input: string | Date): string {
   }).format(date);
 }
 
+/**
+ * How much of a deadline is left, in words.
+ *
+ * Takes the milliseconds rather than the deadline so the caller decides which
+ * clock it was measured against — the reader's, or the server's before the
+ * reader has one.
+ */
+export function formatRemaining(ms: number): string {
+  if (ms <= 0) return "Deadline passed";
+  const totalMinutes = Math.floor(ms / 60_000);
+  const days = Math.floor(totalMinutes / (60 * 24));
+  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days > 0) return `${days}d ${hours}h left`;
+  if (hours > 0) return `${hours}h ${minutes}m left`;
+  return `${minutes}m left`;
+}
+
 export function shortHash(hash: string | null | undefined, length = 12): string {
   if (!hash) return "Not computed";
   return hash.length <= length ? hash : `${hash.slice(0, length)}…`;

@@ -62,6 +62,9 @@ test("the asset list carries what the app's board draws", async ({ browser }) =>
     // What the card says about where it has got to.
     "workflowStatus",
     "unresolvedFeedbackCount",
+    // The pace and the clock, which the app's card draws in its status line.
+    "reviewPriority",
+    "reviewClock",
     // The card-per-asset model: grouping, and the two upload questions.
     "scriptVideoId",
     "acceptsVersion",
@@ -107,10 +110,13 @@ test("the asset detail carries what the app's viewer draws", async ({ browser })
     "isAutoApproved",
     "waitingOnNames",
     "waitingOnIds",
-    "clientReview",
     "acceptsVersion",
     "canStartAssets",
     "scriptVideoId",
+    // The stage's deadline, of either stage. The app's viewer used to work out
+    // which one applied for itself and no longer does.
+    "reviewClock",
+    "reviewPriority",
     // Scoring, which the app draws in its fields tab.
     "rating",
     "unresolvedFeedbackCount",
@@ -118,6 +124,11 @@ test("the asset detail carries what the app's viewer draws", async ({ browser })
   ].filter((key) => !has(detail.body, key));
 
   expect(missing, "fields the app's viewer reads that the detail no longer sends").toEqual([]);
+
+  // Null here — this asset was only just uploaded, so no stage is running —
+  // and the app reads it without checking, so null is the contract too.
+  expect(detail.body.reviewClock).toBeNull();
+  expect(["standard", "urgent"]).toContain(detail.body.reviewPriority);
 
   const rating = detail.body.rating as Record<string, unknown>;
   expect(["average", "count", "mine"].filter((key) => !has(rating, key))).toEqual([]);
@@ -151,9 +162,11 @@ test("the script route answers the shape the app's sheet renders", async ({ brow
   const script = await get(admin.page, `/api/videos/${videoId}/script`);
   expect(script.status).toBe(200);
 
-  expect(["asset", "videoId", "title", "versionNumber", "isApproved"].filter(
-    (key) => !has(script.body, key),
-  )).toEqual([]);
+  expect(
+    ["asset", "videoId", "title", "versionNumber", "isApproved"].filter(
+      (key) => !has(script.body, key),
+    ),
+  ).toEqual([]);
 
   // The sheet hands these three straight to the renderer.
   const asset = script.body.asset as Record<string, unknown>;

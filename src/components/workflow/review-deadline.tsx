@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { AlarmClock, TriangleAlert } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useNow } from "@/hooks/use-now";
+import { formatAbsoluteDate, formatRemaining } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ClientReviewRequestSummaryDto } from "@/types/workflow-dto";
 
@@ -19,25 +20,6 @@ export const REQUEST_TYPE_LABEL: Record<"standard" | "urgent", string> = {
   urgent: "Urgent · 5h",
 };
 
-function formatRemaining(ms: number): string {
-  if (ms <= 0) return "Deadline passed";
-  const totalMinutes = Math.floor(ms / 60_000);
-  const days = Math.floor(totalMinutes / (60 * 24));
-  const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
-  const minutes = totalMinutes % 60;
-
-  if (days > 0) return `${days}d ${hours}h left`;
-  if (hours > 0) return `${hours}h ${minutes}m left`;
-  return `${minutes}m left`;
-}
-
-function formatAbsolute(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(iso));
-}
-
 interface ReviewDeadlineProps {
   request: ClientReviewRequestSummaryDto;
   /** Adds the sentence explaining what happens when the deadline passes. */
@@ -50,14 +32,11 @@ export function ReviewDeadline({
   showAutoApprovalWarning,
   className,
 }: ReviewDeadlineProps) {
-  const dueAtMs = new Date(request.dueAt).getTime();
-  const [remaining, setRemaining] = useState(() => dueAtMs - Date.now());
-
-  useEffect(() => {
-    // A minute is enough resolution for a 5 or 24 hour window.
-    const timer = setInterval(() => setRemaining(dueAtMs - Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, [dueAtMs]);
+  const now = useNow();
+  // The server already worked out what was left when it answered, and that is
+  // what both it and the first client render draw. Swapping to the reader's
+  // own clock afterwards is what keeps a stale page ticking.
+  const remaining = now == null ? request.msRemaining : new Date(request.dueAt).getTime() - now;
 
   const isPast = remaining <= 0;
   const isUrgent = request.requestType === "urgent";
@@ -87,7 +66,7 @@ export function ReviewDeadline({
               {hasResponded ? "Client responded" : formatRemaining(remaining)}
             </span>
           </TooltipTrigger>
-          <TooltipContent>Due {formatAbsolute(request.dueAt)}</TooltipContent>
+          <TooltipContent>Due {formatAbsoluteDate(request.dueAt)}</TooltipContent>
         </Tooltip>
       </div>
 
@@ -118,22 +97,14 @@ export function ReviewDeadline({
  * client's own deadline starts. Said in the tooltip, because "approved without
  * anybody looking" is the consequence somebody should be able to see coming.
  */
-export function InternalReviewClock({
-  dueAt,
-  className,
-}: {
-  dueAt: string;
-  className?: string;
-}) {
-  const dueAtMs = new Date(dueAt).getTime();
-  const [remaining, setRemaining] = useState(() => dueAtMs - Date.now());
+export function InternalReviewClock({ dueAt, className }: { dueAt: string; className?: string }) {
+  const now = useNow();
+  // Nothing to fall back on here: this deadline is derived from when the
+  // version was submitted rather than carried on a request, so until the
+  // browser has a clock the screen says the deadline exists and no more.
+  const remaining = now == null ? null : new Date(dueAt).getTime() - now;
 
-  useEffect(() => {
-    const timer = setInterval(() => setRemaining(dueAtMs - Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, [dueAtMs]);
-
-  const isPast = remaining <= 0;
+  const isPast = remaining != null && remaining <= 0;
 
   return (
     <Tooltip>
@@ -146,11 +117,11 @@ export function InternalReviewClock({
           )}
         >
           <AlarmClock className="size-3" aria-hidden />
-          {isPast ? "Review overdue" : formatRemaining(remaining)}
+          {remaining == null ? "In review" : isPast ? "Review overdue" : formatRemaining(remaining)}
         </span>
       </TooltipTrigger>
       <TooltipContent>
-        Due {formatAbsolute(dueAt)}. If nobody decides by then it is approved automatically and
+        Due {formatAbsoluteDate(dueAt)}. If nobody decides by then it is approved automatically and
         goes to the client.
       </TooltipContent>
     </Tooltip>

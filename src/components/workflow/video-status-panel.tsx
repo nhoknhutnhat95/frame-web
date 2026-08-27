@@ -1,12 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AlarmClock, Check, MessageSquare, Sparkles, TriangleAlert, User } from "lucide-react";
+import { AlarmClock, Check, MessageSquare, Sparkles, TriangleAlert, User, Zap } from "lucide-react";
 import { WorkflowStageTrack } from "@/components/workflow/workflow-stage-track";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
+import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
+import { useNow } from "@/hooks/use-now";
+import { formatAbsoluteDate, formatRemaining } from "@/lib/format";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { cn } from "@/lib/utils";
 import type { VideoSummaryDto } from "@/types/workflow-dto";
+
+type ReviewClock = NonNullable<VideoSummaryDto["reviewClock"]>;
 
 /**
  * The state of a video's review, under its card.
@@ -23,26 +27,47 @@ import type { VideoSummaryDto } from "@/types/workflow-dto";
  * could not honestly change anything.
  */
 
-function formatRemaining(ms: number): string {
-  if (ms <= 0) return "Deadline passed";
-  const minutes = Math.floor(ms / 60_000);
-  const days = Math.floor(minutes / (60 * 24));
-  const hours = Math.floor((minutes % (60 * 24)) / 60);
-  if (days > 0) return `${days}d ${hours}h left`;
-  if (hours > 0) return `${hours}h ${minutes % 60}m left`;
-  return `${minutes}m left`;
-}
+/**
+ * What each stage does when its clock runs out.
+ *
+ * Both run out on their own, which is the part worth saying: a review deadline
+ * here is not a target somebody is aiming at, it is a decision that gets taken
+ * without them.
+ */
+const STAGE_CONSEQUENCE: Record<ReviewClock["stage"], string> = {
+  internal: "Internal review. Nobody deciding by then approves it and sends it to the client.",
+  client: "Client review. Nobody responding by then approves it outright.",
+};
 
-/** Live countdown to a client review deadline. */
-function Countdown({ dueAt, urgent }: { dueAt: string; urgent: boolean }) {
-  const dueAtMs = new Date(dueAt).getTime();
-  const [remaining, setRemaining] = useState(() => dueAtMs - Date.now());
+/** Live countdown to whichever review deadline is running. */
+function Countdown({ clock, urgent }: { clock: ReviewClock; urgent: boolean }) {
+  const now = useNow();
+  // Before there is a browser clock to read — on the server, and again on the
+  // first pass of hydration — what the server had left is the honest number,
+  // and it is the clock the worker acts on anyway.
+  const remaining = now == null ? clock.msRemaining : new Date(clock.dueAt).getTime() - now;
 
-  useEffect(() => {
-    // A minute of resolution is plenty for a 5 or 24 hour window.
-    const timer = setInterval(() => setRemaining(dueAtMs - Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, [dueAtMs]);
+  // Written in the reader's locale and timezone, so only once there is a
+  // reader: formatted on the server it carries the server's, and the two do
+  // not match.
+  const due =
+    now == null
+      ? undefined
+      : `${STAGE_CONSEQUENCE[clock.stage]} Due ${formatAbsoluteDate(clock.dueAt)}`;
+
+  // A client who has already said something has stopped the automatic
+  // approval, so counting down to it would be counting down to nothing.
+  if (clock.hasResponded) {
+    return (
+      <span
+        className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground"
+        title={due}
+      >
+        <Check className="size-3" aria-hidden />
+        Client replied
+      </span>
+    );
+  }
 
   const isOverdue = remaining <= 0;
   const isSoon = !isOverdue && remaining < 60 * 60 * 1000;
@@ -57,7 +82,9 @@ function Countdown({ dueAt, urgent }: { dueAt: string; urgent: boolean }) {
             ? "text-warning"
             : "text-muted-foreground",
       )}
-      title={`Due ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(dueAt))}`}
+      title={due}
+      data-testid="review-countdown"
+      data-stage={clock.stage}
     >
       {isOverdue ? (
         <TriangleAlert className="size-3" aria-hidden />
@@ -79,6 +106,15 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
   const progress = stageProgressFor(status);
 
   const isWaitingOnViewer = video.isWaitingOnViewer;
+
+  // Only while it is still in flight. Once a version is approved, superseded or
+  // archived the pace it was reviewed at decides nothing more, and a red mark
+  // left on a finished card reads as a problem with it.
+  const isUrgent =
+    video.reviewPriority === "urgent" &&
+    status !== "approved" &&
+    status !== "superseded" &&
+    status !== "archived";
 
   // A version that cannot be played has no workflow to report, and the reason
   // it failed is the only thing worth the space.
@@ -123,16 +159,30 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
           <span className="text-[11px] text-muted-foreground">Not submitted yet</span>
         )}
 
-        {video.clientReview ? (
-          <Countdown
-            dueAt={video.clientReview.dueAt}
-            urgent={video.clientReview.requestType === "urgent"}
-          />
-        ) : progress.isComplete && video.approvedVersionNumber != null ? (
-          <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] text-success">
-            <Check className="size-3" aria-hidden />v{video.approvedVersionNumber}
-          </span>
-        ) : null}
+        <span className="flex shrink-0 items-center gap-1.5">
+          {/* The pace, which a card carries from the moment it is uploaded —
+              including while it is still a draft with no clock running. That
+              is the point of showing it there: while it is a draft is when
+              there is still time to do something about it. */}
+          {isUrgent ? (
+            <span
+              className="flex items-center gap-0.5 rounded bg-destructive/15 px-1 py-0.5 text-[10px] font-medium text-destructive"
+              title={REQUEST_TYPE_LABEL.urgent}
+              data-testid="review-priority"
+            >
+              <Zap className="size-2.5" aria-hidden />
+              Urgent
+            </span>
+          ) : null}
+
+          {video.reviewClock ? (
+            <Countdown clock={video.reviewClock} urgent={isUrgent} />
+          ) : progress.isComplete && video.approvedVersionNumber != null ? (
+            <span className="flex items-center gap-1 font-mono text-[11px] text-success">
+              <Check className="size-3" aria-hidden />v{video.approvedVersionNumber}
+            </span>
+          ) : null}
+        </span>
       </div>
 
       <WorkflowStageTrack status={status} />

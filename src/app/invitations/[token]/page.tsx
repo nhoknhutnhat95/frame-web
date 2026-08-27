@@ -9,17 +9,12 @@ import {
   type InvitationPreview,
 } from "@/server/projects/project-member-service";
 import { PROJECT_ROLE_LABELS } from "@/lib/constants";
+import { formatAbsoluteDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Project invitation" };
 
 // The token decides everything on this page; nothing here may be cached.
 export const dynamic = "force-dynamic";
-
-function formatDate(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(iso),
-  );
-}
 
 export default async function InvitationPage({ params }: PageProps<"/invitations/[token]">) {
   const { token } = await params;
@@ -71,7 +66,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
         description={
           state === "revoked"
             ? `The invitation to "${detail.projectName}" was revoked. Ask for a new one if you still need access.`
-            : `The invitation to "${detail.projectName}" expired on ${formatDate(detail.expiresAt)}. Ask for a new one.`
+            : `The invitation to "${detail.projectName}" expired on ${formatAbsoluteDate(detail.expiresAt)}. Ask for a new one.`
         }
       >
         <Button asChild variant="outline" className="w-full">
@@ -137,7 +132,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
       <dl className="flex flex-col gap-2 rounded-lg border border-border p-3 text-xs">
         <Row label="Project" value={detail.projectName} />
         <Row label="Your role" value={roles} />
-        <Row label="Invitation expires" value={formatDate(detail.expiresAt)} />
+        <Row label="Invitation expires" value={formatAbsoluteDate(detail.expiresAt)} />
       </dl>
 
       <AcceptInvitation token={token} projectHref={projectHref} />

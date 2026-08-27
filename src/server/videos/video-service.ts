@@ -5,7 +5,10 @@ import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
 import { deleteRemoves } from "@/lib/video-deletion";
-import { computeInternalDueAt } from "@/server/workflow/transition-policy";
+import {
+  computeInternalDueAt,
+  DEFAULT_CLIENT_REVIEW_TYPE,
+} from "@/server/workflow/transition-policy";
 import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
 import type { ProjectRole } from "@/server/db/collections";
 import {
@@ -19,6 +22,7 @@ import {
   type AssetDocument,
   type AssetStatus,
   type AssetVersionDocument,
+  type ClientReviewRequestDocument,
   type ProjectDocument,
   type VideoDocument,
   type VideoVersionWorkflowStatus,
@@ -108,11 +112,15 @@ export interface VideoDto {
   unresolvedFeedbackCount: number;
   /** Set when the approval came from the deadline worker, not from a person. */
   isAutoApproved: boolean;
-  /** The live client review request, when the current version is with the client. */
-  clientReview: {
-    requestType: "standard" | "urgent";
+  /** The pace it is reviewed at, which is what an urgent board groups on. */
+  reviewPriority: "standard" | "urgent";
+  /** The deadline the current stage runs against, of either stage. */
+  reviewClock: {
+    stage: "internal" | "client";
     dueAt: string;
     isOverdue: boolean;
+    /** What was left when this was answered, for the render before a clock. */
+    msRemaining: number;
     hasResponded: boolean;
   } | null;
   /** Whoever the current stage is waiting on, by display name. */
@@ -253,6 +261,50 @@ export async function listVideos(
 }
 
 /**
+ * The deadline whichever stage this is at is running against.
+ *
+ * Two stages, one clock, because a card has room for one and the person
+ * reading it wants the next thing that will happen on its own — not a lesson
+ * in which stage owns which timer. Internal is computed from when it was
+ * submitted; the client's is stored, because the hours were snapshotted at
+ * submit time so a later policy change cannot move a deadline already running.
+ *
+ * Null wherever nothing is counting: a draft, changes requested, an approval.
+ * Those are waiting on a person, and inventing a deadline for them would be a
+ * number the server would not act on.
+ */
+function reviewClockFor(
+  current: AssetVersionDocument | undefined,
+  status: VideoVersionWorkflowStatus | null,
+  request: ClientReviewRequestDocument | undefined,
+  now: Date,
+): VideoDto["reviewClock"] {
+  if (status === "pending_internal_review" && current?.internalSubmittedAt) {
+    const dueAt = computeInternalDueAt(current.internalSubmittedAt);
+    return {
+      stage: "internal",
+      dueAt: dueAt.toISOString(),
+      isOverdue: dueAt.getTime() <= now.getTime(),
+      msRemaining: dueAt.getTime() - now.getTime(),
+      // Nobody but the reviewers can stop this one, and doing so is a decision.
+      hasResponded: false,
+    };
+  }
+
+  if (status === "pending_client_review" && request && request.status !== "cancelled") {
+    return {
+      stage: "client",
+      dueAt: request.dueAt.toISOString(),
+      isOverdue: request.dueAt.getTime() <= now.getTime(),
+      msRemaining: request.dueAt.getTime() - now.getTime(),
+      hasResponded: request.status === "responded",
+    };
+  }
+
+  return null;
+}
+
+/**
  * Who the current stage is waiting on.
  *
  * An empty list is meaningful rather than missing: at the review stages it says
@@ -306,7 +358,11 @@ function acceptsVersionOf(
  * the thing made is an asset of its own rather than another version of them.
  */
 function canStartAssetsFrom(
-  versions: Array<{ workflowStatus: VideoVersionWorkflowStatus; kind?: MediaKind | null; mimeType?: string }>,
+  versions: Array<{
+    workflowStatus: VideoVersionWorkflowStatus;
+    kind?: MediaKind | null;
+    mimeType?: string;
+  }>,
 ): boolean {
   const newest = versions[0] ?? null;
   if (!newest) return false;
@@ -549,15 +605,13 @@ async function decorateVideos(
       clientReviewerIds: video.clientReviewerIds,
       unresolvedFeedbackCount: current ? (openByAsset.get(current._id.toHexString()) ?? 0) : 0,
       isAutoApproved: status === "approved" && request?.status === "auto_approved",
-      clientReview:
-        status === "pending_client_review" && request && request.status !== "cancelled"
-          ? {
-              requestType: request.requestType,
-              dueAt: request.dueAt.toISOString(),
-              isOverdue: request.dueAt.getTime() <= now.getTime(),
-              hasResponded: request.status === "responded",
-            }
-          : null,
+      // What was asked for on the version itself, which is set at upload and
+      // may be changed at submit. The live request is the fallback rather than
+      // the source: it only exists once the work reaches the client, and the
+      // pace matters most before that.
+      reviewPriority:
+        current?.requestedClientReviewType ?? request?.requestType ?? DEFAULT_CLIENT_REVIEW_TYPE,
+      reviewClock: reviewClockFor(current, status, request, now),
       approvedByName: approved?.clientApprovedBy
         ? (names.get(approved.clientApprovedBy) ?? "Unknown user")
         : null,

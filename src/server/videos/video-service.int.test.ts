@@ -302,21 +302,53 @@ describe("video summaries for the project grid", () => {
     }
   });
 
-  /* --- The client review deadline ---------------------------------------- */
+  /* --- The review deadline ----------------------------------------------- */
 
-  it("carries the live client review deadline and its type", async () => {
+  it("carries the live client review deadline", async () => {
     await videoAt("client");
     const summary = await summaryFor("Video client");
 
-    expect(summary.clientReview).not.toBeNull();
-    expect(summary.clientReview?.requestType).toBe("urgent");
-    expect(summary.clientReview?.isOverdue).toBe(false);
-    expect(summary.clientReview?.hasResponded).toBe(false);
+    expect(summary.reviewClock).not.toBeNull();
+    expect(summary.reviewClock?.stage).toBe("client");
+    expect(summary.reviewClock?.isOverdue).toBe(false);
+    expect(summary.reviewClock?.hasResponded).toBe(false);
 
     // Urgent is five hours, so the deadline is ahead of us and inside a day.
-    const remaining = new Date(summary.clientReview!.dueAt).getTime() - Date.now();
+    const remaining = new Date(summary.reviewClock!.dueAt).getTime() - Date.now();
     expect(remaining).toBeGreaterThan(4 * 60 * 60 * 1000);
     expect(remaining).toBeLessThan(6 * 60 * 60 * 1000);
+  });
+
+  /**
+   * The stage where running out of time does the most, and the one a card said
+   * nothing about: internal review passing on its own does not merely go late,
+   * it approves the version and hands it to the client.
+   */
+  it("carries the internal review deadline while it is the stage that is running", async () => {
+    await videoAt("internal");
+    const summary = await summaryFor("Video internal");
+
+    expect(summary.reviewClock?.stage).toBe("internal");
+    expect(summary.reviewClock?.isOverdue).toBe(false);
+
+    // Internal review is a fixed 24 hours whatever pace was asked for.
+    const remaining = new Date(summary.reviewClock!.dueAt).getTime() - Date.now();
+    expect(remaining).toBeGreaterThan(23 * 60 * 60 * 1000);
+    expect(remaining).toBeLessThan(25 * 60 * 60 * 1000);
+  });
+
+  /**
+   * What the server had left when it answered, which is what the screen draws
+   * before it has a clock of its own — on the server, and again on the first
+   * pass of hydration, where a number worked out from the browser's clock
+   * would not match the HTML it is hydrating.
+   */
+  it("says how long was left when it answered, agreeing with the deadline", async () => {
+    await videoAt("client");
+    const clock = (await summaryFor("Video client")).reviewClock!;
+
+    const impliedNow = new Date(clock.dueAt).getTime() - clock.msRemaining;
+    expect(Math.abs(impliedNow - Date.now())).toBeLessThan(60_000);
   });
 
   it("reports a passed deadline as overdue", async () => {
@@ -328,18 +360,41 @@ describe("video summaries for the project grid", () => {
     );
 
     const summary = await summaryFor("Video client");
-    expect(summary.clientReview?.isOverdue).toBe(true);
+    expect(summary.reviewClock?.isOverdue).toBe(true);
+    expect(summary.reviewClock!.msRemaining).toBeLessThan(0);
   });
 
-  it("has no deadline at any other stage", async () => {
+  it("has no deadline where nothing is counting", async () => {
     await videoAt("draft");
-    await videoAt("internal");
     await videoAt("changes");
     await videoAt("approved");
 
-    for (const title of ["Video draft", "Video internal", "Video changes", "Video approved"]) {
-      expect((await summaryFor(title)).clientReview, title).toBeNull();
+    // A draft, a version sent back, and one that is finished are all waiting on
+    // a person rather than on a clock. Inventing a deadline for them would be
+    // a number the server would never act on.
+    for (const title of ["Video draft", "Video changes", "Video approved"]) {
+      expect((await summaryFor(title)).reviewClock, title).toBeNull();
     }
+  });
+
+  /* --- The pace it is reviewed at ---------------------------------------- */
+
+  /**
+   * Carried from the moment of upload, at every stage, because that is what
+   * makes it something a board can be grouped by. A field that only existed
+   * while the work was with the client would empty the urgent group exactly
+   * when the urgency still mattered.
+   */
+  it("carries the pace at every stage, including before anything is submitted", async () => {
+    await videoAt("draft");
+    await videoAt("internal");
+    await videoAt("client");
+
+    // `videoAt` submits urgent; a draft was never submitted, so it holds
+    // whatever the upload asked for, and this one asked for nothing.
+    expect((await summaryFor("Video draft")).reviewPriority).toBe("standard");
+    expect((await summaryFor("Video internal")).reviewPriority).toBe("urgent");
+    expect((await summaryFor("Video client")).reviewPriority).toBe("urgent");
   });
 
   /* --- The open-feedback count ------------------------------------------- */
@@ -396,7 +451,7 @@ describe("video summaries for the project grid", () => {
     expect(summary.workflowStatus).toBe("approved");
     // The difference between "the client approved this" and "nobody looked".
     expect(summary.isAutoApproved).toBe(true);
-    expect(summary.clientReview).toBeNull();
+    expect(summary.reviewClock).toBeNull();
   });
 
   /* --- The order they come back in --------------------------------------- */

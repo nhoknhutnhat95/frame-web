@@ -45,10 +45,12 @@ import {
   type BoardDragPayload,
 } from "@/lib/board-drag";
 import { EmptyState } from "@/components/common/empty-state";
+import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { workflowStatusLabel } from "@/components/workflow/workflow-status-badge";
 import { AssetTableHeader } from "@/components/workflow/asset-columns";
 import { cn } from "@/lib/utils";
 import type {
+  ClientReviewTypeDto,
   FolderCrumbDto,
   FolderOptionDto,
   FolderSummaryDto,
@@ -83,7 +85,21 @@ const GROUP_LABEL: Record<string, string> = {
   none: "No grouping",
   tag: "By tag",
   status: "By status",
+  priority: "By priority",
 };
+
+/**
+ * The two review paces, urgent first.
+ *
+ * Fixed order rather than sorted, because the whole reason to group on this is
+ * to put the short deadlines at the top of the page. The labels are the ones
+ * the upload dialog offers, so the heading names the same thing that was
+ * chosen there.
+ */
+const PRIORITY_GROUPS: Array<{ key: ClientReviewTypeDto; label: string }> = [
+  { key: "urgent", label: REQUEST_TYPE_LABEL.urgent },
+  { key: "standard", label: REQUEST_TYPE_LABEL.standard },
+];
 
 const STATUS_OPTIONS: WorkflowStatusDto[] = [
   "draft",
@@ -197,8 +213,7 @@ export function ProjectVideosTab({
     setParams({ [key]: [...next].join(",") });
   }
 
-  const href = (video: VideoSummaryDto) =>
-    `/projects/${projectId}/videos/${video.id}`;
+  const href = (video: VideoSummaryDto) => `/projects/${projectId}/videos/${video.id}`;
 
   const folderHref = (folderId: string | null) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -212,9 +227,9 @@ export function ProjectVideosTab({
   // what the folder holds: filtering reaches across folders, and grouping by
   // tag lists a card once per tag it carries. The folder controls are hidden
   // there, because there is no single “here” for a new folder to go in or for
-  // the path to point at. Grouping by script or by status does neither — each
-  // card has one script and one status, so it appears exactly once and the
-  // folder shown is still the folder it is in.
+  // the path to point at. Grouping by script, status or pace does neither — a
+  // card has one of each, so it appears exactly once and the folder shown is
+  // still the folder it is in.
   const isNarrowed =
     Boolean(searchParams.get("search")) ||
     selectedTagIds.size > 0 ||
@@ -279,6 +294,17 @@ export function ProjectVideosTab({
       const untagged = videos.filter((video) => video.tagIds.length === 0);
       if (untagged.length > 0) byTag.push({ key: "untagged", label: "Untagged", videos: untagged });
       return byTag.filter((group) => group.videos.length > 0);
+    }
+
+    if (groupBy === "priority") {
+      // Every asset has a pace — it is chosen at upload and defaults to
+      // standard — so unlike tags there is no third bucket for the ones that
+      // have none, and unlike status a card lands in exactly one.
+      return PRIORITY_GROUPS.map((group) => ({
+        key: group.key,
+        label: group.label,
+        videos: videos.filter((video) => video.reviewPriority === group.key),
+      })).filter((group) => group.videos.length > 0);
     }
 
     if (groupBy === "status") {
@@ -448,6 +474,7 @@ export function ProjectVideosTab({
                 ["none", "No grouping"],
                 ["tag", "Group by tag"],
                 ["status", "Group by status"],
+                ["priority", "Group by priority"],
               ] as const
             ).map(([value, label]) => (
               <DropdownMenuItem key={value} onSelect={() => setParams({ groupBy: value })}>

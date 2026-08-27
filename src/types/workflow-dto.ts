@@ -226,11 +226,36 @@ export interface VideoSummaryDto {
   unresolvedFeedbackCount: number;
   /** Set when the approval came from the deadline worker, not from a person. */
   isAutoApproved: boolean;
-  /** The live client review request, when the current version is with the client. */
-  clientReview: {
-    requestType: "standard" | "urgent";
+  /**
+   * The pace this is being reviewed at, chosen when the version was uploaded
+   * or submitted. Carried on every card, including a draft nobody has
+   * submitted: it is what the deadline will be once somebody does.
+   */
+  reviewPriority: ClientReviewTypeDto;
+  /**
+   * The deadline the stage it is at is running against, whichever stage that
+   * is, and null when it is at none.
+   *
+   * Both review stages have one and both pass on their own — internal approval
+   * hands the version to the client, client approval finishes it outright — so
+   * a card that counted only the client's said nothing for the half of the
+   * workflow where running out of time does the most.
+   */
+  reviewClock: {
+    stage: "internal" | "client";
     dueAt: string;
     isOverdue: boolean;
+    /**
+     * How long was left when the server answered.
+     *
+     * The screen counts down from the browser's own clock, but it has to render
+     * something before it has one — on the server, and again on the first pass
+     * of hydration — and this is the honest number to render there. It is also
+     * the clock that decides: the worker acts on the server's time, not on the
+     * reader's.
+     */
+    msRemaining: number;
+    /** The client has already answered, so nothing will approve itself. */
     hasResponded: boolean;
   } | null;
   /** Whoever the current stage is waiting on, by display name. */

@@ -2480,3 +2480,74 @@ run reported 30 failures that were entirely this. And `reuseExistingServer`
 means a server left over from an earlier run keeps serving, carrying its old
 environment and its accumulated in-memory counters; the raised ceiling did not
 take effect until that process was killed.
+
+## D101 — One clock on a card, for whichever stage is running
+
+A card counted down only the client's deadline. Internal review has one too, and
+it is the more consequential of the two: reaching zero there does not merely go
+late, it approves the version and hands it to the client, whose own deadline can
+then approve it outright with nobody having opened it. So the half of the
+workflow where running out of time does the most damage was the half a board
+said nothing about.
+
+`clientReview` on the card is replaced by `reviewClock`: `stage`, `dueAt`,
+`isOverdue`, `msRemaining`, `hasResponded`. One field, computed on the server,
+because the screen sees one status per card and cannot work out which stage owns
+which timer — the mobile app had already written that reasoning out by hand in
+`ReviewStrip`, which is one client deciding for itself what the server knows.
+That fallback is gone, and `isPast` with it: the server says whether a deadline
+has passed, on the same field as the deadline.
+
+A card at a stage that waits on a person rather than a clock — a draft, changes
+requested, an approval — carries `null`. Inventing a deadline for those would be
+a number nothing acts on.
+
+**Known, and not changed here:** internal review is a fixed 24 hours whatever
+pace was asked for, so an urgent asset can sit a day in internal review before
+its 5-hour client clock starts. That is a policy question, not a defect, and
+changing it silently would move real deadlines.
+
+## D102 — The pace is on the card from upload, not from submission
+
+Grouping a board by urgent and standard needs every card to have an answer,
+including the ones nobody has submitted yet. The pace is already chosen at
+upload and stored on the version as `requestedClientReviewType`; it was simply
+never sent to a screen. `reviewPriority` sends it, reading the version first and
+the live request only as a fallback — a field that existed only while the work
+was with the client would empty the urgent group at exactly the moment the
+urgency still mattered.
+
+The mark is drawn on the card while the work is in flight and dropped once it is
+approved, superseded or archived, where a red badge reads as a problem with the
+asset rather than a note about its schedule.
+
+Grouping is client-side, like grouping by tag, status and script before it.
+Mobile gets the field and the mark on its cards; it has no group picker to add
+it to, and building one was not what was asked for.
+
+## D103 — A countdown may not be rendered by the server's clock
+
+Hydration mismatch, reported from the browser: the deadline tooltip said
+`Due 21:34 27 thg 8, 2026` on one side and `Due Aug 27, 2026, 9:34 PM` on the
+other. `new Intl.DateTimeFormat(undefined, …)` reads the locale and timezone of
+whatever process runs it, and a client component runs in two.
+
+The locale was the half that showed. The other half was quieter and worse:
+`useState(() => dueAt - Date.now())` runs during the server render too, so every
+countdown on the site was one minute boundary away from tearing its subtree off
+at hydration — it just usually landed on the same string.
+
+Three changes. `useNow` returns `null` on the server and a ticking time in the
+browser, via `useSyncExternalStore`, which is the shape that says "there is no
+server answer to this" — and one interval for the whole board instead of one per
+card. `reviewClock.msRemaining` gives the server render and the first hydration
+pass a real number to draw from the props. The absolute time is written only
+once there is a reader to write it for.
+
+Two tests hold it. `video-status-panel.test.tsx` renders the same card at two
+moments eighteen months apart and demands identical bytes — the server pass must
+be a pure function of its props, which is exactly what hydration requires.
+`no-implicit-locale.test.ts` fails on any `Intl` formatter or `toLocale*String`
+built without naming a locale, anywhere under `src`. That found one more, on the
+invitation page: a server component quietly showing every reader the server's
+idea of when their invitation expires.
