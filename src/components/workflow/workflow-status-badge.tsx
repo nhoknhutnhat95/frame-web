@@ -14,42 +14,42 @@ const STATUS_META: Record<
   { label: string; icon: typeof Check; className: string }
 > = {
   draft: {
-    label: "Draft",
+    label: "Nháp",
     icon: FileEdit,
     className: "bg-muted text-muted-foreground",
   },
   pending_internal_review: {
-    label: "Internal review",
+    label: "Duyệt nội bộ",
     icon: Users,
     className: "bg-primary/15 text-primary",
   },
   internal_changes_requested: {
-    label: "Internal changes",
+    label: "Nội bộ yêu cầu sửa",
     icon: RotateCcw,
     className: "bg-warning/15 text-warning",
   },
   pending_client_review: {
-    label: "Client review",
+    label: "Khách duyệt",
     icon: Send,
     className: "bg-chart-2/15 text-chart-2",
   },
   client_changes_requested: {
-    label: "Client changes",
+    label: "Khách yêu cầu sửa",
     icon: RotateCcw,
     className: "bg-warning/15 text-warning",
   },
   approved: {
-    label: "Approved",
+    label: "Đã duyệt",
     icon: Check,
     className: "bg-success/15 text-success",
   },
   superseded: {
-    label: "Superseded",
+    label: "Đã thay thế",
     icon: Clock,
     className: "bg-muted text-muted-foreground",
   },
   archived: {
-    label: "Archived",
+    label: "Đã lưu trữ",
     icon: Clock,
     className: "bg-muted text-muted-foreground",
   },
@@ -84,7 +84,7 @@ export function WorkflowStatusBadge({
       )}
     >
       <Icon className={size === "sm" ? "size-3" : "size-3.5"} aria-hidden />
-      {isAutoApproved ? "Auto-approved" : meta.label}
+      {isAutoApproved ? "Tự động duyệt" : meta.label}
     </span>
   );
 }

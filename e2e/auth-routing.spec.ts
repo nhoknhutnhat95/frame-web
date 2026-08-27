@@ -21,15 +21,15 @@ test("a signed-out deep link goes to sign-in and comes back", async ({ browser }
 
   await page.goto(deepLink);
   await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(deepLink)}`));
-  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
 
   // Signing in returns to what they were trying to reach, not to the home page.
   await page.getByLabel("Email").fill(actor.account.email);
-  await page.getByLabel("Password").fill(actor.account.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Mật khẩu").fill(actor.account.password);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
 
   await page.waitForURL((url) => url.pathname === deepLink, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "My work" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Việc của tôi" })).toBeVisible({ timeout: 20_000 });
 
   await guest.close();
 });
@@ -46,7 +46,7 @@ test("a malformed id is a missing page, not a failure", async ({ browser }) => {
     "/projects/not-an-id/videos/not-an-id",
   ]) {
     await actor.page.goto(path);
-    await expect(actor.page.getByRole("heading", { name: "Page not found" }), path).toBeVisible({
+    await expect(actor.page.getByRole("heading", { name: "Không tìm thấy trang" }), path).toBeVisible({
       timeout: 20_000,
     });
     // The error boundary's advice would send someone to check the database.

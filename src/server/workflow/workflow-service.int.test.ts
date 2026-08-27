@@ -455,7 +455,7 @@ describe("approval workflow", () => {
       type: "review.sent_to_client",
     });
     expect(clientNotification).not.toBeNull();
-    expect(clientNotification!.title).toContain("Urgent");
+    expect(clientNotification!.title).toContain("Gấp");
   });
 
   it("does not notify the actor about their own action", async () => {

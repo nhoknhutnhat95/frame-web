@@ -7,7 +7,7 @@ import { listUsers } from "@/server/admin/admin-service";
 import { listActivity } from "@/server/activity/activity-service";
 import { guardPage } from "@/server/http/page-guard";
 
-export const metadata: Metadata = { title: "Administration" };
+export const metadata: Metadata = { title: "Quản trị" };
 export const dynamic = "force-dynamic";
 
 export default async function AdminPage() {

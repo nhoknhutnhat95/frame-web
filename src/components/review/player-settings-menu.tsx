@@ -88,7 +88,7 @@ export function PlayerSettingsMenu({
   const canGrabFrame = capabilities.hasPicture && capabilities.hasTimeline;
   const progress = renditionProgress(asset);
   const current = asset.renditions.find((rendition) => rendition.height === quality);
-  const qualityLabel = current ? `${current.height}p` : "Original";
+  const qualityLabel = current ? `${current.height}p` : "Gốc";
 
   return (
     <DropdownMenu>
@@ -96,13 +96,13 @@ export function PlayerSettingsMenu({
         <TooltipTrigger asChild>
           <DropdownMenuTrigger
             className={className}
-            aria-label="Player settings"
+            aria-label="Cài đặt trình phát"
             data-testid="player-settings"
           >
             <Settings className="size-4" aria-hidden />
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent>Settings</TooltipContent>
+        <TooltipContent>Cài đặt</TooltipContent>
       </Tooltip>
 
       <DropdownMenuContent align="end" side="top" className="w-56">
@@ -111,7 +111,7 @@ export function PlayerSettingsMenu({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <MonitorPlay aria-hidden />
-              Quality
+              Chất lượng
               <span className="ml-auto flex items-center gap-1 pl-3 text-xs text-muted-foreground">
                 {progress === "working" ? (
                   <Loader2 className="size-3 animate-spin" aria-hidden />
@@ -127,7 +127,7 @@ export function PlayerSettingsMenu({
                   className={cn("size-4", quality == null ? "opacity-100" : "opacity-0")}
                   aria-hidden
                 />
-                Original
+                Gốc
                 {asset.height ? (
                   <span className="ml-auto pl-3 text-xs text-muted-foreground">
                     {asset.height}p
@@ -157,13 +157,13 @@ export function PlayerSettingsMenu({
               {progress === "working" ? (
                 <DropdownMenuItem disabled>
                   <Loader2 className="size-4 animate-spin" aria-hidden />
-                  Making smaller versions…
+                  Đang tạo các bản nhẹ hơn…
                 </DropdownMenuItem>
               ) : null}
               {progress === "stalled" ? (
                 <DropdownMenuItem disabled>
                   <TriangleAlert className="size-4" aria-hidden />
-                  No smaller versions yet
+                  Chưa có bản nhẹ hơn nào
                 </DropdownMenuItem>
               ) : null}
             </DropdownMenuSubContent>
@@ -175,7 +175,7 @@ export function PlayerSettingsMenu({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <Gauge aria-hidden />
-              Speed
+              Tốc độ
               <span className="ml-auto pl-3 text-xs text-muted-foreground">{playbackRate}×</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -197,7 +197,7 @@ export function PlayerSettingsMenu({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <Grid2x2 aria-hidden />
-              Guides
+              Đường dẫn hướng
               <span className="ml-auto pl-3 text-xs text-muted-foreground">
                 {GUIDE_LABELS[guides]}
               </span>
@@ -221,34 +221,34 @@ export function PlayerSettingsMenu({
           <DropdownMenuSub>
             <DropdownMenuSubTrigger>
               <ZoomIn aria-hidden />
-              Zoom
+              Thu phóng
               <span className="ml-auto pl-3 text-xs text-muted-foreground">{zoomLabel(zoom)}</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <DropdownMenuItem aria-keyshortcuts="t" onSelect={() => onZoomChange(FIT)}>
                 <Minimize aria-hidden />
-                Fit
+                Vừa khung
                 <DropdownMenuShortcut>T</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem aria-keyshortcuts="y" onSelect={() => onZoomChange(FILL)}>
                 <Maximize aria-hidden />
-                Fill
+                Lấp đầy
                 <DropdownMenuShortcut>Y</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem aria-keyshortcuts="+" onSelect={() => onZoomChange(zoomIn(zoom))}>
                 <ZoomIn aria-hidden />
-                Zoom in
+                Phóng to
                 <DropdownMenuShortcut>+</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem aria-keyshortcuts="-" onSelect={() => onZoomChange(zoomOut(zoom))}>
                 <ZoomOut aria-hidden />
-                Zoom out
+                Thu nhỏ
                 <DropdownMenuShortcut>−</DropdownMenuShortcut>
               </DropdownMenuItem>
               <DropdownMenuItem aria-keyshortcuts="0" onSelect={() => onZoomChange(ACTUAL_SIZE)}>
                 <Frame aria-hidden />
-                Zoom to 100%
+                Về 100%
                 <DropdownMenuShortcut>0</DropdownMenuShortcut>
               </DropdownMenuItem>
             </DropdownMenuSubContent>
@@ -268,14 +268,14 @@ export function PlayerSettingsMenu({
             ) : (
               <ImageDown aria-hidden />
             )}
-            Set frame as thumbnail
+            Đặt khung này làm ảnh đại diện
           </DropdownMenuItem>
         ) : null}
 
         {canGrabFrame ? (
           <DropdownMenuItem onSelect={onDownloadStill}>
             <Download aria-hidden />
-            Download still
+            Tải khung hình về
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

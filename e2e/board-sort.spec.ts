@@ -33,7 +33,7 @@ const SECOND_UPLOADED = "Zebra brief";
  * fixture twice fires no change event and the second dialog never opens.
  */
 async function uploadScriptNamed(page: Page, title: string, expectedCards: number) {
-  await page.getByRole("button", { name: "New asset" }).first().click();
+  await page.getByRole("button", { name: "Tài sản mới" }).first().click();
 
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible({ timeout: 20_000 });
@@ -71,12 +71,12 @@ test("a board opens sorted by name, not by what was touched last", async ({ brow
 
   // And the control says so, rather than the board being in one order while
   // the menu claims another.
-  await expect(admin.page.getByRole("button", { name: "Name A–Z" })).toBeVisible();
+  await expect(admin.page.getByRole("button", { name: "Tên A–Z" })).toBeVisible();
 
   // Asking for recency flips them, which is what makes the assertion above an
   // assertion about ordering and not about the order things were inserted in.
-  await admin.page.getByRole("button", { name: "Name A–Z" }).click();
-  await admin.page.getByRole("menuitem", { name: "Recently updated" }).click();
+  await admin.page.getByRole("button", { name: "Tên A–Z" }).click();
+  await admin.page.getByRole("menuitem", { name: "Sửa gần nhất" }).click();
 
   await expect(cards.nth(0)).toContainText(SECOND_UPLOADED, { timeout: 20_000 });
   await expect(cards.nth(1)).toContainText(FIRST_UPLOADED);

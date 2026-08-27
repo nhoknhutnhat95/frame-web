@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  BOARD_DRAG_MIME,
-  isBoardDrag,
-  readBoardDrag,
-} from "@/lib/board-drag";
+import { BOARD_DRAG_MIME, isBoardDrag, readBoardDrag } from "@/lib/board-drag";
 
 /**
  * Telling one drag from another.
@@ -18,7 +14,6 @@ import {
 const drag = (types: string[]) => ({ dataTransfer: { types } });
 
 describe("telling drags apart", () => {
-
   it("recognises a drag that started on the board", () => {
     expect(isBoardDrag(drag([BOARD_DRAG_MIME, "text/plain"]))).toBe(true);
     expect(isBoardDrag(drag(["Files"]))).toBe(false);

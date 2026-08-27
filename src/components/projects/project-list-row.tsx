@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { ACCENT_CLASS } from "@/lib/constants";
-import { formatRelativeTime, pluralize } from "@/lib/format";
+import { formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ProjectCardActions } from "@/components/projects/project-card";
 import type { ProjectDto } from "@/types/dto";
@@ -63,7 +63,7 @@ export function ProjectListRow({
             <span className="truncate text-sm font-medium">{project.name}</span>
             {isArchived ? (
               <Badge variant="secondary" className="text-[10px]">
-                Archived
+                Đã lưu trữ
               </Badge>
             ) : null}
           </span>
@@ -75,10 +75,10 @@ export function ProjectListRow({
         </span>
 
         <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">
-          {project.assetCount} {pluralize(project.assetCount, "video")}
+          {project.assetCount} video
         </span>
         <span className="hidden w-32 shrink-0 text-xs text-muted-foreground md:block">
-          Updated {formatRelativeTime(project.updatedAt)}
+          Sửa {formatRelativeTime(project.updatedAt)}
         </span>
       </Link>
 
@@ -86,7 +86,7 @@ export function ProjectListRow({
         <DropdownMenu>
           <DropdownMenuTrigger
             className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            aria-label={`Actions for ${project.name}`}
+            aria-label={`Thao tác với ${project.name}`}
           >
             <MoreHorizontal className="size-4" aria-hidden />
           </DropdownMenuTrigger>
@@ -95,11 +95,11 @@ export function ProjectListRow({
               <>
                 <DropdownMenuItem onSelect={() => onRename(project)}>
                   <Pencil aria-hidden />
-                  Rename
+                  Đổi tên
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => onArchiveToggle(project)}>
                   {isArchived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-                  {isArchived ? "Restore" : "Archive"}
+                  {isArchived ? "Khôi phục" : "Lưu trữ"}
                 </DropdownMenuItem>
               </>
             ) : null}
@@ -107,7 +107,7 @@ export function ProjectListRow({
             {canDelete ? (
               <DropdownMenuItem variant="destructive" onSelect={() => onDelete(project)}>
                 <Trash2 aria-hidden />
-                Delete
+                Xoá
               </DropdownMenuItem>
             ) : null}
           </DropdownMenuContent>

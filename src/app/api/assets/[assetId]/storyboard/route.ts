@@ -13,7 +13,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/assets/[asse
     const { asset } = await requireAssetAccess(assetId, "video.view");
 
     if (!asset.storyboardKey) {
-      throw notFound(ERROR_CODES.NOT_FOUND, "This version has no scrubbing preview");
+      throw notFound(ERROR_CODES.NOT_FOUND, "Bản này không có ảnh xem trước để tua");
     }
 
     return await streamMedia({

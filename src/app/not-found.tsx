@@ -8,12 +8,12 @@ export default function NotFound() {
       <div className="flex size-14 items-center justify-center rounded-xl bg-panel">
         <FileQuestion className="size-6 text-muted-foreground" aria-hidden />
       </div>
-      <h1 className="text-xl font-semibold">Page not found</h1>
+      <h1 className="text-xl font-semibold">Không tìm thấy trang</h1>
       <p className="max-w-md text-sm text-muted-foreground">
-        The page you are looking for does not exist, or you do not have access to it.
+        Trang bạn tìm không tồn tại, hoặc bạn không có quyền xem nó.
       </p>
       <Button asChild>
-        <Link href="/projects">Back to projects</Link>
+        <Link href="/projects">Về danh sách dự án</Link>
       </Button>
     </main>
   );

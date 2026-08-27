@@ -48,7 +48,7 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
         { method: "POST" },
       );
       setDone((current) => new Set(current).add(invitation.id));
-      toast.success(`You have joined "${invitation.projectName}"`);
+      toast.success(`Bạn đã tham gia "${invitation.projectName}"`);
 
       // Accepting is for getting in, so it goes in. This used to be conditional
       // on a workspace slug coming back; once that stopped being returned the
@@ -57,7 +57,7 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
       // Membership decides what the shell renders, so the cached tree has to go.
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not accept that invitation"));
+      toast.error(messageFor(error, "Không chấp nhận được lời mời đó"));
     } finally {
       setAccepting(null);
     }
@@ -65,13 +65,13 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
 
   return (
     <section
-      aria-label="Pending invitations"
+      aria-label="Lời mời đang chờ"
       data-testid="pending-invitations"
       className="mb-5 flex flex-col gap-3 rounded-xl border border-primary/40 bg-primary/5 px-4 py-3"
     >
       <h2 className="flex items-center gap-2 text-sm font-medium">
         <MailOpen className="size-4 text-primary" aria-hidden />
-        {visible.length === 1 ? "You have an invitation" : `You have ${visible.length} invitations`}
+        {visible.length === 1 ? "Bạn có một lời mời" : `Bạn có ${visible.length} lời mời`}
       </h2>
 
       <ul className="flex flex-col gap-2">
@@ -87,7 +87,7 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
                   repeating its name here said the same thing twice. */}
               <p className="truncate text-xs text-muted-foreground">
                 {invitation.roles.map((role) => PROJECT_ROLE_LABELS[role] ?? role).join(", ")}
-                {invitation.invitedByName ? ` · invited by ${invitation.invitedByName}` : ""}
+                {invitation.invitedByName ? ` · ${invitation.invitedByName} mời` : ""}
               </p>
             </div>
 
@@ -102,7 +102,7 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
               ) : (
                 <Check aria-hidden />
               )}
-              Accept
+              Tham gia
             </Button>
           </li>
         ))}

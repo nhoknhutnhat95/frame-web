@@ -120,13 +120,13 @@ export function useUploadQueue({ projectId, onCompleted }: UseUploadQueueOptions
 }
 
 const PHASE_LABEL: Record<UploadProgress["phase"], string> = {
-  queued: "Waiting",
-  preparing: "Preparing",
-  uploading: "Uploading",
-  finalizing: "Processing",
-  done: "Ready",
-  error: "Failed",
-  cancelled: "Cancelled",
+  queued: "Đang chờ",
+  preparing: "Đang chuẩn bị",
+  uploading: "Đang tải lên",
+  finalizing: "Đang xử lý",
+  done: "Xong",
+  error: "Thất bại",
+  cancelled: "Đã huỷ",
 };
 
 interface UploadQueuePanelProps {
@@ -155,23 +155,23 @@ export function UploadQueuePanel({
 
   return (
     <aside
-      aria-label="Upload queue"
+      aria-label="Hàng chờ tải lên"
       className="fixed right-4 bottom-4 z-40 w-[340px] overflow-hidden rounded-xl border border-border bg-panel shadow-lg"
     >
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <h2 className="text-sm font-medium">
-          {active > 0 ? `Uploading ${active} file${active === 1 ? "" : "s"}` : "Uploads"}
+          {active > 0 ? `Đang tải lên ${active} tệp` : "Tải lên"}
         </h2>
         <div className="flex items-center gap-1">
           {active === 0 ? (
             <Button variant="ghost" size="sm" onClick={onClearFinished} className="h-6 text-xs">
-              Clear
+              Dọn
             </Button>
           ) : null}
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
-            aria-label={collapsed ? "Expand upload queue" : "Collapse upload queue"}
+            aria-label={collapsed ? "Mở rộng hàng chờ tải lên" : "Thu gọn hàng chờ tải lên"}
             aria-expanded={!collapsed}
             className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
@@ -214,7 +214,7 @@ export function UploadQueuePanel({
                     <p className="text-[11px] text-muted-foreground">
                       {PHASE_LABEL[item.phase]}
                       {item.phase === "uploading"
-                        ? ` · ${formatBytes(item.uploadedBytes)} of ${formatBytes(item.totalBytes)}`
+                        ? ` · ${formatBytes(item.uploadedBytes)}/${formatBytes(item.totalBytes)}`
                         : ""}
                     </p>
                     {item.error ? (
@@ -227,7 +227,7 @@ export function UploadQueuePanel({
                       <button
                         type="button"
                         onClick={() => onRetry(item.id)}
-                        aria-label={`Retry uploading ${item.fileName}`}
+                        aria-label={`Tải lại ${item.fileName}`}
                         className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                       >
                         <RotateCw className="size-3.5" aria-hidden />
@@ -237,7 +237,7 @@ export function UploadQueuePanel({
                       type="button"
                       onClick={() => (isActive ? onCancel(item.id) : onDismiss(item.id))}
                       aria-label={
-                        isActive ? `Cancel uploading ${item.fileName}` : `Dismiss ${item.fileName}`
+                        isActive ? `Huỷ tải lên ${item.fileName}` : `Bỏ qua ${item.fileName}`
                       }
                       className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
@@ -250,7 +250,7 @@ export function UploadQueuePanel({
                   <Progress
                     value={item.phase === "finalizing" ? 100 : percent}
                     className="mt-2 h-1"
-                    aria-label={`${item.fileName} upload progress`}
+                    aria-label={`Tiến độ tải lên ${item.fileName}`}
                   />
                 ) : null}
               </li>

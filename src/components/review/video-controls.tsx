@@ -38,8 +38,8 @@ const CONTROL_BUTTON =
   "flex size-8 items-center justify-center rounded-md text-white/70 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 const TIME_FORMAT_LABEL: Record<TimeFormat, string> = {
-  frames: "Frames",
-  standard: "Standard",
+  frames: "Khung hình",
+  standard: "Thường",
   timecode: "Timecode",
 };
 
@@ -148,7 +148,7 @@ export function VideoControls({
                   type="button"
                   onClick={onTogglePlay}
                   className={CONTROL_BUTTON}
-                  aria-label={isPlaying ? "Pause" : "Play"}
+                  aria-label={isPlaying ? "Tạm dừng" : "Phát"}
                 >
                   {isPlaying ? (
                     <Pause className="size-4 fill-current" aria-hidden />
@@ -157,7 +157,7 @@ export function VideoControls({
                   )}
                 </button>
               </TooltipTrigger>
-              <TooltipContent>{isPlaying ? "Pause" : "Play"} (Space)</TooltipContent>
+              <TooltipContent>{isPlaying ? "Tạm dừng" : "Phát"} (Space)</TooltipContent>
             </Tooltip>
 
             <Tooltip>
@@ -167,12 +167,12 @@ export function VideoControls({
                   onClick={onToggleLoop}
                   aria-pressed={isLooping}
                   className={cn(CONTROL_BUTTON, isLooping && "text-primary hover:text-primary")}
-                  aria-label="Loop playback"
+                  aria-label="Phát lặp"
                 >
                   <Repeat className="size-4" aria-hidden />
                 </button>
               </TooltipTrigger>
-              <TooltipContent>Loop</TooltipContent>
+              <TooltipContent>Lặp</TooltipContent>
             </Tooltip>
 
             <Popover open={volumeOpen} onOpenChange={setVolumeOpen}>
@@ -180,19 +180,19 @@ export function VideoControls({
                 <TooltipTrigger asChild>
                   <PopoverTrigger
                     className={CONTROL_BUTTON}
-                    aria-label={isMuted ? "Unmute" : "Mute or change volume"}
+                    aria-label={isMuted ? "Bật tiếng" : "Tắt tiếng hoặc chỉnh âm lượng"}
                   >
                     <VolumeIcon className="size-4" aria-hidden />
                   </PopoverTrigger>
                 </TooltipTrigger>
-                <TooltipContent>Volume (M to mute)</TooltipContent>
+                <TooltipContent>Âm lượng (M để tắt tiếng)</TooltipContent>
               </Tooltip>
               <PopoverContent side="top" className="w-44">
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={onToggleMute}
-                    aria-label={isMuted ? "Unmute" : "Mute"}
+                    aria-label={isMuted ? "Bật tiếng" : "Tắt tiếng"}
                     className="rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <VolumeIcon className="size-4" aria-hidden />
@@ -201,7 +201,7 @@ export function VideoControls({
                     value={[isMuted ? 0 : Math.round(volume * 100)]}
                     max={100}
                     step={1}
-                    aria-label="Volume"
+                    aria-label="Âm lượng"
                     onValueChange={([next]) => onVolumeChange(next / 100)}
                     className="flex-1"
                   />
@@ -228,7 +228,7 @@ export function VideoControls({
                   <ChevronUp className="size-3 opacity-60" aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" side="top">
-                  <DropdownMenuLabel>Time Format</DropdownMenuLabel>
+                  <DropdownMenuLabel>Kiểu hiển thị thời gian</DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   {TIME_FORMATS.map((format) => (
                     <DropdownMenuItem key={format} onSelect={() => onTimeFormatChange(format)}>
@@ -253,8 +253,8 @@ export function VideoControls({
                     </span>
                   </TooltipTrigger>
                   <TooltipContent className="max-w-64">
-                    This video has a variable frame rate. Frame and timecode values are approximate,
-                    based on an average of {fps.toFixed(3)} fps.
+                    Video này có tốc độ khung hình thay đổi. Số khung và timecode chỉ là xấp xỉ,
+                    tính theo mức trung bình {fps.toFixed(3)} fps.
                   </TooltipContent>
                 </Tooltip>
               ) : null}
@@ -291,7 +291,7 @@ export function VideoControls({
               type="button"
               onClick={onToggleFullscreen}
               className={CONTROL_BUTTON}
-              aria-label={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
+              aria-label={isFullscreen ? "Thoát toàn màn hình" : "Toàn màn hình"}
             >
               {isFullscreen ? (
                 <Minimize className="size-4" aria-hidden />
@@ -300,7 +300,7 @@ export function VideoControls({
               )}
             </button>
           </TooltipTrigger>
-          <TooltipContent>Fullscreen (F)</TooltipContent>
+          <TooltipContent>Toàn màn hình (F)</TooltipContent>
         </Tooltip>
       </div>
     </div>

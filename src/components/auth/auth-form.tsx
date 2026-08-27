@@ -21,19 +21,19 @@ type FieldErrors = Partial<Record<"name" | "email" | "password", string>>;
 
 const COPY = {
   "sign-in": {
-    title: "Sign in",
-    subtitle: `Welcome back to ${APP_NAME}.`,
-    submit: "Sign in",
-    switchPrompt: "New here?",
-    switchLabel: "Create an account",
+    title: "Đăng nhập",
+    subtitle: `Chào mừng trở lại ${APP_NAME}.`,
+    submit: "Đăng nhập",
+    switchPrompt: "Chưa có tài khoản?",
+    switchLabel: "Tạo tài khoản",
     switchHref: "/sign-up",
   },
   "sign-up": {
-    title: "Create your account",
-    subtitle: "Start a project and review work with your team.",
-    submit: "Create account",
-    switchPrompt: "Already have an account?",
-    switchLabel: "Sign in",
+    title: "Tạo tài khoản",
+    subtitle: "Mở một dự án và duyệt công việc cùng đội của bạn.",
+    submit: "Tạo tài khoản",
+    switchPrompt: "Đã có tài khoản?",
+    switchLabel: "Đăng nhập",
     switchHref: "/sign-in",
   },
 } as const;
@@ -107,8 +107,8 @@ export function AuthForm({ mode }: AuthFormProps) {
         // address is registered.
         setFormError(
           mode === "sign-up"
-            ? "We could not create that account. Try a different email address."
-            : "Those credentials did not match an account.",
+            ? "Không tạo được tài khoản đó. Thử một địa chỉ email khác."
+            : "Email hoặc mật khẩu không khớp với tài khoản nào.",
         );
         return;
       }
@@ -136,12 +136,12 @@ export function AuthForm({ mode }: AuthFormProps) {
 
       {mode === "sign-up" ? (
         <div className="flex flex-col gap-2">
-          <Label htmlFor="name">Name</Label>
+          <Label htmlFor="name">Họ tên</Label>
           <Input
             id="name"
             name="name"
             autoComplete="name"
-            placeholder="Alex Nguyen"
+            placeholder="Nguyễn Văn A"
             aria-invalid={Boolean(fieldErrors.name)}
             aria-describedby={fieldErrors.name ? "name-error" : undefined}
             disabled={isPending}
@@ -162,7 +162,7 @@ export function AuthForm({ mode }: AuthFormProps) {
           name="email"
           type="email"
           autoComplete="email"
-          placeholder="you@studio.com"
+          placeholder="ban@congty.com"
           aria-invalid={Boolean(fieldErrors.email)}
           aria-describedby={fieldErrors.email ? "email-error" : undefined}
           disabled={isPending}
@@ -176,13 +176,13 @@ export function AuthForm({ mode }: AuthFormProps) {
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">Mật khẩu</Label>
         <Input
           id="password"
           name="password"
           type="password"
           autoComplete={mode === "sign-up" ? "new-password" : "current-password"}
-          placeholder={mode === "sign-up" ? "At least 8 characters" : "Your password"}
+          placeholder={mode === "sign-up" ? "Ít nhất 8 ký tự" : "Mật khẩu của bạn"}
           aria-invalid={Boolean(fieldErrors.password)}
           aria-describedby={fieldErrors.password ? "password-error" : undefined}
           disabled={isPending}

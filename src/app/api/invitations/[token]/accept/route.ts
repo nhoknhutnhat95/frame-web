@@ -29,7 +29,7 @@ function checkRateLimit(request: Request): void {
     attempts.set(key, { count: 1, resetAt: now + WINDOW_MS });
     return;
   }
-  if (entry.count >= MAX_ATTEMPTS) throw rateLimited("Too many attempts. Wait a moment.");
+  if (entry.count >= MAX_ATTEMPTS) throw rateLimited("Thử quá nhiều lần. Chờ một lát.");
   entry.count += 1;
 }
 
@@ -54,7 +54,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invitations
       action: "member.joined",
       entityType: "member",
       entityId: user.id,
-      summary: `Joined "${project?.name ?? "a project"}" by invitation`,
+      summary: `Tham gia "${project?.name ?? "một dự án"}" qua lời mời`,
     });
 
     return jsonOk({ projectId: idToString(projectId) });

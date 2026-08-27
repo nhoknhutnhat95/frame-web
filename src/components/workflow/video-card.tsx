@@ -221,7 +221,7 @@ export function VideoCard({
       // Back to whatever the card actually carries, rather than leaving a tick
       // beside a tag the server never took.
       setPendingTagIds(null);
-      toast.error(messageFor(error, "Could not change the tags"));
+      toast.error(messageFor(error, "Không đổi được thẻ"));
     }
   }
 
@@ -232,7 +232,7 @@ export function VideoCard({
       // from what was just sent; the server's answer comes back through here.
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not save that rating"));
+      toast.error(messageFor(error, "Không lưu được điểm chấm"));
     }
   }
 
@@ -244,7 +244,7 @@ export function VideoCard({
           method: "PATCH",
           body: { lifecycleStatus: "archived" },
         });
-        toast.success(`"${video.title}" archived`);
+        toast.success(`Đã lưu trữ "${video.title}"`);
       } else {
         // The version this page is showing, so an upload that landed since it
         // loaded is refused rather than deleted in place of the one meant.
@@ -259,14 +259,14 @@ export function VideoCard({
         // somebody uploaded or deleted while this card sat on screen.
         toast.success(
           result.removed === "version"
-            ? `v${result.versionNumber} deleted — "${video.title}" is back on v${result.currentVersionNumber}`
-            : `"${video.title}" deleted`,
+            ? `Đã xoá v${result.versionNumber} — "${video.title}" quay về v${result.currentVersionNumber}`
+            : `Đã xoá "${video.title}"`,
         );
       }
       setConfirming(null);
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, `Could not ${kind} that video`));
+      toast.error(messageFor(error, kind === "archive" ? "Không lưu trữ được" : "Không xoá được"));
     } finally {
       setIsBusy(false);
     }
@@ -275,11 +275,11 @@ export function VideoCard({
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(new URL(href, window.location.origin).toString());
-      toast.success("Link copied");
+      toast.success("Đã chép link");
     } catch {
       // Clipboard access is refused in some browsers and every insecure
       // context. Saying so beats a menu item that silently does nothing.
-      toast.error("Your browser would not let the page copy that");
+      toast.error("Trình duyệt không cho trang chép nội dung đó");
     }
   }
 
@@ -306,7 +306,7 @@ export function VideoCard({
    */
   const downloadAction: CardAction = {
     key: "download",
-    label: "Download",
+    label: "Tải xuống",
     icon: Download,
     separatorBefore: true,
     ...(video.versions.length > 1
@@ -317,7 +317,7 @@ export function VideoCard({
             // The kind used to lead, back when a card's script and its first
             // cut were both v1 and the number named two different rows.
             label: `v${version.versionNumber}${
-              version.isApproved ? " · Approved" : version.isCurrent ? " · Current" : ""
+              version.isApproved ? " · Đã duyệt" : version.isCurrent ? " · Hiện tại" : ""
             }`,
             icon: version.isApproved ? Check : KIND_ICON[version.kind],
             hint: formatBytes(version.byteSize),
@@ -336,14 +336,14 @@ export function VideoCard({
   const actions: CardAction[] = [
     ...(isReady
       ? ([
-          { key: "open", label: "Open", icon: Play, onSelect: () => router.push(href) },
+          { key: "open", label: "Mở", icon: Play, onSelect: () => router.push(href) },
           {
             key: "new-tab",
-            label: "Open in new tab",
+            label: "Mở ở tab mới",
             icon: ExternalLink,
             onSelect: () => window.open(href, "_blank", "noopener,noreferrer"),
           },
-          { key: "copy", label: "Copy link", icon: Link2, onSelect: () => void copyLink() },
+          { key: "copy", label: "Chép link", icon: Link2, onSelect: () => void copyLink() },
         ] as CardAction[])
       : []),
     // Not gated on the current version being playable: when a re-upload fails
@@ -356,7 +356,7 @@ export function VideoCard({
       ? ([
           {
             key: "new-version",
-            label: "Upload a new version",
+            label: "Tải lên bản mới",
             icon: Upload,
             separatorBefore: true,
             // Offered only when the card can actually take one, by the rule
@@ -366,7 +366,7 @@ export function VideoCard({
             hint: canRevise
               ? undefined
               : (versionRefusalHint(video.workflowStatus) ??
-                "This version is approved or waiting on a decision."),
+                "Bản này đã duyệt hoặc đang chờ quyết định."),
             onSelect: onUploadVersion,
           },
         ] as CardAction[])
@@ -375,7 +375,7 @@ export function VideoCard({
       ? ([
           {
             key: "start-asset",
-            label: "Make an asset from this",
+            label: "Tạo tài sản từ cái này",
             icon: Sparkles,
             onSelect: onStartAsset,
           },
@@ -385,7 +385,7 @@ export function VideoCard({
       ? [
           {
             key: "edit",
-            label: "Edit details",
+            label: "Sửa thông tin",
             icon: Pencil,
             separatorBefore: !onUploadVersion,
             onSelect: () => setShowSettings(true),
@@ -398,7 +398,7 @@ export function VideoCard({
       ? ([
           {
             key: "tags",
-            label: "Tags",
+            label: "Thẻ",
             icon: TagIcon,
             items: [
               ...tags.map((tag) => ({
@@ -412,7 +412,7 @@ export function VideoCard({
               // offer the way to make the first one.
               {
                 key: "new-tag",
-                label: "New tag…",
+                label: "Thẻ mới…",
                 icon: Plus,
                 separatorBefore: tags.length > 0,
                 onSelect: () => setMakingTag(true),
@@ -422,13 +422,13 @@ export function VideoCard({
         ] as CardAction[])
       : []),
     ...(canManageFolders
-      ? [{ key: "move", label: "Move to…", icon: MoveRight, onSelect: onMove } as CardAction]
+      ? [{ key: "move", label: "Chuyển tới…", icon: MoveRight, onSelect: onMove } as CardAction]
       : []),
     ...(canAdminister
       ? ([
           {
             key: "archive",
-            label: "Archive",
+            label: "Lưu trữ",
             icon: Archive,
             separatorBefore: true,
             onSelect: () => setConfirming("archive"),
@@ -441,7 +441,7 @@ export function VideoCard({
       ? ([
           {
             key: "delete",
-            label: removesVersion ? `Delete v${video.currentVersionNumber}` : "Delete",
+            label: removesVersion ? `Xoá v${video.currentVersionNumber}` : "Xoá",
             icon: Trash2,
             variant: "destructive",
             separatorBefore: !canAdminister,
@@ -476,7 +476,7 @@ export function VideoCard({
             variant="ghost"
             size="icon"
             className={className}
-            aria-label={`Actions for ${video.title}`}
+            aria-label={`Thao tác với ${video.title}`}
           >
             <MoreHorizontal className="size-4" aria-hidden />
           </Button>
@@ -542,8 +542,8 @@ export function VideoCard({
             {isApproved ? (
               <span
                 className="flex size-5 items-center justify-center rounded bg-success text-[var(--background)]"
-                title={video.isAutoApproved ? "Approved automatically at the deadline" : "Approved"}
-                aria-label={video.isAutoApproved ? "Approved automatically" : "Approved"}
+                title={video.isAutoApproved ? "Tự động duyệt khi hết hạn" : "Đã duyệt"}
+                aria-label={video.isAutoApproved ? "Tự động duyệt" : "Đã duyệt"}
               >
                 {video.isAutoApproved ? (
                   <Sparkles className="size-3" aria-hidden />
@@ -590,13 +590,13 @@ export function VideoCard({
               <>
                 <AlertTriangle className="size-5 text-destructive" aria-hidden />
                 <span className="font-medium text-destructive">
-                  {isEmpty ? "Upload did not finish" : "Cannot be played"}
+                  {isEmpty ? "Tải lên chưa xong" : "Không phát được"}
                 </span>
               </>
             ) : (
               <>
                 <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
-                <span className="font-medium text-muted-foreground">Processing…</span>
+                <span className="font-medium text-muted-foreground">Đang xử lý…</span>
               </>
             )}
           </div>
@@ -674,7 +674,7 @@ export function VideoCard({
               {initialsOf(video.createdByName ?? "?")}
             </span>
             <span className="truncate text-xs text-muted-foreground">
-              {video.createdByName ?? "Unknown"}
+              {video.createdByName ?? "Không rõ"}
             </span>
           </span>
 
@@ -720,7 +720,7 @@ export function VideoCard({
             </div>
 
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span className="truncate">{video.createdByName ?? "Unknown"}</span>
+              <span className="truncate">{video.createdByName ?? "Không rõ"}</span>
               <span>·</span>
               <span className="shrink-0">{formatRelativeTime(video.updatedAt)}</span>
             </p>
@@ -768,10 +768,10 @@ export function VideoCard({
       <Dialog open={makingTag} onOpenChange={setMakingTag}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>New tag</DialogTitle>
+            <DialogTitle>Thẻ mới</DialogTitle>
             <DialogDescription>
-              It goes on “{video.title}” as soon as it exists, and everybody in the project can use
-              it afterwards.
+              Thẻ được gắn vào “{video.title}” ngay khi tạo xong, và sau đó ai trong dự án cũng dùng
+              được.
             </DialogDescription>
           </DialogHeader>
           <NewTagForm
@@ -790,21 +790,21 @@ export function VideoCard({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {confirming === "archive"
-                ? "Archive this asset?"
+                ? "Lưu trữ tài sản này?"
                 : removesVersion
-                  ? `Delete v${video.currentVersionNumber}?`
-                  : "Delete this asset?"}
+                  ? `Xoá v${video.currentVersionNumber}?`
+                  : "Xoá tài sản này?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming === "archive"
-                ? `"${video.title}" moves out of the active list. Nothing is lost, and an admin can restore it.`
+                ? `"${video.title}" rời khỏi danh sách đang chạy. Không mất gì cả, và quản trị có thể khôi phục.`
                 : removesVersion
-                  ? `v${video.currentVersionNumber} and the comments on it stop being reachable. "${video.title}" goes back to the version before it, which keeps its own comments and decisions.`
-                  : `"${video.title}" and all of its versions, comments and decisions stop being reachable. The activity log keeps the record.`}
+                  ? `v${video.currentVersionNumber} và các bình luận trên nó sẽ không còn truy cập được. "${video.title}" quay về bản trước đó, giữ nguyên bình luận và quyết định của bản ấy.`
+                  : `"${video.title}" cùng toàn bộ phiên bản, bình luận và quyết định sẽ không còn truy cập được. Nhật ký hoạt động vẫn giữ lại dấu vết.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={isBusy}>Huỷ</AlertDialogCancel>
             <AlertDialogAction
               disabled={isBusy}
               onClick={(event) => {
@@ -814,7 +814,7 @@ export function VideoCard({
               }}
             >
               {isBusy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-              {confirming === "delete" ? "Delete" : "Archive"}
+              {confirming === "delete" ? "Xoá" : "Lưu trữ"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

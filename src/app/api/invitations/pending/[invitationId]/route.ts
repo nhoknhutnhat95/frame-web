@@ -40,13 +40,12 @@ export async function POST(
       action: "member.joined",
       entityType: "member",
       entityId: user.id,
-      summary: `Joined "${project?.name ?? "a project"}" by invitation`,
+      summary: `Tham gia "${project?.name ?? "một dự án"}" qua lời mời`,
     });
 
     // The slug is what the caller needs to navigate; the ids are for logging.
     return jsonOk({
       projectId: idToString(projectId),
-      
     });
   } catch (error) {
     return handleRouteError(error, { action: "invitation.pending.accept" });

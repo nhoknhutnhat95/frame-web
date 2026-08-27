@@ -30,10 +30,10 @@ import type { SharePermission } from "@/schemas/share-link";
 type ExpiryChoice = "never" | "1" | "7" | "30";
 
 const EXPIRY_LABEL: Record<ExpiryChoice, string> = {
-  never: "Never",
-  "1": "1 day",
-  "7": "7 days",
-  "30": "30 days",
+  never: "Không hết hạn",
+  "1": "1 ngày",
+  "7": "7 ngày",
+  "30": "30 ngày",
 };
 
 function expiryToIso(choice: ExpiryChoice): string | null {
@@ -89,7 +89,7 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
       await copy(link.url);
       void loadLinks();
     } catch (error) {
-      toast.error(messageFor(error, "Could not create the share link"));
+      toast.error(messageFor(error, "Không tạo được link chia sẻ"));
     } finally {
       setIsCreating(false);
     }
@@ -99,21 +99,21 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(true);
-      toast.success("Link copied to your clipboard");
+      toast.success("Đã chép link vào bộ nhớ tạm");
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast.message("Copy the link from the box above");
+      toast.message("Hãy chép link từ ô phía trên");
     }
   }
 
   async function revoke(id: string) {
     try {
       await apiFetch<void>(`/api/share-links/${id}`, { method: "DELETE" });
-      toast.success("Link revoked");
+      toast.success("Đã thu hồi link");
       if (created && created.id === id) setCreated(null);
       void loadLinks();
     } catch (error) {
-      toast.error(messageFor(error, "Could not revoke the link"));
+      toast.error(messageFor(error, "Không thu hồi được link"));
     }
   }
 
@@ -129,23 +129,23 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
       <DialogTrigger asChild>
         <Button size="sm">
           <Share2 aria-hidden />
-          Share
+          Chia sẻ
         </Button>
       </DialogTrigger>
 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Share this asset</DialogTitle>
+          <DialogTitle>Chia sẻ tài sản này</DialogTitle>
           <DialogDescription>
-            Anyone with the link can open this video without signing in. Only comments marked public
-            are visible.
+            Ai có link đều mở được mà không cần đăng nhập. Chỉ những bình luận đánh dấu công khai
+            mới hiện ra.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="share-permission">Permission</Label>
+              <Label htmlFor="share-permission">Quyền</Label>
               <Select
                 value={permission}
                 onValueChange={(value) => setPermission(value as SharePermission)}
@@ -156,18 +156,18 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
                 <SelectContent>
                   <SelectItem value="view">
                     <Globe aria-hidden />
-                    View only
+                    Chỉ xem
                   </SelectItem>
                   <SelectItem value="comment">
                     <MessageSquare aria-hidden />
-                    Can comment
+                    Được bình luận
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="share-expiry">Expires</Label>
+              <Label htmlFor="share-expiry">Hết hạn</Label>
               <Select value={expiry} onValueChange={(value) => setExpiry(value as ExpiryChoice)}>
                 <SelectTrigger id="share-expiry">
                   <SelectValue />
@@ -189,19 +189,19 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
             ) : (
               <Link2 aria-hidden />
             )}
-            Create link
+            Tạo link
           </Button>
 
           {created ? (
             <div className="flex flex-col gap-2 rounded-lg border border-border bg-panel p-3">
-              <p className="text-xs font-medium">Copy this link now — it is shown only once.</p>
+              <p className="text-xs font-medium">Chép link ngay — nó chỉ hiện một lần.</p>
               <div className="flex gap-2">
                 <Input readOnly value={created.url} className="font-mono text-xs" />
                 <Button
                   variant="outline"
                   size="icon"
                   onClick={() => copy(created.url)}
-                  aria-label="Copy share link"
+                  aria-label="Chép link chia sẻ"
                 >
                   {copied ? (
                     <Check className={cn("size-4", "text-success")} aria-hidden />
@@ -214,27 +214,27 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
           ) : null}
 
           <div className="flex flex-col gap-2">
-            <h3 className="text-sm font-medium">Active links</h3>
+            <h3 className="text-sm font-medium">Link đang hoạt động</h3>
             {links.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No active share links.</p>
+              <p className="text-xs text-muted-foreground">Chưa có link chia sẻ nào.</p>
             ) : (
               <ul className="divide-y divide-border rounded-lg border border-border">
                 {links.map((link) => (
                   <li key={link.id} className="flex items-center gap-3 px-3 py-2">
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-medium">
-                        {link.permission === "comment" ? "Can comment" : "View only"}
+                        {link.permission === "comment" ? "Được bình luận" : "Chỉ xem"}
                       </span>
                       <span className="block text-[11px] text-muted-foreground">
-                        Created {formatAbsoluteDate(link.createdAt)}
-                        {link.expiresAt ? ` · Expires ${formatAbsoluteDate(link.expiresAt)}` : ""}
+                        Tạo {formatAbsoluteDate(link.createdAt)}
+                        {link.expiresAt ? ` · Hết hạn ${formatAbsoluteDate(link.expiresAt)}` : ""}
                       </span>
                     </span>
                     <Button
                       variant="ghost"
                       size="icon"
                       onClick={() => revoke(link.id)}
-                      aria-label="Revoke this share link"
+                      aria-label="Thu hồi link chia sẻ này"
                     >
                       <Trash2 className="size-4 text-destructive" aria-hidden />
                     </Button>

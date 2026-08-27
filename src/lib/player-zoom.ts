@@ -49,8 +49,8 @@ export function zoomOut(zoom: Zoom): Zoom {
 
 /** What the menu shows beside "Zoom". */
 export function zoomLabel(zoom: Zoom): string {
-  if (zoom.kind === "fit") return "Fit";
-  if (zoom.kind === "fill") return "Fill";
+  if (zoom.kind === "fit") return "Vừa khung";
+  if (zoom.kind === "fill") return "Lấp đầy";
   return `${Math.round(zoom.value * 100)}%`;
 }
 

@@ -63,10 +63,10 @@ test("an invited person signs up through the link and joins the project", async 
 
   // Filled in place rather than through the shared helper: that one navigates
   // to /sign-up itself, which would drop the ?next= carrying us back here.
-  await guest.getByLabel("Name").fill(invitee.name);
+  await guest.getByLabel("Tên").fill(invitee.name);
   await guest.getByLabel("Email").fill(invitee.email);
-  await guest.getByLabel("Password").fill(invitee.password);
-  await guest.getByRole("button", { name: "Create account" }).click();
+  await guest.getByLabel("Mật khẩu").fill(invitee.password);
+  await guest.getByRole("button", { name: "Tạo tài khoản" }).click();
 
   await guest.waitForURL((url) => url.pathname.startsWith("/invitations/"), { timeout: 30_000 });
   await expect(guest.getByRole("heading", { name: /Join "Invitation Flow"/ })).toBeVisible({

@@ -28,25 +28,22 @@ test.describe.configure({ mode: "serial" });
 async function highlight(page: import("@playwright/test").Page, blockIndex: number, to: number) {
   const block = page.locator(`[data-block-index="${blockIndex}"]`);
   await block.waitFor({ state: "attached", timeout: 30_000 });
-  await block.evaluate(
-    (element, end) => {
-      // The document is rendered from the Word file, so a paragraph is spans
-      // inside spans rather than one text node. Walking to the first one is
-      // what a real drag lands on anyway.
-      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-      const node = walker.nextNode();
-      if (!node) throw new Error("no text in that paragraph");
+  await block.evaluate((element, end) => {
+    // The document is rendered from the Word file, so a paragraph is spans
+    // inside spans rather than one text node. Walking to the first one is
+    // what a real drag lands on anyway.
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const node = walker.nextNode();
+    if (!node) throw new Error("no text in that paragraph");
 
-      const range = document.createRange();
-      range.setStart(node, 0);
-      range.setEnd(node, Math.min(end, node.textContent?.length ?? 0));
-      const selection = window.getSelection()!;
-      selection.removeAllRanges();
-      selection.addRange(range);
-      element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    },
-    to,
-  );
+    const range = document.createRange();
+    range.setStart(node, 0);
+    range.setEnd(node, Math.min(end, node.textContent?.length ?? 0));
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+    element.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+  }, to);
 }
 
 test("a script is read on the page, not downloaded to be read", async ({ browser }) => {
@@ -65,7 +62,7 @@ test("a script is read on the page, not downloaded to be read", async ({ browser
 
   // None of the player is there, because none of it applies.
   await expect(admin.page.getByTestId("review-video")).toHaveCount(0);
-  await expect(admin.page.getByRole("slider", { name: "Seek" })).toHaveCount(0);
+  await expect(admin.page.getByRole("slider", { name: "Tua" })).toHaveCount(0);
   // And no gear: every row in it belongs to a picture, a timeline or a
   // rendition ladder, so it would open on nothing.
   await expect(admin.page.getByTestId("player-settings")).toHaveCount(0);
@@ -82,8 +79,8 @@ test("highlighting a line is what a comment on a script points at", async ({ bro
   await expect(admin.page.getByTestId("script-stage")).toBeVisible({ timeout: 30_000 });
 
   await highlight(admin.page, 2, 24);
-  await admin.page.getByLabel("Comment", { exact: true }).fill("Cắt ngắn cảnh này");
-  await admin.page.getByRole("button", { name: "Send comment" }).click();
+  await admin.page.getByLabel("Bình luận", { exact: true }).fill("Cắt ngắn cảnh này");
+  await admin.page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(admin.page.getByText("Cắt ngắn cảnh này")).toBeVisible({ timeout: 15_000 });
 
   // What was stored, in the document's own coordinates. Read from the database
@@ -91,8 +88,7 @@ test("highlighting a line is what a comment on a script points at", async ({ bro
   const anchor = await withDb(async (db) => {
     const comment = await db.collection("comments").findOne({ body: "Cắt ngắn cảnh này" });
     return comment?.textAnchor as
-      | { blockIndex: number; start: number; end: number; quote: string }
-      | undefined;
+      { blockIndex: number; start: number; end: number; quote: string } | undefined;
   });
 
   expect(anchor).toBeTruthy();
@@ -171,7 +167,10 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // Nothing may be made from a script the client has not signed off. The menu
   // says so before the attempt rather than after: the row is there, disabled,
   // carrying the reason.
-  await creator.page.getByRole("button", { name: /^Actions for/ }).first().click();
+  await creator.page
+    .getByRole("button", { name: /^Actions for/ })
+    .first()
+    .click();
   const tooEarly = creator.page.getByRole("menuitem", { name: /^Add / });
   await expect(tooEarly).toHaveCount(0);
   await creator.page.keyboard.press("Escape");
@@ -186,7 +185,10 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // Still nothing: internal approval sends it to the client, it does not
   // stand in for their decision.
   await creator.page.reload();
-  await creator.page.getByRole("button", { name: /^Actions for/ }).first().click();
+  await creator.page
+    .getByRole("button", { name: /^Actions for/ })
+    .first()
+    .click();
   await expect(creator.page.getByRole("menuitem", { name: /^Add / })).toHaveCount(0);
   await creator.page.keyboard.press("Escape");
 
@@ -202,13 +204,16 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // Now the cut. An approved *video* would refuse this; an approved script is
   // the point at which the work it describes can start.
   await creator.page.goto(`/projects/${projectId}`);
-  await creator.page.getByRole("button", { name: /^Actions for/ }).first().click();
+  await creator.page
+    .getByRole("button", { name: /^Actions for/ })
+    .first()
+    .click();
 
   // The row names the work rather than a version number: the card has a script
   // and nothing else, so what it wants next is the shoot. "Upload v2" was wrong
   // twice over — the number belongs to whichever line the file joins, and a cut
   // is not a revision of the script it came from.
-  const uploadNext = creator.page.getByRole("menuitem", { name: "Make an asset from this" });
+  const uploadNext = creator.page.getByRole("menuitem", { name: "Tạo tài sản từ cái này" });
   await expect(uploadNext).toBeVisible();
   await uploadNext.click();
 
@@ -216,21 +221,19 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // form: there is no previous cut for anything to be a version of, and nothing
   // to answer "what changed" about.
   const dialog = creator.page.getByRole("dialog");
-  await expect(dialog.getByRole("heading")).toHaveText("New asset");
+  await expect(dialog.getByRole("heading")).toHaveText("Tài sản mới");
   await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
   // Already answered, because the upload was started from that script's card.
-  await expect(dialog.getByLabel("Made from the script")).toContainText(/sample-script/);
-  await expect(dialog.getByRole("textbox", { name: "Notes (optional)" })).toBeVisible();
-  await expect(dialog.getByText("What changed")).toHaveCount(0);
+  await expect(dialog.getByLabel("Làm ra từ kịch bản")).toContainText(/sample-script/);
+  await expect(dialog.getByRole("textbox", { name: "Ghi chú (không bắt buộc)" })).toBeVisible();
+  await expect(dialog.getByText("Đã thay đổi gì")).toHaveCount(0);
   await dialog.getByRole("textbox", { name: /Notes/ }).fill("Bản dựng đầu tiên từ kịch bản");
   await dialog.getByRole("button", { name: "Upload" }).click();
   await waitForUploadsToSettle(creator.page);
 
   // A card of its own, pointing back at the script — not another version of it.
   const { card, cut } = await withDb(async (db) => {
-    const made = await db
-      .collection("videos")
-      .findOne({ scriptVideoId: new ObjectId(videoId) });
+    const made = await db.collection("videos").findOne({ scriptVideoId: new ObjectId(videoId) });
     return {
       card: made,
       cut: made ? await db.collection("assets").findOne({ _id: made.currentAssetId }) : null,
@@ -250,9 +253,7 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   expect(script?.kind).toBe("script");
 });
 
-test("the dialog asks which script a cut came from, not whether it is new", async ({
-  browser,
-}) => {
+test("the dialog asks which script a cut came from, not whether it is new", async ({ browser }) => {
   const admin = await createActor(browser, "scriptpick");
   const projectId = await createProject(admin.page, "Pick A Script");
 
@@ -261,7 +262,7 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   await waitForUploadsToSettle(admin.page);
 
   const openDialog = async () => {
-    await admin.page.getByRole("button", { name: "New asset" }).first().click();
+    await admin.page.getByRole("button", { name: "Tài sản mới" }).first().click();
     return admin.page.getByRole("dialog");
   };
 
@@ -293,7 +294,7 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
 
   // The remaining question is the one that matters, and it is asked in those
   // words: which script is this made from.
-  const script = dialog.getByLabel("Made from the script");
+  const script = dialog.getByLabel("Làm ra từ kịch bản");
   await expect(script).toBeVisible();
   await script.click();
 
@@ -306,7 +307,9 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   await expect(option).toContainText(/sample-script · v1/);
   await option.click();
 
-  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Bản dựng từ kịch bản đã duyệt");
+  await dialog
+    .getByRole("textbox", { name: /What changed|Notes/ })
+    .fill("Bản dựng từ kịch bản đã duyệt");
   await dialog.getByRole("button", { name: "Upload" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(admin.page);
@@ -332,7 +335,7 @@ test("closing the dialog leaves nothing behind for the next person", async ({ br
   await waitForUploadsToSettle(admin.page);
 
   const open = async () => {
-    await admin.page.getByRole("button", { name: "New asset" }).first().click();
+    await admin.page.getByRole("button", { name: "Tài sản mới" }).first().click();
     return admin.page.getByRole("dialog");
   };
 
@@ -340,19 +343,19 @@ test("closing the dialog leaves nothing behind for the next person", async ({ br
   let dialog = await open();
   await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
   await dialog.getByLabel("Title").fill("A title nobody else should see");
-  await dialog.getByLabel("Notes (optional)").fill("Notes nobody else should see");
-  await dialog.getByLabel("Client review deadline").click();
+  await dialog.getByLabel("Ghi chú (không bắt buộc)").fill("Notes nobody else should see");
+  await dialog.getByLabel("Hạn duyệt").click();
   await admin.page.getByRole("option", { name: /Urgent/ }).click();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Huỷ" }).click();
   await expect(dialog).toBeHidden();
 
   dialog = await open();
   await expect(dialog.getByRole("button", { name: /Choose a file/ })).toBeVisible();
   await expect(dialog.getByLabel("Title")).toHaveValue("");
-  await expect(dialog.getByLabel("Notes (optional)")).toHaveValue("");
+  await expect(dialog.getByLabel("Ghi chú (không bắt buộc)")).toHaveValue("");
   // An urgent deadline chosen once must not become the default for everything
   // after it.
-  await expect(dialog.getByLabel("Client review deadline")).not.toContainText("Urgent");
+  await expect(dialog.getByLabel("Hạn duyệt")).not.toContainText("Gấp");
 
   // And the same file can be chosen again: the input element keeps its own
   // value, so a reset that only cleared React state left it unable to fire.
@@ -371,8 +374,8 @@ test("upload asset from the board menu asks in a dialog, not in the queue", asyn
   const [chooser] = await Promise.all([
     admin.page.waitForEvent("filechooser"),
     (async () => {
-      await admin.page.getByText("Nothing here yet").click({ button: "right" });
-      await admin.page.getByRole("menuitem", { name: "Upload asset" }).click();
+      await admin.page.getByText("Chưa có gì ở đây").click({ button: "right" });
+      await admin.page.getByRole("menuitem", { name: "Tải tài sản lên" }).click();
     })(),
   ]);
   await chooser.setFiles(FIXTURE);

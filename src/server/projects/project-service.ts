@@ -263,7 +263,7 @@ export async function updateProject(
     { $set: update },
     { returnDocument: "after" },
   );
-  if (!result) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found");
+  if (!result) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Không tìm thấy dự án");
 
   logger.info({
     action: "project.update",
@@ -343,6 +343,9 @@ export async function assetCountFor(projectId: ObjectId): Promise<number> {
 /** Guards the archive toggle so an already-archived project is not re-stamped. */
 export function assertStatusTransition(current: ProjectStatus, next: ProjectStatus): void {
   if (current === next) {
-    throw conflict(ERROR_CODES.CONFLICT, `Project is already ${next}`);
+    throw conflict(
+      ERROR_CODES.CONFLICT,
+      next === "archived" ? "Dự án đã được lưu trữ rồi" : "Dự án đang chạy rồi",
+    );
   }
 }

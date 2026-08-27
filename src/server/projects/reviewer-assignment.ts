@@ -41,8 +41,8 @@ export async function assertReviewersAreMembers(
   if (found.length !== new Set(userIds).size) {
     throw validationFailed(
       role === "internal_reviewer"
-        ? "Every internal reviewer must be an active project member with that role"
-        : "Every client reviewer must be an active project member with that role",
+        ? "Mỗi người duyệt nội bộ phải là thành viên đang hoạt động của dự án và giữ đúng vai trò đó"
+        : "Mỗi khách duyệt phải là thành viên đang hoạt động của dự án và giữ đúng vai trò đó",
     );
   }
 }

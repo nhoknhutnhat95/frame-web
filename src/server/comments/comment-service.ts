@@ -34,7 +34,7 @@ export function assertTimeWithinAsset(timeMs: number, asset: AssetDocument): voi
   // A comment captured on the last frame can round just past the duration.
   const tolerance = 250;
   if (timeMs > asset.durationMs + tolerance) {
-    throw validationFailed("That timestamp is beyond the end of this asset", [
+    throw validationFailed("Mốc thời gian đó vượt quá độ dài của tài sản này", [
       { path: "timeMs", message: `Must be between 0 and ${asset.durationMs} ms` },
     ]);
   }
@@ -133,7 +133,7 @@ export async function createComment(input: CreateCommentInput): Promise<CommentD
 async function loadComment(commentId: ObjectId): Promise<CommentDocument> {
   const comments = await commentsCollection();
   const comment = await comments.findOne({ _id: commentId });
-  if (!comment) throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Comment not found");
+  if (!comment) throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Không tìm thấy bình luận");
   return comment;
 }
 
@@ -158,12 +158,12 @@ export async function updateComment(
   const own = isOwnComment(comment, ctx.userId);
 
   if (!ctx.canModerate && !(own && ctx.canComment)) {
-    throw forbidden("You cannot edit this comment");
+    throw forbidden("Bạn không sửa được bình luận này");
   }
 
   const nextBody = changes.body ?? comment.body;
   if (nextBody.length === 0 && comment.annotation == null) {
-    throw validationFailed("A comment needs text or a drawing");
+    throw validationFailed("Bình luận cần có chữ hoặc nét vẽ");
   }
 
   const comments = await commentsCollection();
@@ -182,7 +182,7 @@ export async function updateComment(
     },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Comment not found");
+  if (!updated) throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Không tìm thấy bình luận");
 
   logger.info({
     action: "comment.update",
@@ -203,7 +203,7 @@ export async function deleteComment(ctx: MutateCommentContext): Promise<void> {
   const own = isOwnComment(comment, ctx.userId);
 
   if (!ctx.canModerate && !(own && ctx.canComment)) {
-    throw forbidden("You cannot delete this comment");
+    throw forbidden("Bạn không xoá được bình luận này");
   }
 
   const comments = await commentsCollection();
@@ -222,7 +222,7 @@ export async function toggleResolveComment(ctx: MutateCommentContext): Promise<C
   const own = isOwnComment(comment, ctx.userId);
 
   if (!ctx.canModerate && !(own && ctx.canComment)) {
-    throw forbidden("You cannot resolve this comment");
+    throw forbidden("Bạn không đánh dấu xử lý được bình luận này");
   }
 
   const nextStatus = comment.status === "resolved" ? "open" : "resolved";
@@ -241,7 +241,7 @@ export async function toggleResolveComment(ctx: MutateCommentContext): Promise<C
     },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Comment not found");
+  if (!updated) throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Không tìm thấy bình luận");
 
   logger.info({
     action: "comment.resolve",
@@ -261,7 +261,7 @@ export async function toggleResolveComment(ctx: MutateCommentContext): Promise<C
 /** Loads a comment along with the asset it belongs to, for permission checks. */
 export async function getCommentWithAsset(commentId: string) {
   if (!ObjectId.isValid(commentId)) {
-    throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Comment not found");
+    throw notFound(ERROR_CODES.COMMENT_NOT_FOUND, "Không tìm thấy bình luận");
   }
   const comment = await loadComment(new ObjectId(commentId));
   return { comment, assetId: comment.assetId };

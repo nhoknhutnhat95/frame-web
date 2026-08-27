@@ -87,28 +87,28 @@ export function IconRail({
 
   return (
     <nav
-      aria-label="Primary"
+      aria-label="Điều hướng chính"
       className="flex w-14 shrink-0 flex-col items-center gap-1 border-r border-border bg-rail py-3"
     >
       <RailItem
-        label="Dashboard"
+        label="Tổng quan"
         icon={LayoutDashboard}
         href={dashboardHref}
         isActive={isDashboard}
       />
-      <RailItem label="Projects" icon={Home} href={homeHref} isActive={isHome} />
+      <RailItem label="Dự án" icon={Home} href={homeHref} isActive={isHome} />
       {canAdminister ? (
         <RailItem
-          label="Administration"
+          label="Quản trị"
           icon={ShieldCheck}
           href="/admin"
           isActive={pathname === "/admin"}
         />
       ) : null}
       <NotificationBell />
-      {onOpenSearch ? <RailItem label="Search" icon={Search} onClick={onOpenSearch} /> : null}
+      {onOpenSearch ? <RailItem label="Tìm kiếm" icon={Search} onClick={onOpenSearch} /> : null}
       {onOpenUpload ? (
-        <RailItem label="Upload an asset" icon={CloudUpload} onClick={onOpenUpload} />
+        <RailItem label="Tải tài sản lên" icon={CloudUpload} onClick={onOpenUpload} />
       ) : null}
 
       <div className="flex-1" />

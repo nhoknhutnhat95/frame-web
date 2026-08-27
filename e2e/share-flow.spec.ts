@@ -22,30 +22,30 @@ test("public share link accepts a guest comment and stops working once revoked",
   await page.getByRole("link", { name: "Share Flow" }).first().click();
   await page.waitForURL(/\/projects\//);
 
-const videoId = await uploadMedia(page, FIXTURE);
+  const videoId = await uploadMedia(page, FIXTURE);
   await page.locator(`a[href*="/videos/${videoId}"]`).first().click();
   await page.waitForURL(/\/videos\//);
 
   // A public comment from the owner, so the guest has something to read.
-  await page.getByLabel("Comment", { exact: true }).click();
-  await page.getByLabel("Comment", { exact: true }).fill("Client visible note");
+  await page.getByLabel("Bình luận", { exact: true }).click();
+  await page.getByLabel("Bình luận", { exact: true }).fill("Client visible note");
   await page.getByRole("button", { name: /Team only|Public/ }).click();
   await page.getByRole("menuitem", { name: /Public/ }).click();
-  await page.getByRole("button", { name: "Send comment" }).click();
+  await page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(page.getByText("Client visible note")).toBeVisible({ timeout: 15_000 });
 
   // A team-only comment that must never reach the share link.
-  await page.getByLabel("Comment", { exact: true }).fill("Internal only note");
+  await page.getByLabel("Bình luận", { exact: true }).fill("Internal only note");
   await page.getByRole("button", { name: /Team only|Public/ }).click();
   await page.getByRole("menuitem", { name: /Team only/ }).click();
-  await page.getByRole("button", { name: "Send comment" }).click();
+  await page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(page.getByText("Internal only note")).toBeVisible({ timeout: 15_000 });
 
   await page.getByRole("button", { name: "Share", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox").first().click();
   await page.getByRole("option", { name: /Can comment/ }).click();
-  await dialog.getByRole("button", { name: "Create link" }).click();
+  await dialog.getByRole("button", { name: "Tạo link" }).click();
 
   const shareInput = dialog.locator("input[readonly]");
   await expect(shareInput).toBeVisible({ timeout: 15_000 });
@@ -60,10 +60,10 @@ const videoId = await uploadMedia(page, FIXTURE);
   await expect(guest.getByText("Client visible note")).toBeVisible({ timeout: 20_000 });
   await expect(guest.getByText("Internal only note")).toHaveCount(0);
 
-  await guest.getByLabel("Your name").fill("Client A");
-  await guest.getByLabel("Comment", { exact: true }).click();
-  await guest.getByLabel("Comment", { exact: true }).fill("Please trim this shot");
-  await guest.getByRole("button", { name: "Send comment" }).click();
+  await guest.getByLabel("Tên bạn").fill("Client A");
+  await guest.getByLabel("Bình luận", { exact: true }).click();
+  await guest.getByLabel("Bình luận", { exact: true }).fill("Please trim this shot");
+  await guest.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(guest.getByText("Please trim this shot")).toBeVisible({ timeout: 15_000 });
 
   // The guest comment appears for the signed-in owner.
@@ -73,12 +73,12 @@ const videoId = await uploadMedia(page, FIXTURE);
   await expect(page.getByText("Client A").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Share", exact: true }).click();
-  await page.getByRole("button", { name: "Revoke this share link" }).first().click();
-  await expect(page.getByText("Link revoked")).toBeVisible({ timeout: 15_000 });
+  await page.getByRole("button", { name: "Thu hồi link chia sẻ này" }).first().click();
+  await expect(page.getByText("Đã thu hồi link")).toBeVisible({ timeout: 15_000 });
 
   // A revoked link must stop resolving.
   await guest.goto(shareUrl);
-  await expect(guest.getByText("This link has been revoked")).toBeVisible({ timeout: 20_000 });
+  await expect(guest.getByText("Link này đã bị thu hồi")).toBeVisible({ timeout: 20_000 });
   await expect(guest.getByText("Client visible note")).toHaveCount(0);
 
   await guestContext.close();

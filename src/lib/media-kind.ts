@@ -311,7 +311,7 @@ export const FILE_INPUT_ACCEPT = ACCEPTED_MIME_TYPES.join(",");
 
 /** Wording for the one place that has to tell somebody what was refused. */
 export const ACCEPTED_FORMATS_SENTENCE =
-  "Scripts (DOCX), video (MP4, WebM), audio (MP3, M4A, WAV, OGG, FLAC) and images (JPEG, PNG, WebP, GIF, AVIF) can be uploaded.";
+  "Tải lên được kịch bản (DOCX), video (MP4, WebM), âm thanh (MP3, M4A, WAV, OGG, FLAC) và hình ảnh (JPEG, PNG, WebP, GIF, AVIF).";
 
 /**
  * Said when somebody drops a video, a sound or a picture into an empty project.
@@ -322,14 +322,12 @@ export const ACCEPTED_FORMATS_SENTENCE =
  * sentence and a wasted transfer.
  */
 export const SCRIPT_FIRST_REFUSAL =
-  "Every asset starts from a script. Upload the script (.docx) first — once it is approved, add the video, audio or images to it as the next version.";
+  "Mọi tài sản đều bắt đầu từ kịch bản. Hãy tải kịch bản (.docx) lên trước — khi nó được duyệt, thêm video, âm thanh hay hình ảnh vào đó như phiên bản tiếp theo.";
 
 /** Said to somebody who picked the old Word format, which is a different file. */
 export const LEGACY_DOC_REFUSAL =
-  "This is a .doc, the old Word format. Open it in Word and use Save As to make a .docx, then upload that.";
+  "Đây là .doc, định dạng Word cũ. Mở bằng Word rồi dùng Save As để lưu thành .docx, sau đó tải tệp đó lên.";
 
 export function looksLikeLegacyDoc(file: { type: string; name: string }): boolean {
-  return (
-    file.type === "application/msword" || /\.doc$/i.test(file.name ?? "")
-  );
+  return file.type === "application/msword" || /\.doc$/i.test(file.name ?? "");
 }

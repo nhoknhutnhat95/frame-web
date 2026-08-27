@@ -12,10 +12,7 @@ export const dynamic = "force-dynamic";
  * same answer — without it their menu would spin until they reloaded, which is
  * the bug this pair of routes exists to remove.
  */
-export async function GET(
-  _request: Request,
-  ctx: RouteContext<"/api/review/[token]/renditions">,
-) {
+export async function GET(_request: Request, ctx: RouteContext<"/api/review/[token]/renditions">) {
   try {
     const { token } = await ctx.params;
     const { asset } = await resolvePublicReviewAccess(shareTokenSchema.parse(token));

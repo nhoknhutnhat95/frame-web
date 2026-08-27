@@ -16,8 +16,8 @@ import type { ClientReviewRequestSummaryDto } from "@/types/workflow-dto";
  */
 
 export const REQUEST_TYPE_LABEL: Record<"standard" | "urgent", string> = {
-  standard: "Standard · 24h",
-  urgent: "Urgent · 5h",
+  standard: "Tiêu chuẩn · 24g",
+  urgent: "Gấp · 5g",
 };
 
 interface ReviewDeadlineProps {
@@ -63,26 +63,23 @@ export function ReviewDeadline({
                 isPast ? "text-destructive" : "text-muted-foreground",
               )}
             >
-              {hasResponded ? "Client responded" : formatRemaining(remaining)}
+              {hasResponded ? "Khách đã trả lời" : formatRemaining(remaining)}
             </span>
           </TooltipTrigger>
-          <TooltipContent>Due {formatAbsoluteDate(request.dueAt)}</TooltipContent>
+          <TooltipContent>Hạn {formatAbsoluteDate(request.dueAt)}</TooltipContent>
         </Tooltip>
       </div>
 
       {showAutoApprovalWarning && !hasResponded ? (
         <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
           <TriangleAlert className="mt-0.5 size-3 shrink-0 text-warning" aria-hidden />
-          <span>
-            This version will be automatically approved if no response is received before the
-            deadline.
-          </span>
+          <span>Bản này sẽ tự động được duyệt nếu không ai trả lời trước hạn.</span>
         </p>
       ) : null}
 
       {hasResponded ? (
         <p className="text-xs text-muted-foreground">
-          Automatic approval is stopped. A decision is still needed to finish the review.
+          Việc tự động duyệt đã dừng. Vẫn cần một quyết định để kết thúc vòng duyệt.
         </p>
       ) : null}
     </div>
@@ -117,12 +114,12 @@ export function InternalReviewClock({ dueAt, className }: { dueAt: string; class
           )}
         >
           <AlarmClock className="size-3" aria-hidden />
-          {remaining == null ? "In review" : isPast ? "Review overdue" : formatRemaining(remaining)}
+          {remaining == null ? "Đang duyệt" : isPast ? "Quá hạn duyệt" : formatRemaining(remaining)}
         </span>
       </TooltipTrigger>
       <TooltipContent>
-        Due {formatAbsoluteDate(dueAt)}. If nobody decides by then it is approved automatically and
-        goes to the client.
+        Hạn {formatAbsoluteDate(dueAt)}. Quá hạn mà không ai quyết thì nó tự được duyệt và chuyển
+        sang khách.
       </TooltipContent>
     </Tooltip>
   );

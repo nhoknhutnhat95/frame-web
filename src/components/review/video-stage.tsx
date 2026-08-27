@@ -169,113 +169,118 @@ export function VideoStage({
           transformOrigin: "center",
         }}
       >
-      {isStill ? (
-        // A plain img, not next/image: the source is an authenticated API route
-        // whose dimensions are unknown until it loads, and the stage does its
-        // own fitting through the same zoom transform the video uses.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={streamUrl}
-          alt={asset.displayName}
-          onLoad={(event) => {
-            const image = event.currentTarget;
-            if (image.naturalWidth > 0 && image.naturalHeight > 0) {
-              setMeasured({ width: image.naturalWidth, height: image.naturalHeight });
-            }
-            onLoadedMetadata?.();
-          }}
-          onError={onVideoError}
-          className={cn(
-            "absolute inset-0 size-full",
-            zoom.kind === "fill" ? "object-cover" : "object-contain",
-          )}
-          data-testid="review-image"
-        />
-      ) : (
-        <video
-          ref={videoRef}
-          src={streamUrl}
-          poster={posterUrl ?? undefined}
-          preload="metadata"
-          playsInline
-          controls={false}
-          onLoadedMetadata={(event) => {
-            const video = event.currentTarget;
-            if (video.videoWidth > 0 && video.videoHeight > 0) {
-              setMeasured({ width: video.videoWidth, height: video.videoHeight });
-            }
-            onLoadedMetadata?.();
-          }}
-          onError={onVideoError}
-          className={cn(
-            "absolute inset-0 size-full",
-            zoom.kind === "fill" ? "object-cover" : "object-contain",
-          )}
-          data-testid="review-video"
-        />
-      )}
-
-      {/* Click-to-play only when not drawing, so a stroke never toggles playback. */}
-      {!isDrawing && !hasError && !isStill ? (
-        <button
-          type="button"
-          onClick={onTogglePlay}
-          aria-label={isPlaying ? "Pause" : "Play"}
-          className="absolute inset-0 flex items-center justify-center focus-visible:outline-none"
-        >
-          {!isPlaying ? (
-            <span className="flex size-16 items-center justify-center rounded-full bg-background/70 backdrop-blur-sm transition-transform duration-150 hover:scale-105">
-              <Play className="size-6 translate-x-0.5 fill-current" aria-hidden />
-            </span>
-          ) : null}
-        </button>
-      ) : null}
-
-      <svg
-        className={cn(
-          "absolute inset-0 size-full",
-          isDrawing ? "cursor-crosshair touch-none" : "pointer-events-none",
+        {isStill ? (
+          // A plain img, not next/image: the source is an authenticated API route
+          // whose dimensions are unknown until it loads, and the stage does its
+          // own fitting through the same zoom transform the video uses.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={streamUrl}
+            alt={asset.displayName}
+            onLoad={(event) => {
+              const image = event.currentTarget;
+              if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+                setMeasured({ width: image.naturalWidth, height: image.naturalHeight });
+              }
+              onLoadedMetadata?.();
+            }}
+            onError={onVideoError}
+            className={cn(
+              "absolute inset-0 size-full",
+              zoom.kind === "fill" ? "object-cover" : "object-contain",
+            )}
+            data-testid="review-image"
+          />
+        ) : (
+          <video
+            ref={videoRef}
+            src={streamUrl}
+            poster={posterUrl ?? undefined}
+            preload="metadata"
+            playsInline
+            controls={false}
+            onLoadedMetadata={(event) => {
+              const video = event.currentTarget;
+              if (video.videoWidth > 0 && video.videoHeight > 0) {
+                setMeasured({ width: video.videoWidth, height: video.videoHeight });
+              }
+              onLoadedMetadata?.();
+            }}
+            onError={onVideoError}
+            className={cn(
+              "absolute inset-0 size-full",
+              zoom.kind === "fill" ? "object-cover" : "object-contain",
+            )}
+            data-testid="review-video"
+          />
         )}
-        width={size.width}
-        height={size.height}
-        viewBox={`0 0 ${Math.max(1, size.width)} ${Math.max(1, size.height)}`}
-        role={isDrawing ? "application" : "presentation"}
-        aria-label={isDrawing ? "Drawing canvas" : undefined}
-        onPointerDown={
-          isDrawing
-            ? (event) => {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                drawing.beginStroke(pointFromEvent(event), rect);
-              }
-            : undefined
-        }
-        onPointerMove={
-          isDrawing ? (event) => drawing.extendStroke(pointFromEvent(event), rect) : undefined
-        }
-        onPointerUp={
-          isDrawing
-            ? (event) => {
-                event.currentTarget.releasePointerCapture(event.pointerId);
-                drawing.endStroke();
-              }
-            : undefined
-        }
-        onPointerCancel={isDrawing ? () => drawing.endStroke() : undefined}
-      >
-        <AnnotationShapes shapes={overlayShapes} rect={rect} idPrefix="stage" />
-        {isDrawing && drawing.draft ? (
-          <AnnotationShapes shapes={[drawing.draft]} rect={rect} idPrefix="draft" opacity={0.85} />
-        ) : null}
-      </svg>
 
-      <StageGuides mode={guides} rect={rect} />
+        {/* Click-to-play only when not drawing, so a stroke never toggles playback. */}
+        {!isDrawing && !hasError && !isStill ? (
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            aria-label={isPlaying ? "Tạm dừng" : "Phát"}
+            className="absolute inset-0 flex items-center justify-center focus-visible:outline-none"
+          >
+            {!isPlaying ? (
+              <span className="flex size-16 items-center justify-center rounded-full bg-background/70 backdrop-blur-sm transition-transform duration-150 hover:scale-105">
+                <Play className="size-6 translate-x-0.5 fill-current" aria-hidden />
+              </span>
+            ) : null}
+          </button>
+        ) : null}
+
+        <svg
+          className={cn(
+            "absolute inset-0 size-full",
+            isDrawing ? "cursor-crosshair touch-none" : "pointer-events-none",
+          )}
+          width={size.width}
+          height={size.height}
+          viewBox={`0 0 ${Math.max(1, size.width)} ${Math.max(1, size.height)}`}
+          role={isDrawing ? "application" : "presentation"}
+          aria-label={isDrawing ? "Khung vẽ" : undefined}
+          onPointerDown={
+            isDrawing
+              ? (event) => {
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  drawing.beginStroke(pointFromEvent(event), rect);
+                }
+              : undefined
+          }
+          onPointerMove={
+            isDrawing ? (event) => drawing.extendStroke(pointFromEvent(event), rect) : undefined
+          }
+          onPointerUp={
+            isDrawing
+              ? (event) => {
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                  drawing.endStroke();
+                }
+              : undefined
+          }
+          onPointerCancel={isDrawing ? () => drawing.endStroke() : undefined}
+        >
+          <AnnotationShapes shapes={overlayShapes} rect={rect} idPrefix="stage" />
+          {isDrawing && drawing.draft ? (
+            <AnnotationShapes
+              shapes={[drawing.draft]}
+              rect={rect}
+              idPrefix="draft"
+              opacity={0.85}
+            />
+          ) : null}
+        </svg>
+
+        <StageGuides mode={guides} rect={rect} />
       </div>
 
       {hasError ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95 px-6 text-center">
           <TriangleAlert className="size-7 text-destructive" aria-hidden />
           <p className="text-base font-medium">
-            {isStill ? "This image could not be shown" : "This video could not be played"}
+            {isStill ? "Không hiển thị được ảnh này" : "Không phát được video này"}
           </p>
           <p className="max-w-md text-sm text-muted-foreground">
             {asset.errorMessage ??
@@ -283,8 +288,8 @@ export function VideoStage({
               // likeliest cause, and the reviewer can do nothing about it
               // except tell whoever uploaded it.
               (assessCodec(asset.videoCodec) === "risky"
-                ? `This video is ${asset.videoCodec?.toUpperCase()}. ${RISKY_CODEC_WARNING}`
-                : "The file may have been removed from the server, or its format is not supported by this browser.")}
+                ? `Video này là ${asset.videoCodec?.toUpperCase()}. ${RISKY_CODEC_WARNING}`
+                : "Tệp có thể đã bị xoá khỏi máy chủ, hoặc trình duyệt này không hỗ trợ định dạng đó.")}
           </p>
         </div>
       ) : null}
@@ -293,7 +298,7 @@ export function VideoStage({
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95">
           <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden />
           <p className="text-sm text-muted-foreground">
-            {isStill ? "Preparing this image…" : "Preparing this video…"}
+            {isStill ? "Đang chuẩn bị ảnh…" : "Đang chuẩn bị video…"}
           </p>
         </div>
       ) : null}

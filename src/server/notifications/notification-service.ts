@@ -223,19 +223,14 @@ export async function markAllRead(recipientId: string): Promise<number> {
   return result.modifiedCount;
 }
 
-export async function getMutedProjectIds(
-  userId: string,
-): Promise<ObjectId[]> {
+export async function getMutedProjectIds(userId: string): Promise<ObjectId[]> {
   const preferences = await notificationPreferencesCollection();
   const row = await preferences.findOne({ userId });
   return row?.mutedProjectIds ?? [];
 }
 
 /** Which projects this person has muted. One row per person now, not per workspace. */
-export async function setMutedProjectIds(
-  userId: string,
-  projectIds: ObjectId[],
-): Promise<void> {
+export async function setMutedProjectIds(userId: string, projectIds: ObjectId[]): Promise<void> {
   const preferences = await notificationPreferencesCollection();
   const now = new Date();
   await preferences.updateOne(

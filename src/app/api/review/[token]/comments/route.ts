@@ -42,7 +42,7 @@ function checkRateLimit(key: string): void {
     return;
   }
   if (entry.count >= RATE_LIMIT_MAX) {
-    throw rateLimited("Too many comments. Wait a moment and try again.");
+    throw rateLimited("Bình luận quá nhanh. Chờ một lát rồi thử lại.");
   }
   entry.count += 1;
 }
@@ -84,7 +84,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/review/[tok
     const { asset, permission } = await resolvePublicReviewAccess(token);
 
     if (permission !== "comment") {
-      throw forbidden("This link is view only");
+      throw forbidden("Link này chỉ để xem");
     }
 
     const comment = await createComment({

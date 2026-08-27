@@ -14,11 +14,11 @@ export const dynamic = "force-dynamic";
 
 /** Access is derived from the tag's project, never from the request body. */
 async function loadTagContext(tagId: string) {
-  if (!ObjectId.isValid(tagId)) throw notFound(ERROR_CODES.NOT_FOUND, "Tag not found");
+  if (!ObjectId.isValid(tagId)) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy thẻ");
 
   const tags = await tagsCollection();
   const tag = await tags.findOne({ _id: new ObjectId(tagId) });
-  if (!tag) throw notFound(ERROR_CODES.NOT_FOUND, "Tag not found");
+  if (!tag) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy thẻ");
 
   const context = await requireProjectContext(tag.projectId);
   assertCan(context, "tag.manage");
@@ -67,7 +67,7 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/tags/[ta
       action: "tag.archived",
       entityType: "tag",
       entityId: idToString(tag._id),
-      summary: `Archived the tag "${tag.name}"`,
+      summary: `Lưu trữ thẻ "${tag.name}"`,
     });
 
     return noContent();

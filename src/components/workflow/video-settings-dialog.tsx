@@ -63,7 +63,7 @@ export function VideoSettingsDialog({
   async function save() {
     const trimmed = title.trim();
     if (!trimmed) {
-      toast.error("An asset needs a title");
+      toast.error("Tài sản cần có tiêu đề");
       return;
     }
 
@@ -88,11 +88,11 @@ export function VideoSettingsDialog({
     setIsSaving(true);
     try {
       await apiFetch(`/api/videos/${video.id}`, { method: "PATCH", body: changes });
-      toast.success("Asset updated");
+      toast.success("Đã cập nhật tài sản");
       onOpenChange(false);
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not save those changes"));
+      toast.error(messageFor(error, "Không lưu được các thay đổi đó"));
     } finally {
       setIsSaving(false);
     }
@@ -102,15 +102,15 @@ export function VideoSettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Video details</DialogTitle>
+          <DialogTitle>Thông tin tài sản</DialogTitle>
           <DialogDescription>
-            Changes apply to the whole video, not to a single version.
+            Thay đổi áp dụng cho cả tài sản, không riêng một phiên bản.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="video-title">Title</Label>
+            <Label htmlFor="video-title">Tiêu đề</Label>
             <Input
               id="video-title"
               value={title}
@@ -120,28 +120,23 @@ export function VideoSettingsDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="video-description">Description</Label>
+            <Label htmlFor="video-description">Mô tả</Label>
             <Textarea
               id="video-description"
               value={description}
               onChange={(event) => setDescription(event.target.value)}
               maxLength={2000}
               rows={3}
-              placeholder="What this piece of content is for"
+              placeholder="Nội dung này dùng để làm gì"
             />
           </div>
 
-          <TagPicker
-            tags={tags}
-            selected={tagIds}
-            onChange={setTagIds}
-            projectId={projectId}
-          />
+          <TagPicker tags={tags} selected={tagIds} onChange={setTagIds} projectId={projectId} />
 
           {canAssignReviewers ? (
             <>
               <div className="flex flex-col gap-2">
-                <Label htmlFor="video-internal-reviewers">Internal reviewers</Label>
+                <Label htmlFor="video-internal-reviewers">Người duyệt nội bộ</Label>
                 <ReviewerPicker
                   id="video-internal-reviewers"
                   projectId={projectId}
@@ -152,7 +147,7 @@ export function VideoSettingsDialog({
               </div>
 
               <div className="flex flex-col gap-2">
-                <Label htmlFor="video-client-reviewers">Client reviewers</Label>
+                <Label htmlFor="video-client-reviewers">Khách duyệt</Label>
                 <ReviewerPicker
                   id="video-client-reviewers"
                   projectId={projectId}
@@ -161,7 +156,7 @@ export function VideoSettingsDialog({
                   onChange={setClientReviewerIds}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Only an assigned client reviewer stops the automatic approval clock.
+                  Chỉ khách duyệt được chỉ định mới dừng được đồng hồ tự duyệt.
                 </p>
               </div>
             </>
@@ -170,11 +165,11 @@ export function VideoSettingsDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSaving}>
-            Cancel
+            Huỷ
           </Button>
           <Button onClick={save} disabled={isSaving}>
             {isSaving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            Save changes
+            Lưu thay đổi
           </Button>
         </DialogFooter>
       </DialogContent>

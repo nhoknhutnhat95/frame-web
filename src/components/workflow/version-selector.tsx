@@ -44,12 +44,12 @@ export function VersionSelector({ versions, selectedId }: VersionSelectorProps) 
       <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-lg border border-border bg-panel px-2 py-1 text-xs transition-colors duration-150 hover:border-border-strong focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <History className="size-3.5" aria-hidden />
         <span className="font-medium">v{selected.versionNumber}</span>
-        <span className="text-muted-foreground">of {versions.length}</span>
+        <span className="text-muted-foreground">/{versions.length}</span>
         <ChevronDown className="size-3 opacity-60" aria-hidden />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="start" className="w-72">
-        <DropdownMenuLabel>Version history</DropdownMenuLabel>
+        <DropdownMenuLabel>Lịch sử phiên bản</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {versions.map((version) => (
           <DropdownMenuItem

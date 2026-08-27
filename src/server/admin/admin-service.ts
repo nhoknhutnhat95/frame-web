@@ -78,13 +78,13 @@ export async function createUser(input: CreateUserInput): Promise<AdminUser> {
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
 
-  if (!email.includes("@")) throw validationFailed("That is not an email address");
-  if (name.length === 0) throw validationFailed("A name is required");
-  if (input.password.length === 0) throw validationFailed("A password is required");
+  if (!email.includes("@")) throw validationFailed("Đó không phải một địa chỉ email");
+  if (name.length === 0) throw validationFailed("Cần có tên");
+  if (input.password.length === 0) throw validationFailed("Cần có mật khẩu");
 
   const context = await (await getAuth()).$context;
   if (await context.internalAdapter.findUserByEmail(email)) {
-    throw conflict(ERROR_CODES.CONFLICT, "Somebody already has that email address");
+    throw conflict(ERROR_CODES.CONFLICT, "Đã có người dùng địa chỉ email đó");
   }
 
   const created = await context.internalAdapter.createUser({
@@ -110,7 +110,7 @@ export async function createUser(input: CreateUserInput): Promise<AdminUser> {
     action: "user.created",
     entityType: "member",
     entityId: userId,
-    summary: `Created the account ${email}${input.isAdmin ? " as an administrator" : ""}`,
+    summary: `Tạo tài khoản ${email}${input.isAdmin ? " với quyền quản trị" : ""}`,
   });
 
   return {
@@ -134,14 +134,14 @@ export async function setAdmin(userId: string, next: boolean, actorId: string): 
   const users = await authUsersCollection();
   const filter = userFilter(userId);
   const record = await users.findOne(filter);
-  if (!record) throw notFound(ERROR_CODES.NOT_FOUND, "No such user");
+  if (!record) throw notFound(ERROR_CODES.NOT_FOUND, "Không có người dùng đó");
 
   if (!next) {
     const remaining = await users.countDocuments({ isAdmin: true, _id: { $ne: record._id } });
     if (remaining === 0) {
       throw conflict(
         ERROR_CODES.CONFLICT,
-        "This is the last administrator. Make somebody else one first.",
+        "Đây là quản trị viên cuối cùng. Hãy cho người khác quyền quản trị trước.",
       );
     }
   }
@@ -159,7 +159,9 @@ export async function setAdmin(userId: string, next: boolean, actorId: string): 
     action: "user.role_changed",
     entityType: "member",
     entityId: userId,
-    summary: `${next ? "Made" : "Stopped"} ${record.email ?? userId} ${next ? "an administrator" : "being an administrator"}`,
+    summary: next
+      ? `Cho ${record.email ?? userId} quyền quản trị`
+      : `Gỡ quyền quản trị của ${record.email ?? userId}`,
   });
 }
 
@@ -169,7 +171,7 @@ export async function setPassword(
   password: string,
   actorId: string,
 ): Promise<void> {
-  if (password.length === 0) throw validationFailed("A password is required");
+  if (password.length === 0) throw validationFailed("Cần có mật khẩu");
 
   const context = await (await getAuth()).$context;
   // Read before the change so the log can name the account rather than an id
@@ -188,6 +190,6 @@ export async function setPassword(
     entityType: "member",
     entityId: userId,
     // The password itself is never written anywhere but the hash.
-    summary: `Set a new password on ${record?.email ?? userId}`,
+    summary: `Đặt mật khẩu mới cho ${record?.email ?? userId}`,
   });
 }

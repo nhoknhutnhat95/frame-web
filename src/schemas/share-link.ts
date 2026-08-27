@@ -11,7 +11,7 @@ export const createShareLinkSchema = z
   })
   .strict()
   .refine((value) => value.expiresAt == null || new Date(value.expiresAt).getTime() > Date.now(), {
-    message: "Expiry must be in the future",
+    message: "Hạn phải nằm ở tương lai",
     path: ["expiresAt"],
   });
 

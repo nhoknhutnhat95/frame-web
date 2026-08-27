@@ -81,8 +81,8 @@ export function internalDueAtOf(version: InternalReviewTiming): Date | null {
 }
 
 export const CLIENT_REVIEW_TYPE_LABELS: Record<ClientReviewRequestType, string> = {
-  standard: "Standard · 24h",
-  urgent: "Urgent · 5h",
+  standard: "Tiêu chuẩn · 24g",
+  urgent: "Gấp · 5g",
 };
 
 /** Hours before the deadline at which the reminder is sent. */
@@ -427,12 +427,12 @@ export function isVersionLocked(status: VideoVersionWorkflowStatus): boolean {
 }
 
 export const WORKFLOW_STATUS_LABELS: Record<VideoVersionWorkflowStatus, string> = {
-  draft: "Draft",
-  pending_internal_review: "Internal review",
-  internal_changes_requested: "Internal changes requested",
-  pending_client_review: "Client review",
-  client_changes_requested: "Client changes requested",
-  approved: "Approved",
-  superseded: "Superseded",
-  archived: "Archived",
+  draft: "Nháp",
+  pending_internal_review: "Duyệt nội bộ",
+  internal_changes_requested: "Nội bộ yêu cầu sửa",
+  pending_client_review: "Khách duyệt",
+  client_changes_requested: "Khách yêu cầu sửa",
+  approved: "Đã duyệt",
+  superseded: "Đã thay thế",
+  archived: "Đã lưu trữ",
 };

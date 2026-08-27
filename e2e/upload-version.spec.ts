@@ -32,15 +32,15 @@ test("the card's menu uploads a version without asking which video", async ({ br
   await admin.page.reload();
 
   await admin.page.getByTestId("video-card").first().click({ button: "right" });
-  await admin.page.getByRole("menuitem", { name: "Upload a new version" }).click();
+  await admin.page.getByRole("menuitem", { name: "Tải lên bản mới" }).click();
 
   const dialog = admin.page.getByRole("dialog");
-  await expect(dialog.getByRole("heading")).toHaveText("Upload a new version");
+  await expect(dialog.getByRole("heading")).toHaveText("Tải lên bản mới");
   // It names the target instead of asking for it.
   // It names the version and the card, and asks nothing else: a version of
   // this asset can only be this kind, on this card.
   await expect(dialog).toContainText("This becomes v2 of");
-  await expect(dialog.getByLabel("Made from the script")).toBeHidden();
+  await expect(dialog.getByLabel("Làm ra từ kịch bản")).toBeHidden();
   await expect(dialog.getByLabel("Title")).toBeHidden();
 
   // What changed is still required: a version with no note is a version nobody
@@ -74,7 +74,8 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   const videoId = await uploadVideo(creator.page);
   await waitForUploadsToSettle(creator.page);
 
-  const row = () => creator.page.getByRole("menuitem").filter({ hasText: /^(Upload a new version|Make an asset)/ });
+  const row = () =>
+    creator.page.getByRole("menuitem").filter({ hasText: /^(Upload a new version|Make an asset)/ });
   async function openMenu() {
     await creator.page.reload();
     // The cut, not the script it was made from: the board groups by script, so
@@ -89,8 +90,8 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
 
   // In review: uploading here would move the video on under the reviewer.
   await creator.page.goto(reviewUrl(projectId, videoId));
-  await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
-  await creator.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
+  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
+  await creator.page.getByRole("dialog").getByRole("button", { name: "Gửi" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -101,20 +102,20 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   await openMenu();
   // This card is shut while it waits, and says why.
   await expect(row()).toBeDisabled();
-  await expect(row()).toContainText("In review");
+  await expect(row()).toContainText("Đang duyệt");
   await creator.page.keyboard.press("Escape");
 
   // The script is a card of its own and was never in this reviewer's queue, so
   // sound and stills can still be started from it while the cut waits.
   await cardOfKind(creator.page, "script").click({ button: "right" });
   await expect(
-    creator.page.getByRole("menuitem", { name: "Make an asset from this" }),
+    creator.page.getByRole("menuitem", { name: "Tạo tài sản từ cái này" }),
   ).toBeVisible();
   await creator.page.keyboard.press("Escape");
 
   // Changes requested: the ball is back with the creator.
   await reviewer.page.goto(reviewUrl(projectId, videoId));
-  await reviewer.page.getByRole("button", { name: "Request changes" }).click();
+  await reviewer.page.getByRole("button", { name: "Yêu cầu sửa" }).click();
   const note = reviewer.page.getByRole("dialog");
   await note.getByRole("textbox").fill("Trim the opening");
   await note.getByRole("button", { name: /Request changes|Submit|Send/ }).click();

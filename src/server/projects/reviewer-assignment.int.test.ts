@@ -178,11 +178,7 @@ describe("reviewer assignment", () => {
     const creator = await addProjectMember(project, ["content_creator"]);
 
     await expect(
-      updateProject(
-        project._id,
-        { defaultInternalReviewerIds: [creator.userId] },
-        owner.userId,
-      ),
+      updateProject(project._id, { defaultInternalReviewerIds: [creator.userId] }, owner.userId),
     ).rejects.toBeInstanceOf(AppError);
   });
 

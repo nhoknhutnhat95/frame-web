@@ -153,10 +153,7 @@ export async function probeVideo(absolutePath: string): Promise<MediaMetadata> {
  * milliseconds long and a codec no browser lists as playable, so the reading
  * has to be told what it is looking at rather than inferring it.
  */
-export async function probeMedia(
-  absolutePath: string,
-  kind: MediaKind,
-): Promise<MediaMetadata> {
+export async function probeMedia(absolutePath: string, kind: MediaKind): Promise<MediaMetadata> {
   if (kind === "video") return probeVideo(absolutePath);
 
   const parsed = await runProbe(absolutePath);

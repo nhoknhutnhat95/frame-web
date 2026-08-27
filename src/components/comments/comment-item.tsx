@@ -105,13 +105,13 @@ export function CommentItem({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="truncate text-sm font-medium">{comment.author.name}</span>
             {comment.author.type === "guest" ? (
-              <span className="text-[10px] text-muted-foreground uppercase">Guest</span>
+              <span className="text-[10px] text-muted-foreground uppercase">Khách</span>
             ) : null}
             <span className="text-xs text-muted-foreground">
               {formatRelativeTime(comment.createdAt)}
             </span>
             {comment.editedAt ? (
-              <span className="text-xs text-muted-foreground">(edited)</span>
+              <span className="text-xs text-muted-foreground">(đã sửa)</span>
             ) : null}
           </div>
 
@@ -124,7 +124,7 @@ export function CommentItem({
                 type="button"
                 onClick={() => onSelect(comment)}
                 className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-foreground transition-colors duration-150 hover:bg-panel-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                aria-label={`Jump to ${formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}`}
+                aria-label={`Nhảy tới ${formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}`}
               >
                 {formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}
               </button>
@@ -139,7 +139,7 @@ export function CommentItem({
                 onClick={() => onSelect(comment)}
                 className="max-w-[16rem] truncate rounded border-l-2 border-warning/60 bg-warning/10 px-1.5 py-0.5 text-left text-[11px] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 title={comment.textAnchor.quote}
-                aria-label={`Show the highlighted text: ${comment.textAnchor.quote}`}
+                aria-label={`Xem đoạn đã bôi: ${comment.textAnchor.quote}`}
               >
                 “{comment.textAnchor.quote}”
               </button>
@@ -152,18 +152,18 @@ export function CommentItem({
               <button
                 type="button"
                 onClick={() => onSelect(comment)}
-                aria-label={`Show the drawing on ${comment.author.name}'s comment`}
+                aria-label={`Xem nét vẽ trong bình luận của ${comment.author.name}`}
                 className="flex items-center gap-1 rounded px-1 text-[11px] text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <PenLine className="size-3" aria-hidden />
-                Drawing
+                Nét vẽ
               </button>
             ) : null}
 
             {isResolved ? (
               <span className="flex items-center gap-1 text-[11px] text-success">
                 <Check className="size-3" aria-hidden />
-                Resolved
+                Đã xử lý
               </span>
             ) : null}
           </div>
@@ -176,7 +176,7 @@ export function CommentItem({
                 maxLength={COMMENT_MAX_LENGTH}
                 rows={3}
                 autoFocus
-                aria-label="Edit comment"
+                aria-label="Sửa bình luận"
               />
               <div className="flex justify-end gap-2">
                 <Button
@@ -187,14 +187,14 @@ export function CommentItem({
                     setIsEditing(false);
                   }}
                 >
-                  Cancel
+                  Huỷ
                 </Button>
                 <Button
                   size="sm"
                   onClick={save}
                   disabled={isSaving || (draft.trim().length === 0 && !comment.annotation)}
                 >
-                  Save
+                  Lưu
                 </Button>
               </div>
             </div>
@@ -215,7 +215,7 @@ export function CommentItem({
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label={`Actions for comment by ${comment.author.name}`}
+              aria-label={`Thao tác với bình luận của ${comment.author.name}`}
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
@@ -223,13 +223,13 @@ export function CommentItem({
               {comment.canResolve ? (
                 <DropdownMenuItem onSelect={() => onToggleResolve(comment)}>
                   <Check aria-hidden />
-                  {isResolved ? "Reopen" : "Mark resolved"}
+                  {isResolved ? "Mở lại" : "Đánh dấu đã xử lý"}
                 </DropdownMenuItem>
               ) : null}
               {comment.canEdit && comment.body ? (
                 <DropdownMenuItem onSelect={() => setIsEditing(true)}>
                   <Pencil aria-hidden />
-                  Edit
+                  Sửa
                 </DropdownMenuItem>
               ) : null}
               {comment.canDelete ? (
@@ -237,7 +237,7 @@ export function CommentItem({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onSelect={() => onDelete(comment)}>
                     <Trash2 aria-hidden />
-                    Delete
+                    Xoá
                   </DropdownMenuItem>
                 </>
               ) : null}

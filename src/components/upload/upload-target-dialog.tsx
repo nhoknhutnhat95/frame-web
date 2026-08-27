@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { pluralize } from "@/lib/format";
 import type { ProjectDto } from "@/types/dto";
 
 interface UploadTargetDialogProps {
@@ -24,11 +23,7 @@ interface UploadTargetDialogProps {
  * The rail upload button needs a destination. This picks the project, then
  * hands off to that project page with the file dialog already open.
  */
-export function UploadTargetDialog({
-  open,
-  onOpenChange,
-  projects,
-}: UploadTargetDialogProps) {
+export function UploadTargetDialog({ open, onOpenChange, projects }: UploadTargetDialogProps) {
   const router = useRouter();
 
   function choose(projectId: string) {
@@ -40,8 +35,8 @@ export function UploadTargetDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Upload to a project</DialogTitle>
-          <DialogDescription>Choose where these files should live.</DialogDescription>
+          <DialogTitle>Tải lên một dự án</DialogTitle>
+          <DialogDescription>Chọn nơi các tệp này sẽ nằm.</DialogDescription>
         </DialogHeader>
 
         <ScrollArea className="max-h-80">
@@ -64,7 +59,7 @@ export function UploadTargetDialog({
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{project.name}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {project.assetCount} {pluralize(project.assetCount, "video")}
+                      {project.assetCount} video
                     </span>
                   </span>
                 </button>

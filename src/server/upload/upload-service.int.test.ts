@@ -219,9 +219,7 @@ describe("upload service", () => {
 
   it("refuses to complete while chunks are missing", async () => {
     const session = await newSession();
-    await expect(completeUpload(session.uploadId, owner.userId)).rejects.toBeInstanceOf(
-      AppError,
-    );
+    await expect(completeUpload(session.uploadId, owner.userId)).rejects.toBeInstanceOf(AppError);
 
     // The session must fall back to uploading so the client can resume.
     const status = await getSessionStatus(session.uploadId, owner.userId);
@@ -263,11 +261,7 @@ describe("upload service", () => {
   });
 
   it("readies an image, with no timeline and nothing queued to transcode", async () => {
-    const asset = await uploadFile(
-      "sample-image.jpg",
-      "image/jpeg",
-      await readFile(IMAGE_FIXTURE),
-    );
+    const asset = await uploadFile("sample-image.jpg", "image/jpeg", await readFile(IMAGE_FIXTURE));
 
     expect(asset.status).toBe("ready");
     expect(asset.kind).toBe("image");
@@ -309,11 +303,7 @@ describe("upload service", () => {
   });
 
   it("readies an audio file, with a waveform instead of frames", async () => {
-    const asset = await uploadFile(
-      "sample-audio.mp3",
-      "audio/mpeg",
-      await readFile(AUDIO_FIXTURE),
-    );
+    const asset = await uploadFile("sample-audio.mp3", "audio/mpeg", await readFile(AUDIO_FIXTURE));
 
     expect(asset.status).toBe("ready");
     expect(asset.kind).toBe("audio");

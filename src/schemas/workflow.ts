@@ -45,7 +45,7 @@ export const internalDecisionSchema = z
   // the creator works from. The dialog has always insisted on it, but the
   // dialog is not the boundary.
   .refine((value) => value.decision !== "request_changes" || (value.note?.trim().length ?? 0) > 0, {
-    message: "Say what needs to change",
+    message: "Nói rõ cần sửa gì",
     path: ["note"],
   });
 
@@ -58,7 +58,7 @@ export const clientDecisionSchema = z
   })
   .strict()
   .refine((value) => value.decision !== "request_changes" || (value.note?.trim().length ?? 0) > 0, {
-    message: "Say what needs to change",
+    message: "Nói rõ cần sửa gì",
     path: ["note"],
   });
 
@@ -107,7 +107,7 @@ export const updateVideoSchema = z
     folderId: folderTargetSchema.nullish(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
+  .refine((value) => Object.keys(value).length > 0, { message: "Không có thay đổi nào được gửi" });
 
 export const listVideosQuerySchema = z.object({
   folderId: z.string().trim().max(40).optional(),
@@ -133,7 +133,7 @@ export const updateFolderSchema = z
     parentFolderId: folderTargetSchema.nullish(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
+  .refine((value) => Object.keys(value).length > 0, { message: "Không có thay đổi nào được gửi" });
 
 export const moveItemsSchema = z
   .object({
@@ -143,7 +143,7 @@ export const moveItemsSchema = z
   })
   .strict()
   .refine((value) => (value.videoIds?.length ?? 0) + (value.folderIds?.length ?? 0) > 0, {
-    message: "Nothing to move",
+    message: "Không có gì để chuyển",
   });
 
 export const createTagSchema = z
@@ -159,7 +159,7 @@ export const updateTagSchema = z
     color: z.enum(["violet", "blue", "emerald", "amber", "rose", "cyan", "slate"]).optional(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
+  .refine((value) => Object.keys(value).length > 0, { message: "Không có thay đổi nào được gửi" });
 
 export const addMemberSchema = z
   .object({
@@ -174,7 +174,7 @@ export const updateMemberSchema = z
     status: z.enum(["active", "suspended"]).optional(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
+  .refine((value) => Object.keys(value).length > 0, { message: "Không có thay đổi nào được gửi" });
 
 export const createInvitationSchema = z
   .object({

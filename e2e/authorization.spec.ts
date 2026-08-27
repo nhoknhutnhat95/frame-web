@@ -90,7 +90,10 @@ async function newestVideoIdFor(projectId: string, userId: string): Promise<stri
   return withDb(async (db) => {
     const video = await db
       .collection("videos")
-      .findOne({ projectId: new ObjectId(projectId), createdBy: userId }, { sort: { createdAt: -1 } });
+      .findOne(
+        { projectId: new ObjectId(projectId), createdBy: userId },
+        { sort: { createdAt: -1 } },
+      );
     return String(video!._id);
   });
 }
@@ -273,10 +276,7 @@ test("wearing both hats does not let you sign off your own upload", async ({ bro
   // workflow is asked, so testing with one proves nothing about this rule —
   // it takes somebody who genuinely may review, reviewing their own work.
   const cast = await setUp(browser, "bothhats");
-  await grantRoles(cast.projectId, cast.creator.userId, [
-    "content_creator",
-    "internal_reviewer",
-  ]);
+  await grantRoles(cast.projectId, cast.creator.userId, ["content_creator", "internal_reviewer"]);
 
   expect(
     (await post(cast.creator, `/api/versions/${cast.assetId}/submit-internal`, {})).status,

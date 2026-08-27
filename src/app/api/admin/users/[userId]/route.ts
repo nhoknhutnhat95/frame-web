@@ -12,7 +12,7 @@ const patchSchema = z
     password: z.string().min(1).max(200).optional(),
   })
   .refine((value) => value.isAdmin !== undefined || value.password !== undefined, {
-    message: "Nothing to change",
+    message: "Không có gì để thay đổi",
   });
 
 export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/users/[userId]">) {

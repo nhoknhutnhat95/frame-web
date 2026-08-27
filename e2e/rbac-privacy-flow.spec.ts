@@ -45,7 +45,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
 
   // --- A draft is invisible to the client ---------------------------------
   await client.page.goto(reviewUrl(projectId, videoId));
-  await expect(client.page.getByRole("button", { name: "Approve version" })).toHaveCount(0);
+  await expect(client.page.getByRole("button", { name: "Duyệt bản này" })).toHaveCount(0);
 
   const draftRequestStatus = await client.page.evaluate(
     async (url) => (await fetch(url)).status,
@@ -79,9 +79,9 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
 
   // --- Move it to client review, then plant an internal comment -----------
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
+  await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
   let dialog = admin.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Submit" }).click();
+  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -89,15 +89,15 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   );
 
   await reviewer.page.goto(reviewUrl(projectId, videoId));
-  const composer = reviewer.page.getByLabel("Comment", { exact: true });
+  const composer = reviewer.page.getByLabel("Bình luận", { exact: true });
   await composer.click();
   await composer.fill(SECRET);
-  await reviewer.page.getByRole("button", { name: "Send comment" }).click();
+  await reviewer.page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(reviewer.page.getByText(SECRET)).toBeVisible({ timeout: 20_000 });
 
-  await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
+  await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
   dialog = reviewer.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Approve and send" }).click();
+  await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_client_review",
@@ -106,7 +106,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
 
   // --- The client can now open it, but sees none of the internal thread ---
   await client.page.goto(reviewUrl(projectId, videoId));
-  await expect(client.page.getByRole("button", { name: "Approve version" }).first()).toBeVisible({
+  await expect(client.page.getByRole("button", { name: "Duyệt bản này" }).first()).toBeVisible({
     timeout: 20_000,
   });
 
@@ -157,7 +157,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
 
   // --- Someone with no membership at all sees nothing ---------------------
   await outsider.page.goto(reviewUrl(projectId, videoId));
-  await expect(outsider.page.getByRole("button", { name: "Approve version" })).toHaveCount(0);
+  await expect(outsider.page.getByRole("button", { name: "Duyệt bản này" })).toHaveCount(0);
 
   const outsiderStatus = await outsider.page.evaluate(
     async (url) => (await fetch(url)).status,
@@ -176,7 +176,7 @@ test("a creator without admin rights cannot manage members", async ({ browser })
 
   await creator.page.goto(`/projects/${projectId}`);
   // The tab is absent rather than present and disabled.
-  await expect(creator.page.getByRole("tab", { name: "Members" })).toHaveCount(0);
+  await expect(creator.page.getByRole("tab", { name: "Thành viên" })).toHaveCount(0);
 
   const status = await creator.page.evaluate(
     async (url) => (await fetch(url)).status,

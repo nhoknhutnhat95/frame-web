@@ -55,10 +55,14 @@ export function AdminScreen({
         method: "PATCH",
         body: { isAdmin: !user.isAdmin },
       });
-      toast.success(user.isAdmin ? `${user.name} is no longer an administrator` : `${user.name} is an administrator`);
+      toast.success(
+        user.isAdmin
+          ? `${user.name} không còn là quản trị viên`
+          : `${user.name} đã là quản trị viên`,
+      );
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not change that role"));
+      toast.error(messageFor(error, "Không đổi được vai trò đó"));
     } finally {
       setBusyId(null);
     }
@@ -67,18 +71,18 @@ export function AdminScreen({
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="admin-screen">
       <div className="flex flex-wrap items-center gap-3 px-6 pt-6 pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Administration</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Quản trị</h1>
         <Button size="sm" className="ml-auto" onClick={() => setIsCreating(true)}>
           <UserPlus aria-hidden />
-          New user
+          Người dùng mới
         </Button>
       </div>
 
       <div className="flex gap-1 border-b border-border px-6">
         {(
           [
-            ["users", `Users ${users.length}`],
-            ["audit", "Audit log"],
+            ["users", `Người dùng ${users.length}`],
+            ["audit", "Nhật ký kiểm toán"],
           ] as const
         ).map(([value, label]) => (
           <button
@@ -113,15 +117,15 @@ export function AdminScreen({
                     {user.isAdmin ? (
                       <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-medium text-primary">
                         <ShieldCheck className="size-3" aria-hidden />
-                        Admin
+                        Quản trị
                       </span>
                     ) : null}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
                     {user.email}
                     {user.memberships.length > 0
-                      ? ` · in ${user.memberships.length} project${user.memberships.length === 1 ? "" : "s"}`
-                      : " · in no projects yet"}
+                      ? ` · ở ${user.memberships.length} dự án`
+                      : " · chưa ở dự án nào"}
                   </span>
                 </span>
 
@@ -129,10 +133,10 @@ export function AdminScreen({
                   variant="ghost"
                   size="sm"
                   onClick={() => setResetting(user)}
-                  aria-label={`Set a new password for ${user.name}`}
+                  aria-label={`Đặt mật khẩu mới cho ${user.name}`}
                 >
                   <KeyRound aria-hidden />
-                  Password
+                  Mật khẩu
                 </Button>
 
                 {/* Somebody removing their own last power is the one case worth
@@ -145,11 +149,11 @@ export function AdminScreen({
                   onClick={() => void toggleAdmin(user)}
                   title={
                     user.isAdmin && user.id === viewerId
-                      ? "You cannot take your own administrator role away"
+                      ? "Bạn không thể tự gỡ quyền quản trị của chính mình"
                       : undefined
                   }
                 >
-                  {user.isAdmin ? "Remove admin" : "Make admin"}
+                  {user.isAdmin ? "Gỡ quyền quản trị" : "Cho quyền quản trị"}
                 </Button>
               </div>
             ))}
@@ -157,7 +161,7 @@ export function AdminScreen({
         ) : (
           <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {activity.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-muted-foreground">Nothing has happened yet.</p>
+              <p className="px-4 py-6 text-sm text-muted-foreground">Chưa có gì xảy ra.</p>
             ) : (
               activity.map((entry) => (
                 <div key={entry.id} data-testid="audit-row" className="px-4 py-3">
@@ -210,11 +214,11 @@ function CreateUserDialog({
         method: "POST",
         body: { name, email, password, isAdmin: makeAdmin },
       });
-      toast.success(`${email} can sign in now`);
+      toast.success(`${email} đã đăng nhập được`);
       close();
       router.refresh();
     } catch (caught) {
-      setError(messageFor(caught, "Could not create that account"));
+      setError(messageFor(caught, "Không tạo được tài khoản đó"));
     } finally {
       setIsSaving(false);
     }
@@ -224,17 +228,21 @@ function CreateUserDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New user</DialogTitle>
+          <DialogTitle>Người dùng mới</DialogTitle>
           <DialogDescription>
-            They can sign in as soon as this is saved. Add them to a project from that project&apos;s
-            members tab.
+            Lưu xong là họ đăng nhập được ngay. Thêm họ vào dự án từ tab thành viên của dự án đó.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="admin-name">Name</Label>
-            <Input id="admin-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
+            <Label htmlFor="admin-name">Họ tên</Label>
+            <Input
+              id="admin-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={200}
+            />
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="admin-email">Email</Label>
@@ -247,7 +255,7 @@ function CreateUserDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="admin-password">Password</Label>
+            <Label htmlFor="admin-password">Mật khẩu</Label>
             <Input
               id="admin-password"
               value={password}
@@ -255,7 +263,7 @@ function CreateUserDialog({
               maxLength={200}
             />
             <p className="text-xs text-muted-foreground">
-              Shown here because you are the one handing it over. They can change it later.
+              Hiện ra ở đây vì chính bạn là người đưa nó cho họ. Sau này họ đổi được.
             </p>
           </div>
 
@@ -263,9 +271,9 @@ function CreateUserDialog({
             <Checkbox
               checked={makeAdmin}
               onCheckedChange={(next) => setMakeAdmin(next === true)}
-              aria-label="Make this person an administrator"
+              aria-label="Cho người này quyền quản trị"
             />
-            Make them an administrator
+            Cho họ quyền quản trị
           </label>
 
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
@@ -273,11 +281,11 @@ function CreateUserDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={close}>
-            Cancel
+            Huỷ
           </Button>
           <Button onClick={() => void submit()} disabled={isSaving}>
             <Plus aria-hidden />
-            Create
+            Tạo
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -296,11 +304,11 @@ function PasswordDialog({ user, onClose }: { user: AdminUser | null; onClose: ()
     setIsSaving(true);
     try {
       await apiFetch(`/api/admin/users/${user.id}`, { method: "PATCH", body: { password } });
-      toast.success(`${user.name} has a new password`);
+      toast.success(`${user.name} đã có mật khẩu mới`);
       setPassword("");
       onClose();
     } catch (caught) {
-      setError(messageFor(caught, "Could not set that password"));
+      setError(messageFor(caught, "Không đặt được mật khẩu đó"));
     } finally {
       setIsSaving(false);
     }
@@ -319,14 +327,14 @@ function PasswordDialog({ user, onClose }: { user: AdminUser | null; onClose: ()
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>New password</DialogTitle>
+          <DialogTitle>Mật khẩu mới</DialogTitle>
           <DialogDescription>
-            For {user?.name}. The old one stops working immediately.
+            Cho {user?.name}. Mật khẩu cũ ngừng hoạt động ngay lập tức.
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="admin-new-password">Password</Label>
+          <Label htmlFor="admin-new-password">Mật khẩu</Label>
           <Input
             id="admin-new-password"
             value={password}
@@ -338,10 +346,10 @@ function PasswordDialog({ user, onClose }: { user: AdminUser | null; onClose: ()
 
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            Huỷ
           </Button>
           <Button onClick={() => void submit()} disabled={isSaving || password.length === 0}>
-            Set password
+            Đặt mật khẩu
           </Button>
         </DialogFooter>
       </DialogContent>

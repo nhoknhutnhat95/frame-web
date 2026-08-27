@@ -22,7 +22,7 @@ interface LoadMoreProps<T> {
  * everything after the last row, which stays correct even if rows are added
  * while the user is paging.
  */
-export function LoadMore<T>({ endpoint, cursor, onLoaded, label = "Load more" }: LoadMoreProps<T>) {
+export function LoadMore<T>({ endpoint, cursor, onLoaded, label = "Tải thêm" }: LoadMoreProps<T>) {
   const [isLoading, setIsLoading] = useState(false);
 
   if (!cursor) return null;
@@ -36,7 +36,7 @@ export function LoadMore<T>({ endpoint, cursor, onLoaded, label = "Load more" }:
       );
       onLoaded(page.items, page.nextCursor);
     } catch (error) {
-      toast.error(messageFor(error, "Could not load more"));
+      toast.error(messageFor(error, "Không tải thêm được"));
     } finally {
       setIsLoading(false);
     }

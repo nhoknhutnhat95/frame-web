@@ -8,7 +8,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   return (
-    <html lang="en">
+    <html lang="vi">
       <body
         style={{
           background: "#0d1018",
@@ -24,12 +24,12 @@ export default function GlobalError({
           textAlign: "center",
         }}
       >
-        <h1 style={{ fontSize: "1.25rem", fontWeight: 600 }}>Application error</h1>
+        <h1 style={{ fontSize: "1.25rem", fontWeight: 600 }}>Lỗi ứng dụng</h1>
         <p style={{ color: "#949dad", fontSize: "0.875rem", maxWidth: "32rem" }}>
-          The application failed to start rendering. Check the server logs for details.
+          Ứng dụng không khởi động được phần hiển thị. Xem log của máy chủ để biết chi tiết.
         </p>
         {error.digest ? (
-          <p style={{ color: "#949dad", fontSize: "0.75rem" }}>Reference: {error.digest}</p>
+          <p style={{ color: "#949dad", fontSize: "0.75rem" }}>Mã tham chiếu: {error.digest}</p>
         ) : null}
         <button
           onClick={reset}
@@ -43,7 +43,7 @@ export default function GlobalError({
             cursor: "pointer",
           }}
         >
-          Try again
+          Thử lại
         </button>
       </body>
     </html>

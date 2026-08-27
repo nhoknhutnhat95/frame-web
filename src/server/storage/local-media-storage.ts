@@ -59,7 +59,7 @@ async function pipeWithLimit(
   const counter = new TransformCounter((chunk) => {
     written += chunk;
     if (written > maxBytes) {
-      throw payloadTooLarge("Chunk exceeds the permitted size");
+      throw payloadTooLarge("Mảnh dữ liệu vượt quá kích thước cho phép");
     }
   });
 

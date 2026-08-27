@@ -38,11 +38,11 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
 
   // Submit as Urgent, so the stored timeout is 5 hours.
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
+  await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
   let dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel("Client review deadline").click();
+  await dialog.getByLabel("Hạn duyệt").click();
   await admin.page.getByRole("option", { name: /Urgent/ }).click();
-  await dialog.getByRole("button", { name: "Submit" }).click();
+  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -50,9 +50,9 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
   );
 
   await reviewer.page.goto(reviewUrl(projectId, videoId));
-  await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
+  await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
   dialog = reviewer.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Approve and send" }).click();
+  await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_client_review",
@@ -69,7 +69,7 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
 
   // The client is warned before it happens.
   await client.page.goto(reviewUrl(projectId, videoId));
-  await expect(client.page.getByText("automatically approved")).toBeVisible({ timeout: 20_000 });
+  await expect(client.page.getByText("tự động duyệt")).toBeVisible({ timeout: 20_000 });
 
   // --- The deadline passes with no response -------------------------------
   await forceDeadlinePassed(videoId);
@@ -131,9 +131,9 @@ test("a client comment before the deadline stops automatic approval", async ({ b
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
+  await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
   let dialog = admin.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Submit" }).click();
+  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -141,9 +141,9 @@ test("a client comment before the deadline stops automatic approval", async ({ b
   );
 
   await reviewer.page.goto(reviewUrl(projectId, videoId));
-  await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
+  await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
   dialog = reviewer.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Approve and send" }).click();
+  await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_client_review",
@@ -152,10 +152,10 @@ test("a client comment before the deadline stops automatic approval", async ({ b
 
   // --- The client comments, which stops the clock -------------------------
   await client.page.goto(reviewUrl(projectId, videoId));
-  const composer = client.page.getByLabel("Comment", { exact: true });
+  const composer = client.page.getByLabel("Bình luận", { exact: true });
   await composer.click();
   await composer.fill("The colour looks warm to me");
-  await client.page.getByRole("button", { name: "Send comment" }).click();
+  await client.page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(client.page.getByText("The colour looks warm to me")).toBeVisible({
     timeout: 20_000,
   });
@@ -177,9 +177,9 @@ test("a client comment before the deadline stops automatic approval", async ({ b
 
   // The client can still decide manually.
   await client.page.reload();
-  await client.page.getByRole("button", { name: "Approve version" }).first().click();
+  await client.page.getByRole("button", { name: "Duyệt bản này" }).first().click();
   dialog = client.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Approve version" }).click();
+  await dialog.getByRole("button", { name: "Duyệt bản này" }).click();
   await expect(client.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "approved",

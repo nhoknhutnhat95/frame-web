@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { deleteRefusalReason, deleteRemoves, mayDeleteVideo, type DeleteVideoFacts } from "@/lib/video-deletion";
+import {
+  deleteRefusalReason,
+  deleteRemoves,
+  mayDeleteVideo,
+  type DeleteVideoFacts,
+} from "@/lib/video-deletion";
 
 /**
  * The delete rule, which the route and the card both read.

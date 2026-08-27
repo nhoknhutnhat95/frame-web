@@ -60,7 +60,7 @@ export interface UploadTarget {
 export async function resolveUploadTarget(input: ResolveTargetInput): Promise<UploadTarget> {
   if (input.videoId) {
     if (!ObjectId.isValid(input.videoId)) {
-      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
     }
 
     const videos = await videosCollection();
@@ -69,7 +69,7 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
       projectId: input.project._id,
       lifecycleStatus: "active",
     });
-    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
     const cardKind = await kindOfCard(video._id);
 
@@ -148,7 +148,7 @@ export async function claimAssetAsVersion(input: ClaimVersionInput): Promise<voi
     basedOnAssetId: input.basedOnAssetId,
     changeSummary:
       input.changeSummary.trim() ||
-      (versionNumber === 1 ? "First version" : `Version ${versionNumber}`),
+      (versionNumber === 1 ? "Phiên bản đầu tiên" : `Phiên bản ${versionNumber}`),
     clientReviewType: input.clientReviewType,
   });
 
@@ -162,7 +162,7 @@ export async function claimAssetAsVersion(input: ClaimVersionInput): Promise<voi
     action: "version.uploaded",
     entityType: "version",
     entityId: idToString(input.assetId),
-    summary: `Uploaded v${versionNumber} of "${input.video.title}"`,
+    summary: `Tải lên v${versionNumber} của "${input.video.title}"`,
     metadata: { versionNumber },
     dedupeKey: `version-uploaded:${idToString(input.assetId)}`,
   });

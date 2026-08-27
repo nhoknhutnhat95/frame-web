@@ -62,29 +62,29 @@ export class AppError extends Error {
   }
 }
 
-export const badRequest = (message = "Malformed request", details?: unknown) =>
+export const badRequest = (message = "Yêu cầu sai định dạng", details?: unknown) =>
   new AppError(ERROR_CODES.BAD_REQUEST, message, 400, details);
 
-export const unauthorized = (message = "Authentication required") =>
+export const unauthorized = (message = "Cần đăng nhập") =>
   new AppError(ERROR_CODES.UNAUTHORIZED, message, 401);
 
-export const forbidden = (message = "You do not have access to this resource") =>
+export const forbidden = (message = "Bạn không có quyền với tài nguyên này") =>
   new AppError(ERROR_CODES.FORBIDDEN, message, 403);
 
-export const notFound = (code: ErrorCode = ERROR_CODES.NOT_FOUND, message = "Not found") =>
+export const notFound = (code: ErrorCode = ERROR_CODES.NOT_FOUND, message = "Không tìm thấy") =>
   new AppError(code, message, 404);
 
 export const conflict = (code: ErrorCode, message: string, details?: unknown) =>
   new AppError(code, message, 409, details);
 
-export const validationFailed = (message = "Validation failed", details?: unknown) =>
+export const validationFailed = (message = "Dữ liệu không hợp lệ", details?: unknown) =>
   new AppError(ERROR_CODES.VALIDATION_FAILED, message, 422, details);
 
-export const payloadTooLarge = (message = "Payload too large", details?: unknown) =>
+export const payloadTooLarge = (message = "Dữ liệu gửi lên quá lớn", details?: unknown) =>
   new AppError(ERROR_CODES.PAYLOAD_TOO_LARGE, message, 413, details);
 
-export const rateLimited = (message = "Too many requests") =>
+export const rateLimited = (message = "Quá nhiều yêu cầu") =>
   new AppError(ERROR_CODES.RATE_LIMITED, message, 429);
 
-export const internalError = (message = "Something went wrong") =>
+export const internalError = (message = "Đã có lỗi xảy ra") =>
   new AppError(ERROR_CODES.INTERNAL_ERROR, message, 500);

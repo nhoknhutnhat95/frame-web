@@ -39,7 +39,7 @@ const commentBodyBase = {
     })
     .strict()
     .refine((value) => value.end > value.start, {
-      message: "A highlight has to cover something",
+      message: "Đoạn bôi phải phủ lên nội dung nào đó",
     })
     .nullable()
     .optional(),
@@ -59,7 +59,7 @@ export const createCommentSchema = z
   })
   .strict()
   .refine(requireContent, {
-    message: "Add a comment, a drawing or a highlight before sending",
+    message: "Thêm bình luận, nét vẽ hoặc đoạn bôi trước khi gửi",
     path: ["body"],
   });
 
@@ -70,7 +70,7 @@ export const createGuestCommentSchema = z
   })
   .strict()
   .refine(requireContent, {
-    message: "Add a comment, a drawing or a highlight before sending",
+    message: "Thêm bình luận, nét vẽ hoặc đoạn bôi trước khi gửi",
     path: ["body"],
   });
 
@@ -80,7 +80,7 @@ export const updateCommentSchema = z
     audience: commentAudienceSchema.optional(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
+  .refine((value) => Object.keys(value).length > 0, { message: "Không có thay đổi nào được gửi" });
 
 export const listCommentsQuerySchema = z.object({
   sort: commentSortSchema.optional(),

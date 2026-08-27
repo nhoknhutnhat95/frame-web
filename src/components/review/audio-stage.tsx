@@ -66,7 +66,7 @@ export function AudioStage({
       <button
         type="button"
         onClick={onTogglePlay}
-        aria-label={isPlaying ? "Pause" : "Play"}
+        aria-label={isPlaying ? "Tạm dừng" : "Phát"}
         className="flex w-full max-w-3xl flex-col items-center gap-6 px-8 focus-visible:outline-none"
       >
         {asset.waveform ? (
@@ -130,10 +130,10 @@ export function AudioStage({
       {hasError ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95 px-6 text-center">
           <TriangleAlert className="size-7 text-destructive" aria-hidden />
-          <p className="text-base font-medium">This audio could not be played</p>
+          <p className="text-base font-medium">Không phát được âm thanh này</p>
           <p className="max-w-md text-sm text-muted-foreground">
             {asset.errorMessage ??
-              "The file may have been removed from the server, or its format is not supported by this browser."}
+              "Tệp có thể đã bị xoá khỏi máy chủ, hoặc trình duyệt này không hỗ trợ định dạng đó."}
           </p>
         </div>
       ) : null}
@@ -141,7 +141,7 @@ export function AudioStage({
       {asset.status !== "ready" && !hasError ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-stage/95">
           <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden />
-          <p className="text-sm text-muted-foreground">Preparing this audio…</p>
+          <p className="text-sm text-muted-foreground">Đang chuẩn bị âm thanh…</p>
         </div>
       ) : null}
     </div>

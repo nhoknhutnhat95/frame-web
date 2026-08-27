@@ -10,7 +10,8 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-sans", display: "swa
 
 export const metadata: Metadata = {
   title: { default: publicEnv.appName, template: `%s · ${publicEnv.appName}` },
-  description: "Upload, review and comment on video, audio and images with frame-accurate feedback.",
+  description:
+    "Tải lên, duyệt và góp ý cho video, âm thanh và hình ảnh, chính xác tới từng khung hình.",
   applicationName: publicEnv.appName,
   robots: { index: false, follow: false },
 };
@@ -22,7 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={cn("dark", geist.variable)} suppressHydrationWarning>
+    <html lang="vi" className={cn("dark", geist.variable)} suppressHydrationWarning>
       <body className="min-h-svh bg-background font-sans text-foreground">
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
         <Toaster theme="dark" position="bottom-right" richColors closeButton />

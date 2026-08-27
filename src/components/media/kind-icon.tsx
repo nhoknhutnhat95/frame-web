@@ -19,9 +19,9 @@ export const KIND_ICON: Record<MediaKind, LucideIcon> = {
 
 export const KIND_LABEL: Record<MediaKind, string> = {
   video: "Video",
-  audio: "Audio",
-  image: "Image",
-  script: "Script",
+  audio: "Âm thanh",
+  image: "Hình ảnh",
+  script: "Kịch bản",
 };
 
 /**

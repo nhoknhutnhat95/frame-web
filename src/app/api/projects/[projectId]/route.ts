@@ -122,10 +122,10 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/projects/[
       entityId: projectId,
       // Both sides of a rename, because nothing else keeps the old name.
       summary: changes.status
-        ? `${changes.status === "archived" ? "Archived" : "Restored"} the project "${updated.name}"`
+        ? `${changes.status === "archived" ? "Lưu trữ" : "Khôi phục"} dự án "${updated.name}"`
         : changes.name && changes.name !== project.name
-          ? `Renamed the project "${project.name}" to "${updated.name}"`
-          : `Updated the settings of "${updated.name}"`,
+          ? `Đổi tên dự án "${project.name}" thành "${updated.name}"`
+          : `Cập nhật thiết lập của "${updated.name}"`,
     });
 
     return jsonOk(updated);
@@ -154,9 +154,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/projects/
       action: "project.deleted",
       entityType: "project",
       entityId: projectId,
-      summary: `Deleted the project "${project.name}" and its ${assetCount} ${
-        assetCount === 1 ? "asset" : "assets"
-      }`,
+      summary: `Xoá dự án "${project.name}" cùng ${assetCount} tài sản của nó`,
       metadata: { assetCount },
     });
 

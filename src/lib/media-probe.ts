@@ -14,11 +14,7 @@
  * because a parser was too strict would be worse than the wait it saves.
  */
 
-import {
-  RISKY_CODEC_WARNING,
-  RISKY_VIDEO_CODECS,
-  SUPPORTED_VIDEO_CODECS,
-} from "@/lib/constants";
+import { RISKY_CODEC_WARNING, RISKY_VIDEO_CODECS, SUPPORTED_VIDEO_CODECS } from "@/lib/constants";
 import { formatForFile } from "@/lib/media-kind";
 
 /** How much of each end to read. `moov` sits at one or the other. */
@@ -230,11 +226,11 @@ export async function describeCodec(file: File): Promise<CodecNotice | null> {
     if (verdict === "refused") {
       return {
         verdict,
-        message: `This file is ${codec!.toUpperCase()}, which is not supported. Re-encode it as MP4 (H.264 or AV1) or WebM (VP8, VP9 or AV1) and upload that.`,
+        message: `Tệp này là ${codec!.toUpperCase()}, định dạng không được hỗ trợ. Hãy chuyển sang MP4 (H.264 hoặc AV1) hay WebM (VP8, VP9 hoặc AV1) rồi tải lên.`,
       };
     }
     if (verdict === "risky") {
-      return { verdict, message: `This file is ${codec!.toUpperCase()}. ${RISKY_CODEC_WARNING}` };
+      return { verdict, message: `Tệp này là ${codec!.toUpperCase()}. ${RISKY_CODEC_WARNING}` };
     }
     return null;
   } catch {

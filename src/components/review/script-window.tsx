@@ -107,7 +107,7 @@ export function ScriptWindow({
     <div
       ref={attach}
       role="dialog"
-      aria-label={`Script: ${script.title}`}
+      aria-label={`Kịch bản: ${script.title}`}
       data-testid="script-window"
       className="fixed z-40 flex flex-col overflow-hidden rounded-xl border border-border bg-panel shadow-2xl"
       style={{ width: `min(${WIDTH}px, calc(100vw - 32px))`, height: "min(70vh, 720px)" }}
@@ -153,14 +153,14 @@ export function ScriptWindow({
           {script.title}
           <span className="ml-1.5 font-normal text-muted-foreground">
             v{script.versionNumber}
-            {script.isApproved ? " · Approved" : ""}
+            {script.isApproved ? " · Đã duyệt" : ""}
           </span>
         </p>
 
         {/* Moving it with the keyboard, for anybody who cannot drag. */}
         <button
           type="button"
-          aria-label="Move the script panel with the arrow keys"
+          aria-label="Di chuyển bảng kịch bản bằng phím mũi tên"
           className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           onKeyDown={(event) => {
             const step = event.shiftKey ? 64 : 16;
@@ -186,7 +186,7 @@ export function ScriptWindow({
             type="button"
             onClick={() => setZoom((at) => ZOOM_STEPS[Math.max(0, ZOOM_STEPS.indexOf(at) - 1)])}
             disabled={zoom === ZOOM_STEPS[0]}
-            aria-label="Zoom out"
+            aria-label="Thu nhỏ"
             className="flex size-6 items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
           >
             <ZoomOut className="size-3.5" aria-hidden />
@@ -197,7 +197,7 @@ export function ScriptWindow({
           <button
             type="button"
             onClick={() => setZoom(1)}
-            aria-label="Fit the script to the panel"
+            aria-label="Vừa khít bảng"
             className="min-w-11 rounded px-1 text-center font-mono text-[11px] text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {Math.round(zoom * 100)}%
@@ -206,12 +206,12 @@ export function ScriptWindow({
           <button
             type="button"
             onClick={() =>
-              setZoom((at) =>
-                ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, ZOOM_STEPS.indexOf(at) + 1)],
+              setZoom(
+                (at) => ZOOM_STEPS[Math.min(ZOOM_STEPS.length - 1, ZOOM_STEPS.indexOf(at) + 1)],
               )
             }
             disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
-            aria-label="Zoom in"
+            aria-label="Phóng to"
             className="flex size-6 items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
           >
             <ZoomIn className="size-3.5" aria-hidden />
@@ -223,18 +223,18 @@ export function ScriptWindow({
             <Link
               href={`/projects/${projectId}/videos/${script.videoId}`}
               className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label="Open the script's own page"
+              aria-label="Mở trang riêng của kịch bản"
             >
               <ExternalLink className="size-3.5" aria-hidden />
             </Link>
           </TooltipTrigger>
-          <TooltipContent>Open the script to comment on it</TooltipContent>
+          <TooltipContent>Mở kịch bản để bình luận vào đó</TooltipContent>
         </Tooltip>
 
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close the script"
+          aria-label="Đóng kịch bản"
           className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors duration-150 hover:bg-panel hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <X className="size-3.5" aria-hidden />

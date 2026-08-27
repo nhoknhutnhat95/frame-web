@@ -70,31 +70,27 @@ function SearchBody({ onNavigate }: SearchBodyProps) {
   return (
     // Results arrive already ranked by the server, so cmdk must not re-filter.
     <Command shouldFilter={false}>
-      <CommandInput
-        placeholder="Search projects and assets…"
-        value={query}
-        onValueChange={setQuery}
-      />
+      <CommandInput placeholder="Tìm dự án và tài sản…" value={query} onValueChange={setQuery} />
       <CommandList>
         {trimmed.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground">
-            Start typing to search your projects.
+            Gõ để tìm trong các dự án của bạn.
           </div>
         ) : null}
 
         {trimmed.length > 0 && isLoading && !hasResults ? (
           <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
             <Loader2 className="size-4 animate-spin" aria-hidden />
-            Searching…
+            Đang tìm…
           </div>
         ) : null}
 
         {trimmed.length > 0 && !isLoading && !hasResults ? (
-          <CommandEmpty>No matches for “{trimmed}”.</CommandEmpty>
+          <CommandEmpty>Không có kết quả cho “{trimmed}”.</CommandEmpty>
         ) : null}
 
         {visible.projects.length > 0 ? (
-          <CommandGroup heading="Projects">
+          <CommandGroup heading="Dự án">
             {visible.projects.map((project) => (
               <CommandItem
                 key={project.id}
@@ -109,16 +105,12 @@ function SearchBody({ onNavigate }: SearchBodyProps) {
         ) : null}
 
         {visible.assets.length > 0 ? (
-          <CommandGroup heading="Assets">
+          <CommandGroup heading="Tài sản">
             {visible.assets.map((asset) => (
               <CommandItem
                 key={asset.id}
                 value={`asset-${asset.id}`}
-                onSelect={() =>
-                  onNavigate(
-                    `/projects/${asset.projectId}/videos/${asset.id}`,
-                  )
-                }
+                onSelect={() => onNavigate(`/projects/${asset.projectId}/videos/${asset.id}`)}
               >
                 <Film aria-hidden />
                 <span className="truncate">{asset.displayName}</span>
@@ -148,8 +140,8 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
     <CommandDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Search"
-      description="Find projects and assets you have access to"
+      title="Tìm kiếm"
+      description="Tìm dự án và tài sản bạn có quyền xem"
     >
       <SearchBody
         onNavigate={(href) => {

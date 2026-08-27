@@ -16,10 +16,10 @@ import { cn } from "@/lib/utils";
 import type { DrawingTool } from "@/hooks/use-drawing";
 
 const TOOLS: Array<{ tool: DrawingTool; label: string; icon: typeof ArrowUpRight }> = [
-  { tool: "arrow", label: "Draw Arrow", icon: ArrowUpRight },
-  { tool: "line", label: "Draw Line", icon: Minus },
-  { tool: "rect", label: "Draw Rectangle", icon: Square },
-  { tool: "freehand", label: "Draw Freehand", icon: PenLine },
+  { tool: "arrow", label: "Vẽ mũi tên", icon: ArrowUpRight },
+  { tool: "line", label: "Vẽ đường thẳng", icon: Minus },
+  { tool: "rect", label: "Vẽ hình chữ nhật", icon: Square },
+  { tool: "freehand", label: "Vẽ tự do", icon: PenLine },
 ];
 
 const TOOLBAR_BUTTON =
@@ -56,23 +56,18 @@ export function DrawingToolbar({
   return (
     <div
       role="toolbar"
-      aria-label="Drawing tools"
+      aria-label="Bộ công cụ vẽ"
       // Wraps rather than clipping on a narrow viewport, so every tool stays
       // reachable on a phone.
       className="flex max-w-full flex-wrap items-center justify-center gap-1 rounded-xl border border-border bg-panel-elevated px-2 py-1.5 shadow-lg"
     >
       <Tooltip>
         <TooltipTrigger asChild>
-          <button
-            type="button"
-            onClick={onExit}
-            className={TOOLBAR_BUTTON}
-            aria-label="Exit drawing"
-          >
+          <button type="button" onClick={onExit} className={TOOLBAR_BUTTON} aria-label="Thoát vẽ">
             <ChevronLeft className="size-4" aria-hidden />
           </button>
         </TooltipTrigger>
-        <TooltipContent>Exit drawing (Esc)</TooltipContent>
+        <TooltipContent>Thoát vẽ (Esc)</TooltipContent>
       </Tooltip>
 
       <span className="mx-0.5 h-5 w-px bg-border" aria-hidden />
@@ -103,7 +98,7 @@ export function DrawingToolbar({
               type="button"
               onClick={() => onColorChange(option.value)}
               aria-pressed={color === option.value}
-              aria-label={`${option.name} pen`}
+              aria-label={`Bút ${option.name}`}
               className={cn(
                 "flex size-6 items-center justify-center rounded-full transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                 color === option.value ? "ring-2 ring-white" : "hover:scale-110",
@@ -129,12 +124,12 @@ export function DrawingToolbar({
             onClick={onUndo}
             disabled={!canUndo}
             className={TOOLBAR_BUTTON}
-            aria-label="Undo"
+            aria-label="Hoàn tác"
           >
             <Undo2 className="size-4" aria-hidden />
           </button>
         </TooltipTrigger>
-        <TooltipContent>Undo</TooltipContent>
+        <TooltipContent>Hoàn tác</TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -144,12 +139,12 @@ export function DrawingToolbar({
             onClick={onRedo}
             disabled={!canRedo}
             className={TOOLBAR_BUTTON}
-            aria-label="Redo"
+            aria-label="Làm lại"
           >
             <Redo2 className="size-4" aria-hidden />
           </button>
         </TooltipTrigger>
-        <TooltipContent>Redo</TooltipContent>
+        <TooltipContent>Làm lại</TooltipContent>
       </Tooltip>
 
       <Tooltip>
@@ -159,12 +154,12 @@ export function DrawingToolbar({
             onClick={onClear}
             disabled={isEmpty}
             className={TOOLBAR_BUTTON}
-            aria-label="Clear drawing"
+            aria-label="Xoá nét vẽ"
           >
             <Trash2 className="size-4" aria-hidden />
           </button>
         </TooltipTrigger>
-        <TooltipContent>Clear</TooltipContent>
+        <TooltipContent>Xoá hết</TooltipContent>
       </Tooltip>
     </div>
   );

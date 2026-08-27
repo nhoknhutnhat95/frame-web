@@ -160,10 +160,10 @@ export async function signInAs(browser: Browser, account: TestAccount): Promise<
 }
 
 export async function createProject(page: Page, name: string): Promise<string> {
-  await page.getByRole("button", { name: "New Project" }).first().click();
+  await page.getByRole("button", { name: "Dự án mới" }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create project" }).click();
+  await dialog.getByLabel("Tên").fill(name);
+  await dialog.getByRole("button", { name: "Tạo dự án" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 
   await page.getByRole("link", { name, exact: false }).first().click();
@@ -256,7 +256,7 @@ export async function uploadNextVersion(
   note: string,
 ): Promise<void> {
   await cardOfKind(page, kind).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Upload a new version" }).click();
+  await page.getByRole("menuitem", { name: "Tải lên bản mới" }).click();
 
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("File", { exact: true }).setInputFiles(fixture);
@@ -284,9 +284,10 @@ export async function uploadMedia(page: Page, fixture: string): Promise<string> 
   await expect(page.locator('[data-testid="video-card"]')).toHaveCount(before + 1, {
     timeout: 180_000,
   });
-  await expect(
-    page.locator('[data-testid="video-card"][data-processing="ready"]'),
-  ).toHaveCount(before + 1, { timeout: 180_000 });
+  await expect(page.locator('[data-testid="video-card"][data-processing="ready"]')).toHaveCount(
+    before + 1,
+    { timeout: 180_000 },
+  );
 
   if (fixture !== FIXTURE_SCRIPT) {
     // Nothing else may be uploaded until the script has been signed off, so
@@ -308,37 +309,36 @@ export async function approveScriptOf(page: Page): Promise<void> {
     const video = await db
       .collection("videos")
       .findOne({ _id: ObjectId.createFromHexString(videoId) });
-    await db.collection("assets").updateOne(
-      { _id: video!.currentAssetId },
-      { $set: { workflowStatus: "approved", clientApprovedAt: new Date() } },
-    );
+    await db
+      .collection("assets")
+      .updateOne(
+        { _id: video!.currentAssetId },
+        { $set: { workflowStatus: "approved", clientApprovedAt: new Date() } },
+      );
     await db
       .collection("videos")
-      .updateOne(
-        { _id: video!._id },
-        { $set: { approvedAssetId: video!.currentAssetId } },
-      );
+      .updateOne({ _id: video!._id }, { $set: { approvedAssetId: video!.currentAssetId } });
   });
   await page.reload();
 }
 
 /** Adds a version to the card most recently created on this board. */
 async function addVersionToNewestCard(page: Page, fixture: string): Promise<void> {
-  await page.getByRole("button", { name: "New asset" }).first().click();
+  await page.getByRole("button", { name: "Tài sản mới" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("File", { exact: true }).setInputFiles(fixture);
   // No "is this a new thing?" step: the file answered it. Anything but a script
   // has to join a script, so the only question left is which one.
-  const scriptSelect = dialog.getByLabel("Made from the script");
+  const scriptSelect = dialog.getByLabel("Làm ra từ kịch bản");
   await scriptSelect.click();
   // Scoped to the open listbox, and checked afterwards. An unscoped `option`
   // can match a row from a select that was just closed, which leaves the script
   // unset — and the dialog then refuses inline, with no request, no toast and
   // nothing for the test to notice.
   await page.getByRole("listbox").getByRole("option").first().click();
-  await expect(scriptSelect).not.toContainText("Choose a script");
+  await expect(scriptSelect).not.toContainText("Chọn một kịch bản");
 
-  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Made from the script");
+  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Làm ra từ kịch bản");
   await dialog.getByRole("button", { name: "Upload" }).click();
 
   // The dialog closes only when it accepted; if it refused, say so here rather
@@ -352,7 +352,9 @@ async function addVersionToNewestCard(page: Page, fixture: string): Promise<void
       async () => {
         const cards = page.locator('[data-testid="video-card"]');
         const total = await cards.count();
-        const ready = await page.locator('[data-testid="video-card"][data-processing="ready"]').count();
+        const ready = await page
+          .locator('[data-testid="video-card"][data-processing="ready"]')
+          .count();
         return total > 0 && total === ready;
       },
       { timeout: 180_000 },
@@ -424,10 +426,10 @@ export async function currentVersionStatus(videoId: string): Promise<string | nu
  * somewhere else has to wait here first.
  */
 export async function waitForUploadsToSettle(page: Page): Promise<void> {
-  const tray = page.getByRole("complementary", { name: "Upload queue" });
-  await expect(tray.getByRole("heading", { name: "Uploads" })).toBeVisible({ timeout: 180_000 });
+  const tray = page.getByRole("complementary", { name: "Hàng chờ tải lên" });
+  await expect(tray.getByRole("heading", { name: "Tải lên" })).toBeVisible({ timeout: 180_000 });
 
-  // "Uploads" is the heading for finished *and* for failed, so reaching it is
+  // "Tải lên" is the heading for finished *and* for failed, so reaching it is
   // not the same as succeeding. A retry button appears on exactly the items
   // that broke; without this check a refused upload left the board unchanged
   // and every later assertion blamed the wrong thing.

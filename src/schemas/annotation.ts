@@ -76,7 +76,7 @@ export const annotationSchema = z
         (total, shape) => total + (shape.type === "freehand" ? shape.points.length : 2),
         0,
       ) <= ANNOTATION_LIMITS.maxTotalPoints,
-    { message: `An annotation may not exceed ${ANNOTATION_LIMITS.maxTotalPoints} points` },
+    { message: `Một nét vẽ không được quá ${ANNOTATION_LIMITS.maxTotalPoints} điểm` },
   );
 
 export type NormalizedPoint = z.infer<typeof normalizedPointSchema>;

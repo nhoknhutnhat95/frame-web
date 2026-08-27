@@ -82,7 +82,7 @@ export function invitationTokenMatches(token: string, storedHash: string): boole
 
 export function assertValidRoles(roles: string[]): ProjectRole[] {
   const unique = [...new Set(roles)];
-  if (unique.length === 0) throw validationFailed("Choose at least one role");
+  if (unique.length === 0) throw validationFailed("Chọn ít nhất một vai trò");
 
   for (const role of unique) {
     if (!PROJECT_ROLES.includes(role as ProjectRole)) {
@@ -95,7 +95,7 @@ export function assertValidRoles(roles: string[]): ProjectRole[] {
   const asRoles = unique as ProjectRole[];
   if (asRoles.includes("client_reviewer") && asRoles.length > 1) {
     throw validationFailed(
-      "A client reviewer cannot also hold an internal role on the same project",
+      "Một khách duyệt không thể đồng thời giữ vai trò nội bộ trong cùng dự án",
     );
   }
 
@@ -156,7 +156,6 @@ export interface AddMemberInput {
 export async function addProjectMember(input: AddMemberInput): Promise<ProjectMemberDocument> {
   const roles = assertValidRoles(input.roles);
 
-
   const members = await projectMembersCollection();
   const now = new Date();
 
@@ -213,7 +212,7 @@ async function assertKeepsAnAdmin(
 
   throw conflict(
     ERROR_CODES.CONFLICT,
-    "This is the last admin of the project. Make someone else an admin first.",
+    "Đây là quản trị viên cuối cùng của dự án. Hãy cho người khác quyền quản trị trước.",
   );
 }
 
@@ -244,7 +243,7 @@ export async function updateMemberRoles(
     { $set: { roles: validated, updatedAt: new Date() } },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.NOT_FOUND, "Member not found");
+  if (!updated) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy thành viên");
 
   await detachFromReviewerLists(project._id, updated.userId, validated);
 
@@ -271,7 +270,7 @@ export async function setMemberStatus(
     { $set: { status, updatedAt: new Date() } },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.NOT_FOUND, "Member not found");
+  if (!updated) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy thành viên");
 
   // A suspended member must stop being a named reviewer immediately, or a
   // version could sit waiting on someone who cannot open it.
@@ -296,7 +295,7 @@ export async function removeProjectMember(
 ): Promise<ProjectMemberDocument> {
   const members = await projectMembersCollection();
   const member = await members.findOne({ _id: memberId, projectId: project._id });
-  if (!member) throw notFound(ERROR_CODES.NOT_FOUND, "Member not found");
+  if (!member) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy thành viên");
   await assertKeepsAnAdmin(project._id, memberId, []);
 
   await members.deleteOne({ _id: memberId });
@@ -350,7 +349,7 @@ export async function createInvitation(input: {
 }): Promise<CreateInvitationResult> {
   const roles = assertValidRoles(input.roles);
   const emailNormalized = normalizeEmail(input.email);
-  if (!emailNormalized.includes("@")) throw validationFailed("Enter a valid email address");
+  if (!emailNormalized.includes("@")) throw validationFailed("Nhập một địa chỉ email hợp lệ");
 
   const invitations = await projectInvitationsCollection();
   const token = generateInvitationToken();
@@ -420,7 +419,7 @@ export async function revokeInvitation(
     { $set: { revokedAt: new Date() } },
     { returnDocument: "after" },
   );
-  if (!revoked) throw notFound(ERROR_CODES.NOT_FOUND, "Invitation not found");
+  if (!revoked) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy lời mời");
 
   logger.info({
     action: "project.invitation.revoke",
@@ -452,7 +451,7 @@ export async function acceptInvitation(
   const invitation = await invitations.findOne({ tokenHash: hashInvitationToken(input.token) });
 
   if (!invitation || !invitationTokenMatches(input.token, invitation.tokenHash)) {
-    throw notFound(ERROR_CODES.NOT_FOUND, "This invitation is not valid");
+    throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
   }
   if (invitation.revokedAt) {
     throw new AppError(ERROR_CODES.CONFLICT, "This invitation was revoked", 410);
@@ -464,7 +463,7 @@ export async function acceptInvitation(
     throw new AppError(ERROR_CODES.CONFLICT, "This invitation has expired", 410);
   }
   if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
-    throw forbidden("This invitation was sent to a different email address");
+    throw forbidden("Lời mời này được gửi tới một địa chỉ email khác");
   }
 
   return redeem(invitation, input.userId);
@@ -659,11 +658,11 @@ export async function acceptInvitationById(input: {
   const invitations = await projectInvitationsCollection();
   const invitation = await invitations.findOne({ _id: input.invitationId });
 
-  if (!invitation) throw notFound(ERROR_CODES.NOT_FOUND, "This invitation is not valid");
+  if (!invitation) throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
   if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
     // Deliberately the same answer as a missing one: naming somebody else's
     // invitation id should not confirm that it exists.
-    throw notFound(ERROR_CODES.NOT_FOUND, "This invitation is not valid");
+    throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
   }
   if (invitation.revokedAt) {
     throw new AppError(ERROR_CODES.CONFLICT, "This invitation was revoked", 410);

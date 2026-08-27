@@ -2585,3 +2585,51 @@ Three screens said the wrong thing afterwards and were changed with it: both
 pace pickers called it the "Client review deadline" and said it applied when the
 version reached the client, and the app's sheet said the same. The hours are per
 stage, and the wording now says so.
+
+## D105 — The interface is Vietnamese, and a test says so
+
+Everything a person reads is now Vietnamese: the screens, the toasts, the
+`aria-label`s, the activity and audit summaries, the notification titles and
+bodies, the Zod messages and every `AppError` the API returns. Comments stay
+English — they explain the code to whoever maintains it, and that is a
+different audience from the one using the app.
+
+**No i18n layer, deliberately.** Nobody asked for a language switch, and the
+team using this reads Vietnamese. A dictionary and a `t()` at every call site
+would put an indirection in front of every string in the codebase to serve a
+second locale that does not exist. If English is ever wanted back, that is the
+job to do then, and it starts from a codebase where every string has already
+been found once.
+
+Three things changed shape rather than just wording:
+
+`pluralize` is gone. Its entire job was appending an "s", and Vietnamese does
+not inflect for number, so its eight call sites now read `${n} tài sản`. A
+helper that cannot be right in the language the app speaks is worse than none.
+
+`formatRelativeTime` and `formatAbsoluteDate` name `"vi"` instead of `"en"`,
+and the short units became `g`/`p`/`ng`. The locale stays explicit, so
+`no-implicit-locale.test.ts` (D103) still holds.
+
+`PROJECT_ROLE_LABELS` existed twice — once in `lib/constants.ts` for the
+screens and once in `server/permissions/role-definitions.ts` for the activity
+log — and the two had already drifted in their descriptions. Translating them
+separately would have made the drift visible in production, so the server copy
+is deleted and `wording.ts` reads the one in `constants.ts`. The server's
+`PROJECT_ROLE_DESCRIPTIONS` went with it; nothing imported it.
+
+**`interface-is-vietnamese.test.ts` is the part that lasts.** It fails on any
+row of text under `src/components` or `src/app` that carries an English
+function word and no Vietnamese diacritic. Written as a two-word rule first, it
+still passed with `Download the current version` on a menu — so it is a
+one-word rule, and at that setting it found nine messages the manual sweep had
+missed, including every folder and project activity summary. What it cannot
+catch is a label with no function word at all; that is stated in the file
+rather than left for somebody to discover.
+
+**The E2E suite selects on visible text**, so 250 selectors across 26 files
+moved with the copy. The map was built from `git diff` rather than by hand —
+every English literal that left `src` is a candidate, and anything a spec still
+quoted was a selector about to find nothing. Fixture data was deliberately left
+alone: `Hero`, `Teaser` and the like are tag names the tests create, and
+`approved`, `content_creator`, `script` are values rather than words.

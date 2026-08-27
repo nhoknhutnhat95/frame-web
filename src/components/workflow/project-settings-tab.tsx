@@ -103,10 +103,10 @@ export function ProjectSettingsTab({
           defaultClientReviewerIds: clientDefaults,
         },
       });
-      toast.success("Default reviewers saved");
+      toast.success("Đã lưu người duyệt mặc định");
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not save those defaults"));
+      toast.error(messageFor(error, "Không lưu được các mặc định đó"));
     } finally {
       setIsSavingDefaults(false);
     }
@@ -123,10 +123,10 @@ export function ProjectSettingsTab({
         body: { name: trimmed, color },
       });
       setName("");
-      toast.success("Tag created");
+      toast.success("Đã tạo thẻ");
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not create that tag"));
+      toast.error(messageFor(error, "Không tạo được thẻ đó"));
     } finally {
       setIsSubmitting(false);
     }
@@ -156,10 +156,10 @@ export function ProjectSettingsTab({
         body: { name: trimmed, color: editColor },
       });
       setEditingTagId(null);
-      toast.success("Tag updated");
+      toast.success("Đã cập nhật thẻ");
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not update that tag"));
+      toast.error(messageFor(error, "Không cập nhật được thẻ đó"));
     } finally {
       setIsSavingTag(false);
     }
@@ -169,10 +169,10 @@ export function ProjectSettingsTab({
     setIsArchivingProject(true);
     try {
       await apiFetch(`/api/projects/${projectId}`, { method: "PATCH", body: { status: next } });
-      toast.success(next === "archived" ? "Project archived" : "Project restored");
+      toast.success(next === "archived" ? "Đã lưu trữ dự án" : "Đã khôi phục dự án");
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not change the project status"));
+      toast.error(messageFor(error, "Không đổi được trạng thái dự án"));
     } finally {
       setIsArchivingProject(false);
     }
@@ -186,12 +186,12 @@ export function ProjectSettingsTab({
         method: "DELETE",
         body: { confirm: true },
       });
-      toast.success("Project deleted");
+      toast.success("Đã xoá dự án");
       // Nothing here to come back to, so it leaves rather than refreshing onto
       // a page that no longer has anything behind it.
       router.replace("/projects");
     } catch (error) {
-      toast.error(messageFor(error, "Could not delete the project"));
+      toast.error(messageFor(error, "Không xoá được dự án"));
       setIsDeletingProject(false);
     }
   }
@@ -199,25 +199,25 @@ export function ProjectSettingsTab({
   async function archiveTag(tag: TagSummaryDto) {
     try {
       await apiFetch(`/api/tags/${tag.id}`, { method: "DELETE" });
-      toast.success(`"${tag.name}" archived`);
+      toast.success(`Đã lưu trữ "${tag.name}"`);
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not archive that tag"));
+      toast.error(messageFor(error, "Không lưu trữ được thẻ đó"));
     }
   }
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
       <section className="mb-10 max-w-2xl">
-        <h3 className="mb-1 text-sm font-medium">Default reviewers</h3>
+        <h3 className="mb-1 text-sm font-medium">Người duyệt mặc định</h3>
         <p className="mb-4 text-xs text-muted-foreground">
-          New videos start with these reviewers. Only people who already hold the matching role in
-          this project can be chosen, and changing the defaults does not touch existing videos.
+          Tài sản mới sẽ bắt đầu với những người duyệt này. Chỉ chọn được người đã giữ đúng vai trò
+          trong dự án, và đổi mặc định không ảnh hưởng tới tài sản đã có.
         </p>
 
         <div className="mb-3 grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-2">
-            <Label htmlFor="default-internal-reviewers">Internal reviewers</Label>
+            <Label htmlFor="default-internal-reviewers">Người duyệt nội bộ</Label>
             <ReviewerPicker
               id="default-internal-reviewers"
               projectId={projectId}
@@ -227,7 +227,7 @@ export function ProjectSettingsTab({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="default-client-reviewers">Client reviewers</Label>
+            <Label htmlFor="default-client-reviewers">Khách duyệt</Label>
             <ReviewerPicker
               id="default-client-reviewers"
               projectId={projectId}
@@ -240,20 +240,20 @@ export function ProjectSettingsTab({
 
         <Button onClick={saveDefaults} disabled={!defaultsChanged || isSavingDefaults}>
           {isSavingDefaults ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          Save defaults
+          Lưu mặc định
         </Button>
       </section>
 
       <section className="max-w-2xl">
-        <h3 className="mb-1 text-sm font-medium">Tags</h3>
+        <h3 className="mb-1 text-sm font-medium">Thẻ</h3>
         <p className="mb-4 text-xs text-muted-foreground">
-          Tags group videos inside this project. Archiving a tag removes it from every video but
-          keeps the history intact.
+          Thẻ dùng để nhóm tài sản trong dự án. Lưu trữ một thẻ sẽ gỡ nó khỏi mọi tài sản nhưng vẫn
+          giữ nguyên lịch sử.
         </p>
 
         <div className="mb-4 flex items-end gap-2">
           <div className="flex flex-1 flex-col gap-2">
-            <Label htmlFor="tag-name">New tag</Label>
+            <Label htmlFor="tag-name">Thẻ mới</Label>
             <Input
               id="tag-name"
               value={name}
@@ -262,13 +262,13 @@ export function ProjectSettingsTab({
                 if (event.key === "Enter") void createTag();
               }}
               maxLength={40}
-              placeholder="Hero cut"
+              placeholder="Bản chính"
               className="h-9"
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="tag-color">Colour</Label>
+            <Label htmlFor="tag-color">Màu</Label>
             <Select
               value={color}
               onValueChange={(value) => setColor(value as (typeof TAG_COLORS)[number])}
@@ -293,12 +293,12 @@ export function ProjectSettingsTab({
             ) : (
               <Plus aria-hidden />
             )}
-            Add
+            Thêm
           </Button>
         </div>
 
         {tags.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No tags yet.</p>
+          <p className="text-sm text-muted-foreground">Chưa có thẻ nào.</p>
         ) : (
           <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {tags.map((tag) =>
@@ -312,7 +312,7 @@ export function ProjectSettingsTab({
                       if (event.key === "Escape") setEditingTagId(null);
                     }}
                     maxLength={40}
-                    aria-label={`Name for the tag ${tag.name}`}
+                    aria-label={`Tên của thẻ ${tag.name}`}
                     autoFocus
                     className="h-8 flex-1"
                   />
@@ -321,19 +321,13 @@ export function ProjectSettingsTab({
                     value={editColor}
                     onValueChange={(value) => setEditColor(value as (typeof TAG_COLORS)[number])}
                   >
-                    <SelectTrigger
-                      aria-label={`Colour for the tag ${tag.name}`}
-                      className="h-8 w-28"
-                    >
+                    <SelectTrigger aria-label={`Màu của thẻ ${tag.name}`} className="h-8 w-28">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {TAG_COLORS.map((option) => (
                         <SelectItem key={option} value={option}>
-                          <span
-                            className={cn("size-3 rounded-full", SWATCH[option])}
-                            aria-hidden
-                          />
+                          <span className={cn("size-3 rounded-full", SWATCH[option])} aria-hidden />
                           {option}
                         </SelectItem>
                       ))}
@@ -345,7 +339,7 @@ export function ProjectSettingsTab({
                     size="icon"
                     disabled={isSavingTag || editName.trim().length === 0}
                     onClick={() => void saveTag(tag)}
-                    aria-label={`Save the tag ${tag.name}`}
+                    aria-label={`Lưu thẻ ${tag.name}`}
                   >
                     {isSavingTag ? (
                       <Loader2 className="size-4 animate-spin" aria-hidden />
@@ -357,7 +351,7 @@ export function ProjectSettingsTab({
                     variant="ghost"
                     size="icon"
                     onClick={() => setEditingTagId(null)}
-                    aria-label="Stop editing this tag"
+                    aria-label="Ngừng sửa thẻ này"
                   >
                     <X className="size-4" aria-hidden />
                   </Button>
@@ -370,13 +364,13 @@ export function ProjectSettingsTab({
                   />
                   <span className="min-w-0 flex-1 truncate text-sm">{tag.name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {tag.videoCount} video{tag.videoCount === 1 ? "" : "s"}
+                    {tag.videoCount} tài sản
                   </span>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => startEditing(tag)}
-                    aria-label={`Rename the tag ${tag.name}`}
+                    aria-label={`Đổi tên thẻ ${tag.name}`}
                   >
                     <Pencil className="size-4" aria-hidden />
                   </Button>
@@ -384,12 +378,12 @@ export function ProjectSettingsTab({
                     variant="ghost"
                     size="icon"
                     onClick={() => archiveTag(tag)}
-                    aria-label={`Archive the tag ${tag.name}`}
+                    aria-label={`Lưu trữ thẻ ${tag.name}`}
                   >
                     <Trash2 className="size-4 text-destructive" aria-hidden />
                   </Button>
                 </li>
-              )
+              ),
             )}
           </ul>
         )}
@@ -397,23 +391,20 @@ export function ProjectSettingsTab({
 
       {canArchiveProject || canDeleteProject ? (
         <section className="mt-10 max-w-2xl">
-          <h3 className="mb-1 text-sm font-medium">This project</h3>
+          <h3 className="mb-1 text-sm font-medium">Dự án này</h3>
           <p className="mb-4 text-xs text-muted-foreground">
-            Archiving takes it out of the active list and leaves everything in place. Deleting does
-            not.
+            Lưu trữ chỉ đưa dự án ra khỏi danh sách đang chạy và giữ nguyên mọi thứ. Xoá thì không.
           </p>
 
           <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
             {canArchiveProject ? (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">
-                    {isArchived ? "Archived" : "Active"}
-                  </p>
+                  <p className="text-sm font-medium">{isArchived ? "Đã lưu trữ" : "Đang chạy"}</p>
                   <p className="text-xs text-muted-foreground">
                     {isArchived
-                      ? "Nobody sees it in the project list until it is restored."
-                      : "Put it away without losing anything; it can be restored."}
+                      ? "Không ai thấy nó trong danh sách dự án cho tới khi được khôi phục."
+                      : "Cất đi mà không mất gì; có thể khôi phục lại."}
                   </p>
                 </div>
                 <Button
@@ -429,7 +420,7 @@ export function ProjectSettingsTab({
                   ) : (
                     <Archive aria-hidden />
                   )}
-                  {isArchived ? "Restore project" : "Archive project"}
+                  {isArchived ? "Khôi phục dự án" : "Lưu trữ dự án"}
                 </Button>
               </div>
             ) : null}
@@ -437,18 +428,14 @@ export function ProjectSettingsTab({
             {canDeleteProject ? (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium">Delete this project</p>
+                  <p className="text-sm font-medium">Xoá dự án này</p>
                   <p className="text-xs text-muted-foreground">
-                    Every asset, comment and share link goes, and the files leave the disk.
+                    Mọi tài sản, bình luận và link chia sẻ đều mất, và các tệp bị xoá khỏi ổ đĩa.
                   </p>
                 </div>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setIsConfirmingDelete(true)}
-                >
+                <Button variant="destructive" size="sm" onClick={() => setIsConfirmingDelete(true)}>
                   <Trash2 aria-hidden />
-                  Delete project
+                  Xoá dự án
                 </Button>
               </div>
             ) : null}

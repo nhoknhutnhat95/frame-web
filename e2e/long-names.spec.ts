@@ -55,7 +55,7 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
 
   try {
     await actor.page.goto(`/projects/${projectId}`);
-    await actor.page.getByRole("button", { name: "New asset" }).first().click();
+    await actor.page.getByRole("button", { name: "Tài sản mới" }).first().click();
 
     const dialog = actor.page.getByRole("dialog");
     await dialog.getByLabel("File", { exact: true }).setInputFiles(longFile);
@@ -77,10 +77,10 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
     // has to be on the script, and the second file has to be a cut.
     await approveScriptOf(actor.page);
 
-    await actor.page.getByRole("button", { name: "New asset" }).first().click();
+    await actor.page.getByRole("button", { name: "Tài sản mới" }).first().click();
     const second = actor.page.getByRole("dialog");
     await second.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
-    await second.getByLabel("Made from the script").click();
+    await second.getByLabel("Làm ra từ kịch bản").click();
     await actor.page.getByRole("listbox").getByRole("option").first().click();
     await actor.page.waitForTimeout(400);
 

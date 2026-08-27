@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   try {
     const assetId = new URL(request.url).searchParams.get("assetId");
-    if (!assetId) throw badRequest("assetId is required");
+    if (!assetId) throw badRequest("Thiếu assetId");
 
     const { asset } = await requireAssetAccess(assetId, "share.view");
     return jsonOk({ items: await listShareLinks(asset._id) });
@@ -43,9 +43,9 @@ export async function POST(request: Request) {
       action: "share.created",
       entityType: "share",
       entityId: created.id,
-      summary: `Shared "${asset.displayName}" by link, ${
-        input.permission === "comment" ? "with commenting" : "to view only"
-      }${input.expiresAt ? ", expiring" : ""}`,
+      summary: `Chia sẻ "${asset.displayName}" bằng link, ${
+        input.permission === "comment" ? "cho phép bình luận" : "chỉ để xem"
+      }${input.expiresAt ? ", có hạn" : ""}`,
       metadata: { permission: input.permission },
     });
 

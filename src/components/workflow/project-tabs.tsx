@@ -112,24 +112,24 @@ export function ProjectTabs(props: ProjectTabsProps) {
     // The tab still keys on "videos" — that is the URL and the collection — but
     // what it holds is no longer only video, and a filmstrip beside a board of
     // photographs says otherwise.
-    { key: "videos", label: "Assets", icon: LayoutGrid, count: props.videos.length },
+    { key: "videos", label: "Tài sản", icon: LayoutGrid, count: props.videos.length },
     {
       key: "queue",
-      label: "Review queue",
+      label: "Hàng chờ duyệt",
       icon: ListChecks,
       count: inFlight,
       urgent: waitingOnViewer > 0,
     },
-    { key: "activity", label: "Activity", icon: History },
+    { key: "activity", label: "Hoạt động", icon: History },
     ...(props.canManageMembers
       ? ([
           {
             key: "members" as const,
-            label: "Members",
+            label: "Thành viên",
             icon: Users,
             count: props.members.length,
           },
-          { key: "settings" as const, label: "Settings", icon: Settings2 },
+          { key: "settings" as const, label: "Thiết lập", icon: Settings2 },
         ] as const)
       : []),
   ];
@@ -145,12 +145,11 @@ export function ProjectTabs(props: ProjectTabsProps) {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="shrink-0 border-b border-border px-4">
         <div className="flex h-12 items-center gap-3">
-          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+          <nav aria-label="Đường dẫn" className="flex min-w-0 items-center gap-1.5 text-sm">
             <Link
               href={`/projects`}
               className="truncate text-muted-foreground transition-colors duration-150 hover:text-foreground"
-            >
-            </Link>
+            ></Link>
             <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
             <span className="truncate font-medium" aria-current="page">
               {props.projectName}
@@ -230,10 +229,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
       ) : null}
 
       {props.activeTab === "queue" ? (
-        <ReviewQueueTab
-          projectId={props.projectId}
-          videos={props.videos}
-        />
+        <ReviewQueueTab projectId={props.projectId} videos={props.videos} />
       ) : null}
 
       {props.activeTab === "activity" ? (

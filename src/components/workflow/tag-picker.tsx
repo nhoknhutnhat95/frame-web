@@ -30,7 +30,7 @@ export function TagPicker({
   tags,
   selected,
   onChange,
-  label = "Tags",
+  label = "Thẻ",
   projectId,
 }: {
   tags: TagSummaryDto[];
@@ -55,7 +55,7 @@ export function TagPicker({
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
       {all.length === 0 && !projectId ? (
-        <p className="text-xs text-muted-foreground">This project has no tags yet.</p>
+        <p className="text-xs text-muted-foreground">Dự án này chưa có thẻ nào.</p>
       ) : (
         // The chip lives outside the "are there any" branch on purpose: a
         // project with no tags is exactly where making the first one has to be

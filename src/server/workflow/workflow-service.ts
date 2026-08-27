@@ -122,7 +122,7 @@ export async function performTransition(input: TransitionInput): Promise<Transit
   if (input.expectedRevision != null && input.expectedRevision !== version.workflowRevision) {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      "Someone else acted on this version first. Reload to see the current state.",
+      "Người khác đã thao tác lên bản này trước. Tải lại trang để xem trạng thái hiện tại.",
     );
   }
 
@@ -186,7 +186,7 @@ export async function performTransition(input: TransitionInput): Promise<Transit
   if (!updated) {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      "This version changed while you were deciding. Reload and try again.",
+      "Bản này đã thay đổi trong lúc bạn đang quyết. Tải lại rồi thử lại.",
     );
   }
 
@@ -246,7 +246,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           action: "version.submitted_internal",
           entityType: "version",
           entityId: idToString(updated._id),
-          summary: `Submitted ${versionLabel} of "${video.title}" for internal review`,
+          summary: `Gửi ${versionLabel} của "${video.title}" đi duyệt nội bộ`,
           metadata: {
             versionNumber: updated.versionNumber,
             clientReviewType: updated.requestedClientReviewType ?? DEFAULT_CLIENT_REVIEW_TYPE,
@@ -261,8 +261,8 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           assetId: updated._id,
           actorId: actor.userId,
           type: "version.submitted_internal",
-          title: "Ready for internal review",
-          body: `${versionLabel} of "${video.title}" is waiting for your review.`,
+          title: "Sẵn sàng duyệt nội bộ",
+          body: `${versionLabel} của "${video.title}" đang chờ bạn duyệt.`,
           href: baseHref,
           dedupeKey: `submit:${idToString(updated._id)}:${attemptKey}`,
         });
@@ -289,7 +289,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           action: "review.internal_changes_requested",
           entityType: "review",
           entityId: idToString(updated._id),
-          summary: `Requested internal changes on ${versionLabel} of "${video.title}"`,
+          summary: `Yêu cầu sửa nội bộ với ${versionLabel} của "${video.title}"`,
           metadata: { versionNumber: updated.versionNumber },
           dedupeKey: `internal-changes:${idToString(updated._id)}:${attemptKey}`,
         });
@@ -301,8 +301,8 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           assetId: updated._id,
           actorId: actor.userId,
           type: "review.internal_changes_requested",
-          title: "Internal changes requested",
-          body: `${versionLabel} of "${video.title}" needs changes before it goes to the client.`,
+          title: "Nội bộ yêu cầu sửa",
+          body: `${versionLabel} của "${video.title}" cần sửa trước khi gửi cho khách.`,
           href: baseHref,
           dedupeKey: `internal-changes:${idToString(updated._id)}:${attemptKey}`,
         });
@@ -355,7 +355,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           action: "review.sent_to_client",
           entityType: "review",
           entityId: idToString(updated._id),
-          summary: `Approved ${versionLabel} of "${video.title}" internally and sent it to the client`,
+          summary: `Duyệt nội bộ ${versionLabel} của "${video.title}" và gửi cho khách`,
           metadata: {
             versionNumber: updated.versionNumber,
             requestType: request.requestType,
@@ -373,8 +373,8 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           assetId: updated._id,
           actorId: actor.userId,
           type: "review.sent_to_client",
-          title: `Review needed — ${CLIENT_REVIEW_TYPE_LABELS[request.requestType]}`,
-          body: `${versionLabel} of "${video.title}" is ready for your review. It will be approved automatically if there is no response by ${request.dueAt.toISOString()}.`,
+          title: `Cần bạn duyệt — ${CLIENT_REVIEW_TYPE_LABELS[request.requestType]}`,
+          body: `${versionLabel} của "${video.title}" đã sẵn sàng để bạn duyệt. Nếu không có phản hồi trước ${request.dueAt.toISOString()} thì nó sẽ tự động được duyệt.`,
           href: baseHref,
           dedupeKey: `sent-to-client:${idToString(updated._id)}:${attemptKey}`,
         });
@@ -438,7 +438,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           actorId: actor.userId,
           type: approved ? "review.client_approved" : "review.client_changes_requested",
           title: approved ? "Client approved" : "Client requested changes",
-          body: `${versionLabel} of "${video.title}" — ${approved ? "approved by the client" : "the client asked for changes"}.`,
+          body: `${versionLabel} của "${video.title}" — ${approved ? "khách đã duyệt" : "khách yêu cầu sửa"}.`,
           href: baseHref,
           dedupeKey: `client-decision:${idToString(updated._id)}:${attemptKey}`,
         });
@@ -470,7 +470,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           action: "review.auto_approved",
           entityType: "review",
           entityId: idToString(updated._id),
-          summary: `Automatically approved ${versionLabel} of "${video.title}" after no client response`,
+          summary: `Tự động duyệt ${versionLabel} của "${video.title}" vì khách không trả lời`,
           metadata: {
             versionNumber: updated.versionNumber,
             requestType: request?.requestType ?? null,
@@ -492,8 +492,8 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           assetId: updated._id,
           actorId: null,
           type: "review.auto_approved",
-          title: "Automatically approved",
-          body: `${versionLabel} of "${video.title}" was approved automatically because there was no client response before the deadline.`,
+          title: "Đã tự động duyệt",
+          body: `${versionLabel} của "${video.title}" được tự động duyệt vì khách không phản hồi trước hạn.`,
           href: baseHref,
           dedupeKey: `auto-approve:${idToString(updated._id)}`,
         });
@@ -509,7 +509,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           action: "review.reopened",
           entityType: "review",
           entityId: idToString(updated._id),
-          summary: `Reopened ${versionLabel} of "${video.title}"`,
+          summary: `Mở lại ${versionLabel} của "${video.title}"`,
           metadata: {
             versionNumber: updated.versionNumber,
             reason: input.overrideReason ?? input.note ?? "",
@@ -562,7 +562,7 @@ export async function autoApproveExpiredInternalReview(assetId: ObjectId): Promi
 
   const videos = await videosCollection();
   const video = await videos.findOne({ _id: version.videoId });
-  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
   try {
     await performTransition({
@@ -591,7 +591,7 @@ export async function autoApproveExpiredRequest(
     const version = await getVersion(assetId);
     const videos = await videosCollection();
     const video = await videos.findOne({ _id: version.videoId });
-    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
     await performTransition({
       video,

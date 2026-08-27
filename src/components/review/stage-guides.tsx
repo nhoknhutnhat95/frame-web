@@ -16,10 +16,10 @@ import type { RenderedRect } from "@/lib/annotation";
 export type GuideMode = "off" | "safe" | "thirds" | "center";
 
 export const GUIDE_LABELS: Record<GuideMode, string> = {
-  off: "Off",
-  safe: "Safe areas",
-  thirds: "Rule of thirds",
-  center: "Centre",
+  off: "Tắt",
+  safe: "Vùng an toàn",
+  thirds: "Quy tắc một phần ba",
+  center: "Tâm khung",
 };
 
 export function StageGuides({ mode, rect }: { mode: GuideMode; rect: RenderedRect }) {

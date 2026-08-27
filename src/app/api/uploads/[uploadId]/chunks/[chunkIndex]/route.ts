@@ -27,12 +27,12 @@ export async function PUT(
     const user = await requireSession();
     const session = await loadSession(uploadId, user.id);
 
-    if (!request.body) throw badRequest("Chunk body is required");
+    if (!request.body) throw badRequest("Thiếu nội dung của mảnh dữ liệu");
 
     const contentLength = request.headers.get("content-length");
     const declaredBytes = contentLength === null ? null : Number(contentLength);
     if (declaredBytes !== null && !Number.isInteger(declaredBytes)) {
-      throw badRequest("Content-Length must be an integer");
+      throw badRequest("Content-Length phải là số nguyên");
     }
 
     const status = await receiveChunk({

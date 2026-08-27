@@ -114,7 +114,9 @@ describe("deleting a version", () => {
     await commentOn(v1._id, "The second half drags");
     await decide(v1, "client", "changes_requested");
 
-    const v2 = await makeVersion(project, await reloadVideo(video._id), { uploadedBy: creator.userId });
+    const v2 = await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+    });
     await commentOn(v2._id, "Better, but the title card is late");
 
     const result = await deleteNewestVersion(await reloadVideo(video._id), creator.userId);
@@ -185,9 +187,9 @@ describe("deleting a version", () => {
 
     // Deleting the only version is deleting the asset, and that is a different
     // decision with a different confirmation on it.
-    await expect(
-      deleteNewestVersion(await reloadVideo(video._id), creator.userId),
-    ).rejects.toThrow(/only version/i);
+    await expect(deleteNewestVersion(await reloadVideo(video._id), creator.userId)).rejects.toThrow(
+      /phiên bản duy nhất/i,
+    );
   });
 
   it("refuses when somebody uploaded while the page was open", async () => {
@@ -195,14 +197,16 @@ describe("deleting a version", () => {
       uploadedBy: creator.userId,
       workflowStatus: "superseded",
     });
-    const v2 = await makeVersion(project, await reloadVideo(video._id), { uploadedBy: creator.userId });
+    const v2 = await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+    });
     await makeVersion(project, await reloadVideo(video._id), { uploadedBy: creator.userId });
 
     // The reader was looking at v2 and pressed delete on it; v3 arrived in
     // between. Deleting v3 would remove work nobody on this page had seen.
     await expect(
       deleteNewestVersion(await reloadVideo(video._id), creator.userId, v2._id.toHexString()),
-    ).rejects.toThrow(/on v3 now/i);
+    ).rejects.toThrow(/đang ở v3/i);
 
     expect((await reloadVersion(v2._id)).status).not.toBe("deleted");
     expect(await reloadVideo(video._id).then((card) => card.currentAssetId)).not.toEqual(v1._id);

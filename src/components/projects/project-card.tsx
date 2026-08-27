@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ACCENT_CLASS } from "@/lib/constants";
-import { formatRelativeTime, pluralize } from "@/lib/format";
+import { formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ProjectDto } from "@/types/dto";
 
@@ -70,7 +70,7 @@ export function ProjectCard({
 
           {isArchived ? (
             <span className="absolute top-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-              Archived
+              Đã lưu trữ
             </span>
           ) : null}
         </div>
@@ -78,17 +78,15 @@ export function ProjectCard({
 
       <div className="flex items-center justify-between gap-2 px-1 pt-2">
         <p className="truncate text-xs text-muted-foreground">
-          {project.assetCount > 0
-            ? `${project.assetCount} ${pluralize(project.assetCount, "asset")} · `
-            : ""}
-          Updated {formatRelativeTime(project.updatedAt)}
+          {project.assetCount > 0 ? `${project.assetCount} tài sản · ` : ""}
+          Sửa {formatRelativeTime(project.updatedAt)}
         </p>
 
         {hasMenu ? (
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label={`Actions for ${project.name}`}
+              aria-label={`Thao tác với ${project.name}`}
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
@@ -97,11 +95,11 @@ export function ProjectCard({
                 <>
                   <DropdownMenuItem onSelect={() => onRename(project)}>
                     <Pencil aria-hidden />
-                    Rename
+                    Đổi tên
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onArchiveToggle(project)}>
                     {isArchived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-                    {isArchived ? "Restore" : "Archive"}
+                    {isArchived ? "Khôi phục" : "Lưu trữ"}
                   </DropdownMenuItem>
                 </>
               ) : null}
@@ -109,7 +107,7 @@ export function ProjectCard({
               {canDelete ? (
                 <DropdownMenuItem variant="destructive" onSelect={() => onDelete(project)}>
                   <Trash2 aria-hidden />
-                  Delete
+                  Xoá
                 </DropdownMenuItem>
               ) : null}
             </DropdownMenuContent>

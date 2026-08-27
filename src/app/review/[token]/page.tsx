@@ -15,7 +15,7 @@ import type { SharePermission } from "@/schemas/share-link";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Shared review",
+  title: "Bản chia sẻ để duyệt",
   // A share link should never be indexed, and the token must not leak through
   // a referrer when the guest follows a link away from the page.
   robots: { index: false, follow: false },

@@ -52,7 +52,7 @@ export function checkCompatibility(
     if (!matches(metadata.audioCodec, SUPPORTED_STANDALONE_AUDIO_CODECS)) {
       return {
         playable: false,
-        reason: `The audio codec ${metadata.audioCodec ?? "is unknown and"} cannot be played in a browser. Upload MP3, M4A (AAC), WAV, OGG (Opus or Vorbis) or FLAC.`,
+        reason: `Codec tiếng ${metadata.audioCodec ?? "không xác định và"} không phát được trên trình duyệt. Hãy tải lên MP3, M4A (AAC), WAV, OGG (Opus hoặc Vorbis) hay FLAC.`,
       };
     }
     return PLAYABLE;
@@ -61,7 +61,7 @@ export function checkCompatibility(
   if (!matches(metadata.videoCodec, SUPPORTED_VIDEO_CODECS)) {
     return {
       playable: false,
-      reason: `The video codec ${metadata.videoCodec ?? "is unknown and"} is not supported. Upload MP4 (H.264 or AV1) or WebM (VP8, VP9 or AV1).`,
+      reason: `Codec hình ${metadata.videoCodec ?? "không xác định và"} không được hỗ trợ. Hãy tải lên MP4 (H.264 hoặc AV1) hay WebM (VP8, VP9 hoặc AV1).`,
     };
   }
 

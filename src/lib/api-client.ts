@@ -56,8 +56,8 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
     throw new ApiClientError(
       "NETWORK_ERROR",
       error instanceof DOMException && error.name === "AbortError"
-        ? "Request cancelled"
-        : "Could not reach the server. Check your connection.",
+        ? "Yêu cầu đã bị huỷ"
+        : "Không kết nối được tới máy chủ. Kiểm tra lại đường truyền.",
       0,
     );
   }

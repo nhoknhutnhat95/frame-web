@@ -128,7 +128,10 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   const folders = db.collection(PHASE2_COLLECTION_NAMES.folders);
   // The listing for one level of one project, sorted by name.
   await record("folders.byParent", () =>
-    folders.createIndex({ projectId: 1, parentFolderId: 1, name: 1 }, { name: "folders_by_parent" }),
+    folders.createIndex(
+      { projectId: 1, parentFolderId: 1, name: 1 },
+      { name: "folders_by_parent" },
+    ),
   );
   // "Everything under this folder", which a move and a delete both need.
   await record("folders.byAncestor", () => folders.createIndex({ projectId: 1, ancestorIds: 1 }));

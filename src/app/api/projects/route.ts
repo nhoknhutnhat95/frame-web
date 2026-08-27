@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       action: "project.created",
       entityType: "project",
       entityId: project.id,
-      summary: `Created the project "${project.name}"`,
+      summary: `Tạo dự án "${project.name}"`,
     });
 
     return jsonCreated(project);

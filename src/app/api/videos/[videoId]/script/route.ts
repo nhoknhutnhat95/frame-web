@@ -31,7 +31,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/videos/[vid
     const script = await scriptSourceFor(context.video, current, {
       clientOnly: context.isClientReviewerOnly,
     });
-    if (!script) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "This asset has no script");
+    if (!script) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Tài sản này không có kịch bản");
 
     return jsonOk(script);
   } catch (error) {

@@ -34,6 +34,6 @@ export async function isAdmin(userId: string): Promise<boolean> {
 /** The signed-in user, refused unless they administer the installation. */
 export async function requireAdmin(): Promise<SessionUser> {
   const user = await requireSession();
-  if (!(await isAdmin(user.id))) throw forbidden("Only an administrator can do that");
+  if (!(await isAdmin(user.id))) throw forbidden("Chỉ quản trị viên mới làm được việc đó");
   return user;
 }

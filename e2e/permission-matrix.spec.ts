@@ -468,7 +468,6 @@ test("every route enforces the matrix", async () => {
     wrong.push(parts.join(" | "));
   }
 
-
   // --- and the same matrix, as the board draws it ------------------------
   //
   // The routes refusing correctly is only half of it: a screen that offers a
@@ -478,14 +477,14 @@ test("every route enforces the matrix", async () => {
   // proves they stayed together. It lives in this test rather than its own
   // because the actors are torn down after each one.
   const controls = [
-    { name: "New asset", allowed: WRITES },
-    { name: "New folder", allowed: WRITES },
+    { name: "Tài sản mới", allowed: WRITES },
+    { name: "Thư mục mới", allowed: WRITES },
   ];
   // A tab's accessible name carries its count badge — "Members 5" — so it is
   // matched by its start rather than exactly.
   const tabs = [
-    { name: "Members", match: /^Members/, allowed: ADMIN },
-    { name: "Settings", match: /^Settings/, allowed: ADMIN },
+    { name: "Thành viên", match: /^Members/, allowed: ADMIN },
+    { name: "Thiết lập", match: /^Settings/, allowed: ADMIN },
   ];
 
   for (const role of ROLES) {
@@ -498,9 +497,7 @@ test("every route enforces the matrix", async () => {
         (await page.getByRole("button", { name: control.name, exact: true }).count()) > 0;
       const should = control.allowed.includes(role);
       if (shown !== should) {
-        wrong.push(
-          `board: ${role} is ${shown ? "offered" : "not offered"} "${control.name}"`,
-        );
+        wrong.push(`board: ${role} is ${shown ? "offered" : "not offered"} "${control.name}"`);
       }
     }
 
@@ -521,4 +518,3 @@ test("every route enforces the matrix", async () => {
   // audit somebody has to run five times to see the whole picture.
   expect(wrong.join(" // "), `${wrong.length} of ${actions().length} actions disagree`).toBe("");
 });
-

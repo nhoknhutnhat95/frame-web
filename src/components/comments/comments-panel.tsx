@@ -20,13 +20,13 @@ import type { AssetDto, CommentDto } from "@/types/dto";
 import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 
 const SORT_LABEL: Record<CommentSort, string> = {
-  timeline: "Timeline order",
-  newest: "Newest first",
+  timeline: "Theo dòng thời gian",
+  newest: "Mới nhất trước",
 };
 
 const FILTER_LABEL: Record<CommentFilter, string> = {
-  all: "All comments",
-  open: "Open only",
+  all: "Tất cả bình luận",
+  open: "Chỉ chưa xử lý",
 };
 
 interface CommentsPanelProps {
@@ -90,8 +90,8 @@ export function CommentsPanel({
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search comments…"
-              aria-label="Search comments"
+              placeholder="Tìm trong bình luận…"
+              aria-label="Tìm trong bình luận"
               className="h-7 flex-1 text-sm"
             />
             <button
@@ -100,7 +100,7 @@ export function CommentsPanel({
                 setQuery("");
                 setIsSearching(false);
               }}
-              aria-label="Close comment search"
+              aria-label="Đóng ô tìm bình luận"
               className="flex size-7 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <X className="size-4" aria-hidden />
@@ -118,29 +118,29 @@ export function CommentsPanel({
                 <button
                   type="button"
                   onClick={() => setIsSearching(true)}
-                  aria-label="Search comments"
+                  aria-label="Tìm trong bình luận"
                   className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   <Search className="size-4" aria-hidden />
                 </button>
               </TooltipTrigger>
-              <TooltipContent>Search</TooltipContent>
+              <TooltipContent>Tìm</TooltipContent>
             </Tooltip>
 
             <DropdownMenu>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger
-                    aria-label="Filter comments"
+                    aria-label="Lọc bình luận"
                     className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <ListFilter className="size-4" aria-hidden />
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
-                <TooltipContent>Filter</TooltipContent>
+                <TooltipContent>Lọc</TooltipContent>
               </Tooltip>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Show</DropdownMenuLabel>
+                <DropdownMenuLabel>Hiện</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {(Object.keys(FILTER_LABEL) as CommentFilter[]).map((option) => (
                   <DropdownMenuItem key={option} onSelect={() => onFilterChange(option)}>
@@ -158,16 +158,16 @@ export function CommentsPanel({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger
-                    aria-label="Sort comments"
+                    aria-label="Sắp xếp bình luận"
                     className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
                     <ArrowDownUp className="size-4" aria-hidden />
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
-                <TooltipContent>Sort</TooltipContent>
+                <TooltipContent>Sắp xếp</TooltipContent>
               </Tooltip>
               <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Sort by</DropdownMenuLabel>
+                <DropdownMenuLabel>Sắp theo</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {(Object.keys(SORT_LABEL) as CommentSort[]).map((option) => (
                   <DropdownMenuItem key={option} onSelect={() => onSortChange(option)}>
@@ -190,16 +190,16 @@ export function CommentsPanel({
             <MessageSquareDashed className="size-8 text-muted-foreground" aria-hidden />
             <div className="flex flex-col gap-1">
               <p className="text-sm font-medium">
-                {query.trim() ? "No matching comments" : "No comments yet"}
+                {query.trim() ? "Không có bình luận nào khớp" : "Chưa có bình luận nào"}
               </p>
               <p className="text-xs text-muted-foreground">
                 {query.trim()
-                  ? "Try a different search."
+                  ? "Thử tìm từ khác."
                   : isReadOnly
-                    ? "Comments left here will appear in this panel."
+                    ? "Bình luận để lại ở đây sẽ hiện trong bảng này."
                     : capabilitiesOf(mediaKindOf(asset)).hasTimeline
-                      ? "Pause where you want feedback and leave the first note."
-                      : "Draw on the part you want to talk about, or just leave a note."}
+                      ? "Dừng ở chỗ bạn muốn góp ý rồi để lại ghi chú đầu tiên."
+                      : "Vẽ lên phần bạn muốn nói tới, hoặc chỉ cần để lại ghi chú."}
               </p>
             </div>
           </div>

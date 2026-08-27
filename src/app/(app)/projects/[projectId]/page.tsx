@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import { ProjectScreen } from "@/components/workflow/project-screen";
 import type { ProjectTabKey } from "@/components/workflow/project-tabs";
-import {
-  requireProjectContext,
-} from "@/server/permissions/permission-service";
+import { requireProjectContext } from "@/server/permissions/permission-service";
 import { listVideos } from "@/server/videos/video-service";
 import { assetCountFor } from "@/server/projects/project-service";
 import { guardPage } from "@/server/http/page-guard";
@@ -30,7 +28,7 @@ export async function generateMetadata({
     const { project } = await requireProjectContext(projectId);
     return { title: project.name };
   } catch {
-    return { title: "Project" };
+    return { title: "Dự án" };
   }
 }
 

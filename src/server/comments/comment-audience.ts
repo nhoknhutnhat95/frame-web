@@ -43,13 +43,13 @@ export function resolveWriteAudience(
     // An internal user writing to the client thread needs the client capability
     // (workspace admins have it; a plain creator does not).
     if (!context.capabilities.has("comment.client")) {
-      throw forbidden("You cannot post into the client conversation");
+      throw forbidden("Bạn không gửi được vào cuộc trao đổi với khách");
     }
     return "client";
   }
 
   if (!context.capabilities.has("comment.internal")) {
-    throw forbidden("You cannot comment on this asset");
+    throw forbidden("Bạn không bình luận được vào tài sản này");
   }
   return audience;
 }

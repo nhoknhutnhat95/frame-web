@@ -50,7 +50,7 @@ export async function POST(
       action: "member.joined",
       entityType: "member",
       entityId: idToString(member._id),
-      summary: `Added ${await displayNameFor(member.userId)} to "${context.project.name}" as ${namedRoles(input.roles)}`,
+      summary: `Thêm ${await displayNameFor(member.userId)} vào "${context.project.name}" với vai trò ${namedRoles(input.roles)}`,
       metadata: { roles: input.roles.join(",") },
     });
 
@@ -59,8 +59,8 @@ export async function POST(
       projectId: context.project._id,
       actorId: context.user.id,
       type: "member.added",
-      title: "You were added to a project",
-      body: `You now have access to "${context.project.name}".`,
+      title: "Bạn được thêm vào một dự án",
+      body: `Bạn đã có quyền xem "${context.project.name}".`,
       href: `/projects/${idToString(context.project._id)}`,
       dedupeKey: `member-added:${idToString(context.project._id)}:${input.userId}`,
     });

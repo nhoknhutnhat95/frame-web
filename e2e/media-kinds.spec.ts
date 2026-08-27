@@ -48,9 +48,9 @@ test("an image is reviewed without a timeline", async ({ browser }) => {
   // Nothing about moving through time: no scrubber, no play, no clock. The
   // name has to be exact — matching loosely also matches "Player settings",
   // which is a row that legitimately stays.
-  await expect(admin.page.getByRole("slider", { name: "Seek" })).toHaveCount(0);
-  await expect(admin.page.getByRole("button", { name: "Play", exact: true })).toHaveCount(0);
-  await expect(admin.page.getByRole("button", { name: "Loop playback" })).toHaveCount(0);
+  await expect(admin.page.getByRole("slider", { name: "Tua" })).toHaveCount(0);
+  await expect(admin.page.getByRole("button", { name: "Phát", exact: true })).toHaveCount(0);
+  await expect(admin.page.getByRole("button", { name: "Phát lặp" })).toHaveCount(0);
   // And no place for a timestamp on a comment that can only be about one place.
   await expect(admin.page.getByLabel(/^Comment will be placed at/)).toHaveCount(0);
 
@@ -66,8 +66,8 @@ test("an image is reviewed without a timeline", async ({ browser }) => {
   expect(rows).not.toContain("Speed");
   // And nothing that lifts one moment out of something that plays: a still is
   // already the frame, and the card menu hands over the original file.
-  expect(rows).not.toContain("Download still");
-  expect(rows).not.toContain("Set frame as thumbnail");
+  expect(rows).not.toContain("Tải khung hình về");
+  expect(rows).not.toContain("Đặt khung này làm ảnh đại diện");
 });
 
 test("a drawing on an image is anchored where it was made", async ({ browser }) => {
@@ -81,8 +81,8 @@ test("a drawing on an image is anchored where it was made", async ({ browser }) 
   await expect(admin.page.getByTestId("review-image")).toBeVisible({ timeout: 30_000 });
 
   // The whole point of putting an image through this app: marking it up.
-  await admin.page.getByLabel("Draw on this asset").click();
-  await admin.page.getByLabel("Draw Rectangle").click();
+  await admin.page.getByLabel("Vẽ lên tài sản này").click();
+  await admin.page.getByLabel("Vẽ hình chữ nhật").click();
 
   const stage = admin.page.getByTestId("video-stage");
   const box = (await stage.boundingBox())!;
@@ -93,8 +93,8 @@ test("a drawing on an image is anchored where it was made", async ({ browser }) 
   await admin.page.mouse.move(cx + 50, cy + 40, { steps: 10 });
   await admin.page.mouse.up();
 
-  await admin.page.getByLabel("Comment", { exact: true }).fill("Crop this tighter");
-  await admin.page.getByRole("button", { name: "Send comment" }).click();
+  await admin.page.getByLabel("Bình luận", { exact: true }).fill("Crop this tighter");
+  await admin.page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(admin.page.getByText("Crop this tighter")).toBeVisible({ timeout: 15_000 });
 
   // A still has no moment to jump to, so the comment carries no timecode chip.
@@ -124,7 +124,7 @@ test("audio keeps its timeline and loses everything about a picture", async ({ b
   await expect(admin.page.getByTestId("audio-waveform")).toBeVisible();
 
   // It still plays, so the scrubber stays.
-  await expect(admin.page.getByRole("slider", { name: "Seek" })).toBeVisible();
+  await expect(admin.page.getByRole("slider", { name: "Tua" })).toBeVisible();
 
   await openGear(admin.page);
   const rows = (await admin.page.getByRole("menuitem").allInnerTexts()).map(
@@ -134,20 +134,20 @@ test("audio keeps its timeline and loses everything about a picture", async ({ b
   // No picture: nothing to magnify, frame, or save as a still.
   expect(rows).not.toContain("Zoom");
   expect(rows).not.toContain("Guides");
-  expect(rows).not.toContain("Download still");
-  expect(rows).not.toContain("Set frame as thumbnail");
+  expect(rows).not.toContain("Tải khung hình về");
+  expect(rows).not.toContain("Đặt khung này làm ảnh đại diện");
   await admin.page.keyboard.press("Escape");
 
   // And no drawing tool, because there is nothing to draw on.
-  await expect(admin.page.getByLabel("Draw on this asset")).toHaveCount(0);
+  await expect(admin.page.getByLabel("Vẽ lên tài sản này")).toHaveCount(0);
 
   // A comment on audio is still anchored to a moment.
   await admin.page.getByTestId("review-video").evaluate((element: HTMLVideoElement) => {
     element.pause();
     element.currentTime = 2;
   });
-  await admin.page.getByLabel("Comment", { exact: true }).fill("Level drops here");
-  await admin.page.getByRole("button", { name: "Send comment" }).click();
+  await admin.page.getByLabel("Bình luận", { exact: true }).fill("Level drops here");
+  await admin.page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(admin.page.getByText("Level drops here")).toBeVisible({ timeout: 15_000 });
 
   const comment = admin.page.locator("article[data-comment-id]", {

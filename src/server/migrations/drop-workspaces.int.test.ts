@@ -42,14 +42,49 @@ describe("dropping the workspace layer", () => {
     });
 
     await db.collection("workspace_members").insertMany([
-      { _id: new ObjectId(), workspaceId, userId: "admin-user", role: "workspace_admin", createdAt: now, updatedAt: now },
-      { _id: new ObjectId(), workspaceId, userId: "plain-user", role: "workspace_member", createdAt: now, updatedAt: now },
-      { _id: new ObjectId(), workspaceId: otherWorkspaceId, userId: "stranger", role: "workspace_owner", createdAt: now, updatedAt: now },
+      {
+        _id: new ObjectId(),
+        workspaceId,
+        userId: "admin-user",
+        role: "workspace_admin",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        _id: new ObjectId(),
+        workspaceId,
+        userId: "plain-user",
+        role: "workspace_member",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        _id: new ObjectId(),
+        workspaceId: otherWorkspaceId,
+        userId: "stranger",
+        role: "workspace_owner",
+        createdAt: now,
+        updatedAt: now,
+      },
     ]);
 
     await db.collection("projects").insertMany([
-      { _id: projectId, workspaceId, name: "Campaign", status: "active", createdAt: now, updatedAt: now },
-      { _id: otherProjectId, workspaceId: otherWorkspaceId, name: "Elsewhere", status: "active", createdAt: now, updatedAt: now },
+      {
+        _id: projectId,
+        workspaceId,
+        name: "Campaign",
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        _id: otherProjectId,
+        workspaceId: otherWorkspaceId,
+        name: "Elsewhere",
+        status: "active",
+        createdAt: now,
+        updatedAt: now,
+      },
     ]);
 
     await db.collection("project_members").insertOne({
@@ -104,7 +139,9 @@ describe("dropping the workspace layer", () => {
       await db.collection("project_members").findOne({ projectId, userId: "stranger" }),
     ).toBeNull();
     expect(
-      await db.collection("project_members").findOne({ projectId: otherProjectId, userId: "admin-user" }),
+      await db
+        .collection("project_members")
+        .findOne({ projectId: otherProjectId, userId: "admin-user" }),
     ).toBeNull();
   });
 

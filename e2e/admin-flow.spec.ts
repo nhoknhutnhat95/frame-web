@@ -16,10 +16,7 @@ async function makeAdministrator(userId: string): Promise<void> {
     const { ObjectId } = await import("mongodb");
     await db.collection("user").updateOne(
       {
-        $or: [
-          { id: userId },
-          ...(ObjectId.isValid(userId) ? [{ _id: new ObjectId(userId) }] : []),
-        ],
+        $or: [{ id: userId }, ...(ObjectId.isValid(userId) ? [{ _id: new ObjectId(userId) }] : [])],
       },
       { $set: { isAdmin: true } },
     );
@@ -35,7 +32,7 @@ test("administration is closed to everybody who is not one", async ({ browser })
   await expect(person.page).toHaveURL(/\/projects$/, { timeout: 20_000 });
 
   // And the way in is not drawn for them either.
-  await expect(person.page.getByRole("link", { name: "Administration" })).toHaveCount(0);
+  await expect(person.page.getByRole("link", { name: "Quản trị" })).toHaveCount(0);
 
   // The routes underneath refuse it too, which is what actually matters: the
   // missing link is a courtesy, not a control.
@@ -54,14 +51,14 @@ test("an administrator creates an account that can sign in", async ({ browser })
   await expect(admin.page.getByTestId("admin-screen")).toBeVisible({ timeout: 20_000 });
 
   const email = `made-${Date.now()}@local.test`;
-  await admin.page.getByRole("button", { name: "New user" }).click();
+  await admin.page.getByRole("button", { name: "Người dùng mới" }).click();
 
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel("Name").fill("Made By Admin");
+  await dialog.getByLabel("Họ tên").fill("Made By Admin");
   await dialog.getByLabel("Email").fill(email);
   // Three characters, which sign-up would refuse. An administrator handing
   // somebody their first password is a different act from choosing your own.
-  await dialog.getByLabel("Password", { exact: true }).fill("111");
+  await dialog.getByLabel("Mật khẩu", { exact: true }).fill("111");
   await dialog.getByRole("button", { name: "Create" }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 

@@ -3,7 +3,7 @@
 const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"] as const;
 
 export function formatBytes(bytes: number | null | undefined, fractionDigits = 1): string {
-  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return "Unknown";
+  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return "Không rõ";
   if (bytes === 0) return "0 B";
   const exponent = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), BYTE_UNITS.length - 1);
   const value = bytes / 1024 ** exponent;
@@ -12,7 +12,7 @@ export function formatBytes(bytes: number | null | undefined, fractionDigits = 1
 }
 
 export function formatResolution(width: number | null, height: number | null): string {
-  if (!width || !height) return "Unknown";
+  if (!width || !height) return "Không rõ";
   return `${width} × ${height}`;
 }
 
@@ -34,32 +34,34 @@ const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ["minute", 60 * 1000],
 ];
 
-/** "Updated 7h ago"-style label. Deterministic given `now`, so it is testable. */
+/** "Sửa 7g trước"-style label. Deterministic given `now`, so it is testable. */
 export function formatRelativeTime(input: string | Date, now: Date = new Date()): string {
   const date = typeof input === "string" ? new Date(input) : input;
   const elapsed = date.getTime() - now.getTime();
-  if (!Number.isFinite(elapsed)) return "Unknown";
+  if (!Number.isFinite(elapsed)) return "Không rõ";
 
   const absolute = Math.abs(elapsed);
-  if (absolute < 60_000) return "just now";
+  if (absolute < 60_000) return "vừa xong";
 
   for (const [unit, msPerUnit] of RELATIVE_UNITS) {
     if (absolute >= msPerUnit) {
       const value = Math.round(elapsed / msPerUnit);
-      const suffix = unit === "hour" ? "h" : unit === "minute" ? "m" : unit === "day" ? "d" : null;
+      const suffix = unit === "hour" ? "g" : unit === "minute" ? "p" : unit === "day" ? "ng" : null;
       if (suffix) {
-        return elapsed < 0 ? `${Math.abs(value)}${suffix} ago` : `in ${Math.abs(value)}${suffix}`;
+        return elapsed < 0
+          ? `${Math.abs(value)}${suffix} trước`
+          : `sau ${Math.abs(value)}${suffix}`;
       }
-      return new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(value, unit);
+      return new Intl.RelativeTimeFormat("vi", { numeric: "auto" }).format(value, unit);
     }
   }
-  return "just now";
+  return "vừa xong";
 }
 
 export function formatAbsoluteDate(input: string | Date): string {
   const date = typeof input === "string" ? new Date(input) : input;
-  if (Number.isNaN(date.getTime())) return "Unknown";
-  return new Intl.DateTimeFormat("en", {
+  if (Number.isNaN(date.getTime())) return "Không rõ";
+  return new Intl.DateTimeFormat("vi", {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -76,19 +78,19 @@ export function formatAbsoluteDate(input: string | Date): string {
  * reader has one.
  */
 export function formatRemaining(ms: number): string {
-  if (ms <= 0) return "Deadline passed";
+  if (ms <= 0) return "Đã quá hạn";
   const totalMinutes = Math.floor(ms / 60_000);
   const days = Math.floor(totalMinutes / (60 * 24));
   const hours = Math.floor((totalMinutes % (60 * 24)) / 60);
   const minutes = totalMinutes % 60;
 
-  if (days > 0) return `${days}d ${hours}h left`;
-  if (hours > 0) return `${hours}h ${minutes}m left`;
-  return `${minutes}m left`;
+  if (days > 0) return `còn ${days}ng ${hours}g`;
+  if (hours > 0) return `còn ${hours}g ${minutes}p`;
+  return `còn ${minutes}p`;
 }
 
 export function shortHash(hash: string | null | undefined, length = 12): string {
-  if (!hash) return "Not computed";
+  if (!hash) return "Chưa tính";
   return hash.length <= length ? hash : `${hash.slice(0, length)}…`;
 }
 
@@ -99,8 +101,4 @@ export function initialsOf(name: string | null | undefined): string {
   const parts = trimmed.split(/\s+/).filter(Boolean);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return count === 1 ? singular : plural;
 }

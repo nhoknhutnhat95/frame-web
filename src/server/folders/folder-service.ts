@@ -54,7 +54,7 @@ export interface BreadcrumbDto {
 function normaliseName(raw: string): string {
   // Collapse whitespace so "A  B" and "A B" cannot both exist looking alike.
   const name = raw.replace(/\s+/g, " ").trim();
-  if (!name) throw validationFailed("A folder needs a name");
+  if (!name) throw validationFailed("Thư mục cần có tên");
   if (name.length > MAX_FOLDER_NAME_LENGTH) {
     throw validationFailed(
       `A folder name cannot be longer than ${MAX_FOLDER_NAME_LENGTH} characters`,
@@ -62,7 +62,7 @@ function normaliseName(raw: string): string {
   }
   // A name is a path segment on screen; these would make it ambiguous.
   if (name === "." || name === ".." || name.includes("/") || name.includes("\\")) {
-    throw validationFailed("A folder name cannot contain a slash");
+    throw validationFailed("Tên thư mục không được chứa dấu gạch chéo");
   }
   return name;
 }
@@ -100,12 +100,12 @@ export async function requireFolder(
   folderId: string | ObjectId,
 ): Promise<FolderDocument> {
   if (typeof folderId === "string" && !ObjectId.isValid(folderId)) {
-    throw notFound(ERROR_CODES.FOLDER_NOT_FOUND, "Folder not found");
+    throw notFound(ERROR_CODES.FOLDER_NOT_FOUND, "Không tìm thấy thư mục");
   }
   const id = typeof folderId === "string" ? new ObjectId(folderId) : folderId;
   const folders = await foldersCollection();
   const folder = await folders.findOne({ _id: id, projectId });
-  if (!folder) throw notFound(ERROR_CODES.FOLDER_NOT_FOUND, "Folder not found");
+  if (!folder) throw notFound(ERROR_CODES.FOLDER_NOT_FOUND, "Không tìm thấy thư mục");
   return folder;
 }
 
@@ -207,10 +207,13 @@ export async function moveFolder(
 
   if (destination) {
     if (destination._id.equals(folder._id)) {
-      throw conflict(ERROR_CODES.CONFLICT, "A folder cannot be moved into itself");
+      throw conflict(ERROR_CODES.CONFLICT, "Không thể chuyển một thư mục vào chính nó");
     }
     if (destination.ancestorIds.some((id) => id.equals(folder._id))) {
-      throw conflict(ERROR_CODES.CONFLICT, "A folder cannot be moved into one of its own folders");
+      throw conflict(
+        ERROR_CODES.CONFLICT,
+        "Không thể chuyển một thư mục vào thư mục con của chính nó",
+      );
     }
   }
 
@@ -241,10 +244,7 @@ export async function moveFolder(
     );
   } catch (error) {
     if (isDuplicateKeyError(error)) {
-      throw conflict(
-        ERROR_CODES.CONFLICT,
-        `A folder called "${folder.name}" is already in that folder`,
-      );
+      throw conflict(ERROR_CODES.CONFLICT, `Thư mục đó đã có sẵn một thư mục tên "${folder.name}"`);
     }
     throw error;
   }

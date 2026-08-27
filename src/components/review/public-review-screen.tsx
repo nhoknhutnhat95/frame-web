@@ -51,13 +51,13 @@ export function PublicReviewScreen({
             <>
               <MessageSquare className="size-3.5 text-muted-foreground" aria-hidden />
               <span className="text-xs text-muted-foreground">
-                You can leave comments on this video. They are visible to everyone with the link.
+                Bạn có thể để lại bình luận cho tài sản này. Ai có link đều nhìn thấy chúng.
               </span>
             </>
           ) : (
             <>
               <Eye className="size-3.5 text-muted-foreground" aria-hidden />
-              <span className="text-xs text-muted-foreground">This link is view only.</span>
+              <span className="text-xs text-muted-foreground">Link này chỉ để xem.</span>
             </>
           )}
         </div>

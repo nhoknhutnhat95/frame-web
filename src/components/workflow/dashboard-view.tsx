@@ -83,31 +83,31 @@ export function DashboardView({ data, overview }: DashboardViewProps) {
   }> = [
     {
       key: "clientReviewDueSoon",
-      title: "Client review due soon",
+      title: "Sắp hết hạn khách duyệt",
       icon: AlarmClock,
       emphasis: true,
     },
-    { key: "internalReview", title: "Waiting for your internal review", icon: Users },
-    { key: "clientReview", title: "Waiting for your client review", icon: Send },
-    { key: "changesRequested", title: "Changes requested", icon: RotateCcw },
-    { key: "draftsToSubmit", title: "Drafts to submit", icon: FileEdit },
-    { key: "clientResponded", title: "Client responded", icon: MessageSquare },
-    { key: "recentlyApproved", title: "Recently approved", icon: Check },
-    { key: "autoApproved", title: "Auto-approved", icon: Sparkles },
+    { key: "internalReview", title: "Chờ bạn duyệt nội bộ", icon: Users },
+    { key: "clientReview", title: "Chờ bạn duyệt phía khách", icon: Send },
+    { key: "changesRequested", title: "Đang bị yêu cầu sửa", icon: RotateCcw },
+    { key: "draftsToSubmit", title: "Bản nháp chờ gửi", icon: FileEdit },
+    { key: "clientResponded", title: "Khách đã trả lời", icon: MessageSquare },
+    { key: "recentlyApproved", title: "Vừa được duyệt", icon: Check },
+    { key: "autoApproved", title: "Tự động duyệt", icon: Sparkles },
   ];
 
   const hasAnything = cards.some((card) => data[card.key].length > 0);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
-      <h1 className="mb-5 text-2xl font-semibold tracking-tight">My work</h1>
+      <h1 className="mb-5 text-2xl font-semibold tracking-tight">Việc của tôi</h1>
 
       {overview ? <AdminOverview overview={overview} /> : null}
 
       {!hasAnything ? (
         <EmptyState
-          title="Nothing needs you right now"
-          description="Work assigned to you, and anything waiting on a decision, appears here."
+          title="Hiện chưa có gì cần bạn"
+          description="Việc được giao cho bạn, và bất cứ thứ gì đang chờ quyết định, sẽ hiện ở đây."
         />
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
@@ -170,7 +170,7 @@ export function DashboardView({ data, overview }: DashboardViewProps) {
                                   : "bg-primary/15 text-primary",
                             )}
                           >
-                            {item.isOverdue ? "Overdue" : REQUEST_TYPE_LABEL[item.requestType]}
+                            {item.isOverdue ? "Quá hạn" : REQUEST_TYPE_LABEL[item.requestType]}
                           </span>
                         ) : (
                           <WorkflowStatusBadge status={item.workflowStatus} />
@@ -190,25 +190,25 @@ export function DashboardView({ data, overview }: DashboardViewProps) {
 
 function AdminOverview({ overview }: { overview: AdminOverviewData }) {
   const stats: Array<{ label: string; value: number; tone?: "warning" | "danger" }> = [
-    { label: "Active projects", value: overview.projects.active },
-    { label: "Internal review", value: overview.videosByStatus.pending_internal_review ?? 0 },
-    { label: "Client review", value: overview.videosByStatus.pending_client_review ?? 0 },
-    { label: "Changes requested", value: overview.changesRequested },
+    { label: "Dự án đang chạy", value: overview.projects.active },
+    { label: "Duyệt nội bộ", value: overview.videosByStatus.pending_internal_review ?? 0 },
+    { label: "Khách duyệt", value: overview.videosByStatus.pending_client_review ?? 0 },
+    { label: "Bị yêu cầu sửa", value: overview.changesRequested },
     {
-      label: "Due soon",
+      label: "Sắp hết hạn",
       value: overview.clientReviewDueSoon,
       tone: overview.clientReviewDueSoon > 0 ? "warning" : undefined,
     },
     {
-      label: "Overdue",
+      label: "Quá hạn",
       value: overview.clientReviewOverdue,
       tone: overview.clientReviewOverdue > 0 ? "danger" : undefined,
     },
-    { label: "Urgent pending", value: overview.clientReviewPending.urgent },
-    { label: "Approved (7d)", value: overview.approvedLast7Days },
-    { label: "Auto-approved (7d)", value: overview.autoApprovedLast7Days },
+    { label: "Gấp đang chờ", value: overview.clientReviewPending.urgent },
+    { label: "Đã duyệt (7 ngày)", value: overview.approvedLast7Days },
+    { label: "Tự động duyệt (7 ngày)", value: overview.autoApprovedLast7Days },
     {
-      label: "Stuck in internal",
+      label: "Kẹt ở nội bộ",
       value: overview.stuckInInternalReview,
       tone: overview.stuckInInternalReview > 0 ? "warning" : undefined,
     },
@@ -216,7 +216,7 @@ function AdminOverview({ overview }: { overview: AdminOverviewData }) {
 
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-xs font-medium text-muted-foreground">Across your projects</h2>
+      <h2 className="mb-2 text-xs font-medium text-muted-foreground">Trên toàn bộ dự án của bạn</h2>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {stats.map((stat) => (
           <div

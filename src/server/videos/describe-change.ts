@@ -55,7 +55,7 @@ export async function describeVideoChange(
     const archived = changes.lifecycleStatus === "archived";
     return {
       action: archived ? "video.archived" : "video.restored",
-      summary: archived ? `Archived "${title}"` : `Restored "${title}"`,
+      summary: archived ? `Lưu trữ "${title}"` : `Khôi phục "${title}"`,
     };
   }
 
@@ -75,12 +75,12 @@ export async function describeVideoChange(
     );
 
     const parts: string[] = [];
-    if (added.length > 0) parts.push(`Tagged "${title}" ${listed(added)}`);
+    if (added.length > 0) parts.push(`Gắn thẻ ${listed(added)} cho "${title}"`);
     if (removed.length > 0) {
       parts.push(
         added.length > 0
-          ? `and took off ${listed(removed)}`
-          : `Took ${listed(removed)} off "${title}"`,
+          ? `và gỡ thẻ ${listed(removed)}`
+          : `Gỡ thẻ ${listed(removed)} khỏi "${title}"`,
       );
     }
 
@@ -88,37 +88,37 @@ export async function describeVideoChange(
       action: "video.tags_changed",
       // A request that sends the same tags back changes nothing, and saying so
       // beats a line claiming an edit that did not happen.
-      summary: parts.length > 0 ? parts.join(" ") : `Left the tags on "${title}" as they were`,
+      summary: parts.length > 0 ? parts.join(" ") : `Giữ nguyên các thẻ của "${title}"`,
     };
   }
 
   if (changes.title !== undefined && before.title !== after.title) {
-    return { action: "video.renamed", summary: `Renamed "${before.title}" to "${title}"` };
+    return { action: "video.renamed", summary: `Đổi tên "${before.title}" thành "${title}"` };
   }
 
   if (changes.internalReviewerIds !== undefined || changes.clientReviewerIds !== undefined) {
     const stages = [
-      changes.internalReviewerIds !== undefined ? "internal" : null,
-      changes.clientReviewerIds !== undefined ? "client" : null,
+      changes.internalReviewerIds !== undefined ? "nội bộ" : null,
+      changes.clientReviewerIds !== undefined ? "khách" : null,
     ].filter((stage): stage is string => stage != null);
     return {
       action: "video.renamed",
-      summary: `Changed the ${listed(stages)} reviewers on "${title}"`,
+      summary: `Đổi người duyệt ${listed(stages)} của "${title}"`,
     };
   }
 
   if (changes.description !== undefined) {
-    return { action: "video.renamed", summary: `Rewrote the description of "${title}"` };
+    return { action: "video.renamed", summary: `Viết lại mô tả của "${title}"` };
   }
 
   if (changes.folderId !== undefined) {
     return {
       action: "video.moved",
       summary: changes.destinationName
-        ? `Moved "${title}" into "${changes.destinationName}"`
-        : `Moved "${title}" to the top level`,
+        ? `Chuyển "${title}" vào "${changes.destinationName}"`
+        : `Chuyển "${title}" ra thư mục gốc`,
     };
   }
 
-  return { action: "video.renamed", summary: `Updated "${title}"` };
+  return { action: "video.renamed", summary: `Cập nhật "${title}"` };
 }

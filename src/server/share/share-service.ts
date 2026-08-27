@@ -114,7 +114,7 @@ export async function revokeShareLink(shareLinkId: ObjectId, actorId: string): P
     { $set: { revokedAt: now, updatedAt: now } },
     { returnDocument: "after" },
   );
-  if (!result) throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "Share link not found");
+  if (!result) throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "Không tìm thấy link chia sẻ");
 
   logger.info({ action: "share.revoke", resourceId: idToString(shareLinkId), userId: actorId });
 }
@@ -137,7 +137,7 @@ export async function resolvePublicReviewAccess(token: string): Promise<PublicRe
   const link = await links.findOne({ tokenHash: hashShareToken(token) });
 
   if (!link || !shareTokenMatches(token, link.tokenHash)) {
-    throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "This link is not valid");
+    throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "Link này không hợp lệ");
   }
 
   if (link.revokedAt != null) {
@@ -149,12 +149,11 @@ export async function resolvePublicReviewAccess(token: string): Promise<PublicRe
 
   const assets = await assetsCollection();
   const asset = await assets.findOne({ _id: link.assetId, status: { $ne: "deleted" } });
-  if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "This is no longer available");
+  if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Nội dung này không còn nữa");
 
   const projects = await projectsCollection();
   const project = await projects.findOne({ _id: link.projectId });
-  if (!project)
-    throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "This project is no longer available");
+  if (!project) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Dự án này không còn nữa");
 
   return { link, asset, project, permission: link.permission };
 }

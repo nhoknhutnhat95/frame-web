@@ -67,10 +67,10 @@ test.describe("review flow", () => {
 
     await seekTo(page, 2);
 
-    const composer = page.getByLabel("Comment", { exact: true });
+    const composer = page.getByLabel("Bình luận", { exact: true });
     await composer.click();
     await composer.fill("Logo appears too late");
-    await page.getByRole("button", { name: "Send comment" }).click();
+    await page.getByRole("button", { name: "Gửi bình luận" }).click();
 
     await expect(page.getByText("Logo appears too late")).toBeVisible({ timeout: 15_000 });
 
@@ -98,10 +98,10 @@ test.describe("review flow", () => {
     await waitForVideoReady(page);
 
     await seekTo(page, 2);
-    const composer = page.getByLabel("Comment", { exact: true });
+    const composer = page.getByLabel("Bình luận", { exact: true });
     await composer.click();
     await composer.fill("Logo appears too late");
-    await page.getByRole("button", { name: "Send comment" }).click();
+    await page.getByRole("button", { name: "Gửi bình luận" }).click();
     await expect(page.getByText("Logo appears too late")).toBeVisible({ timeout: 15_000 });
 
     // Reloading clears the selection a freshly posted comment starts with, so
@@ -120,7 +120,10 @@ test.describe("review flow", () => {
     // The card's own controls still belong to themselves: opening the menu
     // must not also move the playhead out from under whoever opened it.
     await seekTo(page, 0);
-    await page.getByRole("button", { name: /^Actions for comment/ }).first().click();
+    await page
+      .getByRole("button", { name: /^Actions for comment/ })
+      .first()
+      .click();
     await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
     expect(await currentTime(page)).toBeLessThan(0.5);
     await page.keyboard.press("Escape");
@@ -134,8 +137,8 @@ test.describe("review flow", () => {
 
     // A drawing made at one second in.
     await seekTo(page, 1);
-    await page.getByLabel("Draw on this asset").click();
-    await page.getByLabel("Draw Rectangle").click();
+    await page.getByLabel("Vẽ lên tài sản này").click();
+    await page.getByLabel("Vẽ hình chữ nhật").click();
 
     const stage = page.locator('[data-testid="video-stage"]');
     const box = (await stage.boundingBox())!;
@@ -143,8 +146,8 @@ test.describe("review flow", () => {
     await page.mouse.down();
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.65, { steps: 10 });
     await page.mouse.up();
-    await page.getByLabel("Comment", { exact: true }).fill("Fix this corner");
-    await page.getByRole("button", { name: "Send comment" }).click();
+    await page.getByLabel("Bình luận", { exact: true }).fill("Fix this corner");
+    await page.getByRole("button", { name: "Gửi bình luận" }).click();
     await expect(page.getByText("Fix this corner")).toBeVisible({ timeout: 15_000 });
 
     const drawing = page.getByTestId("annotation-stage");
@@ -167,7 +170,7 @@ test.describe("review flow", () => {
 
     // And playing past it, then stopping, does not resurrect it. Pausing used
     // to re-enter the branch that kept it visible.
-    await page.getByRole("button", { name: "Play", exact: true }).first().click();
+    await page.getByRole("button", { name: "Phát", exact: true }).first().click();
     await page.waitForTimeout(2500);
     await page.evaluate(() => {
       document.querySelector<HTMLVideoElement>('[data-testid="review-video"]')!.pause();
@@ -181,8 +184,8 @@ test.describe("review flow", () => {
     await uploadAndOpen(page, "Drawing Flow");
     await waitForVideoReady(page);
 
-    await page.getByLabel("Draw on this asset").click();
-    await page.getByLabel("Draw Rectangle").click();
+    await page.getByLabel("Vẽ lên tài sản này").click();
+    await page.getByLabel("Vẽ hình chữ nhật").click();
 
     const stage = page.locator('[data-testid="video-stage"]');
     const box = (await stage.boundingBox())!;
@@ -192,8 +195,8 @@ test.describe("review flow", () => {
     await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.65, { steps: 12 });
     await page.mouse.up();
 
-    await page.getByLabel("Comment", { exact: true }).fill("Crop this area");
-    await page.getByRole("button", { name: "Send comment" }).click();
+    await page.getByLabel("Bình luận", { exact: true }).fill("Crop this area");
+    await page.getByRole("button", { name: "Gửi bình luận" }).click();
     await expect(page.getByText("Crop this area")).toBeVisible({ timeout: 15_000 });
 
     // Select the comment so its annotation renders.

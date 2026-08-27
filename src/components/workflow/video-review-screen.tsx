@@ -91,15 +91,15 @@ export function VideoReviewScreen({
             <Link
               href={projectHref}
               className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label="Back to project"
+              aria-label="Về dự án"
             >
               <ChevronLeft className="size-4" aria-hidden />
             </Link>
           </TooltipTrigger>
-          <TooltipContent>Back to {projectName}</TooltipContent>
+          <TooltipContent>Về {projectName}</TooltipContent>
         </Tooltip>
 
-        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+        <nav aria-label="Đường dẫn" className="flex min-w-0 items-center gap-1.5 text-sm">
           <Link
             href={projectHref}
             className="shrink-0 text-muted-foreground transition-colors duration-150 hover:text-foreground"
@@ -121,7 +121,7 @@ export function VideoReviewScreen({
             <Link
               href={previousHref ?? "#"}
               aria-disabled={previousHref == null}
-              aria-label="Previous asset"
+              aria-label="Tài sản trước"
               className={NAV_BUTTON}
               onClick={(event) => previousHref == null && event.preventDefault()}
             >
@@ -133,7 +133,7 @@ export function VideoReviewScreen({
             <Link
               href={nextHref ?? "#"}
               aria-disabled={nextHref == null}
-              aria-label="Next asset"
+              aria-label="Tài sản sau"
               className={NAV_BUTTON}
               onClick={(event) => nextHref == null && event.preventDefault()}
             >
@@ -153,7 +153,7 @@ export function VideoReviewScreen({
             className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <FileText className="size-3.5" aria-hidden />
-            {showScript ? "Hide script" : "Script"}
+            {showScript ? "Ẩn kịch bản" : "Kịch bản"}
           </button>
         ) : null}
 
@@ -163,7 +163,7 @@ export function VideoReviewScreen({
           aria-pressed={showChanges}
           className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          {showChanges ? "Hide changes" : "Changes & decisions"}
+          {showChanges ? "Ẩn thay đổi" : "Thay đổi & quyết định"}
         </button>
 
         {canShare ? <ShareDialog assetId={selectedVersion.id} /> : null}
@@ -205,7 +205,7 @@ export function VideoReviewScreen({
         {showChanges ? (
           <aside
             className="hidden w-[340px] shrink-0 flex-col border-l border-border bg-panel lg:flex"
-            aria-label="Changes and decisions"
+            aria-label="Thay đổi và quyết định"
           >
             <ChangesPanel
               version={selectedVersion}
@@ -221,11 +221,7 @@ export function VideoReviewScreen({
           screen rather than to the player, so scrubbing, commenting and even
           changing version all carry on underneath it. */}
       {script && showScript ? (
-        <ScriptWindow
-          script={script}
-          projectId={projectId}
-          onClose={() => setShowScript(false)}
-        />
+        <ScriptWindow script={script} projectId={projectId} onClose={() => setShowScript(false)} />
       ) : null}
     </div>
   );

@@ -42,7 +42,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/comments/[
       action: "comment.updated",
       entityType: "comment",
       entityId: commentId,
-      summary: `Edited a comment on "${access.asset.displayName}"`,
+      summary: `Sửa một bình luận trên "${access.asset.displayName}"`,
     });
 
     return jsonOk(updated);
@@ -74,7 +74,7 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/comments
       action: "comment.deleted",
       entityType: "comment",
       entityId: commentId,
-      summary: `Deleted a comment on "${access.asset.displayName}"`,
+      summary: `Xoá một bình luận trên "${access.asset.displayName}"`,
     });
 
     return noContent();

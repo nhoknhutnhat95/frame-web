@@ -158,7 +158,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/videos/[v
         action: "version.deleted",
         entityType: "version",
         entityId: idToString(removed._id),
-        summary: `Deleted v${removed.versionNumber} of "${context.video.title}"`,
+        summary: `Xoá v${removed.versionNumber} của "${context.video.title}"`,
         metadata: { versionNumber: removed.versionNumber, fellBackTo: current.versionNumber },
       });
 
@@ -178,7 +178,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/videos/[v
       action: "video.archived",
       entityType: "video",
       entityId: idToString(context.video._id),
-      summary: `Deleted the video "${context.video.title}"`,
+      summary: `Xoá tài sản "${context.video.title}"`,
     });
 
     return jsonOk({ removed: "asset" as const });

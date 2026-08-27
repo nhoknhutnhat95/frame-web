@@ -12,7 +12,14 @@ import { handleRouteError, jsonOk, readJsonBody } from "@/server/http/respond";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const bodySchema = z.object({ atSeconds: z.number().min(0).max(24 * 60 * 60) }).strict();
+const bodySchema = z
+  .object({
+    atSeconds: z
+      .number()
+      .min(0)
+      .max(24 * 60 * 60),
+  })
+  .strict();
 
 /**
  * Replaces the version's poster with the frame somebody is looking at.
@@ -34,14 +41,11 @@ export async function PATCH(
     const { asset } = await requireAssetAccess(assetId, "video.updateMetadata");
 
     if (!asset.storageKey || asset.status !== "ready") {
-      throw new AppError(ERROR_CODES.ASSET_NOT_READY, "This asset is not ready yet", 409);
+      throw new AppError(ERROR_CODES.ASSET_NOT_READY, "Tài sản này chưa sẵn sàng", 409);
     }
 
     const storage = getMediaStorage();
-    const posterStorageKey = buildPosterKey(
-      asset.projectId.toHexString(),
-      asset._id.toHexString(),
-    );
+    const posterStorageKey = buildPosterKey(asset.projectId.toHexString(), asset._id.toHexString());
     const outputPath = storage.resolvePath(posterStorageKey);
     await mkdir(path.dirname(outputPath), { recursive: true });
 
@@ -55,7 +59,7 @@ export async function PATCH(
     if (!created) {
       throw new AppError(
         ERROR_CODES.INTERNAL_ERROR,
-        "That frame could not be saved as the thumbnail",
+        "Không lưu được khung hình đó làm ảnh đại diện",
         500,
       );
     }

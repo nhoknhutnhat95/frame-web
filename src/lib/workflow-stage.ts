@@ -24,10 +24,10 @@ export interface WorkflowStage {
 }
 
 export const WORKFLOW_STAGES: readonly WorkflowStage[] = [
-  { key: "draft", label: "Draft", longLabel: "Draft" },
-  { key: "internal", label: "Internal", longLabel: "Internal review" },
-  { key: "client", label: "Client", longLabel: "Client review" },
-  { key: "approved", label: "Approved", longLabel: "Approved" },
+  { key: "draft", label: "Nháp", longLabel: "Nháp" },
+  { key: "internal", label: "Nội bộ", longLabel: "Duyệt nội bộ" },
+  { key: "client", label: "Khách", longLabel: "Khách duyệt" },
+  { key: "approved", label: "Đã duyệt", longLabel: "Đã duyệt" },
 ];
 
 export type StageState = "todo" | "current" | "blocked" | "done";
@@ -86,13 +86,13 @@ export function stageProgressFor(status: WorkflowStatusDto | null): StageProgres
 export function describeStage(status: WorkflowStatusDto | null): string {
   const progress = stageProgressFor(status);
   if (progress.currentIndex < 0) {
-    return status === "superseded" ? "Replaced by a newer version" : "Not in the review workflow";
+    return status === "superseded" ? "Đã có bản mới thay thế" : "Không nằm trong quy trình duyệt";
   }
 
   const stage = WORKFLOW_STAGES[progress.currentIndex];
-  const position = `Step ${progress.currentIndex + 1} of ${WORKFLOW_STAGES.length}`;
+  const position = `Bước ${progress.currentIndex + 1}/${WORKFLOW_STAGES.length}`;
 
-  if (progress.isComplete) return `${position}: ${stage.longLabel}, complete`;
-  if (progress.isBlocked) return `${position}: ${stage.longLabel}, waiting on changes`;
+  if (progress.isComplete) return `${position}: ${stage.longLabel}, xong`;
+  if (progress.isBlocked) return `${position}: ${stage.longLabel}, đang chờ sửa`;
   return `${position}: ${stage.longLabel}`;
 }

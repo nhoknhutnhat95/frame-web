@@ -3,7 +3,15 @@
 import { useCallback, useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowDownAZ, Check, LayoutGrid, List, ListFilter, MoreHorizontal, Plus } from "lucide-react";
+import {
+  ArrowDownAZ,
+  Check,
+  LayoutGrid,
+  List,
+  ListFilter,
+  MoreHorizontal,
+  Plus,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,15 +41,15 @@ import type { ProjectSort, ProjectStatus } from "@/schemas/project";
 type ViewMode = "grid" | "list";
 
 const SORT_LABELS: Record<ProjectSort, string> = {
-  "name-asc": "Name A–Z",
-  "name-desc": "Name Z–A",
-  "updated-desc": "Recently updated",
-  "updated-asc": "Oldest updated",
+  "name-asc": "Tên A–Z",
+  "name-desc": "Tên Z–A",
+  "updated-desc": "Sửa gần nhất",
+  "updated-asc": "Sửa lâu nhất",
 };
 
 const FILTER_LABELS: Record<ProjectStatus, string> = {
-  active: "Active Projects",
-  archived: "Archived Projects",
+  active: "Dự án đang chạy",
+  archived: "Dự án đã lưu trữ",
 };
 
 interface ProjectDashboardProps {
@@ -51,7 +59,6 @@ interface ProjectDashboardProps {
   nextCursor: string | null;
   status: ProjectStatus;
   sort: ProjectSort;
-
 }
 
 export function ProjectDashboard({
@@ -60,7 +67,6 @@ export function ProjectDashboard({
   nextCursor,
   status,
   sort,
-
 }: ProjectDashboardProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -122,15 +128,15 @@ export function ProjectDashboard({
           method: "PATCH",
           body: values,
         });
-        toast.success("Project updated");
+        toast.success("Đã cập nhật dự án");
       } else {
         const created = await apiFetch<ProjectDto>("/api/projects", {
           method: "POST",
           body: values,
         });
-        toast.success("Project created", {
+        toast.success("Đã tạo dự án", {
           action: {
-            label: "Open",
+            label: "Mở",
             onClick: () => router.push(`/projects/${created.id}`),
           },
         });
@@ -138,7 +144,7 @@ export function ProjectDashboard({
       setFormOpen(false);
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not save the project"));
+      toast.error(messageFor(error, "Không lưu được dự án"));
     } finally {
       setIsSubmitting(false);
     }
@@ -151,10 +157,10 @@ export function ProjectDashboard({
         method: "PATCH",
         body: { status: nextStatus },
       });
-      toast.success(nextStatus === "archived" ? "Project archived" : "Project restored");
+      toast.success(nextStatus === "archived" ? "Đã lưu trữ dự án" : "Đã khôi phục dự án");
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not change the project status"));
+      toast.error(messageFor(error, "Không đổi được trạng thái dự án"));
     }
   }
 
@@ -166,11 +172,11 @@ export function ProjectDashboard({
         method: "DELETE",
         body: { confirm: true },
       });
-      toast.success("Project deleted");
+      toast.success("Đã xoá dự án");
       setDeleting(null);
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not delete the project"));
+      toast.error(messageFor(error, "Không xoá được dự án"));
     } finally {
       setIsDeleting(false);
     }
@@ -189,7 +195,7 @@ export function ProjectDashboard({
     <div className={cn("flex min-h-0 flex-1 flex-col", isNavigating && "opacity-70")}>
       <div className="flex flex-wrap items-center justify-between gap-4 px-6 pt-6 pb-4">
         <div className="flex min-w-0 items-center gap-3">
-          <h1 className="truncate text-2xl font-semibold tracking-tight">Projects</h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight">Dự án</h1>
         </div>
 
         <div className="flex items-center gap-2">
@@ -198,21 +204,19 @@ export function ProjectDashboard({
               at this level any more: membership belongs to a project. */}
           <Button onClick={openCreate} size="sm">
             <Plus aria-hidden />
-            New Project
+            Dự án mới
           </Button>
 
           <DropdownMenu>
             <DropdownMenuTrigger
               className="flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              aria-label="Project list options"
+              aria-label="Tuỳ chọn danh sách dự án"
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem asChild>
-                <Link href={`/projects?status=archived&sort=${sort}`}>
-                  View archived projects
-                </Link>
+                <Link href={`/projects?status=archived&sort=${sort}`}>Xem dự án đã lưu trữ</Link>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -226,13 +230,13 @@ export function ProjectDashboard({
       <div className="flex flex-wrap items-center gap-3 px-6 pb-5">
         <div
           role="group"
-          aria-label="View mode"
+          aria-label="Kiểu hiển thị"
           className="flex items-center rounded-lg border border-border bg-panel p-0.5"
         >
           {(
             [
-              ["grid", LayoutGrid, "Grid view"],
-              ["list", List, "List view"],
+              ["grid", LayoutGrid, "Dạng lưới"],
+              ["list", List, "Dạng danh sách"],
             ] as const
           ).map(([mode, Icon, label]) => (
             <Tooltip key={mode}>
@@ -261,7 +265,7 @@ export function ProjectDashboard({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <ListFilter className="size-4" aria-hidden />
-            Filtered by <span className="text-foreground">{FILTER_LABELS[status]}</span>
+            Lọc theo <span className="text-foreground">{FILTER_LABELS[status]}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {(Object.keys(FILTER_LABELS) as ProjectStatus[]).map((option) => (
@@ -279,7 +283,7 @@ export function ProjectDashboard({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <ArrowDownAZ className="size-4" aria-hidden />
-            Sorted by <span className="text-foreground">{SORT_LABELS[sort]}</span>
+            Sắp xếp <span className="text-foreground">{SORT_LABELS[sort]}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {(Object.keys(SORT_LABELS) as ProjectSort[]).map((option) => (
@@ -299,22 +303,22 @@ export function ProjectDashboard({
         {visibleProjects.length === 0 ? (
           status === "archived" ? (
             <EmptyState
-              title="No archived projects"
-              description="Projects you archive appear here, and you can restore them at any time."
+              title="Chưa có dự án lưu trữ"
+              description="Dự án bạn lưu trữ sẽ nằm ở đây, và có thể khôi phục bất cứ lúc nào."
               action={
                 <Button variant="outline" onClick={() => setParam("status", "active")}>
-                  View active projects
+                  Xem dự án đang chạy
                 </Button>
               }
             />
           ) : (
             <EmptyState
-              title="No projects yet"
-              description="Create your first project to start uploading work for review."
+              title="Chưa có dự án nào"
+              description="Tạo dự án đầu tiên để bắt đầu tải công việc lên cho mọi người duyệt."
               action={
                 <Button onClick={openCreate}>
                   <Plus aria-hidden />
-                  New Project
+                  Dự án mới
                 </Button>
               }
             />
@@ -340,7 +344,7 @@ export function ProjectDashboard({
                 <span className="flex size-10 items-center justify-center rounded-full bg-panel-elevated">
                   <Plus className="size-5" aria-hidden />
                 </span>
-                <span className="text-sm">New Project</span>
+                <span className="text-sm">Dự án mới</span>
               </button>
             ) : null}
           </div>
@@ -361,7 +365,7 @@ export function ProjectDashboard({
         <LoadMore<ProjectDto>
           endpoint={`/api/projects?status=${status}&sort=${sort}`}
           cursor={cursor}
-          label="Load more projects"
+          label="Tải thêm dự án"
           onLoaded={(items, next) => {
             setExtraProjects((current) => [...current, ...items]);
             setCursor(next);

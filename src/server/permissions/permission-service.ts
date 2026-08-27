@@ -30,7 +30,7 @@ import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
  */
 
 export function toObjectId(value: string, label = "id"): ObjectId {
-  if (!ObjectId.isValid(value)) throw badRequest(`Invalid ${label}`);
+  if (!ObjectId.isValid(value)) throw badRequest(`${label} không hợp lệ`);
   return new ObjectId(value);
 }
 
@@ -68,7 +68,7 @@ export async function requireProjectContext(projectId: string | ObjectId): Promi
 
   const projects = await projectsCollection();
   const project = await projects.findOne({ _id: id });
-  if (!project) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found");
+  if (!project) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Không tìm thấy dự án");
 
   const projectRoles = await loadProjectRoles(id, user.id);
 
@@ -80,7 +80,7 @@ export async function requireProjectContext(projectId: string | ObjectId): Promi
 
   // Not a member, so it reads exactly like a project that is not there.
   if (projectRoles.length === 0 && !administersEverything) {
-    throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found");
+    throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Không tìm thấy dự án");
   }
 
   const roles = administersEverything
@@ -109,7 +109,7 @@ export function assertCan(
   message?: string,
 ): void {
   if (!context.capabilities.has(capability)) {
-    throw forbidden(message ?? "You do not have permission to do that");
+    throw forbidden(message ?? "Bạn không có quyền làm việc đó");
   }
 }
 
@@ -134,13 +134,13 @@ export async function requireVideoContext(
 
   const videos = await videosCollection();
   const video = await videos.findOne({ _id: id, lifecycleStatus: { $ne: "deleted" } });
-  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
   // Hide the video behind the same 404 the project would give.
   const context = await hideBehindNotFound(
     () => requireProjectContext(video.projectId),
     ERROR_CODES.ASSET_NOT_FOUND,
-    "Asset not found",
+    "Không tìm thấy tài sản",
   );
 
   if (capability) assertCan(context, capability);
@@ -152,7 +152,7 @@ export async function requireVideoContext(
   // how long it runs. The refusal is a 404 rather than a 403 so that asking
   // does not confirm the draft exists.
   if (context.isClientReviewerOnly && !(await isVideoClientVisible(video))) {
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
   }
 
   return { ...context, video };

@@ -40,7 +40,7 @@ async function makeAdministrator(userId: string): Promise<void> {
 async function openSettings(page: import("@playwright/test").Page, projectId: string) {
   await page.goto(`/projects/${projectId}`);
   await page.getByRole("tab", { name: /^Settings/ }).click();
-  await expect(page.getByRole("heading", { name: "Tags" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Thẻ" })).toBeVisible({ timeout: 20_000 });
 }
 
 test("a tag is made, renamed, recoloured and finally archived", async ({ browser }) => {
@@ -55,13 +55,13 @@ test("a tag is made, renamed, recoloured and finally archived", async ({ browser
 
   // Renaming is the whole point of this: before it, a tag named wrongly could
   // only be archived and made again, losing it from every video it was on.
-  await admin.page.getByRole("button", { name: "Rename the tag Hero cut" }).click();
-  await admin.page.getByLabel("Name for the tag Hero cut").fill("Hero cut v2");
+  await admin.page.getByRole("button", { name: "Đổi tên thẻ Hero cut" }).click();
+  await admin.page.getByLabel("Tên của thẻ Hero cut").fill("Hero cut v2");
 
-  await admin.page.getByLabel("Colour for the tag Hero cut").click();
+  await admin.page.getByLabel("Màu của thẻ Hero cut").click();
   await admin.page.getByRole("option", { name: "amber" }).click();
 
-  await admin.page.getByRole("button", { name: "Save the tag Hero cut" }).click();
+  await admin.page.getByRole("button", { name: "Lưu thẻ Hero cut" }).click();
   await expect(admin.page.getByText("Hero cut v2")).toBeVisible({ timeout: 20_000 });
 
   // The colour went with it, which a name alone would not have proved.
@@ -72,7 +72,7 @@ test("a tag is made, renamed, recoloured and finally archived", async ({ browser
   expect(colour).toBe("amber");
 
   // And archiving still works, now that it is no longer the only thing on offer.
-  await admin.page.getByRole("button", { name: "Archive the tag Hero cut v2" }).click();
+  await admin.page.getByRole("button", { name: "Lưu trữ thẻ Hero cut v2" }).click();
   await expect(admin.page.getByText("Hero cut v2")).toHaveCount(0, { timeout: 20_000 });
 });
 
@@ -85,24 +85,26 @@ test("an admin changes somebody's roles, and the change reaches them", async ({ 
   // A viewer is offered nothing to create with.
   await member.page.goto(`/projects/${projectId}`);
   await expect(member.page.getByRole("tab", { name: /Assets/ })).toBeVisible({ timeout: 20_000 });
-  await expect(member.page.getByRole("button", { name: "New asset", exact: true })).toHaveCount(0);
+  await expect(member.page.getByRole("button", { name: "Tài sản mới", exact: true })).toHaveCount(
+    0,
+  );
 
   await admin.page.goto(`/projects/${projectId}`);
   await admin.page.getByRole("tab", { name: /^Members/ }).click();
   await admin.page.getByRole("button", { name: `Actions for ${member.account.name}` }).click();
-  await admin.page.getByRole("menuitem", { name: "Change roles" }).click();
+  await admin.page.getByRole("menuitem", { name: "Đổi vai trò" }).click();
 
   const dialog = admin.page.getByRole("dialog");
   await expect(dialog).toBeVisible({ timeout: 20_000 });
-  await dialog.getByText("Content creator", { exact: true }).click();
-  await dialog.getByRole("button", { name: "Save roles" }).click();
+  await dialog.getByText("Người sản xuất", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Lưu vai trò" }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
   // The dialog says the change takes effect immediately, including on open
   // sessions — so the person on the other browser is where that is proved.
   await member.page.reload();
   await expect(
-    member.page.getByRole("button", { name: "New asset", exact: true }).first()
+    member.page.getByRole("button", { name: "Tài sản mới", exact: true }).first(),
   ).toBeVisible({ timeout: 20_000 });
 });
 
@@ -111,8 +113,8 @@ test("a project is archived from its own settings, and restored", async ({ brows
   const projectId = await createProject(admin.page, "Archive Me");
 
   await openSettings(admin.page, projectId);
-  await admin.page.getByRole("button", { name: "Archive project" }).click();
-  await expect(admin.page.getByRole("button", { name: "Restore project" })).toBeVisible({
+  await admin.page.getByRole("button", { name: "Lưu trữ dự án" }).click();
+  await expect(admin.page.getByRole("button", { name: "Khôi phục dự án" })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -129,8 +131,8 @@ test("a project is archived from its own settings, and restored", async ({ brows
   ).toBe("archived");
 
   await openSettings(admin.page, projectId);
-  await admin.page.getByRole("button", { name: "Restore project" }).click();
-  await expect(admin.page.getByRole("button", { name: "Archive project" })).toBeVisible({
+  await admin.page.getByRole("button", { name: "Khôi phục dự án" }).click();
+  await expect(admin.page.getByRole("button", { name: "Lưu trữ dự án" })).toBeVisible({
     timeout: 20_000,
   });
 });
@@ -140,14 +142,14 @@ test("deleting a project asks for its name, and then really removes it", async (
   const projectId = await createProject(admin.page, "Delete Me");
 
   await openSettings(admin.page, projectId);
-  await admin.page.getByRole("button", { name: "Delete project", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Xoá dự án", exact: true }).click();
 
   const dialog = admin.page.getByRole("alertdialog");
   await expect(dialog).toBeVisible({ timeout: 20_000 });
 
   // The confirmation is refused until the name is typed, because this takes the
   // files off the disk and there is nothing behind it.
-  const confirm = dialog.getByRole("button", { name: "Delete project" });
+  const confirm = dialog.getByRole("button", { name: "Xoá dự án" });
   await expect(confirm).toBeDisabled();
 
   await dialog.getByLabel(/Type .* to confirm/).fill("Delete Me");
@@ -208,10 +210,12 @@ test("an asset is tagged as it is made, and from its own menu afterwards", async
 
   // --- Tagged on the way in ------------------------------------------------
   await admin.page.goto(`/projects/${projectId}`);
-  await admin.page.getByRole("button", { name: "New asset", exact: true }).first().click();
+  await admin.page.getByRole("button", { name: "Tài sản mới", exact: true }).first().click();
 
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel("File", { exact: true }).setInputFiles("src/test/fixtures/sample-script.docx");
+  await dialog
+    .getByLabel("File", { exact: true })
+    .setInputFiles("src/test/fixtures/sample-script.docx");
   await dialog.getByRole("button", { name: "Hero", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "Hero", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -230,14 +234,17 @@ test("an asset is tagged as it is made, and from its own menu afterwards", async
     const video = await db
       .collection("videos")
       .findOne({ _id: ObjectId.createFromHexString(scriptId!) });
-    const tags = await db.collection("tags").find({ _id: { $in: video!.tagIds } }).toArray();
+    const tags = await db
+      .collection("tags")
+      .find({ _id: { $in: video!.tagIds } })
+      .toArray();
     return tags.map((tag) => tag.name as string);
   });
   expect(filed).toEqual(["Hero"]);
 
   // --- And changed from the card's own menu --------------------------------
   await cardOfKind(admin.page, "script").click({ button: "right" });
-  await admin.page.getByRole("menuitem", { name: "Tags" }).click();
+  await admin.page.getByRole("menuitem", { name: "Thẻ" }).click();
 
   // The one it already carries reads as on, which is what makes the row a
   // toggle rather than a list of things to add.
@@ -286,7 +293,7 @@ test("the log says which tag went on, and a viewer may put one there", async ({ 
   // somebody who cannot file what they are reading cannot find it again.
   await looker.page.goto(`/projects/${projectId}`);
   await cardOfKind(looker.page, "script").click({ button: "right" });
-  await looker.page.getByRole("menuitem", { name: "Tags" }).click();
+  await looker.page.getByRole("menuitem", { name: "Thẻ" }).click();
   await looker.page.getByRole("menuitem", { name: "Hero" }).click();
   await looker.page.keyboard.press("Escape");
 
@@ -297,7 +304,7 @@ test("the log says which tag went on, and a viewer may put one there", async ({ 
   // Taking it off says so too, rather than being a second identical line.
   await looker.page.reload();
   await cardOfKind(looker.page, "script").click({ button: "right" });
-  await looker.page.getByRole("menuitem", { name: "Tags" }).click();
+  await looker.page.getByRole("menuitem", { name: "Thẻ" }).click();
   await looker.page.getByRole("menuitem", { name: "Hero" }).click();
   await looker.page.keyboard.press("Escape");
 
@@ -311,14 +318,14 @@ test("a tag can be made from the form that files something under it", async ({ b
 
   // No tags at all: the point is that the first one can be made here.
   await admin.page.goto(`/projects/${projectId}`);
-  await admin.page.getByRole("button", { name: "New asset", exact: true }).first().click();
+  await admin.page.getByRole("button", { name: "Tài sản mới", exact: true }).first().click();
 
   const dialog = admin.page.getByRole("dialog");
   await dialog
     .getByLabel("File", { exact: true })
     .setInputFiles("src/test/fixtures/sample-script.docx");
   await dialog.getByRole("button", { name: "New tag" }).click();
-  await dialog.getByLabel("Name for the new tag").fill("Made here");
+  await dialog.getByLabel("Tên thẻ mới").fill("Made here");
   await dialog.getByRole("button", { name: "Create" }).click();
 
   // Made in order to be used, so it is already on.
@@ -336,18 +343,21 @@ test("a tag can be made from the form that files something under it", async ({ b
     const video = await db
       .collection("videos")
       .findOne({ _id: ObjectId.createFromHexString(scriptId!) });
-    const tags = await db.collection("tags").find({ _id: { $in: video!.tagIds } }).toArray();
+    const tags = await db
+      .collection("tags")
+      .find({ _id: { $in: video!.tagIds } })
+      .toArray();
     return tags.map((tag) => tag.name as string);
   });
   expect(filed).toEqual(["Made here"]);
 
   // And the card's own menu can make one too, for the same reason.
   await cardOfKind(admin.page, "script").click({ button: "right" });
-  await admin.page.getByRole("menuitem", { name: "Tags" }).click();
-  await admin.page.getByRole("menuitem", { name: "New tag…" }).click();
+  await admin.page.getByRole("menuitem", { name: "Thẻ" }).click();
+  await admin.page.getByRole("menuitem", { name: "Thẻ mới…" }).click();
 
   const madeDialog = admin.page.getByRole("dialog");
-  await madeDialog.getByLabel("Name for the new tag").fill("From the menu");
+  await madeDialog.getByLabel("Tên thẻ mới").fill("From the menu");
   await madeDialog.getByRole("button", { name: "Create" }).click();
   await expect(madeDialog).toBeHidden({ timeout: 20_000 });
 
@@ -380,11 +390,11 @@ test("the log names the person and both sides of what changed", async ({ browser
   await admin.page.goto(`/projects/${projectId}`);
   await admin.page.getByRole("tab", { name: /^Members/ }).click();
   await admin.page.getByRole("button", { name: `Actions for ${member.account.name}` }).click();
-  await admin.page.getByRole("menuitem", { name: "Change roles" }).click();
+  await admin.page.getByRole("menuitem", { name: "Đổi vai trò" }).click();
 
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByText("Content creator", { exact: true }).click();
-  await dialog.getByRole("button", { name: "Save roles" }).click();
+  await dialog.getByText("Người sản xuất", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Lưu vai trò" }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
   // --- a tag renamed and recoloured, which used to read "Renamed a tag to" --
@@ -393,11 +403,11 @@ test("the log names the person and both sides of what changed", async ({ browser
   await admin.page.getByRole("button", { name: "Add" }).click();
   await expect(admin.page.getByText("Hero", { exact: true })).toBeVisible({ timeout: 20_000 });
 
-  await admin.page.getByRole("button", { name: "Rename the tag Hero" }).click();
-  await admin.page.getByLabel("Name for the tag Hero").fill("Hero cut");
-  await admin.page.getByLabel("Colour for the tag Hero").click();
+  await admin.page.getByRole("button", { name: "Đổi tên thẻ Hero" }).click();
+  await admin.page.getByLabel("Tên của thẻ Hero").fill("Hero cut");
+  await admin.page.getByLabel("Màu của thẻ Hero").click();
   await admin.page.getByRole("option", { name: "amber" }).click();
-  await admin.page.getByRole("button", { name: "Save the tag Hero" }).click();
+  await admin.page.getByRole("button", { name: "Lưu thẻ Hero" }).click();
   await expect(admin.page.getByText("Hero cut")).toBeVisible({ timeout: 20_000 });
 
   await admin.page.goto(`/projects/${projectId}?tab=activity`);
@@ -440,20 +450,20 @@ test("a project's whole life reaches the audit log", async ({ browser }) => {
 
   // Renamed, archived, restored — each a different line, not three "Updated".
   await openSettings(admin.page, projectId);
-  await admin.page.getByRole("button", { name: "Archive project" }).click();
-  await expect(admin.page.getByRole("button", { name: "Restore project" })).toBeVisible({
+  await admin.page.getByRole("button", { name: "Lưu trữ dự án" }).click();
+  await expect(admin.page.getByRole("button", { name: "Khôi phục dự án" })).toBeVisible({
     timeout: 20_000,
   });
-  await admin.page.getByRole("button", { name: "Restore project" }).click();
-  await expect(admin.page.getByRole("button", { name: "Archive project" })).toBeVisible({
+  await admin.page.getByRole("button", { name: "Khôi phục dự án" }).click();
+  await expect(admin.page.getByRole("button", { name: "Lưu trữ dự án" })).toBeVisible({
     timeout: 20_000,
   });
 
   // And deleted, which had no line at all — not even a name in the vocabulary.
-  await admin.page.getByRole("button", { name: "Delete project", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Xoá dự án", exact: true }).click();
   const dialog = admin.page.getByRole("alertdialog");
   await dialog.getByLabel(/Type .* to confirm/).fill("Audited Project");
-  await dialog.getByRole("button", { name: "Delete project" }).click();
+  await dialog.getByRole("button", { name: "Xoá dự án" }).click();
   await expect(admin.page).toHaveURL(/\/projects$/, { timeout: 20_000 });
 
   await admin.page.goto("/admin");
@@ -486,9 +496,9 @@ test("sharing an asset by link, and taking it back, are both on the record", asy
   await admin.page.goto(`/projects/${projectId}/videos/${videoId}`);
   await admin.page.getByRole("button", { name: "Share", exact: true }).click();
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Create link" }).click();
+  await dialog.getByRole("button", { name: "Tạo link" }).click();
 
-  const revoke = dialog.getByRole("button", { name: "Revoke this share link" });
+  const revoke = dialog.getByRole("button", { name: "Thu hồi link chia sẻ này" });
   await expect(revoke.first()).toBeVisible({ timeout: 20_000 });
   await revoke.first().click();
   // Waited for rather than assumed: navigating away the instant the button is
@@ -502,7 +512,7 @@ test("sharing an asset by link, and taking it back, are both on the record", asy
   // A link works for whoever holds it, account or not — the one act here that
   // reaches outside the system entirely, and it had no line at all.
   await expect(rows.filter({ hasText: "Shared" }).first()).toBeVisible({ timeout: 20_000 });
-  await expect(rows.filter({ hasText: "Revoked the share link" }).first()).toBeVisible({
+  await expect(rows.filter({ hasText: "Thu hồi link chia sẻ" }).first()).toBeVisible({
     timeout: 20_000,
   });
 });

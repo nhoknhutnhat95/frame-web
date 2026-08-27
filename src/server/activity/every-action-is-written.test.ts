@@ -47,7 +47,10 @@ describe("the activity log's vocabulary", () => {
     // in ternaries assigned to a variable, so looking only at `action:` would
     // miss the review decisions entirely.
     const haystack = ROOTS.flatMap(filesUnder)
-      .filter((file) => file !== DECLARATION.replaceAll("/", "\\") && !file.endsWith("activity-service.ts"))
+      .filter(
+        (file) =>
+          file !== DECLARATION.replaceAll("/", "\\") && !file.endsWith("activity-service.ts"),
+      )
       .map((file) => readFileSync(file, "utf8"))
       .join("\n");
 

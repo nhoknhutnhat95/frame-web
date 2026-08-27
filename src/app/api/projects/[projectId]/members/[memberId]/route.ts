@@ -46,7 +46,7 @@ export async function PATCH(
         entityId: idToString(id),
         // Both sides of the change, in the words the screen uses. The log keeps
         // no more than this sentence, so what it does not say is lost.
-        summary: `Changed ${who} from ${namedRoles(before)} to ${namedRoles(changes.roles)}`,
+        summary: `Đổi vai trò của ${who} từ ${namedRoles(before)} sang ${namedRoles(changes.roles)}`,
         metadata: { roles: changes.roles.join(",") },
       });
 
@@ -57,8 +57,8 @@ export async function PATCH(
         projectId: context.project._id,
         actorId: context.user.id,
         type: "member.roles_changed",
-        title: "Your access changed",
-        body: `Your roles on "${context.project.name}" are now ${changes.roles.join(", ")}.`,
+        title: "Quyền của bạn đã thay đổi",
+        body: `Vai trò của bạn ở "${context.project.name}" giờ là ${namedRoles(changes.roles)}.`,
         href: `/projects/${idToString(context.project._id)}`,
       });
     }
@@ -75,8 +75,8 @@ export async function PATCH(
         entityId: idToString(id),
         summary:
           changes.status === "suspended"
-            ? `Suspended ${who} from "${context.project.name}"`
-            : `Let ${who} back into "${context.project.name}"`,
+            ? `Tạm ngưng ${who} khỏi "${context.project.name}"`
+            : `Cho ${who} vào lại "${context.project.name}"`,
       });
     }
 
@@ -105,7 +105,7 @@ export async function DELETE(
       action: "member.removed",
       entityType: "member",
       entityId: idToString(id),
-      summary: `Removed ${who} from "${context.project.name}"`,
+      summary: `Gỡ ${who} khỏi "${context.project.name}"`,
     });
 
     return noContent();

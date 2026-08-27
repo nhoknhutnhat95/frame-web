@@ -136,7 +136,7 @@ export function Timeline({
                     {comment.body ? (
                       <p className="mt-0.5 line-clamp-2 text-xs">{comment.body}</p>
                     ) : (
-                      <p className="mt-0.5 text-xs text-muted-foreground">Drawing</p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">Nét vẽ</p>
                     )}
                   </TooltipContent>
                 </Tooltip>
@@ -149,7 +149,7 @@ export function Timeline({
         ref={trackRef}
         role="slider"
         tabIndex={0}
-        aria-label="Seek"
+        aria-label="Tua"
         aria-valuemin={0}
         aria-valuemax={Math.round(durationMs)}
         aria-valuenow={Math.round(currentTimeMs)}

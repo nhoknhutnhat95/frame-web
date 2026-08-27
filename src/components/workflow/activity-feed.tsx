@@ -46,7 +46,7 @@ export function ActivityFeed({
       setItems((current) => [...current, ...page.items]);
       setCursor(page.nextCursor);
     } catch (error) {
-      toast.error(messageFor(error, "Could not load more activity"));
+      toast.error(messageFor(error, "Không tải thêm được hoạt động"));
     } finally {
       setIsLoading(false);
     }
@@ -55,8 +55,8 @@ export function ActivityFeed({
   if (items.length === 0) {
     return (
       <EmptyState
-        title="No activity yet"
-        description="Uploads, reviews and membership changes appear here."
+        title="Chưa có hoạt động nào"
+        description="Việc tải lên, duyệt và thay đổi thành viên sẽ hiện ở đây."
       />
     );
   }

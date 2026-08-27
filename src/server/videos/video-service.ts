@@ -753,7 +753,7 @@ export async function updateVideo(
     { $set: update },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
   logger.info({
     action: "video.update",
@@ -824,7 +824,7 @@ async function assertTagsBelongToProject(projectId: ObjectId, tagIds: ObjectId[]
     archivedAt: null,
   });
   if (found !== new Set(tagIds.map(idToString)).size) {
-    throw validationFailed("One or more tags do not belong to this project");
+    throw validationFailed("Có thẻ không thuộc dự án này");
   }
 }
 

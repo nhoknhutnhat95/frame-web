@@ -52,7 +52,7 @@ export async function POST(
       entityId: idToString(invitation._id),
       // The address is the only thing anybody knows about an invited person,
       // and it is exactly what the reader needs to recognise the invitation.
-      summary: `Invited ${input.email} to "${context.project.name}" as ${namedRoles(input.roles)}`,
+      summary: `Mời ${input.email} vào "${context.project.name}" với vai trò ${namedRoles(input.roles)}`,
       // The address is deliberately not logged in full.
       metadata: { roles: input.roles.join(",") },
     });
@@ -67,8 +67,8 @@ export async function POST(
         projectId: context.project._id,
         actorId: context.user.id,
         type: "member.invited",
-        title: "You have been invited to a project",
-        body: `${context.project.name} — accept to join as ${input.roles.join(", ")}.`,
+        title: "Bạn được mời vào một dự án",
+        body: `${context.project.name} — nhận lời mời để tham gia với vai trò ${namedRoles(input.roles)}.`,
         // The token is never stored in the clear, so the notification cannot
         // carry the link. It points at the projects page, where the invitation
         // is waiting with its own Accept button.

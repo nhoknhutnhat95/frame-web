@@ -92,7 +92,7 @@ export function NotificationBell() {
         <TooltipTrigger asChild>
           <PopoverTrigger
             className="relative flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : "Notifications"}
+            aria-label={unreadCount > 0 ? `Thông báo, ${unreadCount} chưa đọc` : "Thông báo"}
           >
             <Bell className="size-[18px]" aria-hidden />
             {unreadCount > 0 ? (
@@ -102,12 +102,12 @@ export function NotificationBell() {
             ) : null}
           </PopoverTrigger>
         </TooltipTrigger>
-        <TooltipContent side="right">Notifications</TooltipContent>
+        <TooltipContent side="right">Thông báo</TooltipContent>
       </Tooltip>
 
       <PopoverContent side="right" align="end" className="w-96 p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <h2 className="text-sm font-medium">Notifications</h2>
+          <h2 className="text-sm font-medium">Thông báo</h2>
           {unreadCount > 0 ? (
             <Button variant="ghost" size="sm" onClick={markAllRead} disabled={isLoading}>
               {isLoading ? (
@@ -115,16 +115,14 @@ export function NotificationBell() {
               ) : (
                 <CheckCheck className="size-3.5" aria-hidden />
               )}
-              Mark all read
+              Đánh dấu đã đọc hết
             </Button>
           ) : null}
         </div>
 
         <div className="max-h-96 overflow-y-auto">
           {items.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-muted-foreground">
-              Nothing new right now.
-            </p>
+            <p className="px-3 py-8 text-center text-sm text-muted-foreground">Chưa có gì mới.</p>
           ) : (
             <ul className="divide-y divide-border">
               {items.map((notification) => (

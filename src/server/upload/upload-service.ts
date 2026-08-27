@@ -179,17 +179,17 @@ export async function loadSession(
   userId: string,
 ): Promise<UploadSessionDocument> {
   if (!ObjectId.isValid(uploadId)) {
-    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Upload session not found");
+    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Không tìm thấy phiên tải lên");
   }
 
   const sessions = await uploadSessionsCollection();
   const session = await sessions.findOne({ _id: new ObjectId(uploadId) });
   if (!session) {
-    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Upload session not found");
+    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Không tìm thấy phiên tải lên");
   }
   if (session.userId !== userId) {
     // Hide the existence of another user's session behind a 404.
-    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Upload session not found");
+    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Không tìm thấy phiên tải lên");
   }
   if (session.expiresAt.getTime() <= Date.now()) {
     throw new AppError(
@@ -230,15 +230,15 @@ export async function receiveChunk(input: ReceiveChunkInput): Promise<UploadSess
     throw new AppError(ERROR_CODES.BAD_REQUEST, "Chunk index is out of range", 400);
   }
   if (session.status === "completed") {
-    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "This upload has already been completed");
+    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "Lượt tải lên này đã hoàn tất");
   }
   if (session.status === "cancelled") {
-    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "This upload was cancelled");
+    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "Lượt tải lên này đã bị huỷ");
   }
 
   const expected = expectedChunkBytes(session, index);
   if (declaredBytes != null && declaredBytes !== expected) {
-    throw conflict(ERROR_CODES.CHUNK_SIZE_MISMATCH, `Chunk ${index} should be ${expected} bytes`);
+    throw conflict(ERROR_CODES.CHUNK_SIZE_MISMATCH, `Mảnh ${index} phải có ${expected} byte`);
   }
 
   const uploadId = idToString(session._id);
@@ -263,7 +263,7 @@ export async function receiveChunk(input: ReceiveChunkInput): Promise<UploadSess
     { returnDocument: "after" },
   );
   if (!updated) {
-    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Upload session not found");
+    throw notFound(ERROR_CODES.UPLOAD_SESSION_NOT_FOUND, "Không tìm thấy phiên tải lên");
   }
 
   // Recompute from what is actually on disk rather than accumulating, so a
@@ -298,7 +298,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
   if (session.status === "completed") {
     const existing = await assets.findOne({ _id: session.assetId });
     if (existing) return serializeAsset(existing);
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
   }
 
   const claimed = await sessions.findOneAndUpdate(
@@ -307,7 +307,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     { returnDocument: "after" },
   );
   if (!claimed) {
-    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "This upload is already being finalised");
+    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "Lượt tải lên này đang được hoàn tất");
   }
 
   const projectId = idToString(session.projectId);
@@ -334,7 +334,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       action: "version.processing_failed",
       entityType: "version",
       entityId: assetId,
-      summary: `Could not process "${session.fileName}": ${message}`,
+      summary: `Không xử lý được "${session.fileName}": ${message}`,
       metadata: { code },
     });
 
@@ -374,7 +374,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     { $set: { status: "assembling", updatedAt: new Date() } },
     { returnDocument: "after" },
   );
-  if (!assembling) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+  if (!assembling) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
   const kind = mediaKindOf(assembling);
   const capabilities = capabilitiesOf(kind);
@@ -484,7 +484,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       },
       { returnDocument: "after" },
     );
-    if (!errored) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+    if (!errored) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
     // Link it anyway. A rejected file that is not a version of anything leaves
     // its video with nothing to show but a spinner, and the reason it was
@@ -561,7 +561,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     },
     { returnDocument: "after" },
   );
-  if (!ready) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+  if (!ready) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
   await sessions.updateOne(
     { _id: session._id },
@@ -634,10 +634,7 @@ export async function cancelUpload(uploadId: string, userId: string): Promise<vo
   const assets = await assetsCollection();
 
   if (session.status === "completed") {
-    throw conflict(
-      ERROR_CODES.UPLOAD_SESSION_STATE,
-      "This upload already finished and cannot be cancelled",
-    );
+    throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "Lượt tải lên này đã xong nên không huỷ được");
   }
 
   await sessions.updateOne(

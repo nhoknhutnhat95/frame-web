@@ -44,7 +44,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/projects/[p
       action: "tag.created",
       entityType: "tag",
       entityId: idToString(tag._id),
-      summary: `Created the tag "${tag.name}"`,
+      summary: `Tạo thẻ "${tag.name}"`,
     });
 
     return jsonCreated({

@@ -13,9 +13,7 @@ import { safeRedirect } from "@/components/auth/auth-form";
 describe("post sign-in redirect", () => {
   it("follows a path within the app", () => {
     expect(safeRedirect("/invitations/abc")).toBe("/invitations/abc");
-    expect(safeRedirect("/projects/123?tab=members")).toBe(
-      "/projects/123?tab=members",
-    );
+    expect(safeRedirect("/projects/123?tab=members")).toBe("/projects/123?tab=members");
   });
 
   it("falls back home when nothing was asked for", () => {

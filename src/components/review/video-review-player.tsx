@@ -353,7 +353,7 @@ export function VideoReviewPlayer({
 
   const exitDrawing = useCallback(() => {
     if (!drawing.isEmpty) {
-      const confirmed = window.confirm("Discard this drawing?");
+      const confirmed = window.confirm("Bỏ nét vẽ này?");
       if (!confirmed) return;
     }
     drawing.reset();
@@ -417,7 +417,7 @@ export function VideoReviewPlayer({
       setIsTimeLocked(false);
       void refreshComments();
     } catch (error) {
-      toast.error(messageFor(error, "Could not post the comment"));
+      toast.error(messageFor(error, "Không gửi được bình luận"));
     } finally {
       setIsSubmitting(false);
     }
@@ -431,7 +431,7 @@ export function VideoReviewPlayer({
       });
       setComments((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
     } catch (error) {
-      toast.error(messageFor(error, "Could not save the comment"));
+      toast.error(messageFor(error, "Không lưu được bình luận"));
     }
   }
 
@@ -443,7 +443,7 @@ export function VideoReviewPlayer({
       await apiFetch<void>(`/api/comments/${comment.id}`, { method: "DELETE" });
     } catch (error) {
       setComments(previous);
-      toast.error(messageFor(error, "Could not delete the comment"));
+      toast.error(messageFor(error, "Không xoá được bình luận"));
     }
   }
 
@@ -454,7 +454,7 @@ export function VideoReviewPlayer({
       });
       setComments((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
     } catch (error) {
-      toast.error(messageFor(error, "Could not update the comment"));
+      toast.error(messageFor(error, "Không cập nhật được bình luận"));
     }
   }
 
@@ -482,7 +482,7 @@ export function VideoReviewPlayer({
   function downloadStill() {
     const video = videoRef.current;
     if (!video || !video.videoWidth) {
-      toast.error("There is no frame to save yet");
+      toast.error("Chưa có khung hình nào để lưu");
       return;
     }
 
@@ -491,14 +491,14 @@ export function VideoReviewPlayer({
     canvas.height = video.videoHeight;
     const context = canvas.getContext("2d");
     if (!context) {
-      toast.error("This browser would not let the page read the frame");
+      toast.error("Trình duyệt này không cho trang đọc khung hình");
       return;
     }
     context.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     canvas.toBlob((blob) => {
       if (!blob) {
-        toast.error("This browser would not let the page read the frame");
+        toast.error("Trình duyệt này không cho trang đọc khung hình");
         return;
       }
       const url = URL.createObjectURL(blob);
@@ -531,10 +531,10 @@ export function VideoReviewPlayer({
         method: "PATCH",
         body: { atSeconds: video.currentTime },
       });
-      toast.success("Thumbnail updated");
+      toast.success("Đã đổi ảnh đại diện");
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not set that frame as the thumbnail"));
+      toast.error(messageFor(error, "Không đặt được khung đó làm ảnh đại diện"));
     } finally {
       setIsSavingThumbnail(false);
     }
@@ -769,7 +769,7 @@ export function VideoReviewPlayer({
               <button
                 type="button"
                 onClick={() => setIsPanelOpen((open) => !open)}
-                aria-label={isPanelOpen ? "Hide comments panel" : "Show comments panel"}
+                aria-label={isPanelOpen ? "Ẩn bảng bình luận" : "Hiện bảng bình luận"}
                 aria-expanded={isPanelOpen}
                 className="mr-2 hidden size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:flex"
               >
@@ -780,7 +780,7 @@ export function VideoReviewPlayer({
                 )}
               </button>
             </TooltipTrigger>
-            <TooltipContent>{isPanelOpen ? "Hide panel" : "Show panel"}</TooltipContent>
+            <TooltipContent>{isPanelOpen ? "Ẩn bảng" : "Hiện bảng"}</TooltipContent>
           </Tooltip>
         </div>
       ) : null}
@@ -896,7 +896,7 @@ export function VideoReviewPlayer({
             "hidden w-[360px] shrink-0 border-l border-border bg-panel lg:flex lg:flex-col",
             !isPanelOpen && "lg:hidden",
           )}
-          aria-label="Comments and fields"
+          aria-label="Bình luận và thông tin"
         >
           {panel}
         </aside>
@@ -909,14 +909,14 @@ export function VideoReviewPlayer({
         className="fixed right-4 bottom-4 z-30 shadow-lg lg:hidden"
       >
         <MessageSquare aria-hidden />
-        {comments.length > 0 ? comments.length : "Comments"}
+        {comments.length > 0 ? comments.length : "Bình luận"}
       </Button>
 
       <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-          <SheetTitle className="sr-only">Comments and fields</SheetTitle>
+          <SheetTitle className="sr-only">Bình luận và thông tin</SheetTitle>
           <SheetDescription className="sr-only">
-            Review comments and video metadata
+            Bình luận duyệt và thông tin của tài sản
           </SheetDescription>
           {panel}
         </SheetContent>

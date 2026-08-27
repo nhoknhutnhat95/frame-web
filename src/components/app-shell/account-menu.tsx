@@ -43,28 +43,28 @@ export function AccountMenu({ name, email, className }: AccountMenuProps) {
               "hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
               className,
             )}
-            aria-label={`Account menu for ${name || email}`}
+            aria-label={`Menu tài khoản của ${name || email}`}
           >
             {initialsOf(name || email)}
           </DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="right">Account</TooltipContent>
+        <TooltipContent side="right">Tài khoản</TooltipContent>
       </Tooltip>
 
       <DropdownMenuContent align="end" side="right" className="w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
-          <span className="truncate text-sm font-medium">{name || "Account"}</span>
+          <span className="truncate text-sm font-medium">{name || "Tài khoản"}</span>
           <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled>
           <User aria-hidden />
-          Profile settings
+          Thiết lập hồ sơ
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={handleSignOut} disabled={isSigningOut} variant="destructive">
           <LogOut aria-hidden />
-          {isSigningOut ? "Signing out…" : "Sign out"}
+          {isSigningOut ? "Đang đăng xuất…" : "Đăng xuất"}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

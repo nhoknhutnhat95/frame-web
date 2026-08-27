@@ -70,8 +70,8 @@ test("one gear holds quality, speed, guides and zoom", async ({ browser }) => {
     "Speed",
     "Guides",
     "Zoom",
-    "Set frame as thumbnail",
-    "Download still",
+    "Đặt khung này làm ảnh đại diện",
+    "Tải khung hình về",
   ]);
 
   // Each row shows where it currently stands, so the menu answers before it
@@ -94,8 +94,8 @@ test("zoom moves the picture, from the menu and from the keyboard", async ({ bro
   await expect(stage).toHaveAttribute("data-zoom", "fit");
 
   await openGear(admin.page);
-  await openSubmenu(admin.page, /^Zoom/, "Zoom in");
-  await admin.page.getByRole("menuitem", { name: "Zoom in", exact: true }).click();
+  await openSubmenu(admin.page, /^Zoom/, "Phóng to");
+  await admin.page.getByRole("menuitem", { name: "Phóng to", exact: true }).click();
   // Stepping in from a framing lands somewhere visibly larger, not at 100%.
   await expect(stage).toHaveAttribute("data-zoom", "1.5");
 
@@ -132,8 +132,8 @@ test("a stroke lands under the cursor however far the picture is zoomed", async 
   const stage = admin.page.getByTestId("video-stage");
   await expect(stage).toHaveAttribute("data-zoom", "2");
 
-  await admin.page.getByLabel("Draw on this asset").click();
-  await admin.page.getByLabel("Draw Rectangle").click();
+  await admin.page.getByLabel("Vẽ lên tài sản này").click();
+  await admin.page.getByLabel("Vẽ hình chữ nhật").click();
 
   // A small box around the middle of the stage. At 2x the picture overflows
   // the stage, so the middle of one is the middle of the other.
@@ -145,8 +145,8 @@ test("a stroke lands under the cursor however far the picture is zoomed", async 
   await admin.page.mouse.move(cx + 40, cy + 30, { steps: 10 });
   await admin.page.mouse.up();
 
-  await admin.page.getByLabel("Comment", { exact: true }).fill("Zoomed stroke");
-  await admin.page.getByRole("button", { name: "Send comment" }).click();
+  await admin.page.getByLabel("Bình luận", { exact: true }).fill("Zoomed stroke");
+  await admin.page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(admin.page.getByText("Zoomed stroke")).toBeVisible({ timeout: 15_000 });
 
   // What was actually stored, in the picture's own 0..1 coordinates. Read from
@@ -155,8 +155,7 @@ test("a stroke lands under the cursor however far the picture is zoomed", async 
   const shape = await withDb(async (db) => {
     const comment = await db.collection("comments").findOne({ body: "Zoomed stroke" });
     return comment?.annotation?.shapes?.[0] as
-      | { start: { x: number; y: number }; end: { x: number; y: number } }
-      | undefined;
+      { start: { x: number; y: number }; end: { x: number; y: number } } | undefined;
   });
 
   expect(shape).toBeTruthy();
@@ -187,8 +186,8 @@ test("guides draw over the frame and can be turned off again", async ({ browser 
   await expect(admin.page.getByTestId("stage-guides")).toHaveCount(0);
 
   await openGear(admin.page);
-  await openSubmenu(admin.page, /^Guides/, "Safe areas");
-  await admin.page.getByRole("menuitem", { name: "Safe areas", exact: true }).click();
+  await openSubmenu(admin.page, /^Guides/, "Vùng an toàn");
+  await admin.page.getByRole("menuitem", { name: "Vùng an toàn", exact: true }).click();
 
   const guides = admin.page.getByTestId("stage-guides");
   await expect(guides).toHaveAttribute("data-guides", "safe");
@@ -196,8 +195,8 @@ test("guides draw over the frame and can be turned off again", async ({ browser 
   await expect(guides.locator("rect")).toHaveCount(2);
 
   await openGear(admin.page);
-  await openSubmenu(admin.page, /^Guides/, "Off");
-  await admin.page.getByRole("menuitem", { name: "Off", exact: true }).click();
+  await openSubmenu(admin.page, /^Guides/, "Tắt");
+  await admin.page.getByRole("menuitem", { name: "Tắt", exact: true }).click();
   await expect(admin.page.getByTestId("stage-guides")).toHaveCount(0);
 });
 
@@ -220,14 +219,14 @@ test("the frame can be saved, and only an editor can put it on the card", async 
   await openGear(admin.page);
   const [download] = await Promise.all([
     admin.page.waitForEvent("download", { timeout: 30_000 }),
-    admin.page.getByRole("menuitem", { name: "Download still" }).click(),
+    admin.page.getByRole("menuitem", { name: "Tải khung hình về" }).click(),
   ]);
   // Named for the video and the moment, so a folder of stills stays legible.
   expect(download.suggestedFilename()).toMatch(/sample-5s .*\.png$/);
 
   await openGear(admin.page);
-  await admin.page.getByRole("menuitem", { name: "Set frame as thumbnail" }).click();
-  await expect(admin.page.getByText("Thumbnail updated")).toBeVisible({ timeout: 30_000 });
+  await admin.page.getByRole("menuitem", { name: "Đặt khung này làm ảnh đại diện" }).click();
+  await expect(admin.page.getByText("Đã đổi ảnh đại diện")).toBeVisible({ timeout: 30_000 });
 
   // A reviewer may watch and may save a still, but the card is not theirs to
   // change — and the row is absent rather than disabled.
@@ -235,6 +234,6 @@ test("the frame can be saved, and only an editor can put it on the card", async 
   await expect(reviewer.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
   await openGear(reviewer.page);
   const rows = await reviewer.page.getByRole("menuitem").allInnerTexts();
-  expect(rows.some((row) => row.startsWith("Download still"))).toBe(true);
-  expect(rows.some((row) => row.startsWith("Set frame as thumbnail"))).toBe(false);
+  expect(rows.some((row) => row.startsWith("Tải khung hình về"))).toBe(true);
+  expect(rows.some((row) => row.startsWith("Đặt khung này làm ảnh đại diện"))).toBe(false);
 });

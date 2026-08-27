@@ -11,7 +11,7 @@ import {
 import { PROJECT_ROLE_LABELS } from "@/lib/constants";
 import { formatAbsoluteDate } from "@/lib/format";
 
-export const metadata: Metadata = { title: "Project invitation" };
+export const metadata: Metadata = { title: "Lời mời vào dự án" };
 
 // The token decides everything on this page; nothing here may be cached.
 export const dynamic = "force-dynamic";
@@ -40,18 +40,18 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
     return (
       <Shell
         icon={<FileQuestion className="size-6 text-muted-foreground" aria-hidden />}
-        title="This invitation is not valid"
-        description="The link may have been mistyped, or the invitation was withdrawn. Ask whoever invited you to send a new one."
+        title="Lời mời này không hợp lệ"
+        description="Có thể link bị gõ sai, hoặc lời mời đã bị thu hồi. Hãy nhờ người mời gửi lại một lời mời mới."
       >
         <Button asChild variant="outline" className="w-full">
-          <Link href="/projects">Go to Frame Review</Link>
+          <Link href="/projects">Vào Frame Review</Link>
         </Button>
       </Shell>
     );
   }
 
   const roles = detail.roles.map((role) => PROJECT_ROLE_LABELS[role] ?? role).join(", ");
-  const invitedBy = detail.invitedByName ? ` by ${detail.invitedByName}` : "";
+  const invitedBy = detail.invitedByName ? ` bởi ${detail.invitedByName}` : "";
   const projectHref = `/projects/${detail.projectId}`;
   // Come back here after signing in, so the link is not spent for nothing.
   const returnTo = encodeURIComponent(`/invitations/${token}`);
@@ -60,17 +60,15 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
     return (
       <Shell
         icon={<Clock className="size-6 text-warning" aria-hidden />}
-        title={
-          state === "revoked" ? "This invitation was withdrawn" : "This invitation has expired"
-        }
+        title={state === "revoked" ? "Lời mời này đã bị thu hồi" : "Lời mời này đã hết hạn"}
         description={
           state === "revoked"
-            ? `The invitation to "${detail.projectName}" was revoked. Ask for a new one if you still need access.`
-            : `The invitation to "${detail.projectName}" expired on ${formatAbsoluteDate(detail.expiresAt)}. Ask for a new one.`
+            ? `Lời mời vào "${detail.projectName}" đã bị thu hồi. Hãy xin một lời mời mới nếu bạn vẫn cần vào.`
+            : `Lời mời vào "${detail.projectName}" đã hết hạn lúc ${formatAbsoluteDate(detail.expiresAt)}. Hãy xin một lời mời mới.`
         }
       >
         <Button asChild variant="outline" className="w-full">
-          <Link href="/projects">Go to Frame Review</Link>
+          <Link href="/projects">Vào Frame Review</Link>
         </Button>
       </Shell>
     );
@@ -80,11 +78,11 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
     return (
       <Shell
         icon={<MailOpen className="size-6 text-muted-foreground" aria-hidden />}
-        title="This invitation has already been used"
-        description={`If that was you, "${detail.projectName}" is already in your projects.`}
+        title="Lời mời này đã được dùng rồi"
+        description={`Nếu đó là bạn thì "${detail.projectName}" đã nằm trong danh sách dự án của bạn.`}
       >
         <Button asChild className="w-full">
-          <Link href={projectHref}>Open {detail.projectName}</Link>
+          <Link href={projectHref}>Mở {detail.projectName}</Link>
         </Button>
       </Shell>
     );
@@ -94,15 +92,15 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
     return (
       <Shell
         icon={<UserPlus className="size-6 text-primary" aria-hidden />}
-        title={`You have been invited to "${detail.projectName}"`}
-        description={`Invited${invitedBy} as ${roles}. Sign in as ${detail.email} to accept — the invitation only works for that address.`}
+        title={`Bạn được mời vào "${detail.projectName}"`}
+        description={`Được mời${invitedBy} với vai trò ${roles}. Đăng nhập bằng ${detail.email} để tham gia — lời mời chỉ dùng được với địa chỉ đó.`}
       >
         <div className="flex flex-col gap-2">
           <Button asChild className="w-full">
-            <Link href={`/sign-in?next=${returnTo}`}>Sign in</Link>
+            <Link href={`/sign-in?next=${returnTo}`}>Đăng nhập</Link>
           </Button>
           <Button asChild variant="outline" className="w-full">
-            <Link href={`/sign-up?next=${returnTo}`}>Create an account</Link>
+            <Link href={`/sign-up?next=${returnTo}`}>Tạo tài khoản</Link>
           </Button>
         </div>
       </Shell>
@@ -113,11 +111,11 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
     return (
       <Shell
         icon={<CircleAlert className="size-6 text-destructive" aria-hidden />}
-        title="This invitation is for a different account"
-        description={`It was sent to ${detail.email}. Sign in with that address to join "${detail.projectName}".`}
+        title="Lời mời này dành cho một tài khoản khác"
+        description={`Nó được gửi tới ${detail.email}. Hãy đăng nhập bằng địa chỉ đó để vào "${detail.projectName}".`}
       >
         <Button asChild variant="outline" className="w-full">
-          <Link href="/projects">Back to your projects</Link>
+          <Link href="/projects">Về danh sách dự án của bạn</Link>
         </Button>
       </Shell>
     );
@@ -126,13 +124,13 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
   return (
     <Shell
       icon={<UserPlus className="size-6 text-primary" aria-hidden />}
-      title={`Join "${detail.projectName}"`}
-      description={`You have been invited${invitedBy} to ${detail.projectName} as ${roles}.`}
+      title={`Tham gia "${detail.projectName}"`}
+      description={`Bạn được mời${invitedBy} vào ${detail.projectName} với vai trò ${roles}.`}
     >
       <dl className="flex flex-col gap-2 rounded-lg border border-border p-3 text-xs">
-        <Row label="Project" value={detail.projectName} />
-        <Row label="Your role" value={roles} />
-        <Row label="Invitation expires" value={formatAbsoluteDate(detail.expiresAt)} />
+        <Row label="Dự án" value={detail.projectName} />
+        <Row label="Vai trò của bạn" value={roles} />
+        <Row label="Lời mời hết hạn" value={formatAbsoluteDate(detail.expiresAt)} />
       </dl>
 
       <AcceptInvitation token={token} projectHref={projectHref} />

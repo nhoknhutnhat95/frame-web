@@ -142,7 +142,7 @@ describe("uploading a new version", () => {
     expect(error).toBeInstanceOf(AppError);
     expect(error!.status).toBe(409);
     // The refusal has to name the way forward, or it is just a wall.
-    expect(error!.message).toContain("reopen");
+    expect(error!.message).toContain("mở lại");
   });
 
   it("is allowed again after an admin reopens it", async () => {

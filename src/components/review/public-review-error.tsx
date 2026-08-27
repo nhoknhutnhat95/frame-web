@@ -7,26 +7,25 @@ const COPY: Partial<
 > = {
   [ERROR_CODES.SHARE_LINK_REVOKED]: {
     icon: Link2Off,
-    title: "This link has been revoked",
-    description:
-      "The person who shared this turned the link off. Ask them for a new one if you still need access.",
+    title: "Link này đã bị thu hồi",
+    description: "Người chia sẻ đã tắt link này. Hỏi họ xin link mới nếu bạn vẫn cần xem.",
   },
   [ERROR_CODES.SHARE_LINK_EXPIRED]: {
     icon: Clock,
-    title: "This link has expired",
-    description: "Share links can be set to expire. Ask the sender for a fresh link.",
+    title: "Link này đã hết hạn",
+    description: "Link chia sẻ có thể được đặt hạn. Hỏi người gửi xin một link mới.",
   },
   [ERROR_CODES.ASSET_NOT_FOUND]: {
     icon: FileQuestion,
-    title: "This is no longer available",
-    description: "The file behind this link was deleted.",
+    title: "Nội dung này không còn nữa",
+    description: "Tệp phía sau link này đã bị xoá.",
   },
 };
 
 const FALLBACK = {
   icon: FileQuestion,
-  title: "This link is not valid",
-  description: "Check that you copied the whole link, or ask the sender to share it again.",
+  title: "Link này không hợp lệ",
+  description: "Kiểm tra xem bạn đã chép đủ cả link chưa, hoặc nhờ người gửi chia sẻ lại.",
 };
 
 /** Public-facing failure states. Never reveals whether a token merely mistyped. */

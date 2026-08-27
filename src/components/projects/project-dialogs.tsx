@@ -65,7 +65,7 @@ function ProjectForm({ project, isSubmitting, onSubmit, onCancel }: ProjectFormP
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Enter a project name");
+      setError("Nhập tên dự án");
       return;
     }
     setError(null);
@@ -75,22 +75,22 @@ function ProjectForm({ project, isSubmitting, onSubmit, onCancel }: ProjectFormP
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-5">
       <DialogHeader>
-        <DialogTitle>{isEdit ? "Rename project" : "New project"}</DialogTitle>
+        <DialogTitle>{isEdit ? "Đổi tên dự án" : "Dự án mới"}</DialogTitle>
         <DialogDescription>
           {isEdit
-            ? "Update the project name, description and cover colour."
-            : "Give the project a name. You can upload assets into it right after."}
+            ? "Sửa tên, mô tả và màu bìa của dự án."
+            : "Đặt tên cho dự án. Ngay sau đó bạn có thể tải tài sản vào."}
         </DialogDescription>
       </DialogHeader>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="project-name">Name</Label>
+        <Label htmlFor="project-name">Tên</Label>
         <Input
           id="project-name"
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={PROJECT_NAME_MAX_LENGTH}
-          placeholder="Summer campaign"
+          placeholder="Chiến dịch hè"
           autoFocus
           aria-invalid={Boolean(error)}
           aria-describedby={error ? "project-name-error" : undefined}
@@ -103,19 +103,19 @@ function ProjectForm({ project, isSubmitting, onSubmit, onCancel }: ProjectFormP
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="project-description">Description</Label>
+        <Label htmlFor="project-description">Mô tả</Label>
         <Textarea
           id="project-description"
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           maxLength={PROJECT_DESCRIPTION_MAX_LENGTH}
-          placeholder="Optional"
+          placeholder="Không bắt buộc"
           rows={3}
         />
       </div>
 
       <fieldset className="flex flex-col">
-        <legend className="mb-2 text-sm font-medium">Cover colour</legend>
+        <legend className="mb-2 text-sm font-medium">Màu bìa</legend>
         <div className="flex flex-wrap gap-2">
           {PROJECT_ACCENTS.map((option) => (
             <button
@@ -139,11 +139,11 @@ function ProjectForm({ project, isSubmitting, onSubmit, onCancel }: ProjectFormP
 
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Cancel
+          Huỷ
         </Button>
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          {isEdit ? "Save changes" : "Create project"}
+          {isEdit ? "Lưu thay đổi" : "Tạo dự án"}
         </Button>
       </DialogFooter>
     </form>
@@ -206,18 +206,17 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
   return (
     <>
       <AlertDialogHeader>
-        <AlertDialogTitle className="break-words">Delete “{project.name}”?</AlertDialogTitle>
+        <AlertDialogTitle className="break-words">Xoá “{project.name}”?</AlertDialogTitle>
         <AlertDialogDescription>
-          This permanently deletes the project, its {project.assetCount} asset
-          {project.assetCount === 1 ? "" : "s"}, every comment and every share link. The files are
-          removed from disk. This cannot be undone.
+          Thao tác này xoá vĩnh viễn dự án, {project.assetCount} tài sản của nó, mọi bình luận và
+          mọi link chia sẻ. Các tệp bị xoá khỏi ổ đĩa. Không thể hoàn tác.
         </AlertDialogDescription>
       </AlertDialogHeader>
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="confirm-project-name">
-          Type <span className="font-medium break-all text-foreground">{project.name}</span> to
-          confirm
+          Gõ <span className="font-medium break-all text-foreground">{project.name}</span> để xác
+          nhận
         </Label>
         <Input
           id="confirm-project-name"
@@ -228,7 +227,7 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
       </div>
 
       <AlertDialogFooter>
-        <AlertDialogCancel>Cancel</AlertDialogCancel>
+        <AlertDialogCancel>Huỷ</AlertDialogCancel>
         <AlertDialogAction
           disabled={!confirmed || isDeleting}
           onClick={(event) => {
@@ -238,7 +237,7 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
           className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
         >
           {isDeleting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          Delete project
+          Xoá dự án
         </AlertDialogAction>
       </AlertDialogFooter>
     </>

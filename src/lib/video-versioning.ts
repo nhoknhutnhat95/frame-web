@@ -38,22 +38,22 @@ export function mayUploadNewVersion(status: WorkflowStatusDto | null): boolean {
  */
 export function versionRefusalHint(status: WorkflowStatusDto | null): string | null {
   if (mayUploadNewVersion(status)) return null;
-  if (status === "approved") return "Approved";
+  if (status === "approved") return "Đã duyệt";
   if (status === "pending_internal_review" || status === "pending_client_review") {
-    return "In review";
+    return "Đang duyệt";
   }
-  return "Not now";
+  return "Chưa được";
 }
 
 /** Why a new version cannot be uploaded, in words a person can act on. */
 export function versionRefusalReason(status: WorkflowStatusDto | null): string | null {
   if (mayUploadNewVersion(status)) return null;
   if (status === "approved") {
-    return "This version is approved. An admin has to reopen it before a new version can be uploaded.";
+    return "Bản này đã được duyệt. Quản trị phải mở lại thì mới tải bản mới lên được.";
   }
   if (status === "pending_internal_review" || status === "pending_client_review") {
-    return "This version is with a reviewer. Wait for their decision, or ask an admin to cancel the request.";
+    return "Bản này đang ở chỗ người duyệt. Chờ quyết định của họ, hoặc nhờ quản trị huỷ yêu cầu.";
   }
   // Everything reaching here has a status; the null case is always allowed.
-  return `A new version cannot be created while the current one is ${status?.replace(/_/g, " ") ?? "in this state"}`;
+  return "Không tạo được bản mới khi bản hiện tại đang ở trạng thái này.";
 }

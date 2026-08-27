@@ -49,7 +49,7 @@ test("a single version downloads without asking which", async ({ browser }) => {
   await openCardMenu(admin.page, "script");
   const [download] = await Promise.all([
     admin.page.waitForEvent("download", { timeout: 30_000 }),
-    admin.page.getByRole("menuitem", { name: "Download" }).click(),
+    admin.page.getByRole("menuitem", { name: "Tải xuống" }).click(),
   ]);
   expect(download.suggestedFilename()).toBe("sample-script.docx");
 });
@@ -70,7 +70,7 @@ test("several versions become a submenu, and each row fetches its own", async ({
 
   // Clicking Download now opens a choice rather than acting.
   await openCardMenu(admin.page);
-  await admin.page.getByRole("menuitem", { name: "Download" }).hover();
+  await admin.page.getByRole("menuitem", { name: "Tải xuống" }).hover();
   // Three rows, all of them cuts. The script is a card of its own, and its
   // versions are not mixed into this list — which is why the number alone
   // names a row again.
@@ -92,7 +92,7 @@ test("several versions become a submenu, and each row fetches its own", async ({
   for (const label of ["v1", "v2", "v3"]) {
     await admin.page.keyboard.press("Escape");
     await openCardMenu(admin.page);
-    await admin.page.getByRole("menuitem", { name: "Download" }).hover();
+    await admin.page.getByRole("menuitem", { name: "Tải xuống" }).hover();
     const [download] = await Promise.all([
       admin.page.waitForEvent("download", { timeout: 30_000 }),
       admin.page

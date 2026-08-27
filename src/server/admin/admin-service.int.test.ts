@@ -27,7 +27,6 @@ beforeEach(async () => {
 });
 
 describe("creating an account", () => {
-
   const make = (over: Partial<Parameters<typeof createUser>[0]> = {}) =>
     createUser({
       name: "Ada Lovelace",
@@ -60,7 +59,7 @@ describe("creating an account", () => {
 
   it("refuses an email somebody already has", async () => {
     await make();
-    await expect(make({ name: "Someone Else" })).rejects.toThrow(/already has that email/i);
+    await expect(make({ name: "Someone Else" })).rejects.toThrow(/đã có người dùng địa chỉ email/i);
   });
 
   it("grants the administrator role when asked, and lists it", async () => {
@@ -102,7 +101,7 @@ describe("the administrator role", () => {
 
     // There is nobody above an administrator to put the role back, so an
     // installation with none is one where no account can ever be created again.
-    await expect(setAdmin(only.id, false, "setup")).rejects.toThrow(/last administrator/i);
+    await expect(setAdmin(only.id, false, "setup")).rejects.toThrow(/quản trị viên cuối cùng/i);
     expect(await isAdmin(only.id)).toBe(true);
   });
 

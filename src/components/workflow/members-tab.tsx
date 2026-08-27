@@ -61,12 +61,12 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
   async function removeMember(member: ProjectMemberSummaryDto) {
     try {
       await apiFetch(`/api/projects/${projectId}/members/${member.id}`, { method: "DELETE" });
-      toast.success(`${member.name} was removed`);
+      toast.success(`Đã gỡ ${member.name}`);
       // Membership decides who can be named as a reviewer.
       invalidateReviewerCache(projectId);
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not remove that member"));
+      toast.error(messageFor(error, "Không gỡ được thành viên đó"));
     }
   }
 
@@ -75,10 +75,10 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
       await apiFetch(`/api/projects/${projectId}/invitations/${invitation.id}`, {
         method: "DELETE",
       });
-      toast.success("Invitation revoked");
+      toast.success("Đã thu hồi lời mời");
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not revoke that invitation"));
+      toast.error(messageFor(error, "Không thu hồi được lời mời đó"));
     }
   }
 
@@ -88,10 +88,10 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
       <section>
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-medium">Members</h3>
+          <h3 className="text-sm font-medium">Thành viên</h3>
           <Button size="sm" onClick={() => setInviteOpen(true)}>
             <UserPlus aria-hidden />
-            Invite
+            Mời
           </Button>
         </div>
 
@@ -111,12 +111,12 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
                       directly below already spells out. */}
                   {member.status === "suspended" ? (
                     <Badge variant="destructive" className="text-[10px]">
-                      Suspended
+                      Bị tạm ngưng
                     </Badge>
                   ) : null}
                 </p>
                 <p className="truncate text-xs text-muted-foreground">
-                  {member.email ?? "No email"}
+                  {member.email ?? "Không có email"}
                   {member.roles.length > 0
                     ? ` · ${member.roles.map((role) => ROLE_LABELS[role]).join(", ")}`
                     : ""}
@@ -127,18 +127,18 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    aria-label={`Actions for ${member.name}`}
+                    aria-label={`Thao tác với ${member.name}`}
                   >
                     <MoreHorizontal className="size-4" aria-hidden />
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem onSelect={() => setEditing(member)}>
-                      Change roles
+                      Đổi vai trò
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem variant="destructive" onSelect={() => removeMember(member)}>
                       <Trash2 aria-hidden />
-                      Remove from project
+                      Gỡ khỏi dự án
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -150,7 +150,7 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
 
       {pending.length > 0 ? (
         <section>
-          <h3 className="mb-3 text-sm font-medium">Pending invitations</h3>
+          <h3 className="mb-3 text-sm font-medium">Lời mời đang chờ</h3>
           <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
             {pending.map((invitation) => (
               <div key={invitation.id} className="flex items-center gap-3 px-4 py-3">
@@ -158,12 +158,12 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">{invitation.email}</p>
                   <p className="text-xs text-muted-foreground">
-                    {invitation.roles.map((role) => ROLE_LABELS[role]).join(", ")} · expires{" "}
+                    {invitation.roles.map((role) => ROLE_LABELS[role]).join(", ")} · hết hạn{" "}
                     {formatAbsoluteDate(invitation.expiresAt)}
                   </p>
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => revokeInvitation(invitation)}>
-                  Revoke
+                  Thu hồi
                 </Button>
               </div>
             ))}
@@ -243,7 +243,7 @@ function InviteDialog({
       setInviteUrl(created.url);
       onDone();
     } catch (error) {
-      toast.error(messageFor(error, "Could not create the invitation"));
+      toast.error(messageFor(error, "Không tạo được lời mời"));
     } finally {
       setIsSubmitting(false);
     }
@@ -276,24 +276,24 @@ function InviteDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Invite to this project</DialogTitle>
+          <DialogTitle>Mời vào dự án này</DialogTitle>
           <DialogDescription>
-            They will need to sign in with this email address to accept.
+            Người được mời phải đăng nhập bằng đúng email này thì mới tham gia được.
           </DialogDescription>
         </DialogHeader>
 
         {inviteUrl ? (
           <div className="flex flex-col gap-2 rounded-lg border border-border bg-panel p-3">
-            <p className="text-xs font-medium">Send them this link. It is shown only once.</p>
+            <p className="text-xs font-medium">Gửi link này cho họ. Link chỉ hiện một lần.</p>
             <div className="flex gap-2">
               <Input readOnly value={inviteUrl} className="font-mono text-xs" />
               <Button
                 variant="outline"
                 size="icon"
-                aria-label="Copy invitation link"
+                aria-label="Chép link lời mời"
                 onClick={async () => {
                   await navigator.clipboard.writeText(inviteUrl).catch(() => undefined);
-                  toast.success("Link copied");
+                  toast.success("Đã chép link");
                 }}
               >
                 <Copy className="size-4" aria-hidden />
@@ -309,11 +309,11 @@ function InviteDialog({
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="client@agency.com"
+                placeholder="khach@congty.com"
               />
             </div>
             <fieldset>
-              <legend className="mb-2 text-sm font-medium">Roles</legend>
+              <legend className="mb-2 text-sm font-medium">Vai trò</legend>
               <RoleCheckboxes selected={roles} onToggle={toggle} />
             </fieldset>
           </div>
@@ -321,12 +321,12 @@ function InviteDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            {inviteUrl ? "Done" : "Cancel"}
+            {inviteUrl ? "Xong" : "Huỷ"}
           </Button>
           {!inviteUrl ? (
             <Button onClick={submit} disabled={isSubmitting || !email.includes("@")}>
               {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-              Create invitation
+              Tạo lời mời
             </Button>
           ) : null}
         </DialogFooter>
@@ -361,12 +361,12 @@ function RolesDialog({
         method: "PATCH",
         body: { roles: [...current] },
       });
-      toast.success("Roles updated");
+      toast.success("Đã cập nhật vai trò");
       invalidateReviewerCache(projectId);
       setRoles(new Set());
       onDone();
     } catch (error) {
-      toast.error(messageFor(error, "Could not change those roles"));
+      toast.error(messageFor(error, "Không đổi được các vai trò đó"));
     } finally {
       setIsSubmitting(false);
     }
@@ -376,9 +376,9 @@ function RolesDialog({
     <Dialog open={member != null} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Roles for {member?.name}</DialogTitle>
+          <DialogTitle>Vai trò của {member?.name}</DialogTitle>
           <DialogDescription>
-            Changing roles takes effect immediately, including on open sessions.
+            Đổi vai trò có hiệu lực ngay, kể cả với những phiên đang mở.
           </DialogDescription>
         </DialogHeader>
 
@@ -400,11 +400,11 @@ function RolesDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
+            Huỷ
           </Button>
           <Button onClick={submit} disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            Save roles
+            Lưu vai trò
           </Button>
         </DialogFooter>
       </DialogContent>

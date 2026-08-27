@@ -154,18 +154,18 @@ export function NewVersionDialog({
 
   function submit() {
     if (!file) {
-      setError("Choose a file");
+      setError("Chọn một tệp");
       return;
     }
     if (!isNewVersion && needsAScript && !videoId) {
-      setError("Choose the script this was made from");
+      setError("Chọn kịch bản mà nó được làm ra từ đó");
       return;
     }
     // Only a version has something to have changed. A new asset is new work,
     // and asking what changed about it named a previous version that does not
     // exist.
     if (isNewVersion && changeSummary.trim().length === 0) {
-      setError("Describe what changed in this version");
+      setError("Mô tả bản này thay đổi những gì");
       return;
     }
 
@@ -194,25 +194,25 @@ export function NewVersionDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{forVideo ? "Upload a new version" : "New asset"}</DialogTitle>
+          <DialogTitle>{forVideo ? "Tải lên bản mới" : "Tài sản mới"}</DialogTitle>
           <DialogDescription>
             {forVideo ? (
               <>
-                This becomes v{nextNumber} of{" "}
+                Đây sẽ là v{nextNumber} của{" "}
                 <span className="font-medium text-foreground">{forVideo.title}</span>.
               </>
             ) : (
               // Every upload here makes an asset of its own. A script stands
               // alone; everything else names the approved script it was made
               // from, and gets its own card and its own versions under it.
-              "A script stands on its own. Video, audio and images are made from one the client has approved."
+              "Kịch bản đứng riêng một mình. Video, âm thanh và hình ảnh được làm ra từ một kịch bản khách đã duyệt."
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex min-w-0 flex-col gap-4">
           <div className="flex min-w-0 flex-col gap-2">
-            <Label htmlFor="version-file">File</Label>
+            <Label htmlFor="version-file">Tệp</Label>
             <input
               ref={inputRef}
               id="version-file"
@@ -238,7 +238,7 @@ export function NewVersionDialog({
               <ChosenIcon aria-hidden />
               {/* Nothing caps a file name, and a long one pushed the whole
                   dialog wider than its own panel. */}
-              <span className="min-w-0 truncate">{file ? file.name : "Choose a file…"}</span>
+              <span className="min-w-0 truncate">{file ? file.name : "Chọn một tệp…"}</span>
             </Button>
 
             {codecNotice ? (
@@ -263,13 +263,13 @@ export function NewVersionDialog({
               be asked for only when the upload was starting a card, because a
               cut joined one that already had a name. */}
           <div className={cn("flex flex-col gap-2", isNewVersion && "hidden")}>
-            <Label htmlFor="version-title">Title</Label>
+            <Label htmlFor="version-title">Tiêu đề</Label>
             <Input
               id="version-title"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={200}
-              placeholder="TVC Summer Campaign 30s"
+              placeholder="TVC Chiến dịch hè 30s"
             />
           </div>
 
@@ -280,7 +280,7 @@ export function NewVersionDialog({
               tags={tags}
               selected={tagIds}
               onChange={setTagIds}
-              label="Tags (optional)"
+              label="Thẻ (không bắt buộc)"
               projectId={projectId}
             />
           )}
@@ -290,15 +290,15 @@ export function NewVersionDialog({
               {/* Named for what the person is actually choosing. Attaching a
                   cut is not picking "an asset" out of a list — it is saying
                   which script the cut was made from. */}
-              <Label htmlFor="version-video">Made from the script</Label>
+              <Label htmlFor="version-video">Làm ra từ kịch bản</Label>
               {nowhereToPutIt ? (
                 <p
                   role="alert"
                   className="rounded-md border border-warning/40 bg-warning/5 px-2 py-1.5 text-xs text-warning"
                 >
-                  No script here has been approved yet. A {KIND_LABEL[pickedKind!].toLowerCase()}{" "}
-                  joins a script once the client has approved it — upload the script first, or wait
-                  for the decision on one already in review.
+                  Chưa có kịch bản nào ở đây được duyệt. Một {KIND_LABEL[pickedKind!].toLowerCase()}{" "}
+                  chỉ gắn được vào kịch bản sau khi khách duyệt kịch bản đó — hãy tải kịch bản lên
+                  trước, hoặc chờ quyết định cho kịch bản đang duyệt.
                 </p>
               ) : (
                 <Select value={videoId} onValueChange={setVideoId}>
@@ -309,7 +309,7 @@ export function NewVersionDialog({
                       on the card — which belongs in the list, not in a
                       one-line control that a long name then pushes wider. */}
                   <SelectTrigger id="version-video" className="w-full min-w-0">
-                    <SelectValue placeholder="Choose a script" className="truncate">
+                    <SelectValue placeholder="Chọn một kịch bản" className="truncate">
                       {startableFrom.find((video) => video.id === videoId)?.title}
                     </SelectValue>
                   </SelectTrigger>
@@ -338,7 +338,7 @@ export function NewVersionDialog({
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="version-summary">
-              {isNewVersion ? "What changed" : "Notes (optional)"}
+              {isNewVersion ? "Đã thay đổi gì" : "Ghi chú (không bắt buộc)"}
             </Label>
             <Textarea
               id="version-summary"
@@ -348,14 +348,14 @@ export function NewVersionDialog({
               maxLength={1000}
               placeholder={
                 isNewVersion
-                  ? "Trimmed the intro, moved the logo to 00:03"
-                  : "Anything the reviewers should know"
+                  ? "Cắt bớt đoạn mở, dời logo về 00:03"
+                  : "Bất cứ điều gì người duyệt nên biết"
               }
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="version-review-type">Review deadline</Label>
+            <Label htmlFor="version-review-type">Hạn duyệt</Label>
             <Select
               value={reviewType}
               onValueChange={(value) => setReviewType(value as ClientReviewTypeDto)}
@@ -369,8 +369,8 @@ export function NewVersionDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Each review stage gets this long once it is submitted — internal review, then the
-              client. A stage nobody decides in time approves itself and passes the version on.
+              Sau khi gửi đi, mỗi vòng duyệt được chừng này thời gian — nội bộ trước, rồi tới khách.
+              Vòng nào quá hạn mà không ai quyết thì tự duyệt và chuyển tiếp.
             </p>
           </div>
 
@@ -382,12 +382,12 @@ export function NewVersionDialog({
               past the clearing and leave the next person the last one's file,
               title and notes. */}
           <Button variant="ghost" onClick={close}>
-            Cancel
+            Huỷ
           </Button>
           {/* A codec the server will refuse is not worth uploading. */}
           <Button onClick={submit} disabled={codecNotice?.verdict === "refused" || nowhereToPutIt}>
             <Upload aria-hidden />
-            Upload
+            Tải lên
           </Button>
         </DialogFooter>
       </DialogContent>

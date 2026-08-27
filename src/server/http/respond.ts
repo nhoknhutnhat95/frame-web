@@ -54,7 +54,7 @@ export function handleRouteError(
       {
         error: {
           code: ERROR_CODES.VALIDATION_FAILED,
-          message: "Validation failed",
+          message: "Dữ liệu không hợp lệ",
           details: error.issues.map((issue) => ({
             path: issue.path.join("."),
             message: issue.message,

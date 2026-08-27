@@ -50,14 +50,14 @@ test("the list layout is a table with a heading over every column", async ({ bro
 
   const header = admin.page.getByTestId("asset-table-header");
   await expect(header).toBeVisible();
-  await expect(header).toContainText("Name");
-  await expect(header).toContainText("Status");
-  await expect(header).toContainText("Date Uploaded");
-  await expect(header).toContainText("Uploader");
-  await expect(header).toContainText("Comments");
-  await expect(header).toContainText("Rating");
-  await expect(header).toContainText("File Size");
-  await expect(header).toContainText("Notes");
+  await expect(header).toContainText("Tên");
+  await expect(header).toContainText("Trạng thái");
+  await expect(header).toContainText("Ngày tải lên");
+  await expect(header).toContainText("Người tải");
+  await expect(header).toContainText("Bình luận");
+  await expect(header).toContainText("Chấm sao");
+  await expect(header).toContainText("Dung lượng");
+  await expect(header).toContainText("Ghi chú");
 
   // Drawn once, above the groups, rather than repeated per group.
   await expect(header).toHaveCount(1);
@@ -118,7 +118,7 @@ test("somebody who cannot upload can still press things", async ({ browser }) =>
 test("rating shows the team's average and takes your own score", async ({ browser }) => {
   const admin = await createActor(browser, "ratingadmin");
   const reviewer = await createActor(browser, "ratingreviewer");
-  const projectId = await createProject(admin.page, "Rating");
+  const projectId = await createProject(admin.page, "Chấm sao");
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
 
   await admin.page.goto(`/projects/${projectId}`);
@@ -131,7 +131,7 @@ test("rating shows the team's average and takes your own score", async ({ browse
   const stars = admin.page.getByTestId("rating-stars").first();
   await expect(stars).toHaveAttribute("data-average", "");
 
-  await admin.page.getByRole("button", { name: "Rate 5 out of 5" }).first().click();
+  await admin.page.getByRole("button", { name: "Chấm 5 trên 5" }).first().click();
   await expect(stars).toHaveAttribute("data-average", "5");
   await expect(stars).toHaveAttribute("data-mine", "5");
 
@@ -147,7 +147,7 @@ test("rating shows the team's average and takes your own score", async ({ browse
   // The average is everybody's; "mine" is empty until they say something.
   await expect(reviewerStars).toHaveAttribute("data-mine", "");
 
-  await reviewer.page.getByRole("button", { name: "Rate 3 out of 5" }).first().click();
+  await reviewer.page.getByRole("button", { name: "Chấm 3 trên 5" }).first().click();
   await expect(reviewerStars).toHaveAttribute("data-average", "4");
   await expect(reviewerStars).toHaveAttribute("data-mine", "3");
 
@@ -159,7 +159,7 @@ test("rating shows the team's average and takes your own score", async ({ browse
 
   // Clicking the score you already gave takes it back, rather than setting it
   // again — without which a mistaken rating drags the average for good.
-  await admin.page.getByRole("button", { name: "Clear your rating of 5" }).first().click();
+  await admin.page.getByRole("button", { name: "Bỏ điểm 5" }).first().click();
   await expect(adminStars).toHaveAttribute("data-mine", "");
   await expect(adminStars).toHaveAttribute("data-average", "3");
 });
@@ -175,7 +175,7 @@ test("somebody who may only look gets stars they cannot press", async ({ browser
   await waitForUploadsToSettle(admin.page);
   await useListLayout(admin.page);
   await admin.page.reload();
-  await admin.page.getByRole("button", { name: "Rate 4 out of 5" }).first().click();
+  await admin.page.getByRole("button", { name: "Chấm 4 trên 5" }).first().click();
 
   await useListLayout(viewer.page);
   await viewer.page.goto(`/projects/${projectId}`);

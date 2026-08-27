@@ -33,14 +33,14 @@ export function NotApplicable() {
 }
 
 const HEADINGS: Array<{ label: string; icon: LucideIcon }> = [
-  { label: "Name", icon: FileText },
-  { label: "Status", icon: CircleDot },
-  { label: "Date Uploaded", icon: CalendarDays },
-  { label: "Uploader", icon: UserRound },
-  { label: "Comments", icon: MessageSquare },
-  { label: "Rating", icon: Star },
-  { label: "File Size", icon: HardDrive },
-  { label: "Notes", icon: FileText },
+  { label: "Tên", icon: FileText },
+  { label: "Trạng thái", icon: CircleDot },
+  { label: "Ngày tải lên", icon: CalendarDays },
+  { label: "Người tải", icon: UserRound },
+  { label: "Bình luận", icon: MessageSquare },
+  { label: "Chấm sao", icon: Star },
+  { label: "Dung lượng", icon: HardDrive },
+  { label: "Ghi chú", icon: FileText },
 ];
 
 /**

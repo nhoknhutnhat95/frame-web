@@ -15,7 +15,7 @@ import { AppError, ERROR_CODES } from "@/lib/errors";
  */
 
 const hide = <T>(load: () => Promise<T>) =>
-  hideBehindNotFound(load, ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+  hideBehindNotFound(load, ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
 describe("hideBehindNotFound", () => {
   it("passes a success through untouched", async () => {
@@ -30,12 +30,12 @@ describe("hideBehindNotFound", () => {
 
     expect(error.status).toBe(404);
     expect(error.code).toBe(ERROR_CODES.ASSET_NOT_FOUND);
-    expect(error.message).toBe("Asset not found");
+    expect(error.message).toBe("Không tìm thấy tài sản");
   });
 
   it("rewrites another resource's not-found to this one's", async () => {
     const error = await hide(async () => {
-      throw new AppError(ERROR_CODES.PROJECT_NOT_FOUND, "Project not found", 404);
+      throw new AppError(ERROR_CODES.PROJECT_NOT_FOUND, "Không tìm thấy dự án", 404);
     }).catch((caught: unknown) => caught as AppError);
 
     // The reader asked for a video, so that is what is missing.
@@ -52,7 +52,7 @@ describe("hideBehindNotFound", () => {
   });
 
   it("lets a real failure through with its own message", async () => {
-    // A database outage reported as "Asset not found" would send whoever is
+    // A database outage reported as "Không tìm thấy tài sản" would send whoever is
     // debugging it in exactly the wrong direction.
     const error = await hide(async () => {
       throw new Error("connection refused");

@@ -84,12 +84,12 @@ describe("stage progress", () => {
   });
 
   it("describes the position in words", () => {
-    expect(describeStage("pending_client_review")).toBe("Step 3 of 4: Client review");
+    expect(describeStage("pending_client_review")).toBe("Bước 3/4: Khách duyệt");
     expect(describeStage("internal_changes_requested")).toBe(
-      "Step 2 of 4: Internal review, waiting on changes",
+      "Bước 2/4: Duyệt nội bộ, đang chờ sửa",
     );
-    expect(describeStage("approved")).toBe("Step 4 of 4: Approved, complete");
-    expect(describeStage("superseded")).toBe("Replaced by a newer version");
-    expect(describeStage(null)).toBe("Not in the review workflow");
+    expect(describeStage("approved")).toBe("Bước 4/4: Đã duyệt, xong");
+    expect(describeStage("superseded")).toBe("Đã có bản mới thay thế");
+    expect(describeStage(null)).toBe("Không nằm trong quy trình duyệt");
   });
 });

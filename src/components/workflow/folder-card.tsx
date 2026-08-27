@@ -14,7 +14,7 @@ import {
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { DragPreview } from "@/components/workflow/drag-preview";
 import { isBoardDrag, readBoardDrag, type BoardDragPayload } from "@/lib/board-drag";
-import { formatAbsoluteDate, formatBytes, pluralize } from "@/lib/format";
+import { formatAbsoluteDate, formatBytes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { FolderSummaryDto } from "@/types/workflow-dto";
 import { ASSET_COLUMNS, NotApplicable } from "@/components/workflow/asset-columns";
@@ -81,11 +81,11 @@ export function FolderCard({
 
   const actions: CardAction[] = canManage
     ? [
-        { key: "rename", label: "Rename", icon: Pencil, onSelect: onRename },
-        { key: "move", label: "Move to…", icon: MoveRight, onSelect: onMove },
+        { key: "rename", label: "Đổi tên", icon: Pencil, onSelect: onRename },
+        { key: "move", label: "Chuyển tới…", icon: MoveRight, onSelect: onMove },
         {
           key: "delete",
-          label: "Delete",
+          label: "Xoá",
           icon: Trash2,
           variant: "destructive",
           separatorBefore: true,
@@ -174,9 +174,9 @@ export function FolderCard({
           </span>
           <span className="truncate text-xs text-muted-foreground">
             {isOver ? (
-              <span className="font-medium text-primary">Move to folder</span>
+              <span className="font-medium text-primary">Chuyển vào thư mục</span>
             ) : (
-              `${folder.itemCount} ${pluralize(folder.itemCount, "Item")}`
+              `${folder.itemCount} mục`
             )}
           </span>
           <span aria-hidden />
@@ -211,10 +211,10 @@ export function FolderCard({
               )}
             >
               {isOver ? (
-                "Move to folder"
+                "Chuyển vào thư mục"
               ) : (
                 <>
-                  {folder.itemCount} {pluralize(folder.itemCount, "Item")}
+                  {folder.itemCount} mục
                   {folder.byteSize > 0 ? ` • ${formatBytes(folder.byteSize)}` : ""}
                 </>
               )}
@@ -230,7 +230,7 @@ export function FolderCard({
               variant="ghost"
               size="icon"
               className="absolute right-2 bottom-2 size-6"
-              aria-label={`Actions for ${folder.name}`}
+              aria-label={`Thao tác với ${folder.name}`}
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </Button>

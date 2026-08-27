@@ -20,26 +20,26 @@ export function makeAccount(prefix: string): TestAccount {
 
 export async function signUp(page: Page, account: TestAccount): Promise<void> {
   await page.goto("/sign-up");
-  await page.getByLabel("Name").fill(account.name);
+  await page.getByLabel("Họ tên").fill(account.name);
   await page.getByLabel("Email").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
-  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("Mật khẩu").fill(account.password);
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await page.waitForURL(/\/projects/, { timeout: 30_000 });
 }
 
 export async function signIn(page: Page, account: TestAccount): Promise<void> {
   await page.goto("/sign-in");
   await page.getByLabel("Email").fill(account.email);
-  await page.getByLabel("Password").fill(account.password);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByLabel("Mật khẩu").fill(account.password);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
   await page.waitForURL(/\/projects/, { timeout: 30_000 });
 }
 
 export async function createProject(page: Page, name: string): Promise<void> {
-  await page.getByRole("button", { name: "New Project" }).first().click();
+  await page.getByRole("button", { name: "Dự án mới" }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create project" }).click();
+  await dialog.getByLabel("Tên").fill(name);
+  await dialog.getByRole("button", { name: "Tạo dự án" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 }
 

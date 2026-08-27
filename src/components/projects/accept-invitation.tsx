@@ -23,12 +23,12 @@ export function AcceptInvitation({ token, projectHref }: { token: string; projec
     setIsAccepting(true);
     try {
       await apiFetch(`/api/invitations/${token}/accept`, { method: "POST" });
-      toast.success("You have joined the project");
+      toast.success("Bạn đã tham gia dự án");
       router.push(projectHref);
       // Membership decides what the shell renders, so the cached tree has to go.
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not accept this invitation"));
+      toast.error(messageFor(error, "Không chấp nhận được lời mời này"));
       setIsAccepting(false);
     }
   }
@@ -40,7 +40,7 @@ export function AcceptInvitation({ token, projectHref }: { token: string; projec
       ) : (
         <Check aria-hidden />
       )}
-      Accept invitation
+      Chấp nhận lời mời
     </Button>
   );
 }

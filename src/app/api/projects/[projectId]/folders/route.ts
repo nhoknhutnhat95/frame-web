@@ -66,8 +66,8 @@ export async function POST(
       entityType: "folder",
       entityId: idToString(folder._id),
       summary: parent
-        ? `Created the folder "${folder.name}" inside "${parent.name}"`
-        : `Created the folder "${folder.name}"`,
+        ? `Tạo thư mục "${folder.name}" bên trong "${parent.name}"`
+        : `Tạo thư mục "${folder.name}"`,
     });
 
     return jsonCreated({

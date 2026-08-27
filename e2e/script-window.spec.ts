@@ -26,7 +26,7 @@ test("the script opens over the player, moves, and leaves it working", async ({ 
   await waitForUploadsToSettle(admin.page);
 
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByRole("button", { name: "Script", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Kịch bản", exact: true }).click();
 
   const panel = admin.page.getByTestId("script-window");
   await expect(panel).toBeVisible({ timeout: 20_000 });
@@ -57,17 +57,17 @@ test("the script opens over the player, moves, and leaves it working", async ({ 
 
   // Nothing underneath is blocked, which is the difference between this and a
   // modal — a dialog with an overlay would swallow this click.
-  await admin.page.getByRole("button", { name: "Changes & decisions" }).click();
-  await expect(admin.page.getByRole("complementary", { name: "Changes and decisions" })).toBeVisible(
-    { timeout: 20_000 },
-  );
+  await admin.page.getByRole("button", { name: "Thay đổi & quyết định" }).click();
+  await expect(
+    admin.page.getByRole("complementary", { name: "Thay đổi và quyết định" }),
+  ).toBeVisible({ timeout: 20_000 });
   await expect(panel).toBeVisible();
 
   // Read-only: the script's own page is where it is commented on, and this
   // panel says so by sending you there rather than offering a composer.
-  await expect(panel.getByLabel("Comment", { exact: true })).toHaveCount(0);
+  await expect(panel.getByLabel("Bình luận", { exact: true })).toHaveCount(0);
 
-  await panel.getByRole("button", { name: "Close the script" }).click();
+  await panel.getByRole("button", { name: "Đóng kịch bản" }).click();
   await expect(panel).toBeHidden();
 });
 
@@ -80,7 +80,7 @@ test("zooming in pans to the rest of the line rather than losing it", async ({ b
   await waitForUploadsToSettle(admin.page);
 
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByRole("button", { name: "Script", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Kịch bản", exact: true }).click();
 
   const panel = admin.page.getByTestId("script-window");
   const stage = panel.getByTestId("script-stage");
@@ -104,13 +104,11 @@ test("zooming in pans to the rest of the line rather than losing it", async ({ b
   // It opens fitted: nothing to pan to, because nothing hangs off the edge.
   const fitted = await measure();
   expect(fitted.scrollWidth).toBeLessThanOrEqual(fitted.clientWidth + 1);
-  await expect(panel.getByRole("button", { name: "Fit the script to the panel" })).toHaveText(
-    "100%",
-  );
+  await expect(panel.getByRole("button", { name: "Vừa khít bảng" })).toHaveText("100%");
 
-  await panel.getByRole("button", { name: "Zoom in" }).click();
-  await panel.getByRole("button", { name: "Zoom in" }).click();
-  await panel.getByRole("button", { name: "Zoom in" }).click();
+  await panel.getByRole("button", { name: "Phóng to" }).click();
+  await panel.getByRole("button", { name: "Phóng to" }).click();
+  await panel.getByRole("button", { name: "Phóng to" }).click();
 
   const zoomed = await measure();
   expect(zoomed.pageWidth).toBeGreaterThan(fitted.pageWidth * 1.4);
@@ -123,14 +121,12 @@ test("zooming in pans to the rest of the line rather than losing it", async ({ b
   expect(zoomed.pageLeft).toBeGreaterThanOrEqual(zoomed.stageLeft - 1);
 
   // The percentage is the way back to fitted.
-  await panel.getByRole("button", { name: "Fit the script to the panel" }).click();
+  await panel.getByRole("button", { name: "Vừa khít bảng" }).click();
   const back = await measure();
   expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth + 1);
 
-  await panel.getByRole("button", { name: "Zoom out" }).click();
-  await expect(panel.getByRole("button", { name: "Fit the script to the panel" })).toHaveText(
-    "75%",
-  );
+  await panel.getByRole("button", { name: "Thu nhỏ" }).click();
+  await expect(panel.getByRole("button", { name: "Vừa khít bảng" })).toHaveText("75%");
 });
 
 test("a script is not offered a script of its own", async ({ browser }) => {
@@ -146,10 +142,10 @@ test("a script is not offered a script of its own", async ({ browser }) => {
   if (!scriptId) throw new Error("No script card on the board");
 
   await admin.page.goto(reviewUrl(projectId, scriptId));
-  await expect(admin.page.getByRole("button", { name: "Changes & decisions" })).toBeVisible({
+  await expect(admin.page.getByRole("button", { name: "Thay đổi & quyết định" })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(admin.page.getByRole("button", { name: "Script", exact: true })).toHaveCount(0);
+  await expect(admin.page.getByRole("button", { name: "Kịch bản", exact: true })).toHaveCount(0);
 });
 
 test("the script is answerable over the API, for clients that render it themselves", async ({

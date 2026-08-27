@@ -137,13 +137,13 @@ export async function updateTag(
       { $set: update },
       { returnDocument: "after" },
     );
-    if (!updated) throw notFound(ERROR_CODES.NOT_FOUND, "Tag not found");
+    if (!updated) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy thẻ");
 
     logger.info({ action: "tag.update", resourceId: idToString(tagId), userId: actorId });
     return updated;
   } catch (error) {
     if (isDuplicateKeyError(error)) {
-      throw conflict(ERROR_CODES.CONFLICT, "Another tag already uses that name");
+      throw conflict(ERROR_CODES.CONFLICT, "Đã có thẻ khác dùng tên đó");
     }
     throw error;
   }
@@ -165,7 +165,7 @@ export async function archiveTag(tagId: ObjectId, actorId: string): Promise<void
     { _id: tagId, archivedAt: null },
     { $set: { archivedAt: now, updatedAt: now } },
   );
-  if (result.matchedCount === 0) throw notFound(ERROR_CODES.NOT_FOUND, "Tag not found");
+  if (result.matchedCount === 0) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy thẻ");
 
   await videos.updateMany(
     { tagIds: tagId },

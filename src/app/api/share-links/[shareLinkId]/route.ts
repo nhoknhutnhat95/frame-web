@@ -16,13 +16,13 @@ export async function DELETE(
   try {
     const { shareLinkId } = await ctx.params;
     if (!ObjectId.isValid(shareLinkId)) {
-      throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "Share link not found");
+      throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "Không tìm thấy link chia sẻ");
     }
 
     // Permission comes from the asset the link points at.
     const links = await shareLinksCollection();
     const link = await links.findOne({ _id: new ObjectId(shareLinkId) });
-    if (!link) throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "Share link not found");
+    if (!link) throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "Không tìm thấy link chia sẻ");
 
     const { asset, user } = await requireAssetAccess(link.assetId, "share.manage");
     await revokeShareLink(link._id, user.id);
@@ -36,7 +36,7 @@ export async function DELETE(
       action: "share.revoked",
       entityType: "share",
       entityId: shareLinkId,
-      summary: `Revoked the share link for "${asset.displayName}"`,
+      summary: `Thu hồi link chia sẻ của "${asset.displayName}"`,
     });
 
     return noContent();

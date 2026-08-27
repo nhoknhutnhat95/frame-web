@@ -29,7 +29,7 @@ export function assertIsVersion(asset: AssetDocument): AssetVersionDocument {
   if (!version.videoId || typeof version.versionNumber !== "number") {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      "This file has not been linked to an asset yet. Run the Phase 2 migration.",
+      "Tệp này chưa được gắn với tài sản nào. Hãy chạy migration Phase 2.",
     );
   }
   return asset as AssetVersionDocument;
@@ -84,7 +84,7 @@ export async function allocateVersionNumber(videoId: ObjectId): Promise<number> 
     { $inc: { latestVersionNumber: 1 }, $set: { updatedAt: new Date() } },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
   return highest + 1;
 }
@@ -101,7 +101,7 @@ export async function assertScriptApproved(video: VideoDocument): Promise<void> 
 
   throw conflict(
     ERROR_CODES.CONFLICT,
-    "The script has not been approved yet. Everything made from it waits for that.",
+    "Kịch bản chưa được duyệt. Mọi thứ làm ra từ nó đều phải chờ.",
   );
 }
 
@@ -190,7 +190,7 @@ export async function listVersions(videoId: ObjectId): Promise<AssetVersionDocum
 export async function getVersion(assetId: ObjectId): Promise<AssetVersionDocument> {
   const assets = await assetsCollection();
   const asset = await assets.findOne({ _id: assetId, status: { $ne: "deleted" } });
-  if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Version not found");
+  if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy phiên bản");
   return assertIsVersion(asset);
 }
 
@@ -206,7 +206,7 @@ export async function assertCanCreateVersionFrom(
   basedOn: AssetVersionDocument,
 ): Promise<void> {
   if (!basedOn.videoId.equals(video._id)) {
-    throw validationFailed("That version belongs to a different asset");
+    throw validationFailed("Phiên bản đó thuộc về một tài sản khác");
   }
 
   // Only the newest may be built on.

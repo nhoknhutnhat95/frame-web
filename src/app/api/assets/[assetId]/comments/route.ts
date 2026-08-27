@@ -53,7 +53,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
       !access.capabilities.has("comment.internal") &&
       !access.capabilities.has("comment.client")
     ) {
-      throw forbidden("You cannot comment on this asset");
+      throw forbidden("Bạn không bình luận được vào tài sản này");
     }
 
     // The stored audience is decided here, never taken from the request body.
@@ -82,7 +82,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
       action: "comment.created",
       entityType: "comment",
       entityId: comment.id,
-      summary: `Commented on "${access.asset.displayName}"`,
+      summary: `Bình luận vào "${access.asset.displayName}"`,
       // Never the words themselves: an internal note reaching a client through
       // the feed would be the same leak as showing them the thread.
       clientVisible: audience === "client" || audience === "public",

@@ -67,18 +67,18 @@ function NoActions({
       // Whether they uploaded it is the fact; holding the upload capability is
       // merely correlated with it, and told every creator the same wrong thing.
       return capabilities.isUploader
-        ? "You uploaded this version, so somebody else has to review it."
-        : "Waiting on an internal reviewer.";
+        ? "Bạn tải bản này lên, nên người khác phải duyệt nó."
+        : "Đang chờ một người duyệt nội bộ.";
     }
 
     if (status === "pending_client_review") {
       return capabilities.isClientReviewer
         ? null
-        : "With the client. Internal review is finished for this version.";
+        : "Đang ở chỗ khách. Vòng duyệt nội bộ của bản này đã xong.";
     }
 
     if (status === "draft" || status === "internal_changes_requested") {
-      return "Waiting on a new version from whoever is making it.";
+      return "Đang chờ bản mới từ người làm.";
     }
 
     return null;
@@ -116,9 +116,9 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
       setPending(null);
       // Re-read from the server rather than guessing the new state.
       router.refresh();
-      toast.success("Done");
+      toast.success("Xong");
     } catch (error) {
-      toast.error(messageFor(error, "Could not complete that action"));
+      toast.error(messageFor(error, "Không thực hiện được thao tác đó"));
     } finally {
       setIsSubmitting(false);
     }
@@ -134,7 +134,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
       actions.push(
         <Button key="submit" size="sm" onClick={() => setPending({ kind: "submit" })}>
           <Send aria-hidden />
-          Submit for internal review
+          Gửi duyệt nội bộ
         </Button>,
       );
     }
@@ -148,7 +148,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           onClick={() => setPending({ kind: "internal", decision: "request_changes" })}
         >
           <RotateCcw aria-hidden />
-          Request changes
+          Yêu cầu sửa
         </Button>,
         <Button
           key="internal-approve"
@@ -156,7 +156,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           onClick={() => setPending({ kind: "internal", decision: "approve" })}
         >
           <Check aria-hidden />
-          Approve internal
+          Duyệt nội bộ
         </Button>,
       );
     }
@@ -170,7 +170,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           onClick={() => setPending({ kind: "client", decision: "request_changes" })}
         >
           <RotateCcw aria-hidden />
-          Request changes
+          Yêu cầu sửa
         </Button>,
         <Button
           key="client-approve"
@@ -178,7 +178,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           onClick={() => setPending({ kind: "client", decision: "approve" })}
         >
           <Check aria-hidden />
-          Approve version
+          Duyệt bản này
         </Button>,
       );
     }
@@ -192,7 +192,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           onClick={() => setPending({ kind: "reopen" })}
         >
           <History aria-hidden />
-          Reopen
+          Mở lại
         </Button>,
       );
     }
@@ -205,7 +205,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           <span className="text-xs text-muted-foreground">v{version.versionNumber}</span>
           <WorkflowStatusBadge status={status} isAutoApproved={isAutoApproved} size="md" />
           {version.isApproved ? (
-            <span className="text-[11px] font-medium text-success">Approved version</span>
+            <span className="text-[11px] font-medium text-success">Bản đã duyệt</span>
           ) : null}
         </div>
 
@@ -229,7 +229,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
       {capabilities.isViewingOldVersion ? (
         <div className="flex items-center gap-2 border-b border-warning/20 bg-warning/10 px-4 py-2 text-xs text-warning">
           <History className="size-3.5 shrink-0" aria-hidden />
-          You are viewing a previous version. Switch to the current version to take any action.
+          Bạn đang xem một bản cũ. Chuyển về bản hiện tại để thao tác.
         </div>
       ) : null}
 
@@ -319,47 +319,47 @@ function WorkflowDialog({
     switch (pending.kind) {
       case "submit":
         return {
-          title: "Submit for internal review",
-          description: `v${version.versionNumber} of "${videoTitle}" goes to the internal reviewers. Choose how quickly the client will need to respond once it reaches them.`,
-          confirm: "Submit",
+          title: "Gửi duyệt nội bộ",
+          description: `v${version.versionNumber} của "${videoTitle}" sẽ tới tay những người duyệt nội bộ. Chọn thời hạn cho mỗi vòng duyệt.`,
+          confirm: "Gửi",
         };
       case "internal":
         return pending.decision === "approve"
           ? {
-              title: "Approve and send to the client",
-              description: `This sends v${version.versionNumber} of "${videoTitle}" to the client and starts their review deadline.`,
-              confirm: "Approve and send",
+              title: "Duyệt và gửi cho khách",
+              description: `Việc này gửi v${version.versionNumber} của "${videoTitle}" cho khách và bắt đầu tính hạn duyệt của họ.`,
+              confirm: "Duyệt và gửi",
             }
           : {
-              title: "Request internal changes",
-              description: `The creator will be asked to revise v${version.versionNumber}. Say what needs to change.`,
-              confirm: "Request changes",
+              title: "Yêu cầu sửa nội bộ",
+              description: `Người làm sẽ được yêu cầu sửa lại v${version.versionNumber}. Nói rõ cần sửa gì.`,
+              confirm: "Yêu cầu sửa",
             };
       case "client":
         return pending.decision === "approve"
           ? {
-              title: `Approve v${version.versionNumber}?`,
-              description: `You are approving v${version.versionNumber} of "${videoTitle}". This is the version that will be marked as approved.`,
-              confirm: "Approve version",
+              title: `Duyệt v${version.versionNumber}?`,
+              description: `Bạn đang duyệt v${version.versionNumber} của "${videoTitle}". Đây là bản sẽ được đánh dấu đã duyệt.`,
+              confirm: "Duyệt bản này",
             }
           : {
-              title: "Request changes",
-              description: `The team will be asked to produce a new version of "${videoTitle}". Say what needs to change.`,
-              confirm: "Request changes",
+              title: "Yêu cầu sửa",
+              description: `Đội làm sẽ được yêu cầu ra một bản mới của "${videoTitle}". Nói rõ cần sửa gì.`,
+              confirm: "Yêu cầu sửa",
             };
       default:
         return {
-          title: "Reopen this version",
+          title: "Mở lại bản này",
           description:
-            "Reopening returns an approved version to draft. This is recorded in the activity log with your reason.",
-          confirm: "Reopen",
+            "Mở lại sẽ đưa một bản đã duyệt trở về nháp. Việc này được ghi vào nhật ký hoạt động kèm lý do của bạn.",
+          confirm: "Mở lại",
         };
     }
   })();
 
   function confirm() {
     if (requiresNote && note.trim().length < (isReopen ? 10 : 1)) {
-      setError(isReopen ? "Give a reason of at least 10 characters" : "Say what needs to change");
+      setError(isReopen ? "Cho một lý do dài ít nhất 10 ký tự" : "Nói rõ cần sửa gì");
       return;
     }
     setError(null);
@@ -386,7 +386,7 @@ function WorkflowDialog({
                   already past the first, so there only the client's is left to
                   choose. */}
               <Label htmlFor="review-type">
-                {pending.kind === "submit" ? "Review deadline" : "Client review deadline"}
+                {pending.kind === "submit" ? "Hạn duyệt" : "Hạn khách duyệt"}
               </Label>
               <Select
                 value={reviewType}
@@ -402,8 +402,8 @@ function WorkflowDialog({
               </Select>
               <p className="text-xs text-muted-foreground">
                 {pending.kind === "submit"
-                  ? "Each review stage gets this long — internal review, then the client. A stage nobody decides in time approves itself and passes the version on."
-                  : "If the client does not respond before the deadline, the version is approved automatically."}
+                  ? "Mỗi vòng duyệt được chừng này thời gian — nội bộ trước, rồi tới khách. Vòng nào quá hạn mà không ai quyết thì tự duyệt và chuyển tiếp."
+                  : "Nếu khách không trả lời trước hạn, bản này sẽ tự động được duyệt."}
               </p>
             </div>
           ) : null}
@@ -411,7 +411,7 @@ function WorkflowDialog({
           {(requiresNote || pending.kind !== "submit") && !isReopen ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="decision-note">
-                {requiresNote ? "What needs to change" : "Note (optional)"}
+                {requiresNote ? "Cần sửa gì" : "Ghi chú (không bắt buộc)"}
               </Label>
               <Textarea
                 id="decision-note"
@@ -427,7 +427,7 @@ function WorkflowDialog({
 
           {isReopen ? (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="reopen-reason">Reason</Label>
+              <Label htmlFor="reopen-reason">Lý do</Label>
               <Textarea
                 id="reopen-reason"
                 value={note}
@@ -435,7 +435,7 @@ function WorkflowDialog({
                 rows={3}
                 maxLength={500}
                 autoFocus
-                placeholder="Why is this being reopened?"
+                placeholder="Vì sao mở lại bản này?"
                 aria-invalid={Boolean(error)}
               />
             </div>
@@ -447,7 +447,7 @@ function WorkflowDialog({
         <DialogFooter>
           <Button variant="ghost" onClick={onCancel}>
             <X aria-hidden />
-            Cancel
+            Huỷ
           </Button>
           <Button
             onClick={confirm}
@@ -468,7 +468,7 @@ export function OverrideNotice() {
   return (
     <div className="flex items-center gap-2 rounded-md bg-destructive/10 px-2 py-1 text-xs text-destructive">
       <ShieldAlert className="size-3.5" aria-hidden />
-      Acting as an admin override. This is recorded with your reason.
+      Đang can thiệp với quyền quản trị. Việc này được ghi lại kèm lý do của bạn.
     </div>
   );
 }

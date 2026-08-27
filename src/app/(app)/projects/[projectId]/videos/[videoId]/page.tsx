@@ -28,7 +28,7 @@ export async function generateMetadata({
     const context = await requireVideoContext(videoId, "video.view");
     return { title: context.video.title };
   } catch {
-    return { title: "Review" };
+    return { title: "Duyệt" };
   }
 }
 

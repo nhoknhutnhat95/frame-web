@@ -67,7 +67,7 @@ export function NewTagForm({
       setName("");
       onCreated(tag);
     } catch (error) {
-      toast.error(messageFor(error, "Could not create that tag"));
+      toast.error(messageFor(error, "Không tạo được thẻ đó"));
     } finally {
       setIsSubmitting(false);
     }
@@ -87,13 +87,13 @@ export function NewTagForm({
         }}
         maxLength={40}
         autoFocus={autoFocus}
-        aria-label="Name for the new tag"
-        placeholder="Hero cut"
+        aria-label="Tên thẻ mới"
+        placeholder="Bản chính"
         className="h-8 flex-1"
       />
 
       <Select value={color} onValueChange={(value) => setColor(value as typeof color)}>
-        <SelectTrigger aria-label="Colour for the new tag" className="h-8 w-28">
+        <SelectTrigger aria-label="Màu thẻ mới" className="h-8 w-28">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -112,7 +112,11 @@ export function NewTagForm({
         onClick={() => void create()}
         disabled={isSubmitting || name.trim().length === 0}
       >
-        {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus aria-hidden />}
+        {isSubmitting ? (
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+        ) : (
+          <Plus aria-hidden />
+        )}
         Create
       </Button>
     </div>

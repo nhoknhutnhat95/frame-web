@@ -101,14 +101,14 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
         {isGuest ? (
           <div className="mb-2">
             <label htmlFor="guest-name" className="mb-1 block text-xs text-muted-foreground">
-              Your name
+              Tên bạn
             </label>
             <Input
               id="guest-name"
               value={guestName ?? ""}
               onChange={(event) => onGuestNameChange?.(event.target.value)}
               maxLength={GUEST_NAME_MAX_LENGTH}
-              placeholder="How should we credit your feedback?"
+              placeholder="Ghi tên bạn thế nào dưới góp ý này?"
               className="h-8 text-sm"
             />
           </div>
@@ -120,7 +120,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
           {capabilitiesOf(mediaKindOf(asset)).hasTimeline ? (
             <span
               className="mt-1.5 shrink-0 rounded bg-warning/20 px-1.5 py-0.5 font-mono text-[11px] text-warning"
-              aria-label={`Comment will be placed at ${formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}`}
+              aria-label={`Bình luận sẽ được đặt tại ${formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}`}
             >
               {formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}
             </span>
@@ -134,8 +134,8 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
             onFocus={onFocus}
             maxLength={COMMENT_MAX_LENGTH}
             rows={2}
-            placeholder={hasDrawing ? "Describe your drawing (optional)…" : "Leave your comment…"}
-            aria-label="Comment"
+            placeholder={hasDrawing ? "Mô tả nét vẽ của bạn (không bắt buộc)…" : "Viết bình luận…"}
+            aria-label="Bình luận"
             className="max-h-40 min-h-[38px] resize-none border-0 bg-transparent px-0 py-1.5 text-sm shadow-none focus-visible:ring-0"
           />
         </div>
@@ -149,7 +149,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                     type="button"
                     onClick={onToggleDrawing}
                     aria-pressed={isDrawing}
-                    aria-label={isDrawing ? "Close drawing tools" : "Draw on this asset"}
+                    aria-label={isDrawing ? "Đóng bộ công cụ vẽ" : "Vẽ lên tài sản này"}
                     className={cn(
                       "flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       isDrawing || hasDrawing
@@ -160,7 +160,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                     <PenLine className="size-4" aria-hidden />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent>Draw on this asset (D)</TooltipContent>
+                <TooltipContent>Vẽ lên tài sản này (D)</TooltipContent>
               </Tooltip>
             ) : null}
 
@@ -172,24 +172,24 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                   ) : (
                     <Lock className="size-3.5" aria-hidden />
                   )}
-                  {audience === "public" ? "Public" : "Team only"}
+                  {audience === "public" ? "Công khai" : "Chỉ nội bộ"}
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-56">
                   <DropdownMenuItem onSelect={() => onAudienceChange("internal")}>
                     <Lock aria-hidden />
                     <div className="flex flex-col">
-                      <span>Team only</span>
+                      <span>Chỉ nội bộ</span>
                       <span className="text-xs text-muted-foreground">
-                        Visible only to the internal team
+                        Chỉ đội nội bộ nhìn thấy
                       </span>
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onAudienceChange("public")}>
                     <Globe aria-hidden />
                     <div className="flex flex-col">
-                      <span>Public</span>
+                      <span>Công khai</span>
                       <span className="text-xs text-muted-foreground">
-                        Visible on public share links
+                        Hiện trên các link chia sẻ công khai
                       </span>
                     </div>
                   </DropdownMenuItem>
@@ -198,7 +198,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
             ) : null}
           </div>
 
-          <Button size="sm" onClick={submit} disabled={!canSend} aria-label="Send comment">
+          <Button size="sm" onClick={submit} disabled={!canSend} aria-label="Gửi bình luận">
             {isSubmitting ? (
               <Loader2 className="size-4 animate-spin" aria-hidden />
             ) : (

@@ -35,8 +35,8 @@ type ReviewClock = NonNullable<VideoSummaryDto["reviewClock"]>;
  * without them.
  */
 const STAGE_CONSEQUENCE: Record<ReviewClock["stage"], string> = {
-  internal: "Internal review. Nobody deciding by then approves it and sends it to the client.",
-  client: "Client review. Nobody responding by then approves it outright.",
+  internal: "Duyệt nội bộ. Quá hạn mà không ai quyết thì tự duyệt và chuyển sang khách.",
+  client: "Khách duyệt. Quá hạn mà khách không trả lời thì tự duyệt luôn.",
 };
 
 /** Live countdown to whichever review deadline is running. */
@@ -53,7 +53,7 @@ function Countdown({ clock, urgent }: { clock: ReviewClock; urgent: boolean }) {
   const due =
     now == null
       ? undefined
-      : `${STAGE_CONSEQUENCE[clock.stage]} Due ${formatAbsoluteDate(clock.dueAt)}`;
+      : `${STAGE_CONSEQUENCE[clock.stage]} Hạn ${formatAbsoluteDate(clock.dueAt)}`;
 
   // A client who has already said something has stopped the automatic
   // approval, so counting down to it would be counting down to nothing.
@@ -64,7 +64,7 @@ function Countdown({ clock, urgent }: { clock: ReviewClock; urgent: boolean }) {
         title={due}
       >
         <Check className="size-3" aria-hidden />
-        Client replied
+        Khách đã trả lời
       </span>
     );
   }
@@ -130,11 +130,11 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
       >
         <p className="flex items-center gap-1.5 text-[11px] font-medium text-destructive">
           <TriangleAlert className="size-3 shrink-0" aria-hidden />
-          {video.processingStatus == null ? "Upload did not finish" : "Cannot be played"}
+          {video.processingStatus == null ? "Tải lên chưa xong" : "Không phát được"}
         </p>
         <p className="text-[11px] text-muted-foreground">
           {video.processingError ??
-            "No version was ever stored for this asset. Upload it again, or delete it."}
+            "Chưa có phiên bản nào được lưu cho tài sản này. Tải lại, hoặc xoá nó đi."}
         </p>
       </div>
     );
@@ -156,7 +156,7 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
         {status ? (
           <WorkflowStatusBadge status={status} isAutoApproved={video.isAutoApproved} />
         ) : (
-          <span className="text-[11px] text-muted-foreground">Not submitted yet</span>
+          <span className="text-[11px] text-muted-foreground">Chưa gửi duyệt</span>
         )}
 
         <span className="flex shrink-0 items-center gap-1.5">
@@ -171,7 +171,7 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
               data-testid="review-priority"
             >
               <Zap className="size-2.5" aria-hidden />
-              Urgent
+              Gấp
             </span>
           ) : null}
 
@@ -215,13 +215,13 @@ function WaitingLine({
         {video.isAutoApproved ? (
           <>
             <Sparkles className="size-3 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="truncate">Nobody responded before the deadline</span>
+            <span className="truncate">Không ai trả lời trước hạn</span>
           </>
         ) : (
           <>
             <Check className="size-3 shrink-0 text-success" aria-hidden />
             <span className="truncate">
-              {video.approvedByName ? `Approved by ${video.approvedByName}` : "Approved"}
+              {video.approvedByName ? `${video.approvedByName} đã duyệt` : "Đã duyệt"}
             </span>
           </>
         )}
@@ -230,7 +230,7 @@ function WaitingLine({
   }
 
   if (status === "superseded") {
-    return <span className="truncate">Replaced by a newer version</span>;
+    return <span className="truncate">Đã có bản mới thay thế</span>;
   }
 
   const unresolved = video.unresolvedFeedbackCount;
@@ -242,16 +242,16 @@ function WaitingLine({
   const anyone =
     isReviewStage && video.waitingOnNames.length === 0
       ? status === "pending_internal_review"
-        ? "any internal reviewer"
-        : "any client reviewer"
+        ? "bất kỳ người duyệt nội bộ nào"
+        : "bất kỳ khách duyệt nào"
       : null;
 
   const who = isWaitingOnViewer
-    ? "you"
+    ? "bạn"
     : (anyone ??
       (video.waitingOnNames.length > 1
         ? `${video.waitingOnNames[0]} +${video.waitingOnNames.length - 1}`
-        : (video.waitingOnNames[0] ?? "nobody yet")));
+        : (video.waitingOnNames[0] ?? "chưa ai")));
 
   return (
     <>
@@ -261,7 +261,7 @@ function WaitingLine({
         <User className="size-3 shrink-0" aria-hidden />
       )}
       <span className={cn("truncate", isWaitingOnViewer && "font-medium text-foreground")}>
-        {needsChanges ? "Changes needed from" : "Waiting on"} {who}
+        {needsChanges ? "Cần sửa, chờ" : "Đang chờ"} {who}
       </span>
       {unresolved > 0 ? (
         <span className="ml-auto flex shrink-0 items-center gap-0.5 text-warning">

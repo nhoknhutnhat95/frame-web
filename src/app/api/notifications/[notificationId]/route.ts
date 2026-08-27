@@ -22,7 +22,7 @@ export async function PATCH(
       user.id,
       input.isRead,
     );
-    if (!updated) throw notFound(ERROR_CODES.NOT_FOUND, "Notification not found");
+    if (!updated) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy thông báo");
 
     return jsonOk({ ok: true });
   } catch (error) {

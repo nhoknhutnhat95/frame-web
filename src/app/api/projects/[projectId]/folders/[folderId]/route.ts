@@ -36,7 +36,7 @@ export async function PATCH(
         action: "folder.renamed",
         entityType: "folder",
         entityId: idToString(folder._id),
-        summary: `Renamed the folder "${before}" to "${folder.name}"`,
+        summary: `Đổi tên thư mục "${before}" thành "${folder.name}"`,
       });
     }
 
@@ -53,8 +53,8 @@ export async function PATCH(
           entityType: "folder",
           entityId: idToString(folder._id),
           summary: destination
-            ? `Moved the folder "${folder.name}" into "${destination.name}"`
-            : `Moved the folder "${folder.name}" to the top level`,
+            ? `Chuyển thư mục "${folder.name}" vào "${destination.name}"`
+            : `Chuyển thư mục "${folder.name}" ra thư mục gốc`,
         });
       }
       folder = moved;
@@ -91,7 +91,7 @@ export async function DELETE(
       action: "folder.deleted",
       entityType: "folder",
       entityId: idToString(folder._id),
-      summary: `Deleted the folder "${folder.name}"`,
+      summary: `Xoá thư mục "${folder.name}"`,
       metadata: { movedFolders: lifted.movedFolders, movedVideos: lifted.movedVideos },
     });
 

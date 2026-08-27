@@ -14,7 +14,7 @@ async function handle(request: Request, rawToken: string) {
   const { asset } = await resolvePublicReviewAccess(token);
 
   if (!asset.storageKey || asset.status !== "ready") {
-    throw new AppError(ERROR_CODES.ASSET_NOT_READY, "This is not ready to play", 409);
+    throw new AppError(ERROR_CODES.ASSET_NOT_READY, "Nội dung này chưa sẵn sàng để phát", 409);
   }
 
   // The same parameter the signed-in route takes, resolved by the same

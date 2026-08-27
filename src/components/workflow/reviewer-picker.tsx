@@ -101,15 +101,15 @@ export function ReviewerPicker({
   const known = new Map((options ?? []).map((option) => [option.userId, option.name]));
   const selected = value.map((userId) => ({
     userId,
-    name: known.get(userId) ?? "No longer eligible",
+    name: known.get(userId) ?? "Không còn phù hợp",
     isStale: options != null && !known.has(userId),
   }));
 
   const label =
     selected.length === 0
       ? role === "internal_reviewer"
-        ? "No internal reviewer"
-        : "No client reviewer"
+        ? "Chưa có người duyệt nội bộ"
+        : "Chưa có khách duyệt"
       : selected.map((entry) => entry.name).join(", ");
 
   function toggle(userId: string) {
@@ -149,14 +149,14 @@ export function ReviewerPicker({
 
       <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
         <Command>
-          <CommandInput placeholder="Search people…" />
+          <CommandInput placeholder="Tìm người…" />
           <CommandList>
             <CommandEmpty>
               {failed
-                ? "Could not load the reviewer list."
+                ? "Không tải được danh sách người duyệt."
                 : role === "internal_reviewer"
-                  ? "Nobody in this project has the internal reviewer role."
-                  : "Nobody in this project has the client reviewer role."}
+                  ? "Không ai trong dự án này giữ vai trò duyệt nội bộ."
+                  : "Không ai trong dự án này giữ vai trò khách duyệt."}
             </CommandEmpty>
             <CommandGroup>
               {(options ?? []).map((option) => (

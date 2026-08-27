@@ -64,12 +64,12 @@ test("a creator can delete their own draft", async ({ browser }) => {
   // asset is nobody's to delete.
   await cardOfKind(creator.page, "video").click({ button: "right" });
   const items = await menuOf(creator.page);
-  expect(items).toContain("Delete");
+  expect(items).toContain("Xoá");
   // Archiving is still an admin action; only the delete was loosened.
   expect(items).not.toContain("Archive");
 
-  await creator.page.getByRole("menuitem", { name: "Delete" }).click();
-  await creator.page.getByRole("button", { name: "Delete", exact: true }).click();
+  await creator.page.getByRole("menuitem", { name: "Xoá" }).click();
+  await creator.page.getByRole("button", { name: "Xoá", exact: true }).click();
   // The script it was made from is a card of its own and stays where it is.
   await expect(creator.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
 });
@@ -87,8 +87,8 @@ test("a creator cannot delete their own work once a reviewer has it", async ({ b
   await waitForUploadsToSettle(creator.page);
 
   await creator.page.goto(reviewUrl(projectId, videoId));
-  await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
-  await creator.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
+  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
+  await creator.page.getByRole("dialog").getByRole("button", { name: "Gửi" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -98,7 +98,7 @@ test("a creator cannot delete their own work once a reviewer has it", async ({ b
   // The menu stops offering it...
   await creator.page.goto(`/projects/${projectId}`);
   await creator.page.getByTestId("video-card").first().click({ button: "right" });
-  expect(await menuOf(creator.page)).not.toContain("Delete");
+  expect(await menuOf(creator.page)).not.toContain("Xoá");
   await creator.page.keyboard.press("Escape");
 
   // ...and the request refuses it, with a reason that says what changed.
@@ -131,7 +131,7 @@ test("a creator cannot delete somebody else's video", async ({ browser }) => {
   // Two cards: the script and the cut. The cut is the one that is not theirs.
   await expect(creator.page.getByTestId("video-card")).toHaveCount(2, { timeout: 20_000 });
   await cardOfKind(creator.page, "video").click({ button: "right" });
-  expect(await menuOf(creator.page)).not.toContain("Delete");
+  expect(await menuOf(creator.page)).not.toContain("Xoá");
   await creator.page.keyboard.press("Escape");
 
   const refused = await deleteViaApi(creator.page, videoId);
@@ -154,7 +154,7 @@ test("a reviewer is never offered a delete, and is refused if they ask", async (
   await cardOfKind(reviewer.page, "video").click({ button: "right" });
 
   const items = await menuOf(reviewer.page);
-  expect(items).not.toContain("Delete");
+  expect(items).not.toContain("Xoá");
   expect(items).not.toContain("Archive");
   await reviewer.page.keyboard.press("Escape");
 
@@ -173,8 +173,8 @@ test("deleting a later version keeps the card and everything said about the firs
 
   // A note on v1 — the thing that used to disappear.
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByLabel("Comment", { exact: true }).fill("The second half drags");
-  await admin.page.getByRole("button", { name: "Send comment" }).click();
+  await admin.page.getByLabel("Bình luận", { exact: true }).fill("The second half drags");
+  await admin.page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(admin.page.getByText("The second half drags")).toBeVisible({ timeout: 20_000 });
 
   await admin.page.goto(`/projects/${projectId}`);
@@ -186,10 +186,10 @@ test("deleting a later version keeps the card and everything said about the firs
   await cardOfKind(admin.page, "video").click({ button: "right" });
   const items = await menuOf(admin.page);
   expect(items).toContain("Delete v2");
-  expect(items).not.toContain("Delete");
+  expect(items).not.toContain("Xoá");
 
   await admin.page.getByRole("menuitem", { name: "Delete v2" }).click();
-  await admin.page.getByRole("button", { name: "Delete", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Xoá", exact: true }).click();
 
   // The card is still there, standing on v1 again.
   const card = cardOfKind(admin.page, "video");
@@ -204,5 +204,5 @@ test("deleting a later version keeps the card and everything said about the firs
   // One version left, so the next delete is the card's — said in those words.
   await admin.page.goto(`/projects/${projectId}`);
   await cardOfKind(admin.page, "video").click({ button: "right" });
-  expect(await menuOf(admin.page)).toContain("Delete");
+  expect(await menuOf(admin.page)).toContain("Xoá");
 });

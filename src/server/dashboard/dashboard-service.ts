@@ -117,10 +117,7 @@ interface QueryOptions {
  * Starts from versions (which hold the workflow status), then joins the parent
  * video and project, so the status filter uses the indexed field.
  */
-async function queryVideos(
-  scope: Scope,
-  options: QueryOptions,
-): Promise<DashboardVideoSummary[]> {
+async function queryVideos(scope: Scope, options: QueryOptions): Promise<DashboardVideoSummary[]> {
   if (scope.projectIds.length === 0) return [];
 
   const assets = await assetsCollection();
@@ -226,9 +223,7 @@ export async function getMyWorkDashboard(user: SessionUser): Promise<MyWorkDashb
   const seesInternal = scope.clientOnlyProjectIds.size === 0;
 
   const internalScope: Scope = {
-    projectIds: scope.projectIds.filter(
-      (id) => !scope.clientOnlyProjectIds.has(id.toHexString()),
-    ),
+    projectIds: scope.projectIds.filter((id) => !scope.clientOnlyProjectIds.has(id.toHexString())),
     adminProjectIds: scope.adminProjectIds,
     clientOnlyProjectIds: new Set(),
   };

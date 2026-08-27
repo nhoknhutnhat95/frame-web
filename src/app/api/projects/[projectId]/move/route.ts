@@ -46,11 +46,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/projects/[p
 
     if (movedVideos > 0 || folders.length > 0) {
       const what = [
-        movedVideos > 0 ? `${movedVideos} video${movedVideos === 1 ? "" : "s"}` : null,
-        folders.length > 0 ? `${folders.length} folder${folders.length === 1 ? "" : "s"}` : null,
+        movedVideos > 0 ? `${movedVideos} tài sản` : null,
+        folders.length > 0 ? `${folders.length} thư mục` : null,
       ]
         .filter(Boolean)
-        .join(" and ");
+        .join(" và ");
 
       await recordActivity({
         projectId: context.project._id,
@@ -59,8 +59,8 @@ export async function POST(request: Request, ctx: RouteContext<"/api/projects/[p
         entityType: "folder",
         entityId: destination ? idToString(destination._id) : "root",
         summary: destination
-          ? `Moved ${what} into "${destination.name}"`
-          : `Moved ${what} to the top level`,
+          ? `Chuyển ${what} vào "${destination.name}"`
+          : `Chuyển ${what} ra thư mục gốc`,
       });
     }
 

@@ -15,7 +15,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import { pluralize } from "@/lib/format";
 import type { FolderSummaryDto } from "@/types/workflow-dto";
 
 /**
@@ -43,11 +42,11 @@ export function DeleteFolderDialog({
     setIsBusy(true);
     try {
       await apiFetch(`/api/projects/${projectId}/folders/${folder.id}`, { method: "DELETE" });
-      toast.success(`Deleted "${folder.name}"`);
+      toast.success(`Đã xoá "${folder.name}"`);
       onOpenChange(false);
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not delete that folder"));
+      toast.error(messageFor(error, "Không xoá được thư mục đó"));
     } finally {
       setIsBusy(false);
     }
@@ -57,15 +56,15 @@ export function DeleteFolderDialog({
     <AlertDialog open={folder != null} onOpenChange={(open) => !open && onOpenChange(false)}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete &ldquo;{folder?.name}&rdquo;?</AlertDialogTitle>
+          <AlertDialogTitle>Xoá &ldquo;{folder?.name}&rdquo;?</AlertDialogTitle>
           <AlertDialogDescription>
             {folder && folder.itemCount > 0
-              ? `The ${folder.itemCount} ${pluralize(folder.itemCount, "item")} inside move up one level rather than being deleted. Only the folder itself goes.`
-              : "The folder is empty, so nothing else changes."}
+              ? `${folder.itemCount} mục bên trong sẽ được đưa lên một cấp chứ không bị xoá. Chỉ riêng thư mục biến mất.`
+              : "Thư mục này trống, nên không có gì khác thay đổi."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isBusy}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={isBusy}>Huỷ</AlertDialogCancel>
           <AlertDialogAction
             disabled={isBusy}
             onClick={(event) => {

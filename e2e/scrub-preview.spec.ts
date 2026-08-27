@@ -22,7 +22,7 @@ import {
 test.describe.configure({ mode: "serial" });
 
 async function hoverTimelineAt(page: Page, ratio: number) {
-  const track = page.getByRole("slider", { name: "Seek" });
+  const track = page.getByRole("slider", { name: "Tua" });
   const box = await track.boundingBox();
   if (!box) throw new Error("no timeline");
   const x = box.x + Math.min(box.width - 1, Math.max(1, box.width * ratio));

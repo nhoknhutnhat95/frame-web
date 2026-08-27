@@ -206,7 +206,7 @@ export function ScriptStage({
     void (async () => {
       try {
         const response = await fetch(`/api/assets/${assetId}/download`);
-        if (!response.ok) throw new Error(`Could not load the document (${response.status})`);
+        if (!response.ok) throw new Error(`Không tải được tài liệu (${response.status})`);
         const blob = await response.blob();
         if (cancelled) return;
 
@@ -240,7 +240,7 @@ export function ScriptStage({
         const message = document.createElement("p");
         message.className = "p-8 text-center text-sm text-destructive";
         message.textContent =
-          error instanceof Error ? error.message : "Could not open this document.";
+          error instanceof Error ? error.message : "Không mở được tài liệu này.";
         container.appendChild(message);
       }
     })();
@@ -367,7 +367,7 @@ export function ScriptStage({
     return (
       <div className="flex min-h-0 flex-1 items-center justify-center gap-3 bg-stage">
         <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
-        <p className="text-sm text-muted-foreground">Reading this document…</p>
+        <p className="text-sm text-muted-foreground">Đang đọc tài liệu…</p>
       </div>
     );
   }
@@ -376,7 +376,7 @@ export function ScriptStage({
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 bg-stage px-6 text-center">
         <TriangleAlert className="size-7 text-destructive" aria-hidden />
-        <p className="text-base font-medium">This script could not be read</p>
+        <p className="text-base font-medium">Không đọc được kịch bản này</p>
         <p className="max-w-md text-sm text-muted-foreground">{asset.errorMessage}</p>
       </div>
     );
@@ -397,7 +397,7 @@ export function ScriptStage({
         <div ref={containerRef} onMouseUp={readSelection} onKeyUp={readSelection} onClick={onClick}>
           <div className="flex items-center justify-center gap-3 py-16">
             <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
-            <p className="text-sm text-muted-foreground">Opening the document…</p>
+            <p className="text-sm text-muted-foreground">Đang mở tài liệu…</p>
           </div>
         </div>
       </div>

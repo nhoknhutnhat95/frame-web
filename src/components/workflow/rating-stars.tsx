@@ -51,15 +51,15 @@ export function RatingStars({
 
   const label =
     rating.count === 0
-      ? "Not rated yet"
-      : `${rating.average!.toFixed(1)} from ${rating.count} ${rating.count === 1 ? "rating" : "ratings"}` +
-        (rating.mine == null ? "" : ` · you gave ${rating.mine}`);
+      ? "Chưa ai chấm"
+      : `${rating.average!.toFixed(1)} từ ${rating.count} lượt chấm` +
+        (rating.mine == null ? "" : ` · bạn chấm ${rating.mine}`);
 
   return (
     <span
       className={cn("flex items-center", className)}
       title={label}
-      aria-label={`Rating: ${label}`}
+      aria-label={`Chấm sao: ${label}`}
       data-testid="rating-stars"
       data-average={rating.average == null ? "" : String(rating.average)}
       data-mine={rating.mine == null ? "" : String(rating.mine)}
@@ -87,7 +87,7 @@ export function RatingStars({
             type="button"
             disabled={isSaving}
             aria-label={
-              rating.mine === value ? `Clear your rating of ${value}` : `Rate ${value} out of 5`
+              rating.mine === value ? `Bỏ điểm ${value} bạn đã chấm` : `Chấm ${value} trên 5`
             }
             aria-pressed={rating.mine != null && value <= rating.mine}
             onMouseEnter={() => setHovered(value)}

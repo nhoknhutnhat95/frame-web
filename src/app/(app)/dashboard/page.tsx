@@ -5,7 +5,7 @@ import { guardPage } from "@/server/http/page-guard";
 import { listProjectIdsWithCapability } from "@/server/permissions/permission-service";
 import { getAdminOverview, getMyWorkDashboard } from "@/server/dashboard/dashboard-service";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Tổng quan" };
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {

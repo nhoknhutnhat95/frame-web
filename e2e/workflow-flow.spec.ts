@@ -41,9 +41,9 @@ test("internal review, client review and version history", async ({ browser }) =
     { timeout: 20_000 },
   );
 
-  await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
+  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
   let dialog = creator.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Submit" }).click();
+  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -55,7 +55,7 @@ test("internal review, client review and version history", async ({ browser }) =
   await expect(creator.page.getByText(/left$/)).toBeVisible({ timeout: 20_000 });
 
   // The uploader may not review their own work, even on their own screen.
-  await expect(creator.page.getByRole("button", { name: "Approve internal" })).toHaveCount(0);
+  await expect(creator.page.getByRole("button", { name: "Duyệt nội bộ" })).toHaveCount(0);
 
   // --- Client must not see it yet -----------------------------------------
   await client.page.goto(`/projects/${projectId}`);
@@ -63,14 +63,14 @@ test("internal review, client review and version history", async ({ browser }) =
 
   // The internally reviewed version is not reachable by URL either.
   await client.page.goto(reviewUrl(projectId, videoId));
-  await expect(client.page.getByRole("button", { name: "Approve version" })).toHaveCount(0);
+  await expect(client.page.getByRole("button", { name: "Duyệt bản này" })).toHaveCount(0);
 
   // --- Internal reviewer requests changes ---------------------------------
   await reviewer.page.goto(reviewUrl(projectId, videoId));
-  await reviewer.page.getByRole("button", { name: "Request changes" }).click();
+  await reviewer.page.getByRole("button", { name: "Yêu cầu sửa" }).click();
   dialog = reviewer.page.getByRole("dialog");
-  await dialog.getByLabel("What needs to change").fill("Trim the opening two seconds");
-  await dialog.getByRole("button", { name: "Request changes" }).click();
+  await dialog.getByLabel("Cần sửa gì").fill("Trim the opening two seconds");
+  await dialog.getByRole("button", { name: "Yêu cầu sửa" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "internal_changes_requested",
@@ -79,18 +79,22 @@ test("internal review, client review and version history", async ({ browser }) =
 
   // --- Creator sees it on the dashboard and uploads v2 ---------------------
   await creator.page.goto(`/dashboard`);
-  await expect(creator.page.getByText("Changes requested")).toBeVisible({ timeout: 20_000 });
+  await expect(creator.page.getByText("Yêu cầu sửa")).toBeVisible({ timeout: 20_000 });
 
   // Another version of the cut, through that card's own menu. The New Asset
   // dialog makes a *new* asset from a script, which is a different act.
   await creator.page.goto(`/projects/${projectId}`);
   await cardOfKind(creator.page, "video").click({ button: "right" });
-  await creator.page.getByRole("menuitem", { name: "Upload a new version" }).click();
+  await creator.page.getByRole("menuitem", { name: "Tải lên bản mới" }).click();
 
   const uploadDialog = creator.page.getByRole("dialog");
-  await uploadDialog.getByLabel("File", { exact: true }).setInputFiles("src/test/fixtures/sample-5s.mp4");
-  await uploadDialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Trimmed the opening as requested");
-  await uploadDialog.getByLabel("Client review deadline").click();
+  await uploadDialog
+    .getByLabel("File", { exact: true })
+    .setInputFiles("src/test/fixtures/sample-5s.mp4");
+  await uploadDialog
+    .getByRole("textbox", { name: /What changed|Notes/ })
+    .fill("Trimmed the opening as requested");
+  await uploadDialog.getByLabel("Hạn duyệt").click();
   await creator.page.getByRole("option", { name: /Urgent/ }).click();
   await uploadDialog.getByRole("button", { name: "Upload" }).click();
 
@@ -100,9 +104,9 @@ test("internal review, client review and version history", async ({ browser }) =
   await creator.page.goto(reviewUrl(projectId, videoId));
   await expect(creator.page.getByText("v2").first()).toBeVisible({ timeout: 120_000 });
 
-  await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
+  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
   dialog = creator.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Submit" }).click();
+  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -111,9 +115,9 @@ test("internal review, client review and version history", async ({ browser }) =
 
   // --- Internal approve sends it to the client ----------------------------
   await reviewer.page.goto(reviewUrl(projectId, videoId));
-  await reviewer.page.getByRole("button", { name: "Approve internal" }).click();
+  await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
   dialog = reviewer.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Approve and send" }).click();
+  await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_client_review",
@@ -126,11 +130,11 @@ test("internal review, client review and version history", async ({ browser }) =
 
   // --- Client approves v2 --------------------------------------------------
   await client.page.goto(reviewUrl(projectId, videoId));
-  await expect(client.page.getByText("automatically approved")).toBeVisible({ timeout: 20_000 });
+  await expect(client.page.getByText("tự động duyệt")).toBeVisible({ timeout: 20_000 });
 
-  await client.page.getByRole("button", { name: "Approve version" }).first().click();
+  await client.page.getByRole("button", { name: "Duyệt bản này" }).first().click();
   dialog = client.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Approve version" }).click();
+  await dialog.getByRole("button", { name: "Duyệt bản này" }).click();
   await expect(client.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "approved",
@@ -167,8 +171,8 @@ test("an unassigned video can still be reviewed by anyone holding the role", asy
   // Deliberately no assignReviewers call.
 
   await creator.page.goto(reviewUrl(projectId, videoId));
-  await creator.page.getByRole("button", { name: "Submit for internal review" }).click();
-  await creator.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
+  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
+  await creator.page.getByRole("dialog").getByRole("button", { name: "Gửi" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -177,11 +181,11 @@ test("an unassigned video can still be reviewed by anyone holding the role", asy
 
   // The screen offers the decision...
   await reviewer.page.goto(reviewUrl(projectId, videoId));
-  await reviewer.page.getByRole("button", { name: "Request changes" }).click();
+  await reviewer.page.getByRole("button", { name: "Yêu cầu sửa" }).click();
 
   const dialog = reviewer.page.getByRole("dialog");
-  await dialog.getByLabel("What needs to change").fill("Trim the opening two seconds");
-  await dialog.getByRole("button", { name: "Request changes" }).click();
+  await dialog.getByLabel("Cần sửa gì").fill("Trim the opening two seconds");
+  await dialog.getByRole("button", { name: "Yêu cầu sửa" }).click();
 
   // ...and the server honours it.
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(

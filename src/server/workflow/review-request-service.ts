@@ -119,7 +119,7 @@ export async function getLatestRequest(
 export async function getRequest(requestId: ObjectId): Promise<ClientReviewRequestDocument> {
   const requests = await reviewRequestsCollection();
   const request = await requests.findOne({ _id: requestId });
-  if (!request) throw notFound(ERROR_CODES.NOT_FOUND, "Review request not found");
+  if (!request) throw notFound(ERROR_CODES.NOT_FOUND, "Không tìm thấy yêu cầu duyệt");
   return request;
 }
 
@@ -393,6 +393,6 @@ export function assertRequestBelongsTo(
   assetId: ObjectId,
 ): void {
   if (!request.assetId.equals(assetId)) {
-    throw conflict(ERROR_CODES.CONFLICT, "That review request belongs to a different version");
+    throw conflict(ERROR_CODES.CONFLICT, "Yêu cầu duyệt đó thuộc về một phiên bản khác");
   }
 }

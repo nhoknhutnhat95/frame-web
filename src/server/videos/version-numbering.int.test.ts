@@ -41,7 +41,9 @@ describe("version numbering", () => {
 
   async function makeCard(): Promise<ObjectId> {
     const videoId = new ObjectId();
-    await (await videosCollection()).insertOne({
+    await (
+      await videosCollection()
+    ).insertOne({
       _id: videoId,
       projectId: project._id,
       title: "Card",
@@ -64,7 +66,13 @@ describe("version numbering", () => {
     return videoId;
   }
 
-  const put = (videoId: ObjectId, kind: string, mimeType: string, versionNumber: number, extra = {}) =>
+  const put = (
+    videoId: ObjectId,
+    kind: string,
+    mimeType: string,
+    versionNumber: number,
+    extra = {},
+  ) =>
     makeAsset(project, owner.userId, {
       videoId,
       versionNumber,
@@ -75,8 +83,7 @@ describe("version numbering", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any);
 
-  const SCRIPT_MIME =
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const SCRIPT_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
   it("counts within the card, so every asset starts at v1", async () => {
     const script = await makeCard();

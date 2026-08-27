@@ -67,11 +67,11 @@ test("tags organise a project and workflow actions move the dashboard", async ({
       .nth(index)
       .getByRole("button", { name: /^Actions for/ })
       .click();
-    await admin.page.getByRole("menuitem", { name: "Edit details" }).click();
+    await admin.page.getByRole("menuitem", { name: "Sửa thông tin" }).click();
 
     const dialog = admin.page.getByRole("dialog");
     await dialog.getByRole("button", { name: tag, exact: true }).click();
-    await dialog.getByRole("button", { name: "Save changes" }).click();
+    await dialog.getByRole("button", { name: "Lưu thay đổi" }).click();
     await expect(dialog).toBeHidden({ timeout: 20_000 });
   }
 
@@ -115,8 +115,8 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   const before = Number(await stat(admin.page, "Internal review").innerText());
 
   await admin.page.goto(reviewUrl(projectId, heroId));
-  await admin.page.getByRole("button", { name: "Submit for internal review" }).click();
-  await admin.page.getByRole("dialog").getByRole("button", { name: "Submit" }).click();
+  await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
+  await admin.page.getByRole("dialog").getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -160,18 +160,18 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await expect(bell).toBeVisible({ timeout: 30_000 });
 
   await bell.click();
-  await expect(reviewer.page.getByRole("heading", { name: "Notifications" })).toBeVisible();
-  await reviewer.page.getByRole("button", { name: "Mark all read" }).click();
+  await expect(reviewer.page.getByRole("heading", { name: "Thông báo" })).toBeVisible();
+  await reviewer.page.getByRole("button", { name: "Đánh dấu đã đọc hết" }).click();
 
   // The badge clears, and stays cleared after a reload — it is stored, not local.
-  await expect(
-    reviewer.page.getByRole("button", { name: "Notifications", exact: true }),
-  ).toBeVisible({ timeout: 20_000 });
+  await expect(reviewer.page.getByRole("button", { name: "Thông báo", exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 
   await reviewer.page.reload();
-  await expect(
-    reviewer.page.getByRole("button", { name: "Notifications", exact: true }),
-  ).toBeVisible({ timeout: 20_000 });
+  await expect(reviewer.page.getByRole("button", { name: "Thông báo", exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
 
   await Promise.all([admin.close(), reviewer.close()]);
 });

@@ -32,7 +32,7 @@ import { FolderCard } from "@/components/workflow/folder-card";
 import { FolderDialog } from "@/components/workflow/folder-dialog";
 import { MoveToDialog, type MoveSelection } from "@/components/workflow/move-to-dialog";
 import { DeleteFolderDialog } from "@/components/workflow/delete-folder-dialog";
-import { formatBytes, pluralize } from "@/lib/format";
+import { formatBytes } from "@/lib/format";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { DEFAULT_ASSET_SORT, STORAGE_KEYS } from "@/lib/constants";
 import { AppearanceMenu } from "@/components/workflow/appearance-menu";
@@ -73,19 +73,19 @@ import type {
  */
 
 const SORT_LABELS: Record<string, string> = {
-  "updated-desc": "Recently updated",
-  "updated-asc": "Oldest updated",
-  "name-asc": "Name A–Z",
-  "name-desc": "Name Z–A",
-  "created-desc": "Newest first",
+  "updated-desc": "Sửa gần nhất",
+  "updated-asc": "Sửa lâu nhất",
+  "name-asc": "Tên A–Z",
+  "name-desc": "Tên Z–A",
+  "created-desc": "Mới nhất trước",
 };
 
 const GROUP_LABEL: Record<string, string> = {
-  script: "By script",
-  none: "No grouping",
-  tag: "By tag",
-  status: "By status",
-  priority: "By priority",
+  script: "Theo kịch bản",
+  none: "Không nhóm",
+  tag: "Theo thẻ",
+  status: "Theo trạng thái",
+  priority: "Theo độ ưu tiên",
 };
 
 /**
@@ -265,20 +265,20 @@ export function ProjectVideosTab({
       );
       if (result.movedVideos + result.movedFolders === 0) return;
       const where = destinationFolderId
-        ? (folderOptions.find((folder) => folder.id === destinationFolderId)?.name ?? "that folder")
-        : "the top level";
+        ? (folderOptions.find((folder) => folder.id === destinationFolderId)?.name ?? "thư mục đó")
+        : "thư mục gốc";
 
       // Something that just left the screen is hard to find again, so the
       // confirmation carries the way back to it.
-      toast.success(`Moved ${payload.label} to ${where}`, {
+      toast.success(`Đã chuyển ${payload.label} tới ${where}`, {
         action: {
-          label: destinationFolderId ? "Go to folder" : "Go to top level",
+          label: destinationFolderId ? "Tới thư mục" : "Tới thư mục gốc",
           onClick: () => router.push(folderHref(destinationFolderId)),
         },
       });
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not move that"));
+      toast.error(messageFor(error, "Không chuyển được"));
     }
   }
 
@@ -292,7 +292,8 @@ export function ProjectVideosTab({
         }),
       );
       const untagged = videos.filter((video) => video.tagIds.length === 0);
-      if (untagged.length > 0) byTag.push({ key: "untagged", label: "Untagged", videos: untagged });
+      if (untagged.length > 0)
+        byTag.push({ key: "untagged", label: "Chưa gắn thẻ", videos: untagged });
       return byTag.filter((group) => group.videos.length > 0);
     }
 
@@ -337,7 +338,7 @@ export function ProjectVideosTab({
         const script = members.find((video) => video.id === key);
         return {
           key,
-          label: script ? script.title : "Made elsewhere",
+          label: script ? script.title : "Làm ở nơi khác",
           videos: members,
         };
       });
@@ -350,11 +351,11 @@ export function ProjectVideosTab({
     <div className="flex min-h-0 flex-1 flex-col">
       {folderBreadcrumb.length > 0 && !isNarrowed ? (
         <nav
-          aria-label="Folder path"
+          aria-label="Đường dẫn thư mục"
           className="flex flex-wrap items-center gap-1 px-6 pt-4 text-sm"
         >
           <Crumb
-            label="All files"
+            label="Tất cả tệp"
             onOpen={() => router.push(folderHref(null))}
             onDropItems={(payload) => void dropInto(null, payload)}
             acceptsDrops={canManageFolders}
@@ -386,8 +387,8 @@ export function ProjectVideosTab({
             if (event.key === "Enter") setParams({ search: search.trim() || null });
           }}
           onBlur={() => setParams({ search: search.trim() || null })}
-          placeholder="Search assets…"
-          aria-label="Search assets"
+          placeholder="Tìm tài sản…"
+          aria-label="Tìm tài sản"
           className="h-8 w-56 text-sm"
         />
 
@@ -410,10 +411,10 @@ export function ProjectVideosTab({
             ) : null}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel>Filter by tag</DropdownMenuLabel>
+            <DropdownMenuLabel>Lọc theo thẻ</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {tags.length === 0 ? (
-              <DropdownMenuItem disabled>No tags yet</DropdownMenuItem>
+              <DropdownMenuItem disabled>Chưa có thẻ nào</DropdownMenuItem>
             ) : (
               tags.map((tag) => (
                 <DropdownMenuCheckboxItem
@@ -445,7 +446,7 @@ export function ProjectVideosTab({
             ) : null}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel>Filter by status</DropdownMenuLabel>
+            <DropdownMenuLabel>Lọc theo trạng thái</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {STATUS_OPTIONS.map((status) => (
               <DropdownMenuCheckboxItem
@@ -465,16 +466,16 @@ export function ProjectVideosTab({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <Layers className="size-4" aria-hidden />
-            {GROUP_LABEL[groupBy] ?? "Group by script"}
+            {GROUP_LABEL[groupBy] ?? "Nhóm theo kịch bản"}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {(
               [
-                ["script", "Group by script"],
-                ["none", "No grouping"],
-                ["tag", "Group by tag"],
-                ["status", "Group by status"],
-                ["priority", "Group by priority"],
+                ["script", "Nhóm theo kịch bản"],
+                ["none", "Không nhóm"],
+                ["tag", "Nhóm theo thẻ"],
+                ["status", "Nhóm theo trạng thái"],
+                ["priority", "Nhóm theo độ ưu tiên"],
               ] as const
             ).map(([value, label]) => (
               <DropdownMenuItem key={value} onSelect={() => setParams({ groupBy: value })}>
@@ -517,7 +518,7 @@ export function ProjectVideosTab({
             onClick={() => setFolderDialog({ editing: null })}
           >
             <FolderPlus aria-hidden />
-            New folder
+            Thư mục mới
           </Button>
         ) : null}
       </div>
@@ -531,19 +532,19 @@ export function ProjectVideosTab({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
           {videos.length === 0 && folders.length === 0 ? (
             <EmptyState
-              title={currentFolderId ? "This folder is empty" : "Nothing here yet"}
+              title={currentFolderId ? "Thư mục này trống" : "Chưa có gì ở đây"}
               description={
                 selectedTagIds.size > 0 || selectedStatuses.size > 0 || search
-                  ? "Nothing matches these filters."
+                  ? "Không có gì khớp với bộ lọc này."
                   : canCreate
-                    ? "Start with the script. Once it is approved, the video, audio and images go on the same card as later versions."
-                    : "Nothing has been shared with you in this project yet."
+                    ? "Bắt đầu từ kịch bản. Khi kịch bản được duyệt, video, âm thanh và hình ảnh sẽ nằm chung một thẻ với các phiên bản sau."
+                    : "Chưa có gì được chia sẻ với bạn trong dự án này."
               }
               action={
                 canCreate && !search && selectedTagIds.size === 0 ? (
                   <Button onClick={onCreate}>
                     <Plus aria-hidden />
-                    New asset
+                    Tài sản mới
                   </Button>
                 ) : undefined
               }
@@ -558,7 +559,7 @@ export function ProjectVideosTab({
               {folders.length > 0 ? (
                 <section className="pt-4">
                   <SectionHeading
-                    label={`${folders.length} ${pluralize(folders.length, "Folder")}`}
+                    label={`${folders.length} thư mục`}
                     byteSize={folders.reduce((sum, folder) => sum + folder.byteSize, 0)}
                   />
                   <div className={cn("items-stretch pt-3", boardGridClass)}>
@@ -616,7 +617,7 @@ export function ProjectVideosTab({
                       </h3>
                     ) : (
                       <SectionHeading
-                        label={`${group.videos.length} ${pluralize(group.videos.length, "Asset")}`}
+                        label={`${group.videos.length} tài sản`}
                         byteSize={group.videos.reduce((sum, video) => sum + video.byteSize, 0)}
                       />
                     )}
@@ -708,14 +709,19 @@ function BoardContextMenu({
   const actions: CardAction[] = [
     ...(canUpload
       ? ([
-          { key: "upload", label: "Upload asset", icon: Upload, onSelect: () => onUploadAsset?.() },
+          {
+            key: "upload",
+            label: "Tải tài sản lên",
+            icon: Upload,
+            onSelect: () => onUploadAsset?.(),
+          },
         ] as CardAction[])
       : []),
     ...(canManageFolders
       ? ([
           {
             key: "new-folder",
-            label: "New folder",
+            label: "Thư mục mới",
             icon: FolderPlus,
             separatorBefore: true,
             onSelect: onNewFolder,

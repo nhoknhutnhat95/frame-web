@@ -62,8 +62,8 @@ describe("stepping through zoom", () => {
   });
 
   it("names each state the way the menu shows it", () => {
-    expect(zoomLabel(FIT)).toBe("Fit");
-    expect(zoomLabel(FILL)).toBe("Fill");
+    expect(zoomLabel(FIT)).toBe("Vừa khung");
+    expect(zoomLabel(FILL)).toBe("Lấp đầy");
     expect(zoomLabel(ACTUAL_SIZE)).toBe("100%");
     expect(zoomLabel(scale(1.5))).toBe("150%");
   });

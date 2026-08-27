@@ -31,7 +31,7 @@ export const updateProjectSchema = z
     defaultClientReviewerIds: z.array(z.string().trim().min(1)).max(20).optional(),
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, { message: "No changes supplied" });
+  .refine((value) => Object.keys(value).length > 0, { message: "Không có thay đổi nào được gửi" });
 
 export const deleteProjectSchema = z.object({ confirm: z.literal(true) }).strict();
 

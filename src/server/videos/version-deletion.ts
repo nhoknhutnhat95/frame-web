@@ -43,7 +43,11 @@ export async function statusBeforeSupersede(
   if (version.workflowStatus !== "superseded") return version.workflowStatus;
 
   const decisions = await reviewDecisionsCollection();
-  const [newest] = await decisions.find({ assetId: version._id }).sort({ _id: -1 }).limit(1).toArray();
+  const [newest] = await decisions
+    .find({ assetId: version._id })
+    .sort({ _id: -1 })
+    .limit(1)
+    .toArray();
 
   if (!newest) return "draft";
   if (newest.decision === "changes_requested") {
@@ -86,13 +90,10 @@ export async function deleteNewestVersion(
   const [newest, previous] = await listVersions(video._id);
 
   if (!newest) {
-    throw conflict(ERROR_CODES.CONFLICT, "This asset has no version to delete");
+    throw conflict(ERROR_CODES.CONFLICT, "Tài sản này không có phiên bản nào để xoá");
   }
   if (!previous) {
-    throw conflict(
-      ERROR_CODES.CONFLICT,
-      "This is the only version. Deleting it deletes the asset.",
-    );
+    throw conflict(ERROR_CODES.CONFLICT, "Đây là phiên bản duy nhất. Xoá nó là xoá cả tài sản.");
   }
   // Somebody uploaded while this page was open. Deleting what they just added,
   // when the reader meant the version they were looking at, is the one mistake
@@ -100,7 +101,7 @@ export async function deleteNewestVersion(
   if (expectedVersionId && expectedVersionId !== idToString(newest._id)) {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      `This asset is on v${newest.versionNumber} now. Reload before deleting.`,
+      `Tài sản này giờ đang ở v${newest.versionNumber}. Tải lại trang trước khi xoá.`,
     );
   }
 
@@ -112,7 +113,7 @@ export async function deleteNewestVersion(
   // Two deletes at once: the loser is told rather than left believing it did
   // something, because the card it would report on is not the one it saw.
   if (removal.modifiedCount === 0) {
-    throw conflict(ERROR_CODES.CONFLICT, "That version has already been deleted");
+    throw conflict(ERROR_CODES.CONFLICT, "Phiên bản đó đã bị xoá rồi");
   }
 
   // A version in front of a client takes its request with it. Left pending, it

@@ -26,7 +26,7 @@ export async function POST(
     if (access.version.status !== "ready") {
       throw conflict(
         ERROR_CODES.ASSET_NOT_READY,
-        "This version is still processing. Wait until it is ready to submit it.",
+        "Bản này còn đang xử lý. Chờ xong rồi hãy gửi đi duyệt.",
       );
     }
 

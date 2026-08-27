@@ -55,19 +55,23 @@ describe("uploading a new version", () => {
     // While this made an exception here, an approved script could be
     // overwritten instead of built on.
     expect(mayUploadNewVersion("approved")).toBe(false);
-    expect(versionRefusalReason("approved")).toMatch(/reopen/i);
-    expect(versionRefusalHint("approved")).toBe("Approved");
+    expect(versionRefusalReason("approved")).toMatch(/mở lại/i);
+    expect(versionRefusalHint("approved")).toBe("Đã duyệt");
   });
 
   it("refuses while anybody is still holding it", () => {
     for (const status of ["pending_internal_review", "pending_client_review"] as const) {
       expect(mayUploadNewVersion(status), status).toBe(false);
-      expect(versionRefusalHint(status), status).toBe("In review");
+      expect(versionRefusalHint(status), status).toBe("Đang duyệt");
     }
   });
 
   it("allows it back once the work is the creator's again", () => {
-    for (const status of ["draft", "internal_changes_requested", "client_changes_requested"] as const) {
+    for (const status of [
+      "draft",
+      "internal_changes_requested",
+      "client_changes_requested",
+    ] as const) {
       expect(mayUploadNewVersion(status), status).toBe(true);
       expect(versionRefusalReason(status), status).toBeNull();
     }
@@ -82,10 +86,10 @@ describe("uploading a new version", () => {
   });
 
   it("names the obstacle rather than denying generically", () => {
-    expect(versionRefusalReason("approved")).toMatch(/admin has to reopen/i);
-    expect(versionRefusalReason("pending_client_review")).toMatch(/reviewer/i);
-    expect(versionRefusalHint("approved")).toBe("Approved");
-    expect(versionRefusalHint("pending_internal_review")).toBe("In review");
+    expect(versionRefusalReason("approved")).toMatch(/quản trị phải mở lại/i);
+    expect(versionRefusalReason("pending_client_review")).toMatch(/người duyệt/i);
+    expect(versionRefusalHint("approved")).toBe("Đã duyệt");
+    expect(versionRefusalHint("pending_internal_review")).toBe("Đang duyệt");
   });
 
   it("is the same rule the server enforces, for every status there is", () => {

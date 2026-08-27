@@ -58,12 +58,12 @@ export async function requireAssetAccess(
 
   const assets = await assetsCollection();
   const asset = await assets.findOne({ _id: id, status: { $ne: "deleted" } });
-  if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+  if (!asset) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
 
   const context = await hideBehindNotFound(
     () => requireProjectContext(asset.projectId),
     ERROR_CODES.ASSET_NOT_FOUND,
-    "Asset not found",
+    "Không tìm thấy tài sản",
   );
   assertCan(context, capability);
 
@@ -76,7 +76,7 @@ export async function requireAssetAccess(
     // An asset with no workflow status predates the Phase 2 migration; it is
     // not client-visible until the migration has classified it.
     if (status == null || !isClientVisibleStatus(status)) {
-      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Asset not found");
+      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
     }
   }
 

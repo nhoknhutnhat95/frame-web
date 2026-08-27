@@ -54,64 +54,64 @@ export function AppearanceMenu({
     <Popover>
       <PopoverTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
         <SlidersHorizontal className="size-4" aria-hidden />
-        Appearance
+        Hiển thị
       </PopoverTrigger>
 
       <PopoverContent align="start" className="w-72 p-3">
         <div className="flex flex-col gap-3">
-          <Row label="Layout">
+          <Row label="Bố cục">
             <Segmented
               value={appearance.layout}
               onChange={(layout: BoardLayout) => onChange({ layout })}
               options={[
-                { value: "grid", label: "Grid", icon: LayoutGrid },
-                { value: "list", label: "List", icon: List },
+                { value: "grid", label: "Lưới", icon: LayoutGrid },
+                { value: "list", label: "Danh sách", icon: List },
               ]}
             />
           </Row>
 
-          <Row label="Card size">
+          <Row label="Cỡ thẻ">
             <Segmented
               value={appearance.cardSize}
               onChange={(cardSize: CardSize) => onChange({ cardSize })}
               options={[
-                { value: "s", label: "Small", text: "S" },
-                { value: "m", label: "Medium", text: "M" },
-                { value: "l", label: "Large", text: "L" },
+                { value: "s", label: "Nhỏ", text: "S" },
+                { value: "m", label: "Vừa", text: "M" },
+                { value: "l", label: "Lớn", text: "L" },
               ]}
             />
           </Row>
 
           {appearance.layout === "grid" ? (
-            <Row label="Aspect ratio">
+            <Row label="Tỉ lệ khung">
               <Segmented
                 value={appearance.aspect}
                 onChange={(aspect: CardAspect) => onChange({ aspect })}
                 options={[
-                  { value: "wide", label: "Widescreen", icon: RectangleHorizontal },
-                  { value: "square", label: "Square", icon: Square },
-                  { value: "portrait", label: "Portrait", icon: RectangleVertical },
+                  { value: "wide", label: "Ngang", icon: RectangleHorizontal },
+                  { value: "square", label: "Vuông", icon: Square },
+                  { value: "portrait", label: "Dọc", icon: RectangleVertical },
                 ]}
               />
             </Row>
           ) : null}
 
-          <Row label="Thumbnail scale">
+          <Row label="Cách vừa ảnh">
             <Select
               value={appearance.scale}
               onValueChange={(scale) => onChange({ scale: scale as ThumbnailScale })}
             >
-              <SelectTrigger size="sm" className="w-24" aria-label="Thumbnail scale">
+              <SelectTrigger size="sm" className="w-24" aria-label="Cách vừa ảnh">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="fit">Fit</SelectItem>
-                <SelectItem value="fill">Fill</SelectItem>
+                <SelectItem value="fit">Vừa khung</SelectItem>
+                <SelectItem value="fill">Lấp đầy</SelectItem>
               </SelectContent>
             </Select>
           </Row>
 
-          <Row label="Show card info" htmlFor="appearance-info">
+          <Row label="Hiện thông tin thẻ" htmlFor="appearance-info">
             <Switch
               id="appearance-info"
               checked={appearance.showInfo}
@@ -120,17 +120,17 @@ export function AppearanceMenu({
           </Row>
 
           {appearance.showInfo ? (
-            <Row label="Titles">
+            <Row label="Tiêu đề">
               <Select
                 value={String(appearance.titleLines)}
                 onValueChange={(lines) => onChange({ titleLines: Number(lines) as TitleLines })}
               >
-                <SelectTrigger size="sm" className="w-24" aria-label="Titles">
+                <SelectTrigger size="sm" className="w-24" aria-label="Tiêu đề">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="1">1 line</SelectItem>
-                  <SelectItem value="2">2 lines</SelectItem>
+                  <SelectItem value="1">1 dòng</SelectItem>
+                  <SelectItem value="2">2 dòng</SelectItem>
                 </SelectContent>
               </Select>
             </Row>
@@ -138,9 +138,9 @@ export function AppearanceMenu({
 
           {canFlatten ? (
             <Row
-              label="Flatten folders"
+              label="Gộp phẳng thư mục"
               htmlFor="appearance-flatten"
-              hint="Show everything in the project at once"
+              hint="Hiện mọi thứ trong dự án cùng lúc"
             >
               <Switch
                 id="appearance-flatten"
@@ -187,7 +187,12 @@ function Segmented<T extends string>({
 }: {
   value: T;
   onChange: (next: T) => void;
-  options: Array<{ value: T; label: string; icon?: React.ComponentType<{ className?: string }>; text?: string }>;
+  options: Array<{
+    value: T;
+    label: string;
+    icon?: React.ComponentType<{ className?: string }>;
+    text?: string;
+  }>;
 }) {
   return (
     <div role="radiogroup" className="flex shrink-0 gap-0.5 rounded-md bg-panel p-0.5">

@@ -110,10 +110,7 @@ export async function ratingsFor(
   return summaries;
 }
 
-export async function ratingFor(
-  videoId: ObjectId,
-  viewerId?: string,
-): Promise<RatingSummary> {
+export async function ratingFor(videoId: ObjectId, viewerId?: string): Promise<RatingSummary> {
   const summaries = await ratingsFor([videoId], viewerId);
   return summaries.get(videoId.toHexString()) ?? NO_RATING;
 }

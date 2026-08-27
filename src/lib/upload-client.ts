@@ -53,7 +53,7 @@ const sleep = (ms: number) =>
 
 class CancelledError extends Error {
   constructor() {
-    super("Upload cancelled");
+    super("Đã huỷ tải lên");
     this.name = "CancelledError";
   }
 }
@@ -92,7 +92,7 @@ async function putChunk(
 
       lastError = new ApiClientError(
         "INTERNAL_ERROR",
-        `Chunk ${index} failed with status ${response.status}`,
+        `Mảnh ${index} thất bại với mã ${response.status}`,
         response.status,
       );
     } catch (error) {
@@ -104,7 +104,7 @@ async function putChunk(
     if (attempt < UPLOAD_MAX_RETRIES) await sleep(2 ** attempt * 500);
   }
 
-  throw lastError instanceof Error ? lastError : new Error(`Chunk ${index} failed`);
+  throw lastError instanceof Error ? lastError : new Error(`Mảnh ${index} thất bại`);
 }
 
 export function startUpload({
@@ -212,7 +212,7 @@ export function startUpload({
       }
       report({
         phase: "error",
-        error: error instanceof Error ? error.message : "Upload failed",
+        error: error instanceof Error ? error.message : "Tải lên thất bại",
       });
       return null;
     }

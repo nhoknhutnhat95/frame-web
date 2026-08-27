@@ -96,7 +96,7 @@ describe("the server's pass over a card", () => {
 
   it("counts down from what the server said was left, not from its own clock", () => {
     const markup = renderToStaticMarkup(<VideoStatusPanel video={cardInClientReview()} />);
-    expect(markup).toContain("4h 0m left");
+    expect(markup).toContain("còn 4g 0p");
   });
 
   it("writes no absolute time, which would carry a timezone the reader may not be in", () => {
@@ -112,7 +112,7 @@ describe("the server's pass over a card", () => {
 describe("the pace on a card", () => {
   it("is marked while the work is still in flight", () => {
     const markup = renderToStaticMarkup(<VideoStatusPanel video={cardInClientReview()} />);
-    expect(markup).toContain("Urgent");
+    expect(markup).toContain("Gấp");
   });
 
   /**
@@ -126,8 +126,8 @@ describe("the pace on a card", () => {
       />,
     );
 
-    expect(markup).toContain("Urgent");
-    expect(markup).not.toContain("left");
+    expect(markup).toContain("Gấp");
+    expect(markup).not.toContain("còn ");
   });
 
   it("is gone once it is approved, where it would read as a problem", () => {
@@ -141,6 +141,6 @@ describe("the pace on a card", () => {
       />,
     );
 
-    expect(markup).not.toContain("Urgent");
+    expect(markup).not.toContain("Gấp");
   });
 });

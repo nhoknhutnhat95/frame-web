@@ -26,25 +26,25 @@ const GROUPS: Array<{
 }> = [
   {
     key: "internal",
-    label: "Internal review",
+    label: "Duyệt nội bộ",
     icon: Users,
     statuses: ["pending_internal_review"],
   },
   {
     key: "client",
-    label: "Client review",
+    label: "Khách duyệt",
     icon: Send,
     statuses: ["pending_client_review"],
   },
   {
     key: "changes",
-    label: "Changes requested",
+    label: "Yêu cầu sửa",
     icon: RotateCcw,
     statuses: ["internal_changes_requested", "client_changes_requested"],
   },
   {
     key: "approved",
-    label: "Approved",
+    label: "Đã duyệt",
     icon: Check,
     statuses: ["approved"],
   },
@@ -64,8 +64,8 @@ export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
   if (inFlight.length === 0) {
     return (
       <EmptyState
-        title="Nothing in review"
-        description="Assets appear here once they are submitted for internal review."
+        title="Không có gì đang duyệt"
+        description="Tài sản sẽ hiện ở đây khi được gửi đi duyệt nội bộ."
       />
     );
   }
@@ -122,13 +122,13 @@ export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
                         <KindTag kind={video.kind} className="shrink-0 bg-transparent" />
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
-                        v{video.currentVersionNumber} · {video.createdByName ?? "Unknown"} ·{" "}
+                        v{video.currentVersionNumber} · {video.createdByName ?? "Không rõ"} ·{" "}
                         {formatRelativeTime(video.updatedAt)}
                         {video.waitingOnNames.length > 0 ? (
                           <>
                             {" · "}
                             <span className={cn(isWaitingOnViewer && "font-medium text-primary")}>
-                              waiting on {isWaitingOnViewer ? "you" : video.waitingOnNames[0]}
+                              đang chờ {isWaitingOnViewer ? "bạn" : video.waitingOnNames[0]}
                             </span>
                           </>
                         ) : null}

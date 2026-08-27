@@ -7,7 +7,7 @@ import { listProjects } from "@/server/projects/project-service";
 import { listPendingInvitationsForEmail } from "@/server/projects/project-member-service";
 import { projectSortSchema, projectStatusSchema } from "@/schemas/project";
 
-export const metadata: Metadata = { title: "Projects" };
+export const metadata: Metadata = { title: "Dự án" };
 
 // Per-user data must never be statically rendered or shared in a cache.
 export const dynamic = "force-dynamic";

@@ -74,14 +74,14 @@ export function MoveToDialog({
         },
       );
       const where = destination
-        ? (folders.find((folder) => folder.id === destination)?.name ?? "that folder")
-        : "the top level";
+        ? (folders.find((folder) => folder.id === destination)?.name ?? "thư mục đó")
+        : "thư mục gốc";
       const count = result.movedVideos + result.movedFolders;
-      toast.success(`Moved ${count === 1 ? selection.label : `${count} items`} to ${where}`);
+      toast.success(`Đã chuyển ${count === 1 ? selection.label : `${count} mục`} tới ${where}`);
       onOpenChange(false);
       router.refresh();
     } catch (error) {
-      toast.error(messageFor(error, "Could not move that"));
+      toast.error(messageFor(error, "Không chuyển được"));
     } finally {
       setIsBusy(false);
     }
@@ -97,13 +97,13 @@ export function MoveToDialog({
     >
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Move {selection?.label ?? "items"}</DialogTitle>
-          <DialogDescription>Choose where this should live in the project.</DialogDescription>
+          <DialogTitle>Chuyển {selection?.label ?? "các mục"}</DialogTitle>
+          <DialogDescription>Chọn nơi nó sẽ nằm trong dự án.</DialogDescription>
         </DialogHeader>
 
         <div className="max-h-72 min-h-0 overflow-y-auto rounded-lg border border-border p-1">
           <DestinationRow
-            label="Top level"
+            label="Thư mục gốc"
             depth={0}
             selected={destination === null}
             onSelect={() => setDestination(null)}
@@ -121,7 +121,7 @@ export function MoveToDialog({
           ))}
           {options.length === 0 ? (
             <p className="px-2 py-3 text-xs text-muted-foreground">
-              There are no other folders yet. Create one to move things into it.
+              Chưa có thư mục nào khác. Tạo một thư mục để chuyển đồ vào đó.
             </p>
           ) : null}
         </div>
@@ -172,7 +172,7 @@ function DestinationRow({
       ) : null}
       <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {isCurrent ? <span className="text-[10px] text-muted-foreground">Currently here</span> : null}
+      {isCurrent ? <span className="text-[10px] text-muted-foreground">Đang ở đây</span> : null}
       {selected ? <Check className="size-4 shrink-0" aria-hidden /> : null}
     </button>
   );

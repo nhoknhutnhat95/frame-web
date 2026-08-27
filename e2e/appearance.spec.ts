@@ -1,10 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  createActor,
-  createProject,
-  uploadVideo,
-  waitForUploadsToSettle,
-} from "./phase2-helpers";
+import { createActor, createProject, uploadVideo, waitForUploadsToSettle } from "./phase2-helpers";
 
 /**
  * The Appearance panel.
@@ -30,7 +25,11 @@ async function closePanel(page: Page) {
 
 /** The thumbnail box, which is what every shape setting moves. */
 async function mediaBox(page: Page) {
-  const box = await page.getByTestId("video-card").first().locator("[data-scrubbing]").boundingBox();
+  const box = await page
+    .getByTestId("video-card")
+    .first()
+    .locator("[data-scrubbing]")
+    .boundingBox();
   if (!box) throw new Error("no thumbnail");
   return box;
 }
@@ -59,13 +58,13 @@ test("card size and shape change the board and survive a reload", async ({ brows
 
   // Shape is the ratio of the box, not just its size.
   await openAppearance(admin.page);
-  await admin.page.getByRole("radio", { name: "Square" }).click();
+  await admin.page.getByRole("radio", { name: "Vuông" }).click();
   await closePanel(admin.page);
   const square = await mediaBox(admin.page);
   expect(square.width / square.height).toBeCloseTo(1, 1);
 
   await openAppearance(admin.page);
-  await admin.page.getByRole("radio", { name: "Portrait" }).click();
+  await admin.page.getByRole("radio", { name: "Dọc" }).click();
   await closePanel(admin.page);
   const portrait = await mediaBox(admin.page);
   expect(portrait.width / portrait.height).toBeCloseTo(9 / 16, 1);
@@ -92,8 +91,8 @@ test("fit and fill decide whether the thumbnail crops", async ({ browser }) => {
   expect(await fitOf()).toBe("contain");
 
   await openAppearance(admin.page);
-  await admin.page.getByLabel("Thumbnail scale").click();
-  await admin.page.getByRole("option", { name: "Fill" }).click();
+  await admin.page.getByLabel("Cách vừa ảnh").click();
+  await admin.page.getByRole("option", { name: "Lấp đầy" }).click();
   await closePanel(admin.page);
   expect(await fitOf()).toBe("cover");
 });
@@ -111,7 +110,7 @@ test("list layout puts a card on a row, and hiding info keeps its menu", async (
   const asGrid = (await card.boundingBox())!;
 
   await openAppearance(admin.page);
-  await admin.page.getByRole("radio", { name: "List" }).click();
+  await admin.page.getByRole("radio", { name: "Danh sách" }).click();
   await closePanel(admin.page);
 
   const asRow = (await card.boundingBox())!;
@@ -121,14 +120,14 @@ test("list layout puts a card on a row, and hiding info keeps its menu", async (
   // Turning the text off must not take the menu with it: the actions would
   // then only be reachable by right-clicking, which nobody is told about.
   await openAppearance(admin.page);
-  await admin.page.getByLabel("Show card info").click();
+  await admin.page.getByLabel("Hiện thông tin thẻ").click();
   await closePanel(admin.page);
 
   await card.hover();
   const dots = card.getByRole("button", { name: /^Actions for/ });
   await expect(dots).toBeVisible();
   await dots.click();
-  await expect(admin.page.getByRole("menuitem", { name: "Open", exact: true })).toBeVisible();
+  await expect(admin.page.getByRole("menuitem", { name: "Mở", exact: true })).toBeVisible();
 });
 
 test("flattening folders shows everything at once, and says so in the URL", async ({ browser }) => {
@@ -140,8 +139,8 @@ test("flattening folders shows everything at once, and says so in the URL", asyn
   await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
-  await admin.page.getByRole("button", { name: "New folder" }).click();
-  await admin.page.getByLabel("Name").fill("Rushes");
+  await admin.page.getByRole("button", { name: "Thư mục mới" }).click();
+  await admin.page.getByLabel("Tên").fill("Rushes");
   await admin.page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(1, { timeout: 20_000 });
 
@@ -151,14 +150,14 @@ test("flattening folders shows everything at once, and says so in the URL", asyn
 
   for (let moved = 0; moved < 2; moved += 1) {
     await admin.page.getByTestId("video-card").first().click({ button: "right" });
-    await admin.page.getByRole("menuitem", { name: "Move to…" }).click();
+    await admin.page.getByRole("menuitem", { name: "Chuyển tới…" }).click();
     await admin.page.getByRole("button", { name: /^Rushes/ }).click();
     await admin.page.getByRole("button", { name: "Move", exact: true }).click();
     await expect(admin.page.getByTestId("video-card")).toHaveCount(1 - moved, { timeout: 20_000 });
   }
 
   await openAppearance(admin.page);
-  await admin.page.getByLabel("Flatten folders").click();
+  await admin.page.getByLabel("Gộp phẳng thư mục").click();
   await closePanel(admin.page);
 
   // Everything in the project at once, and the folder chrome steps aside.

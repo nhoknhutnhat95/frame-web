@@ -1,10 +1,6 @@
 /** Shared, client-safe constants. Must not import server-only modules. */
 
-import {
-  ACCEPTED_EXTENSIONS,
-  MEDIA_FORMATS,
-  type MediaExtension,
-} from "@/lib/media-kind";
+import { ACCEPTED_EXTENSIONS, MEDIA_FORMATS, type MediaExtension } from "@/lib/media-kind";
 
 export const APP_NAME = "Frame Review";
 
@@ -23,11 +19,11 @@ export const DEFAULT_PROJECT_ACCENT: ProjectAccent = "violet";
 
 /** Annotation stroke colours. Server rejects anything outside this palette. */
 export const ANNOTATION_COLORS = [
-  { name: "magenta", value: "#ff3ea5" },
-  { name: "yellow", value: "#ffd23f" },
-  { name: "green", value: "#34d399" },
-  { name: "orange", value: "#ff7a1a" },
-  { name: "white", value: "#ffffff" },
+  { name: "hồng sen", value: "#ff3ea5" },
+  { name: "vàng", value: "#ffd23f" },
+  { name: "xanh lá", value: "#34d399" },
+  { name: "cam", value: "#ff7a1a" },
+  { name: "trắng", value: "#ffffff" },
 ] as const;
 export const ANNOTATION_COLOR_VALUES = ANNOTATION_COLORS.map((color) => color.value);
 export const DEFAULT_ANNOTATION_COLOR = "#ff3ea5";
@@ -87,7 +83,7 @@ export const SUPPORTED_VIDEO_CODECS = ["h264", "avc1", "vp8", "vp9", "av1", "av0
 export const RISKY_VIDEO_CODECS = ["av1", "av01"] as const;
 
 export const RISKY_CODEC_WARNING =
-  "Safari only plays AV1 on a Mac or iPhone with hardware support. Reviewers on an M1, M2 or Intel Mac will not be able to watch it.";
+  "Safari chỉ phát được AV1 trên máy Mac hoặc iPhone có hỗ trợ phần cứng. Người duyệt dùng Mac M1, M2 hay Intel sẽ không xem được.";
 /**
  * Audio codecs accepted *inside a video container*.
  *
@@ -146,13 +142,13 @@ export const ACCENT_CLASS: Record<ProjectAccent, string> = {
 };
 
 export const ACCENT_LABEL: Record<ProjectAccent, string> = {
-  violet: "Violet",
-  blue: "Blue",
-  emerald: "Emerald",
-  amber: "Amber",
-  rose: "Rose",
-  cyan: "Cyan",
-  slate: "Slate",
+  violet: "Tím",
+  blue: "Xanh dương",
+  emerald: "Xanh lục",
+  amber: "Hổ phách",
+  rose: "Hồng",
+  cyan: "Xanh lơ",
+  slate: "Xám",
 };
 
 /**
@@ -163,17 +159,17 @@ export const ACCENT_LABEL: Record<ProjectAccent, string> = {
  * than no label at all.
  */
 export const PROJECT_ROLE_LABELS = {
-  project_admin: "Project admin",
-  content_creator: "Content creator",
-  internal_reviewer: "Internal reviewer",
-  client_reviewer: "Client reviewer",
-  viewer: "Viewer",
+  project_admin: "Quản trị dự án",
+  content_creator: "Người sản xuất",
+  internal_reviewer: "Người duyệt nội bộ",
+  client_reviewer: "Khách duyệt",
+  viewer: "Người xem",
 } as const;
 
 export const PROJECT_ROLE_DESCRIPTIONS = {
-  project_admin: "Manages members, tags and settings, and can override the workflow.",
-  content_creator: "Creates assets, uploads versions and submits them for review.",
-  internal_reviewer: "Reviews internally before anything reaches the client.",
-  client_reviewer: "Sees only what passed internal review. Cannot see drafts or internal notes.",
-  viewer: "Read-only access to internal content.",
+  project_admin: "Quản lý thành viên, thẻ và thiết lập, và có thể can thiệp vào quy trình duyệt.",
+  content_creator: "Tạo tài sản, tải phiên bản lên và gửi đi duyệt.",
+  internal_reviewer: "Duyệt nội bộ trước khi bất cứ thứ gì tới tay khách.",
+  client_reviewer: "Chỉ thấy những gì đã qua duyệt nội bộ. Không thấy bản nháp hay ghi chú nội bộ.",
+  viewer: "Chỉ xem nội dung nội bộ, không sửa được gì.",
 } as const;
