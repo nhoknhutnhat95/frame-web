@@ -14,6 +14,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   MoveRight,
+  Tag as TagIcon,
   Pencil,
   Upload,
   Play,
@@ -136,6 +137,17 @@ export function VideoCard({
   const [confirming, setConfirming] = useState<"archive" | "delete" | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  /**
+   * The tags as this card believes them while a menu is open.
+   *
+   * Each toggle sends the whole list, and the props behind it only catch up
+   * after the server answers and the route refreshes. Computing every toggle
+   * from the props meant a second one in the same open menu was worked out
+   * from the state before the first — so adding one tag and removing another
+   * sent the removal as if the addition had never happened.
+   */
+  const [pendingTagIds, setPendingTagIds] = useState<string[] | null>(null);
+  const shownTagIds = pendingTagIds ?? video.tagIds;
   const [isDragging, setIsDragging] = useState(false);
   const preview = useRef<HTMLDivElement>(null);
   const videoTags = tags.filter((tag) => video.tagIds.includes(tag.id));
@@ -170,6 +182,31 @@ export function VideoCard({
   // server works it out from the versions that exist; saying it in the menu and
   // again in the dialog is what stops the second one being a surprise.
   const removesVersion = video.deleteRemoves === "version";
+
+  /**
+   * Puts a tag on this asset, or takes it off.
+   *
+   * The same change `Edit details` makes, one row at a time. That dialog is
+   * where a name and a description are edited too, and reaching for it to add
+   * one tag meant opening a form, finding the tag, and saving — for something
+   * that is one click on the menu already open.
+   */
+  async function toggleTag(tagId: string) {
+    const next = shownTagIds.includes(tagId)
+      ? shownTagIds.filter((id) => id !== tagId)
+      : [...shownTagIds, tagId];
+
+    setPendingTagIds(next);
+    try {
+      await apiFetch(`/api/videos/${video.id}`, { method: "PATCH", body: { tagIds: next } });
+      router.refresh();
+    } catch (error) {
+      // Back to whatever the card actually carries, rather than leaving a tick
+      // beside a tag the server never took.
+      setPendingTagIds(null);
+      toast.error(messageFor(error, "Could not change the tags"));
+    }
+  }
 
   async function rate(value: number | null) {
     try {
@@ -338,6 +375,24 @@ export function VideoCard({
           } as CardAction,
         ]
       : []),
+    // Only where there are tags to put on: a submenu opening onto nothing is
+    // worse than no submenu, because it reads as something being broken.
+    ...(canEdit && tags.length > 0
+      ? ([
+          {
+            key: "tags",
+            label: "Tags",
+            icon: TagIcon,
+            items: tags.map((tag) => ({
+              key: tag.id,
+              label: tag.name,
+              icon: TagIcon,
+              checked: shownTagIds.includes(tag.id),
+              onSelect: () => void toggleTag(tag.id),
+            })),
+          },
+        ] as CardAction[])
+      : []),
     ...(canManageFolders
       ? [{ key: "move", label: "Move to…", icon: MoveRight, onSelect: onMove } as CardAction]
       : []),
@@ -379,7 +434,15 @@ export function VideoCard({
   function dotsMenu(className: string) {
     if (actions.length === 0) return null;
     return (
-      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+      <DropdownMenu
+        open={menuOpen}
+        onOpenChange={(open) => {
+          setMenuOpen(open);
+          // Closed: the props are the truth again, including any change made
+          // from somewhere else while this menu was open.
+          if (!open) setPendingTagIds(null);
+        }}
+      >
         <DropdownMenuTrigger asChild>
           <Button
             variant="ghost"

@@ -37,6 +37,7 @@ export async function POST(request: Request) {
       videoId: input.videoId,
       folderId: (await resolveFolder(context.project._id, input.folderId))?._id ?? null,
       videoTitle: input.videoTitle,
+      tagIds: input.tagIds?.map((id) => new ObjectId(id)),
       displayName: sanitizeDisplayName(input.fileName),
       userId: context.user.id,
       defaultInternalReviewerIds: context.project.defaultInternalReviewerIds ?? [],

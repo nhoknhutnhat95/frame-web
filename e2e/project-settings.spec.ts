@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { createActor, createProject, grantRoles, withDb } from "./phase2-helpers";
+import {
+  cardOfKind,
+  createActor,
+  createProject,
+  grantRoles,
+  waitForUploadsToSettle,
+  withDb,
+} from "./phase2-helpers";
 
 /**
  * The things a project admin does to a project, driven through the screens.
@@ -171,4 +178,77 @@ test("somebody who is not an admin is offered none of it", async ({ browser }) =
   }, projectId);
 
   expect(statuses).toEqual({ archive: 403, remove: 403 });
+});
+
+test("an asset is tagged as it is made, and from its own menu afterwards", async ({ browser }) => {
+  const admin = await createActor(browser, "tagasset");
+  const projectId = await createProject(admin.page, "Tagging Assets");
+
+  // Two tags to choose between, so picking one proves a choice was made.
+  await openSettings(admin.page, projectId);
+  for (const name of ["Hero", "Teaser"]) {
+    await admin.page.getByLabel("New tag").fill(name);
+    await admin.page.getByRole("button", { name: "Add" }).click();
+    await expect(admin.page.getByText(name, { exact: true })).toBeVisible({ timeout: 20_000 });
+  }
+
+  // --- Tagged on the way in ------------------------------------------------
+  await admin.page.goto(`/projects/${projectId}`);
+  await admin.page.getByRole("button", { name: "New asset", exact: true }).first().click();
+
+  const dialog = admin.page.getByRole("dialog");
+  await dialog.getByLabel("File", { exact: true }).setInputFiles("src/test/fixtures/sample-script.docx");
+  await dialog.getByRole("button", { name: "Hero", exact: true }).click();
+  await expect(dialog.getByRole("button", { name: "Hero", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await dialog.getByRole("button", { name: "Upload" }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
+  await waitForUploadsToSettle(admin.page);
+  await admin.page.reload();
+
+  // The card arrives already filed, rather than appearing bare and moving
+  // under the reader a moment later.
+  const scriptId = await cardOfKind(admin.page, "script").getAttribute("data-video-id");
+  const filed = await withDb(async (db) => {
+    const { ObjectId } = await import("mongodb");
+    const video = await db
+      .collection("videos")
+      .findOne({ _id: ObjectId.createFromHexString(scriptId!) });
+    const tags = await db.collection("tags").find({ _id: { $in: video!.tagIds } }).toArray();
+    return tags.map((tag) => tag.name as string);
+  });
+  expect(filed).toEqual(["Hero"]);
+
+  // --- And changed from the card's own menu --------------------------------
+  await cardOfKind(admin.page, "script").click({ button: "right" });
+  await admin.page.getByRole("menuitem", { name: "Tags" }).click();
+
+  // The one it already carries reads as on, which is what makes the row a
+  // toggle rather than a list of things to add.
+  const hero = admin.page.getByRole("menuitem", { name: "Hero" });
+  await expect(hero).toBeVisible({ timeout: 20_000 });
+  await admin.page.getByRole("menuitem", { name: "Teaser" }).click();
+  // The menu stays open, so a second tag does not mean a second trip.
+  await hero.click();
+  await admin.page.keyboard.press("Escape");
+
+  await expect
+    .poll(
+      async () =>
+        withDb(async (db) => {
+          const { ObjectId } = await import("mongodb");
+          const video = await db
+            .collection("videos")
+            .findOne({ _id: ObjectId.createFromHexString(scriptId!) });
+          const tags = await db
+            .collection("tags")
+            .find({ _id: { $in: video!.tagIds } })
+            .toArray();
+          return tags.map((tag) => tag.name as string).sort();
+        }),
+      { timeout: 20_000 },
+    )
+    .toEqual(["Teaser"]);
 });

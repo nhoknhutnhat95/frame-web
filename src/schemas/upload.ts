@@ -19,6 +19,14 @@ export const createUploadSessionSchema = z
   folderId: z.union([objectIdSchema, z.literal("root")]).nullish(),
     /** Title for the new video when videoId is omitted. */
     videoTitle: z.string().trim().min(1).max(200).optional(),
+    /**
+     * Tags for the new card, when this upload creates one.
+     *
+     * Set here rather than afterwards so a card is never briefly untagged: the
+     * board groups and filters by tag, and an asset that appears without its
+     * tags and gains them a moment later moves under the reader.
+     */
+    tagIds: z.array(objectIdSchema).max(20).optional(),
     /** Required when adding a version to an existing video. */
     changeSummary: z.string().trim().max(1000).default(""),
     basedOnAssetId: objectIdSchema.optional(),

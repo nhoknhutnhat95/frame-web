@@ -2301,3 +2301,29 @@ delete call, and sending back a fixed role list were each caught.
 `assetCountFor`, not the page of videos the screen happens to have loaded.
 "Delete 20 assets" in front of a project holding two hundred is a worse lie than
 saying nothing.
+
+## D095 — A tag you could only add after the fact
+
+Making an asset and saying what it is were two separate acts: the upload form
+had no tags, so a card arrived bare and was filed afterwards through `Edit
+details` — a dialog opened to change one thing. The board groups and filters by
+tag, so the card also moved under the reader a moment after appearing.
+
+**The upload names its tags**, carried through `createUploadSessionSchema` to
+the `createVideo` that the session already performs, so the card exists filed
+rather than being filed a moment later. A version does not ask: it joins a card
+that is already filed.
+
+**The card's own menu toggles them**, one row per tag with a tick on the ones it
+carries. `Edit details` still edits everything at once; this is for the case
+that was reaching for that dialog to change a single thing.
+
+**The chips became `TagPicker`.** Two forms asking the same question have to
+look the same answering it, and the second was about to be a copy of the first.
+
+**The menu stays open while tags are toggled**, which is what turned up a bug
+the test caught: each toggle sends the whole list, and the props behind it only
+catch up after the route refreshes — so a second toggle in the same open menu
+was computed from the state before the first, and adding one tag then removing
+another sent the removal as if the addition had never happened. The card now
+holds its own belief while the menu is open and drops it when the menu closes.

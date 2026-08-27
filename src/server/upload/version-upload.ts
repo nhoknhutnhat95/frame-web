@@ -39,6 +39,8 @@ export interface ResolveTargetInput {
   /** Where a newly created video lands. Null is the project root. */
   folderId?: ObjectId | null;
   videoTitle?: string;
+  /** Tags for a card this upload brings into existence. Ignored for a version. */
+  tagIds?: ObjectId[];
   displayName: string;
   userId: string;
   defaultInternalReviewerIds?: string[];
@@ -96,7 +98,7 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
       scriptVideoId: video._id,
       title: (input.videoTitle ?? input.displayName).trim(),
       description: "",
-      tagIds: [],
+      tagIds: input.tagIds ?? [],
       internalReviewerIds: video.internalReviewerIds,
       clientReviewerIds: video.clientReviewerIds,
       createdBy: input.userId,
@@ -112,7 +114,7 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
     folderId: input.folderId ?? null,
     title: (input.videoTitle ?? input.displayName).trim(),
     description: "",
-    tagIds: [],
+    tagIds: input.tagIds ?? [],
     internalReviewerIds: input.defaultInternalReviewerIds ?? [],
     clientReviewerIds: input.defaultClientReviewerIds ?? [],
     createdBy: input.userId,

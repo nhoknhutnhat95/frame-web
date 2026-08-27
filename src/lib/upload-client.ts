@@ -33,6 +33,8 @@ export interface UploadOptions {
   /** The folder on screen when the file was dropped. */
   folderId?: string | null;
   videoTitle?: string;
+  /** Tags for a card this upload creates. A version inherits its card's. */
+  tagIds?: string[];
   changeSummary?: string;
   clientReviewType?: "standard" | "urgent";
 }
@@ -141,6 +143,7 @@ export function startUpload({
           videoId: options?.videoId,
           folderId: options?.folderId,
           videoTitle: options?.videoTitle,
+          tagIds: options?.tagIds,
           changeSummary: options?.changeSummary ?? "",
           clientReviewType: options?.clientReviewType ?? "standard",
         },

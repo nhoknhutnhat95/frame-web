@@ -31,7 +31,8 @@ import { nextVersionNumber } from "@/lib/version-lines";
 import { KIND_ICON, KIND_LABEL } from "@/components/media/kind-icon";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
-import type { ClientReviewTypeDto, VideoSummaryDto } from "@/types/workflow-dto";
+import { TagPicker } from "@/components/workflow/tag-picker";
+import type { ClientReviewTypeDto, TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
 
 /**
  * Starts an upload: either a brand new video, or a new version of an existing
@@ -52,6 +53,8 @@ interface NewVersionDialogProps {
    * disabled: a question with one possible answer is not a question.
    */
   forVideo?: VideoSummaryDto | null;
+  /** The project's tags, so a card can be filed the moment it is made. */
+  tags: TagSummaryDto[];
   /**
    * A file already chosen elsewhere — through the board's own picker, say. The
    * picker used to hand its file straight to the upload queue, which refused
@@ -80,6 +83,7 @@ export function NewVersionDialog({
   onOpenChange,
   videos,
   forVideo,
+  tags,
   initialFile,
   initialVideoId,
   initialCodecNotice,
@@ -90,6 +94,7 @@ export function NewVersionDialog({
   const [videoId, setVideoId] = useState<string>(initialVideoId ?? "");
   const [title, setTitle] = useState(initialFile ? stripExtension(initialFile.name) : "");
   const [changeSummary, setChangeSummary] = useState("");
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const [reviewType, setReviewType] = useState<ClientReviewTypeDto>("standard");
   const [error, setError] = useState<string | null>(null);
   // The neutral upload glyph until something is chosen, and again for a file
@@ -128,6 +133,7 @@ export function NewVersionDialog({
     setFile(null);
     setTitle("");
     setChangeSummary("");
+    setTagIds([]);
     setVideoId(initialVideoId ?? "");
     setError(null);
     // Both of these outlived the file they were about: a codec warning from
@@ -170,6 +176,9 @@ export function NewVersionDialog({
       // from — which the server turns into a card of its own.
       videoId: isNewVersion ? forVideo.id : needsAScript ? videoId : undefined,
       videoTitle: isNewVersion ? undefined : title.trim() || file.name,
+      // A version joins a card that is already filed, so its tags are not this
+      // form's to set.
+      tagIds: isNewVersion ? undefined : tagIds,
       changeSummary: changeSummary.trim(),
       clientReviewType: reviewType,
     });
@@ -265,6 +274,12 @@ export function NewVersionDialog({
               placeholder="TVC Summer Campaign 30s"
             />
           </div>
+
+          {/* Filed as it is made. A version joins a card that is already filed,
+              so the question only belongs on the form that creates one. */}
+          {isNewVersion ? null : (
+            <TagPicker tags={tags} selected={tagIds} onChange={setTagIds} label="Tags (optional)" />
+          )}
 
           {needsAScript && !isNewVersion ? (
             <div className="flex flex-col gap-2">

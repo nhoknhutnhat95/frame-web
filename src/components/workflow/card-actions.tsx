@@ -1,6 +1,6 @@
 "use client";
 
-import type { LucideIcon } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 import {
   ContextMenuItem,
   ContextMenuLabel,
@@ -44,6 +44,12 @@ export interface CardAction {
   items?: CardAction[];
   /** A trailing note on a submenu row, e.g. a file size. */
   hint?: string;
+  /**
+   * Draws the row as something that is on or off rather than something that
+   * happens once — a tag the asset either carries or does not. Left undefined
+   * on an ordinary action, which has no state to show.
+   */
+  checked?: boolean;
 }
 
 export function CardActionList({
@@ -126,9 +132,19 @@ function ActionRow({ action, parts }: { action: CardAction; parts: MenuParts }) 
   }
 
   return (
-    <Item variant={action.variant} disabled={action.disabled} onSelect={() => action.onSelect?.()}>
+    <Item
+      variant={action.variant}
+      disabled={action.disabled}
+      onSelect={(event) => {
+        // A row that toggles keeps the menu open: putting three tags on an
+        // asset should not be three trips through the same menu.
+        if (action.checked !== undefined) event.preventDefault();
+        action.onSelect?.();
+      }}
+    >
       <Icon aria-hidden />
       {action.label}
+      {action.checked ? <Check className="ml-auto size-4" aria-hidden /> : null}
       {action.hint ? (
         <span className="ml-auto pl-3 text-xs text-muted-foreground">{action.hint}</span>
       ) : null}

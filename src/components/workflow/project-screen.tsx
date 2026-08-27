@@ -252,6 +252,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
         // takes its initial state from props without an effect that sets it.
         key={`${pickedFile ? `${pickedFile.name}:${pickedFile.size}` : "picked-here"}:${preselectedScript ?? ""}`}
         open={dialogOpen}
+        tags={props.tags}
         onOpenChange={(open) => {
           setDialogOpen(open);
           if (!open) {

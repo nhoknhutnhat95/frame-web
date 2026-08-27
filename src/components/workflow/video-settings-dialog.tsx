@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ReviewerPicker } from "@/components/workflow/reviewer-picker";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
+import { TagPicker } from "@/components/workflow/tag-picker";
 import type { TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
 
 /**
@@ -29,16 +29,6 @@ import type { TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
  * active member with the matching role, so an invalid combination is refused
  * server-side rather than merely hidden here.
  */
-
-const TAG_CLASS: Record<string, string> = {
-  violet: "bg-chart-1/15 text-chart-1 data-[on=true]:ring-chart-1",
-  blue: "bg-chart-2/15 text-chart-2 data-[on=true]:ring-chart-2",
-  emerald: "bg-success/15 text-success data-[on=true]:ring-success",
-  amber: "bg-warning/15 text-warning data-[on=true]:ring-warning",
-  rose: "bg-chart-5/15 text-chart-5 data-[on=true]:ring-chart-5",
-  cyan: "bg-chart-2/15 text-chart-2 data-[on=true]:ring-chart-2",
-  slate: "bg-muted text-muted-foreground data-[on=true]:ring-muted-foreground",
-};
 
 interface VideoSettingsDialogProps {
   open: boolean;
@@ -141,42 +131,7 @@ export function VideoSettingsDialog({
             />
           </div>
 
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-medium">Tags</span>
-            {tags.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                This project has no tags yet. An admin can create them in Settings.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-1.5">
-                {tags.map((tag) => {
-                  const isOn = tagIds.includes(tag.id);
-                  return (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      aria-pressed={isOn}
-                      data-on={isOn}
-                      onClick={() =>
-                        setTagIds((current) =>
-                          current.includes(tag.id)
-                            ? current.filter((entry) => entry !== tag.id)
-                            : [...current, tag.id],
-                        )
-                      }
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-shadow duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[on=true]:ring-2",
-                        TAG_CLASS[tag.color] ?? TAG_CLASS.slate,
-                      )}
-                    >
-                      {isOn ? <Check className="size-3" aria-hidden /> : null}
-                      {tag.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <TagPicker tags={tags} selected={tagIds} onChange={setTagIds} />
 
           {canAssignReviewers ? (
             <>
