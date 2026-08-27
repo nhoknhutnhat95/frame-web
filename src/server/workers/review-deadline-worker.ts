@@ -18,10 +18,7 @@ import {
   autoApproveExpiredInternalReview,
   autoApproveExpiredRequest,
 } from "@/server/workflow/workflow-service";
-import {
-  CLIENT_REVIEW_TYPE_LABELS,
-  INTERNAL_REVIEW_TIMEOUT_HOURS,
-} from "@/server/workflow/transition-policy";
+import { CLIENT_REVIEW_TYPE_LABELS, internalDueAtOf } from "@/server/workflow/transition-policy";
 
 /**
  * Deadline worker.
@@ -94,10 +91,12 @@ export async function runDeadlinePass(now: Date = new Date()): Promise<WorkerRun
   result.scanned += dueInternal.length;
 
   for (const version of dueInternal) {
-    const submitted = version.internalSubmittedAt;
-    if (submitted) {
-      const delay =
-        now.getTime() - submitted.getTime() - INTERNAL_REVIEW_TIMEOUT_HOURS * 60 * 60 * 1000;
+    // How far past its own deadline this one got, which is the number the
+    // health check watches: it measures the worker's lag, so it has to be read
+    // against the deadline that version was actually given.
+    const dueAt = internalDueAtOf(version);
+    if (dueAt) {
+      const delay = now.getTime() - dueAt.getTime();
       if (delay > result.maxDelayMs) result.maxDelayMs = delay;
     }
 

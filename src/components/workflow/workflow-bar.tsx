@@ -382,7 +382,12 @@ function WorkflowDialog({
           {pending.kind === "submit" ||
           (pending.kind === "internal" && pending.decision === "approve") ? (
             <div className="flex flex-col gap-2">
-              <Label htmlFor="review-type">Client review deadline</Label>
+              {/* At submit this sets both stages; approving internal review is
+                  already past the first, so there only the client's is left to
+                  choose. */}
+              <Label htmlFor="review-type">
+                {pending.kind === "submit" ? "Review deadline" : "Client review deadline"}
+              </Label>
               <Select
                 value={reviewType}
                 onValueChange={(value) => setReviewType(value as ClientReviewTypeDto)}
@@ -396,8 +401,9 @@ function WorkflowDialog({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                If the client does not respond before the deadline, the version is approved
-                automatically.
+                {pending.kind === "submit"
+                  ? "Each review stage gets this long — internal review, then the client. A stage nobody decides in time approves itself and passes the version on."
+                  : "If the client does not respond before the deadline, the version is approved automatically."}
               </p>
             </div>
           ) : null}

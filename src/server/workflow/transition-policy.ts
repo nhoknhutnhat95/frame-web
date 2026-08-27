@@ -37,12 +37,47 @@ export const CLIENT_REVIEW_TIMEOUT_HOURS: Record<ClientReviewRequestType, number
  * starts and can approve it again with nobody having looked. That is the point
  * of the rule, and the cost of it: an unattended version can reach the client
  * and then be approved outright without a person opening it.
+ *
+ * The same two paces as the client stage. It was a flat 24 hours, which made
+ * "urgent" mean a short deadline bolted onto the end of a long one: an urgent
+ * asset could sit a full day waiting for an internal decision before its five
+ * hours with the client even began.
  */
-export const INTERNAL_REVIEW_TIMEOUT_HOURS = 24;
+export const INTERNAL_REVIEW_TIMEOUT_HOURS: Record<ClientReviewRequestType, number> = {
+  standard: 24,
+  urgent: 5,
+};
 
-/** When an internal review submitted at this moment reads as late. */
-export function computeInternalDueAt(submittedAt: Date): Date {
-  return new Date(submittedAt.getTime() + INTERNAL_REVIEW_TIMEOUT_HOURS * 60 * 60 * 1000);
+/**
+ * The shortest internal review anybody can be given.
+ *
+ * The worker sweeps on one query and cannot ask each row for its own deadline
+ * first, so it widens the net to this and then measures each candidate exactly.
+ */
+export const SHORTEST_INTERNAL_REVIEW_HOURS = Math.min(
+  ...Object.values(INTERNAL_REVIEW_TIMEOUT_HOURS),
+);
+
+/** Just enough of a version to work out when its internal review runs out. */
+export interface InternalReviewTiming {
+  internalSubmittedAt: Date | null;
+  /** Snapshotted at submit; absent on anything submitted before it was. */
+  internalTimeoutHours?: number | null;
+}
+
+/**
+ * When a version's internal review reads as late, or null if none is running.
+ *
+ * The hours are read from the version rather than from the table above, so a
+ * change to the policy cannot move a deadline that is already counting — the
+ * client's request has snapshotted its own hours for the same reason since it
+ * was written. A version submitted before the pace was recorded ran under the
+ * flat 24 hours, and that is the deadline it keeps.
+ */
+export function internalDueAtOf(version: InternalReviewTiming): Date | null {
+  if (!version.internalSubmittedAt) return null;
+  const hours = version.internalTimeoutHours ?? INTERNAL_REVIEW_TIMEOUT_HOURS.standard;
+  return new Date(version.internalSubmittedAt.getTime() + hours * 60 * 60 * 1000);
 }
 
 export const CLIENT_REVIEW_TYPE_LABELS: Record<ClientReviewRequestType, string> = {

@@ -23,10 +23,7 @@ import {
 } from "@/components/ui/select";
 import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { describeCodec, type CodecNotice } from "@/lib/media-probe";
-import {
-  FILE_INPUT_ACCEPT,
-  formatForFile,
-} from "@/lib/media-kind";
+import { FILE_INPUT_ACCEPT, formatForFile } from "@/lib/media-kind";
 import { nextVersionNumber } from "@/lib/version-lines";
 import { KIND_ICON, KIND_LABEL } from "@/components/media/kind-icon";
 import { cn } from "@/lib/utils";
@@ -267,11 +264,11 @@ export function NewVersionDialog({
               cut joined one that already had a name. */}
           <div className={cn("flex flex-col gap-2", isNewVersion && "hidden")}>
             <Label htmlFor="version-title">Title</Label>
-              <Input
-                id="version-title"
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                maxLength={200}
+            <Input
+              id="version-title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={200}
               placeholder="TVC Summer Campaign 30s"
             />
           </div>
@@ -358,7 +355,7 @@ export function NewVersionDialog({
           </div>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="version-review-type">Client review deadline</Label>
+            <Label htmlFor="version-review-type">Review deadline</Label>
             <Select
               value={reviewType}
               onValueChange={(value) => setReviewType(value as ClientReviewTypeDto)}
@@ -372,7 +369,8 @@ export function NewVersionDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Applied when internal review approves and the version reaches the client.
+              Each review stage gets this long once it is submitted — internal review, then the
+              client. A stage nobody decides in time approves itself and passes the version on.
             </p>
           </div>
 

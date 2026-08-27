@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   canCreateNewVersionFrom,
   CLIENT_REVIEW_TIMEOUT_HOURS,
+  INTERNAL_REVIEW_TIMEOUT_HOURS,
   allowedFromStatuses,
-  computeInternalDueAt,
+  internalDueAtOf,
   computeDueAt,
   computeReminderAt,
   evaluateTransition,
@@ -585,9 +586,46 @@ describe("who may decide at a stage", () => {
 });
 
 describe("the internal review deadline", () => {
-  it("counts a fixed window from submission", () => {
-    const submitted = new Date("2026-01-01T09:00:00.000Z");
-    expect(computeInternalDueAt(submitted).toISOString()).toBe("2026-01-02T09:00:00.000Z");
+  const submitted = new Date("2026-01-01T09:00:00.000Z");
+
+  it("counts the window the review was given, from submission", () => {
+    expect(
+      internalDueAtOf({ internalSubmittedAt: submitted, internalTimeoutHours: 24 })?.toISOString(),
+    ).toBe("2026-01-02T09:00:00.000Z");
+
+    // Urgent shortens this stage too. It used to be a flat day here whatever
+    // was asked for, which made urgent a five-hour deadline waiting behind a
+    // twenty-four hour one.
+    expect(
+      internalDueAtOf({ internalSubmittedAt: submitted, internalTimeoutHours: 5 })?.toISOString(),
+    ).toBe("2026-01-01T14:00:00.000Z");
+  });
+
+  /**
+   * Everything submitted before the pace reached this stage carries no hours,
+   * and was counting against a flat day when it was submitted. Reading those
+   * rows as anything else would move a deadline that is already running.
+   */
+  it("reads a version submitted before the pace was recorded as the old fixed day", () => {
+    expect(internalDueAtOf({ internalSubmittedAt: submitted })?.toISOString()).toBe(
+      "2026-01-02T09:00:00.000Z",
+    );
+    expect(
+      internalDueAtOf({
+        internalSubmittedAt: submitted,
+        internalTimeoutHours: null,
+      })?.toISOString(),
+    ).toBe("2026-01-02T09:00:00.000Z");
+  });
+
+  it("is nothing at all until the version is submitted", () => {
+    expect(internalDueAtOf({ internalSubmittedAt: null, internalTimeoutHours: 5 })).toBeNull();
+  });
+
+  it("gives each pace the same window at both stages", () => {
+    // One number per pace, read the same way on both sides of the workflow, so
+    // "urgent" means one thing rather than two.
+    expect(INTERNAL_REVIEW_TIMEOUT_HOURS).toEqual(CLIENT_REVIEW_TIMEOUT_HOURS);
   });
 
   it("hands the version to the client when it passes", () => {

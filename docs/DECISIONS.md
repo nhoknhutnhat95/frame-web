@@ -2551,3 +2551,37 @@ be a pure function of its props, which is exactly what hydration requires.
 built without naming a locale, anywhere under `src`. That found one more, on the
 invitation page: a server component quietly showing every reader the server's
 idea of when their invitation expires.
+
+## D104 — Urgent shortens both stages, not just the last one
+
+Recorded in D101 as a policy question and answered here: internal review was a
+flat 24 hours whatever pace was asked for, so "Urgent · 5h" meant a five-hour
+deadline queued behind a twenty-four hour one. An urgent asset could sit a full
+day waiting for an internal decision before its urgent clock started. Internal
+review now runs on the same two windows as the client stage — 24 and 5 — so a
+pace means one thing at both ends of the workflow.
+
+The hours are **snapshotted onto the version** at submit, as
+`internalTimeoutHours`, the way a client request has always snapshotted its own:
+once a review is counting, changing the policy must not move it. A version
+submitted before the field existed carries nothing and is read as the flat 24
+hours it was actually running under, so no deadline moves under anybody and no
+migration is needed.
+
+`internalDueAtOf` is now the only place the deadline is worked out — the card,
+the version DTO, the worker's lag figure and the sweep all call it. It used to
+be `submittedAt + constant`, written out in four places, which is fine while the
+constant is a constant.
+
+**The sweep needed rethinking.** One cutoff no longer separates due from
+not-due, so the query casts as wide as the shortest window and each candidate is
+then measured against its own deadline — the shape `findRequestsNeedingReminder`
+already used. That query names no project, so `assets.byWorkflow` could never
+serve it and it had always been a collection scan; `assets.byInternalDeadline`
+is a partial index on `internalSubmittedAt` over the one status it asks about.
+`explain` confirms an `IXSCAN` with no sort stage.
+
+Three screens said the wrong thing afterwards and were changed with it: both
+pace pickers called it the "Client review deadline" and said it applied when the
+version reached the client, and the app's sheet said the same. The hours are per
+stage, and the wording now says so.

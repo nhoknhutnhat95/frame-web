@@ -393,6 +393,13 @@ export interface VideoVersionFields {
   workflowRevision: number;
 
   internalSubmittedAt: Date | null;
+  /**
+   * How long that review was given, snapshotted when it was submitted.
+   *
+   * Optional: everything submitted before the pace reached this stage ran under
+   * a flat 24 hours, and `internalDueAtOf` reads those rows as exactly that.
+   */
+  internalTimeoutHours?: number | null;
   internalApprovedAt: Date | null;
   internalApprovedBy: string | null;
   clientSubmittedAt: Date | null;

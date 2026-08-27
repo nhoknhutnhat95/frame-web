@@ -184,6 +184,17 @@ export async function createIndexes(database?: Db): Promise<string[]> {
     assets.createIndex({ projectId: 1, workflowStatus: 1, updatedAt: -1 }),
   );
   await record("assets.byVideo", () => assets.createIndex({ videoId: 1, createdAt: -1 }));
+  // What the deadline worker sweeps for, every pass, across every project — so
+  // it names no project and `assets.byWorkflow` above cannot serve it. Partial,
+  // because the one status it asks about is a small slice of the collection,
+  // and keyed on the date so the range and the oldest-first sort come from the
+  // same index.
+  await record("assets.byInternalDeadline", () =>
+    assets.createIndex(
+      { internalSubmittedAt: 1 },
+      { partialFilterExpression: { workflowStatus: "pending_internal_review" } },
+    ),
+  );
 
   const reviewRequests = db.collection(PHASE2_COLLECTION_NAMES.reviewRequests);
   await record("review_requests.unique", () =>

@@ -5,10 +5,7 @@ import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
 import { deleteRemoves } from "@/lib/video-deletion";
-import {
-  computeInternalDueAt,
-  DEFAULT_CLIENT_REVIEW_TYPE,
-} from "@/server/workflow/transition-policy";
+import { DEFAULT_CLIENT_REVIEW_TYPE, internalDueAtOf } from "@/server/workflow/transition-policy";
 import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
 import type { ProjectRole } from "@/server/db/collections";
 import {
@@ -279,8 +276,9 @@ function reviewClockFor(
   request: ClientReviewRequestDocument | undefined,
   now: Date,
 ): VideoDto["reviewClock"] {
-  if (status === "pending_internal_review" && current?.internalSubmittedAt) {
-    const dueAt = computeInternalDueAt(current.internalSubmittedAt);
+  const internalDueAt = current ? internalDueAtOf(current) : null;
+  if (status === "pending_internal_review" && internalDueAt) {
+    const dueAt = internalDueAt;
     return {
       stage: "internal",
       dueAt: dueAt.toISOString(),
@@ -869,9 +867,7 @@ export function serializeVersion(
     isCurrent: video.currentAssetId?.equals(version._id) ?? false,
     isApproved: video.approvedAssetId?.equals(version._id) ?? false,
     internalSubmittedAt: version.internalSubmittedAt?.toISOString() ?? null,
-    internalDueAt: version.internalSubmittedAt
-      ? computeInternalDueAt(version.internalSubmittedAt).toISOString()
-      : null,
+    internalDueAt: internalDueAtOf(version)?.toISOString() ?? null,
     internalApprovedAt: version.internalApprovedAt?.toISOString() ?? null,
     clientSubmittedAt: version.clientSubmittedAt?.toISOString() ?? null,
     requestedClientReviewType: version.requestedClientReviewType ?? null,

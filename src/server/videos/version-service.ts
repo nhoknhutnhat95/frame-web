@@ -128,6 +128,7 @@ export async function attachVersionFields(input: AttachVersionInput): Promise<vo
         workflowStatus: "draft" as const,
         workflowRevision: 0,
         internalSubmittedAt: null,
+        internalTimeoutHours: null,
         internalApprovedAt: null,
         internalApprovedBy: null,
         clientSubmittedAt: null,

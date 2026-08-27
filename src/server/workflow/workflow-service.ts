@@ -26,6 +26,7 @@ import {
 import {
   CLIENT_REVIEW_TYPE_LABELS,
   DEFAULT_CLIENT_REVIEW_TYPE,
+  INTERNAL_REVIEW_TIMEOUT_HOURS,
   evaluateTransition,
   transitionTarget,
   WORKFLOW_STATUS_LABELS,
@@ -162,6 +163,13 @@ export async function performTransition(input: TransitionInput): Promise<Transit
   if (action === "submit_internal") {
     extra.internalSubmittedAt = now;
     if (input.clientReviewType) extra.requestedClientReviewType = input.clientReviewType;
+
+    // The pace now decides both deadlines, so the hours are written down here
+    // the way the client's request writes down its own: once a review is
+    // counting, changing the policy must not move it.
+    const pace =
+      input.clientReviewType ?? version.requestedClientReviewType ?? DEFAULT_CLIENT_REVIEW_TYPE;
+    extra.internalTimeoutHours = INTERNAL_REVIEW_TIMEOUT_HOURS[pace];
   }
   if (action === "internal_approve" || action === "auto_approve_internal") {
     extra.internalApprovedAt = now;

@@ -25,6 +25,7 @@ import type { ProjectRole } from "@/server/db/collections";
 import { listVideos } from "@/server/videos/video-service";
 import { performTransition } from "@/server/workflow/workflow-service";
 import { runDeadlinePass } from "@/server/workers/review-deadline-worker";
+import { INTERNAL_REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
 
 /**
  * What a project card is built from.
@@ -331,10 +332,14 @@ describe("video summaries for the project grid", () => {
     expect(summary.reviewClock?.stage).toBe("internal");
     expect(summary.reviewClock?.isOverdue).toBe(false);
 
-    // Internal review is a fixed 24 hours whatever pace was asked for.
+    // `videoAt` submits urgent, and urgent now shortens this stage too — it was
+    // a flat day here, which left an urgent asset waiting one before its five
+    // hours with the client began.
+    const hours = INTERNAL_REVIEW_TIMEOUT_HOURS.urgent;
     const remaining = new Date(summary.reviewClock!.dueAt).getTime() - Date.now();
-    expect(remaining).toBeGreaterThan(23 * 60 * 60 * 1000);
-    expect(remaining).toBeLessThan(25 * 60 * 60 * 1000);
+    expect(remaining).toBeGreaterThan((hours - 1) * 60 * 60 * 1000);
+    expect(remaining).toBeLessThan((hours + 1) * 60 * 60 * 1000);
+    expect(hours).toBeLessThan(INTERNAL_REVIEW_TIMEOUT_HOURS.standard);
   });
 
   /**

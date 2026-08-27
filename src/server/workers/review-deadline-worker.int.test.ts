@@ -26,6 +26,7 @@ import {
 import { performTransition } from "@/server/workflow/workflow-service";
 import { getActiveRequest } from "@/server/workflow/review-request-service";
 import { INTERNAL_REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
+import type { ClientReviewRequestType } from "@/server/db/collections";
 import { recordClientResponse } from "@/server/workflow/client-response";
 import { getWorkerHealth, runDeadlinePass } from "@/server/workers/review-deadline-worker";
 
@@ -95,23 +96,41 @@ describe("review deadline worker", () => {
     return approved.version;
   }
 
-  /** A version sitting in internal review, submitted long enough ago to be late. */
-  async function inOverdueInternalReview() {
-    const version = await makeVersion(project, video, { uploadedBy: creator.userId });
+  /**
+   * A version in internal review, submitted this many hours ago.
+   *
+   * The hours are the dial: a pace decides how long the review gets, so the
+   * same age is late for one and perfectly fine for the other.
+   */
+  async function inInternalReview(
+    hoursAgo: number,
+    pace: ClientReviewRequestType = "standard",
+    /**
+     * Which card it goes on. Its own when two are wanted at once: a version
+     * number is unique per card, so two of them cannot both be v1.
+     */
+    onVideo: VideoDocument = video,
+  ) {
+    const version = await makeVersion(project, onVideo, { uploadedBy: creator.userId });
     const submitted = await performTransition({
-      video,
+      video: onVideo,
       version,
       action: "submit_internal",
       actor: actorOf(creator),
+      clientReviewType: pace,
     });
 
     const assets = await assetsCollection();
-    const longAgo = new Date(Date.now() - (INTERNAL_REVIEW_TIMEOUT_HOURS + 1) * 60 * 60 * 1000);
     await assets.updateOne(
       { _id: submitted.version._id },
-      { $set: { internalSubmittedAt: longAgo } },
+      { $set: { internalSubmittedAt: new Date(Date.now() - hoursAgo * 60 * 60 * 1000) } },
     );
     return reloadVersion(submitted.version._id);
+  }
+
+  /** A version sitting in internal review, submitted long enough ago to be late. */
+  async function inOverdueInternalReview() {
+    return inInternalReview(INTERNAL_REVIEW_TIMEOUT_HOURS.standard + 1);
   }
 
   /** Moves a request's deadline into the past and returns the updated row. */
@@ -292,8 +311,7 @@ describe("review deadline worker", () => {
     expect(updated.approvedAssetId?.toHexString()).toBe(version._id.toHexString());
   });
 
-
-    describe("an internal review that runs out of time", () => {
+  describe("an internal review that runs out of time", () => {
     it("is approved and handed to the client", async () => {
       const version = await inOverdueInternalReview();
       const result = await runDeadlinePass();
@@ -318,6 +336,52 @@ describe("review deadline worker", () => {
       // The claim is the conditional update: the version has moved on, so it no
       // longer matches the status the worker read it at.
       expect(second.internalAutoApproved).toBe(0);
+    });
+
+    /**
+     * The whole point of shortening this stage: at six hours old the urgent one
+     * is late and the standard one has most of a day left, and one sweep has to
+     * tell them apart. The sweep runs a single query with one cutoff, so this
+     * is also what proves that query does not simply take everything it finds.
+     */
+    it("tells two paces of the same age apart", async () => {
+      const otherCard = await makeVideo(project, {
+        createdBy: creator.userId,
+        internalReviewerIds: [reviewer.userId],
+        clientReviewerIds: [client.userId],
+      });
+
+      const urgent = await inInternalReview(6, "urgent");
+      const standard = await inInternalReview(6, "standard", otherCard);
+
+      const result = await runDeadlinePass();
+
+      expect(result.internalAutoApproved).toBe(1);
+      expect((await reloadVersion(urgent._id)).workflowStatus).toBe("pending_client_review");
+      expect((await reloadVersion(standard._id)).workflowStatus).toBe("pending_internal_review");
+    });
+
+    it("gives an urgent review its five hours before taking it", async () => {
+      await inInternalReview(4, "urgent");
+
+      const result = await runDeadlinePass();
+      expect(result.internalAutoApproved).toBe(0);
+    });
+
+    /**
+     * The lag is what the health check watches, so it measures the worker being
+     * late rather than the review being urgent. Against a flat day it would
+     * read as nineteen hours early on every urgent version it took.
+     */
+    it("measures its own lag against the deadline that version was given", async () => {
+      await inInternalReview(6, "urgent");
+
+      const result = await runDeadlinePass();
+
+      // Six hours old on a five hour deadline: one hour late, not nineteen
+      // hours early.
+      expect(result.maxDelayMs).toBeGreaterThan(0.9 * 60 * 60 * 1000);
+      expect(result.maxDelayMs).toBeLessThan(1.1 * 60 * 60 * 1000);
     });
 
     it("leaves one alone that a reviewer has already decided", async () => {

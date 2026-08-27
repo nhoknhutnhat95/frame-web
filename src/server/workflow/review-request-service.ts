@@ -13,9 +13,10 @@ import {
 import { idToString } from "@/server/db/serialize";
 import {
   CLIENT_REVIEW_TIMEOUT_HOURS,
-  INTERNAL_REVIEW_TIMEOUT_HOURS,
+  SHORTEST_INTERNAL_REVIEW_HOURS,
   computeDueAt,
   computeReminderAt,
+  internalDueAtOf,
 } from "@/server/workflow/transition-policy";
 
 /**
@@ -252,17 +253,28 @@ export async function findDueInternalReviews(
   limit = 50,
 ): Promise<AssetVersionDocument[]> {
   const assets = await assetsCollection();
-  const cutoff = new Date(now.getTime() - INTERNAL_REVIEW_TIMEOUT_HOURS * 60 * 60 * 1000);
+  // Two paces means no single cutoff separates the due from the rest, so the
+  // query casts as wide as the shortest of them and each candidate is then
+  // measured against its own deadline. Oldest first, so a long queue drains in
+  // the order things were submitted rather than at random.
+  const cutoff = new Date(now.getTime() - SHORTEST_INTERNAL_REVIEW_HOURS * 60 * 60 * 1000);
 
-  return (await assets
+  const candidates = (await assets
     .find({
       workflowStatus: "pending_internal_review",
       internalSubmittedAt: { $lte: cutoff },
       status: { $ne: "deleted" },
     })
     .sort({ internalSubmittedAt: 1 })
-    .limit(limit)
+    .limit(limit * 4)
     .toArray()) as AssetVersionDocument[];
+
+  return candidates
+    .filter((version) => {
+      const dueAt = internalDueAtOf(version);
+      return dueAt != null && dueAt.getTime() <= now.getTime();
+    })
+    .slice(0, limit);
 }
 
 export async function findDueRequests(
