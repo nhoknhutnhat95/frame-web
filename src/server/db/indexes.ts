@@ -96,6 +96,16 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   await record("videos.listing", () =>
     videos.createIndex({ projectId: 1, lifecycleStatus: 1, updatedAt: -1 }),
   );
+  // The same two listings keyed by name, because that is the order a board
+  // opens in now. Without these the most-loaded query in the product sorts in
+  // memory on every visit, while five indexes sit there answering the order
+  // hardly anybody asks for.
+  await record("videos.listingByName", () =>
+    videos.createIndex({ projectId: 1, lifecycleStatus: 1, title: 1 }),
+  );
+  await record("videos.byFolderName", () =>
+    videos.createIndex({ projectId: 1, folderId: 1, lifecycleStatus: 1, title: 1 }),
+  );
   await record("videos.byTag", () =>
     videos.createIndex({ projectId: 1, tagIds: 1, updatedAt: -1 }),
   );

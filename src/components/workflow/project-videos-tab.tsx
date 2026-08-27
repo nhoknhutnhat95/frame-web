@@ -34,7 +34,7 @@ import { MoveToDialog, type MoveSelection } from "@/components/workflow/move-to-
 import { DeleteFolderDialog } from "@/components/workflow/delete-folder-dialog";
 import { formatBytes, pluralize } from "@/lib/format";
 import { useLocalStorage } from "@/hooks/use-local-storage";
-import { STORAGE_KEYS } from "@/lib/constants";
+import { DEFAULT_ASSET_SORT, STORAGE_KEYS } from "@/lib/constants";
 import { AppearanceMenu } from "@/components/workflow/appearance-menu";
 import { DEFAULT_APPEARANCE, GRID_COLUMNS, normalizeAppearance } from "@/lib/board-appearance";
 import { apiFetch, messageFor } from "@/lib/api-client";
@@ -170,7 +170,9 @@ export function ProjectVideosTab({
     () => new Set((searchParams.get("status") ?? "").split(",").filter(Boolean)),
     [searchParams],
   );
-  const sort = searchParams.get("sort") ?? "updated-desc";
+  // A→Z unless the URL says otherwise, and the same default the API applies to
+  // an unsorted request — see `DEFAULT_ASSET_SORT`.
+  const sort = searchParams.get("sort") ?? DEFAULT_ASSET_SORT;
   // Grouped by script unless asked otherwise. Every asset is made from one, so
   // that is the shape the work actually has: the words, and everything shot,
   // recorded or drawn from them, together.
@@ -462,7 +464,10 @@ export function ProjectVideosTab({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <ArrowDownAZ className="size-4" aria-hidden />
-            {SORT_LABELS[sort] ?? "Recently updated"}
+            {/* A sort the URL names but this menu does not offer is one the
+                server has already fallen back on, so the label says what the
+                board is actually in rather than what was asked for. */}
+            {SORT_LABELS[sort] ?? SORT_LABELS[DEFAULT_ASSET_SORT]}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {Object.entries(SORT_LABELS).map(([value, label]) => (

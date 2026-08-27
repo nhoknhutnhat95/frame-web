@@ -398,4 +398,50 @@ describe("video summaries for the project grid", () => {
     expect(summary.isAutoApproved).toBe(true);
     expect(summary.clientReview).toBeNull();
   });
+
+  /* --- The order they come back in --------------------------------------- */
+
+  /**
+   * Two cards whose alphabetical order and recency deliberately disagree.
+   *
+   * The dates are stamped rather than left to the clock: two inserts a line
+   * apart can share a millisecond, and then whichever order came back would
+   * have proved nothing.
+   */
+  async function twoCardsOutOfStep() {
+    const videos = await videosCollection();
+
+    const first = await makeVideo(project, { createdBy: creator.userId, title: "Aardvark cut" });
+    await makeVersion(project, first, { uploadedBy: creator.userId });
+    const second = await makeVideo(project, { createdBy: creator.userId, title: "Zebra cut" });
+    await makeVersion(project, second, { uploadedBy: creator.userId });
+
+    await videos.updateOne({ _id: first._id }, { $set: { updatedAt: new Date("2024-01-01") } });
+    await videos.updateOne({ _id: second._id }, { $set: { updatedAt: new Date("2024-06-01") } });
+  }
+
+  const titlesOf = async (sort?: string) => {
+    const page = await listVideos({ projectId: project._id, limit: 50, sort });
+    return page.items.map((item) => item.title);
+  };
+
+  it("orders by name A–Z when nothing asked for an order", async () => {
+    await twoCardsOutOfStep();
+
+    expect(await titlesOf()).toEqual(["Aardvark cut", "Zebra cut"]);
+  });
+
+  it("falls back to that same default for a sort it does not recognise", async () => {
+    await twoCardsOutOfStep();
+
+    // The board labels an unrecognised sort with the default; answering it here
+    // with a different order is how a screen and its API quietly disagree.
+    expect(await titlesOf("by-vibes")).toEqual(["Aardvark cut", "Zebra cut"]);
+  });
+
+  it("still orders by recency when recency is what was asked for", async () => {
+    await twoCardsOutOfStep();
+
+    expect(await titlesOf("updated-desc")).toEqual(["Zebra cut", "Aardvark cut"]);
+  });
 });

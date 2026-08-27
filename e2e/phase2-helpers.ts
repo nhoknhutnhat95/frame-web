@@ -224,7 +224,8 @@ export async function uploadVideo(page: Page): Promise<string> {
  * tests exercising the flow people actually have.
  *
  * The id comes from the database rather than from the first card on the board:
- * the board sorts by recent activity, so adding a version reorders it.
+ * the board sorts by name, so the first card is whichever is alphabetically
+ * first and not the one that was just added.
  */
 /**
  * The card holding one kind of asset.

@@ -114,6 +114,18 @@ export const UPLOAD_MAX_RETRIES = 3;
 export const LIST_PAGE_SIZE = 32;
 export const SEARCH_GROUP_LIMIT = 10;
 
+/**
+ * How a board of assets is ordered until somebody asks for something else.
+ *
+ * A board is scanned by name: somebody who wants one particular asset reads
+ * down it looking for that name. "Recently updated" reorders itself under them
+ * while they do — every upload, comment and decision moves a card to the front
+ * — so the one they were reaching for has already left the place they saw it.
+ * Alphabetical holds still, and it is the same on every screen and in the API,
+ * which is why it is declared here rather than at each of them.
+ */
+export const DEFAULT_ASSET_SORT = "name-asc";
+
 export const STORAGE_KEYS = {
   projectView: "frame-review:project-view",
   boardAppearance: "frame-review:board-appearance",

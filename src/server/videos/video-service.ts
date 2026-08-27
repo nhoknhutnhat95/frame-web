@@ -1,6 +1,6 @@
 import "server-only";
 import { ObjectId, type Filter } from "mongodb";
-import { LIST_PAGE_SIZE } from "@/lib/constants";
+import { DEFAULT_ASSET_SORT, LIST_PAGE_SIZE } from "@/lib/constants";
 import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
@@ -183,7 +183,11 @@ export async function listVideos(
 ): Promise<{ items: VideoDto[]; nextCursor: string | null }> {
   const videos = await videosCollection();
   const limit = Math.min(input.limit ?? LIST_PAGE_SIZE, 100);
-  const sortField = SORT_OPTIONS[input.sort ?? "updated-desc"] ?? SORT_OPTIONS["updated-desc"];
+  // The same default the board draws itself with. A screen ordered one way
+  // while the API answers another is a bug nobody sees until the second page
+  // arrives out of order, so both read it from the one constant.
+  const sortField =
+    SORT_OPTIONS[input.sort ?? DEFAULT_ASSET_SORT] ?? SORT_OPTIONS[DEFAULT_ASSET_SORT];
   const cursor = decodeCursor(input.cursor);
 
   const filter: Filter<VideoDocument> = {

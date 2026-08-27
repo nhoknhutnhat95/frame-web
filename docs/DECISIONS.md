@@ -2437,3 +2437,46 @@ proved the E2E bites — but only after the first pair did not: I mutated the
 `action` field while asserting on the summary text, so the row still matched and
 both mutations passed. A test that survives the wrong mutation has proved
 nothing about the right one.
+
+## D099 — A board opens A→Z
+
+The board opened in "recently updated", which reorders itself while somebody is
+reading it: every upload, comment and decision moves a card to the front, so the
+one they were reaching for has left the place they saw it. A board is scanned by
+name — somebody wants one particular asset and goes looking for it — so that is
+the order it opens in.
+
+**One constant, `DEFAULT_ASSET_SORT`, read by the screen and by `listVideos`.**
+A screen ordered one way while the API answers another is a bug nobody sees
+until the second page arrives out of order.
+
+**Two indexes keyed on `title` came with it.** Every existing `videos` index was
+keyed `updatedAt: -1`, so the most-loaded query in the product would otherwise
+sort in memory on every visit.
+
+**Known limitation, shipped deliberately: the order is case-sensitive.** Mongo's
+default binary collation puts every capital before every lowercase, so
+`IMG_7402` and `Zebra` sort before `apple`. Fixing it needs a collated index and
+the same collation on the keyset comparison in `cursor.ts` — and the listing
+filter uses `$regex` for search, whose interaction with a non-simple collation is
+not obvious enough to change untested at the end of a session. It is the first
+thing to do to this feature.
+
+## D100 — The test harness was throttling itself
+
+Three specs kept failing late in a full run with "We could not create that
+account", which reads as a broken sign-up and was the suite hitting its own
+limiter: 158-plus sign-ups inside Better Auth's 300-second window, against a
+ceiling of 200, in a run that takes about 300 seconds. It was invisible until
+the suite grew past it, and then it moved between runs — the worst shape a
+failure can have. The E2E ceiling is now 1000. That limiter exists to slow down a
+stranger on the internet; nothing in the suite is a stranger.
+
+**Two lessons about running the suite, both learned the expensive way today.**
+A second Playwright run against the same port and the same database — a
+subagent's and mine, at the same time — makes both meaningless: `globalSetup`
+drops `frame_review_e2e`, so each run deletes the other's fixtures. My own full
+run reported 30 failures that were entirely this. And `reuseExistingServer`
+means a server left over from an earlier run keeps serving, carrying its old
+environment and its accumulated in-memory counters; the raised ceiling did not
+take effect until that process was killed.

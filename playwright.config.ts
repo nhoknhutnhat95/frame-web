@@ -37,9 +37,14 @@ export default defineConfig({
       BETTER_AUTH_URL: baseURL,
       PUBLIC_APP_URL: baseURL,
       STORAGE_ROOT: "./storage-e2e",
-      // The suite creates several accounts in quick succession.
-      AUTH_SIGNIN_MAX: "200",
-      AUTH_SIGNUP_MAX: "200",
+      // The suite signs up well over a hundred accounts inside the limiter's
+      // five-minute window, and the whole run takes about that long — so as the
+      // suite grew, late tests started failing at sign-up with "We could not
+      // create that account", which reads like a broken feature and is the
+      // harness throttling itself. The ceiling is there to slow down a stranger
+      // on the internet; nothing here is a stranger.
+      AUTH_SIGNIN_MAX: "1000",
+      AUTH_SIGNUP_MAX: "1000",
     },
   },
 });

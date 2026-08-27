@@ -81,9 +81,10 @@ async function giveThemTheirOwnProject(userId: string): Promise<void> {
  * The newest video this person uploaded into this project.
  *
  * `uploadMedia` reads the first card on the board, which is whichever sorts
- * first — and the board sorts by recent activity, so submitting an older video
- * for review moves it back to the front and the helper returns *that* one.
- * Reading the id from the database instead makes it say what it means.
+ * first — and the board sorts by name, so the front of it has nothing to do
+ * with what was uploaded last and the helper returns whichever card happens to
+ * be called something early in the alphabet. Reading the id from the database
+ * instead makes it say what it means.
  */
 async function newestVideoIdFor(projectId: string, userId: string): Promise<string> {
   return withDb(async (db) => {
