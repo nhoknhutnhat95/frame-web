@@ -7,10 +7,12 @@ import {
 } from "@/server/db/collections";
 import { requireProjectAccess } from "@/server/permissions/access";
 import {
+  assetCountFor,
   deleteProjectCascade,
   getProjectDto,
   updateProject,
 } from "@/server/projects/project-service";
+import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, jsonOk, noContent, readJsonBody } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -66,10 +68,31 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/projects/[p
       folderCount,
       memberCount,
       shareLinkCount,
-      // Project-wide, so it is answered once here rather than per asset: a
-      // client that draws an upload button has to know whether this viewer may
-      // press it.
-      capabilities: { canUploadVersion: capabilities.has("version.upload") },
+      // Project-wide, so they are answered once here rather than per asset: a
+      // client that draws a button has to know whether this viewer may press
+      // it, and a board full of cards would otherwise ask the same question a
+      // hundred times.
+      //
+      // Deleting is not among them because role alone cannot answer it — a
+      // creator may delete their own draft and nothing else — so the two
+      // capabilities behind that rule are sent instead, and the rule itself
+      // lives in `lib/video-deletion.ts` where both sides read it.
+      capabilities: {
+        canCreateAsset: capabilities.has("video.create"),
+        canUploadVersion: capabilities.has("version.upload"),
+        canEditMetadata: capabilities.has("video.updateMetadata"),
+        canManageFolders: capabilities.has("folder.manage"),
+        canArchiveAny: capabilities.has("video.archive"),
+        canDeleteOwnDraft: capabilities.has("video.deleteOwnDraft"),
+        canAssignTags: capabilities.has("tag.assign"),
+        canManageTags: capabilities.has("tag.manage"),
+        canManageMembers: capabilities.has("project.members.manage"),
+        canShare: capabilities.has("share.manage"),
+        canRate: capabilities.has("video.rate"),
+        canUpdateProject: capabilities.has("project.update"),
+        canArchiveProject: capabilities.has("project.archive"),
+        canDeleteProject: capabilities.has("project.delete"),
+      },
     });
   } catch (error) {
     return handleRouteError(error, { action: "project.get" });
@@ -85,7 +108,27 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/projects/[
     const action = changes.status ? "project.archive" : "project.update";
     const { project, user } = await requireProjectAccess(projectId, action);
 
-    return jsonOk(await updateProject(project._id, changes, user.id));
+    const updated = await updateProject(project._id, changes, user.id);
+
+    await recordActivity({
+      projectId: project._id,
+      actor: { type: "user", userId: user.id },
+      action: changes.status
+        ? changes.status === "archived"
+          ? "project.archived"
+          : "project.restored"
+        : "project.updated",
+      entityType: "project",
+      entityId: projectId,
+      // Both sides of a rename, because nothing else keeps the old name.
+      summary: changes.status
+        ? `${changes.status === "archived" ? "Archived" : "Restored"} the project "${updated.name}"`
+        : changes.name && changes.name !== project.name
+          ? `Renamed the project "${project.name}" to "${updated.name}"`
+          : `Updated the settings of "${updated.name}"`,
+    });
+
+    return jsonOk(updated);
   } catch (error) {
     return handleRouteError(error, { action: "project.update" });
   }
@@ -98,6 +141,25 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/projects/
     deleteProjectSchema.parse(await readJsonBody(request));
 
     const { project, user } = await requireProjectAccess(projectId, "project.delete");
+
+    // Counted and written *before* the cascade: afterwards there is nothing
+    // left to count, and a line saying only that something was deleted is the
+    // least useful line in the log. The entry itself survives — the cascade
+    // takes assets, comments, share links and uploads, and deliberately not
+    // the record of what happened.
+    const assetCount = await assetCountFor(project._id);
+    await recordActivity({
+      projectId: project._id,
+      actor: { type: "user", userId: user.id },
+      action: "project.deleted",
+      entityType: "project",
+      entityId: projectId,
+      summary: `Deleted the project "${project.name}" and its ${assetCount} ${
+        assetCount === 1 ? "asset" : "assets"
+      }`,
+      metadata: { assetCount },
+    });
+
     await deleteProjectCascade(project, user.id);
 
     return noContent();

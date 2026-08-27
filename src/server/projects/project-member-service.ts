@@ -411,19 +411,24 @@ export async function revokeInvitation(
   projectId: ObjectId,
   invitationId: ObjectId,
   actorId: string,
-): Promise<void> {
+): Promise<ProjectInvitationDocument> {
   const invitations = await projectInvitationsCollection();
-  const result = await invitations.updateOne(
+  // Returned rather than matched, so the caller can name the address it was
+  // sent to: nothing else records who an invitation was for once it is gone.
+  const revoked = await invitations.findOneAndUpdate(
     { _id: invitationId, projectId, acceptedAt: null, revokedAt: null },
     { $set: { revokedAt: new Date() } },
+    { returnDocument: "after" },
   );
-  if (result.matchedCount === 0) throw notFound(ERROR_CODES.NOT_FOUND, "Invitation not found");
+  if (!revoked) throw notFound(ERROR_CODES.NOT_FOUND, "Invitation not found");
 
   logger.info({
     action: "project.invitation.revoke",
     resourceId: idToString(invitationId),
     userId: actorId,
   });
+
+  return revoked;
 }
 
 export interface AcceptInvitationInput {

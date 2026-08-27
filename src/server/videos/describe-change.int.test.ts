@@ -113,9 +113,15 @@ describe("describing a change to an asset", () => {
     ).toBe('Changed the internal and client reviewers on "IMG_7402"');
   });
 
-  it("keeps archiving on its own action", async () => {
-    const described = await describeVideoChange(video, video, { lifecycleStatus: "archived" });
-    expect(described.action).toBe("video.archived");
-    expect(described.summary).toBe('Set "IMG_7402" to archived');
+  it("tells archiving from restoring, which one action could not", async () => {
+    const archived = await describeVideoChange(video, video, { lifecycleStatus: "archived" });
+    expect(archived.action).toBe("video.archived");
+    expect(archived.summary).toBe('Archived "IMG_7402"');
+
+    // Both used to arrive as `video.archived`, saying "Set X to active" — a
+    // line that reads as an archive at a glance and is the opposite of one.
+    const restored = await describeVideoChange(video, video, { lifecycleStatus: "active" });
+    expect(restored.action).toBe("video.restored");
+    expect(restored.summary).toBe('Restored "IMG_7402"');
   });
 });

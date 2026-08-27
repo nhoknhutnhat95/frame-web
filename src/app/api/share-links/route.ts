@@ -2,6 +2,7 @@ import { env } from "@/lib/env";
 import { createShareLinkSchema } from "@/schemas/share-link";
 import { requireAssetAccess } from "@/server/permissions/access";
 import { createShareLink, listShareLinks } from "@/server/share/share-service";
+import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 import { badRequest } from "@/lib/errors";
 
@@ -31,6 +32,21 @@ export async function POST(request: Request) {
       expiresAt: input.expiresAt ? new Date(input.expiresAt) : null,
       createdBy: user.id,
       appUrl: env().PUBLIC_APP_URL,
+    });
+
+    // The one act here that reaches outside the system entirely: a link works
+    // for whoever holds it, account or not. It had no line in the log at all.
+    await recordActivity({
+      projectId: asset.projectId,
+      assetId: asset._id,
+      actor: { type: "user", userId: user.id },
+      action: "share.created",
+      entityType: "share",
+      entityId: created.id,
+      summary: `Shared "${asset.displayName}" by link, ${
+        input.permission === "comment" ? "with commenting" : "to view only"
+      }${input.expiresAt ? ", expiring" : ""}`,
+      metadata: { permission: input.permission },
     });
 
     return jsonCreated(created);

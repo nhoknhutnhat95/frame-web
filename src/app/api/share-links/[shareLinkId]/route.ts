@@ -3,6 +3,7 @@ import { ERROR_CODES, notFound } from "@/lib/errors";
 import { requireAssetAccess } from "@/server/permissions/access";
 import { shareLinksCollection } from "@/server/db/collections";
 import { revokeShareLink } from "@/server/share/share-service";
+import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, noContent } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -23,8 +24,20 @@ export async function DELETE(
     const link = await links.findOne({ _id: new ObjectId(shareLinkId) });
     if (!link) throw notFound(ERROR_CODES.SHARE_LINK_NOT_FOUND, "Share link not found");
 
-    const { user } = await requireAssetAccess(link.assetId, "share.manage");
+    const { asset, user } = await requireAssetAccess(link.assetId, "share.manage");
     await revokeShareLink(link._id, user.id);
+
+    // Revoking is what closes that door again, so it belongs on the record
+    // just as much as opening it.
+    await recordActivity({
+      projectId: link.projectId,
+      assetId: link.assetId,
+      actor: { type: "user", userId: user.id },
+      action: "share.revoked",
+      entityType: "share",
+      entityId: shareLinkId,
+      summary: `Revoked the share link for "${asset.displayName}"`,
+    });
 
     return noContent();
   } catch (error) {

@@ -500,7 +500,10 @@ export type ActivityEntityType =
   | "comment"
   | "review"
   | "tag"
-  | "folder";
+  | "folder"
+  // A link, which is the one entity here that is held by somebody with no
+  // account at all.
+  | "share";
 
 export interface ActivityLogDocument {
   _id: ObjectId;

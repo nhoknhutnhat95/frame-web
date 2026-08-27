@@ -5,6 +5,7 @@ import {
   getCommentWithAsset,
   updateComment,
 } from "@/server/comments/comment-service";
+import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, jsonOk, noContent, readJsonBody } from "@/server/http/respond";
 import { commentViewerFor } from "@/server/db/serialize";
 
@@ -22,17 +23,29 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/comments/[
     const access = await requireAssetAccess(assetId, "video.view");
     const viewer = commentViewerFor(access);
 
-    return jsonOk(
-      await updateComment(
-        {
-          commentId: toObjectId(commentId, "comment id"),
-          userId: access.user.id,
-          canModerate: viewer.canModerate,
-          canComment: viewer.canComment,
-        },
-        changes,
-      ),
+    const updated = await updateComment(
+      {
+        commentId: toObjectId(commentId, "comment id"),
+        userId: access.user.id,
+        canModerate: viewer.canModerate,
+        canComment: viewer.canComment,
+      },
+      changes,
     );
+
+    // An edit leaves no trace in the thread — the words are simply different
+    // now — so this line is the only record that they changed at all.
+    await recordActivity({
+      projectId: access.asset.projectId,
+      assetId: access.asset._id,
+      actor: { type: "user", userId: access.user.id },
+      action: "comment.updated",
+      entityType: "comment",
+      entityId: commentId,
+      summary: `Edited a comment on "${access.asset.displayName}"`,
+    });
+
+    return jsonOk(updated);
   } catch (error) {
     return handleRouteError(error, { action: "comment.update" });
   }
@@ -51,6 +64,19 @@ export async function DELETE(_request: Request, ctx: RouteContext<"/api/comments
       canModerate: viewer.canModerate,
       canComment: viewer.canComment,
     });
+
+    // The strongest reason any of this is logged: a removed comment is gone
+    // from the thread, and without this line nothing anywhere says it existed.
+    await recordActivity({
+      projectId: access.asset.projectId,
+      assetId: access.asset._id,
+      actor: { type: "user", userId: access.user.id },
+      action: "comment.deleted",
+      entityType: "comment",
+      entityId: commentId,
+      summary: `Deleted a comment on "${access.asset.displayName}"`,
+    });
+
     return noContent();
   } catch (error) {
     return handleRouteError(error, { action: "comment.delete" });

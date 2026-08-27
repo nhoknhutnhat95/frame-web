@@ -2394,3 +2394,46 @@ doing it before.
 
 **Every rewritten line says nothing when nothing changed** — `Left the tag
 "Hero" as it was` — rather than claiming an edit that did not happen.
+
+## D098 — Nineteen names, and nobody writing them
+
+`ActivityAction` lists what the application is supposed to record. Nineteen of
+its forty-eight names had no writer at all, and the most destructive act in the
+product — deleting a project — had no *name*, so it could not be recorded even
+in principle. Creating a project, renaming one, archiving one: all silent.
+
+A declared action nothing writes is worse than a missing one. It reads as
+coverage: somebody auditing the union ticks it off, and the event goes
+unrecorded anyway.
+
+**Now written:** `project.created`, `project.updated`, `project.archived`,
+`project.restored`, the new `project.deleted`, `share.created`, `share.revoked`,
+`comment.created`, `comment.updated`, `comment.deleted`, `comment.resolved`,
+`video.restored`, `version.processing_failed`, `review.admin_override`.
+
+**The deletion line is written before the cascade**, and counts what it is about
+to remove. Afterwards there is nothing left to count, and "deleted a project" on
+its own is the least useful line in the log. The entry survives because the
+cascade takes assets, comments, share links and uploads — deliberately not the
+record of what happened.
+
+**A share link is the one act that reaches outside the system**: it works for
+whoever holds it, account or not, and it had no line at all. So does revoking
+it, which is what closes that door again.
+
+**An admin standing in for the client is now its own action.** The decision
+record already distinguished an override; the activity log said the same
+sentence for both, in the one place where it matters most that they read
+differently.
+
+**Four names were removed rather than given writers**: `project.status_changed`
+duplicated the archive/restore pair, `version.ready` said nothing the upload row
+did not, `review.internal_approved` was a second name for
+`review.sent_to_client`, and `review.request_reissued` described a feature that
+does not exist.
+
+**`every-action-is-written.test.ts` fails on the next orphan.** Two mutations
+proved the E2E bites — but only after the first pair did not: I mutated the
+`action` field while asserting on the summary text, so the row still matched and
+both mutations passed. A test that survives the wrong mutation has proved
+nothing about the right one.

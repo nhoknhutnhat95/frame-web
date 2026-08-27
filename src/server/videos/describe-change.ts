@@ -52,9 +52,10 @@ export async function describeVideoChange(
   const title = after.title;
 
   if (changes.lifecycleStatus) {
+    const archived = changes.lifecycleStatus === "archived";
     return {
-      action: "video.archived",
-      summary: `Set "${title}" to ${changes.lifecycleStatus}`,
+      action: archived ? "video.archived" : "video.restored",
+      summary: archived ? `Archived "${title}"` : `Restored "${title}"`,
     };
   }
 

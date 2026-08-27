@@ -394,9 +394,15 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         if (approved) await setApprovedVersion(video._id, updated._id);
 
-        const activityAction: ActivityAction = approved
-          ? "review.client_approved"
-          : "review.client_changes_requested";
+        // An admin standing in for the client is a different fact from the
+        // client deciding, and the decision record already distinguishes them.
+        // The log said the same sentence for both, which is the one place it
+        // matters most that they read differently.
+        const activityAction: ActivityAction = isOverride
+          ? "review.admin_override"
+          : approved
+            ? "review.client_approved"
+            : "review.client_changes_requested";
 
         await recordActivity({
           projectId: video.projectId,
@@ -406,9 +412,11 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           action: activityAction,
           entityType: "review",
           entityId: idToString(updated._id),
-          summary: approved
-            ? `Client approved ${versionLabel} of "${video.title}"`
-            : `Client requested changes on ${versionLabel} of "${video.title}"`,
+          summary: isOverride
+            ? `An admin recorded a client ${approved ? "approval" : "change request"} on ${versionLabel} of "${video.title}", standing in for the client`
+            : approved
+              ? `Client approved ${versionLabel} of "${video.title}"`
+              : `Client requested changes on ${versionLabel} of "${video.title}"`,
           metadata: { versionNumber: updated.versionNumber },
           dedupeKey: `client-decision:${idToString(updated._id)}:${attemptKey}`,
           clientVisible: true,

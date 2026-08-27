@@ -9,6 +9,7 @@ import {
 } from "@/server/comments/comment-audience";
 import { commentViewerFor } from "@/server/db/serialize";
 import { recordClientResponse } from "@/server/workflow/client-response";
+import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -73,6 +74,19 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
     if (isClientResponse(access, audience)) {
       await recordClientResponse(access.asset._id, access.user.id);
     }
+
+    await recordActivity({
+      projectId: access.asset.projectId,
+      assetId: access.asset._id,
+      actor: { type: "user", userId: access.user.id },
+      action: "comment.created",
+      entityType: "comment",
+      entityId: comment.id,
+      summary: `Commented on "${access.asset.displayName}"`,
+      // Never the words themselves: an internal note reaching a client through
+      // the feed would be the same leak as showing them the thread.
+      clientVisible: audience === "client" || audience === "public",
+    });
 
     return jsonCreated(comment);
   } catch (error) {

@@ -3,6 +3,7 @@ import { ObjectId, type Filter } from "mongodb";
 import { logger } from "@/lib/logger";
 import {
   activityLogsCollection,
+  projectsCollection,
   type ActivityActor,
   type ActivityEntityType,
   type ActivityLogDocument,
@@ -31,9 +32,11 @@ export type ActivityAction =
   | "user.password_reset"
   | "project.created"
   | "project.updated"
-  | "project.status_changed"
   | "project.archived"
   | "project.restored"
+  // A project can be removed outright, and that had no name here at all — so
+  // the most destructive act in the application left no line behind it.
+  | "project.deleted"
   | "member.invited"
   | "member.joined"
   | "member.removed"
@@ -47,17 +50,14 @@ export type ActivityAction =
   | "version.uploaded"
   | "version.deleted"
   | "version.processing_failed"
-  | "version.ready"
   | "version.submitted_internal"
   | "review.internal_changes_requested"
-  | "review.internal_approved"
   | "review.sent_to_client"
   | "review.client_first_response"
   | "review.client_changes_requested"
   | "review.client_approved"
   | "review.auto_approved"
   | "review.request_cancelled"
-  | "review.request_reissued"
   | "review.admin_override"
   | "review.reopened"
   | "folder.created"
@@ -142,6 +142,25 @@ export function isDuplicateKeyError(error: unknown): boolean {
   );
 }
 
+/**
+ * Project names for a page of the feed.
+ *
+ * One query for the whole page rather than one per line, and only the names —
+ * a feed is a list of sentences, and a project row would be the largest thing
+ * fetched to render the smallest part of one.
+ */
+async function resolveProjectNames(ids: ObjectId[]): Promise<Map<string, string>> {
+  const unique = [...new Map(ids.map((id) => [id.toHexString(), id])).values()];
+  if (unique.length === 0) return new Map();
+
+  const projects = await projectsCollection();
+  const documents = await projects
+    .find({ _id: { $in: unique } }, { projection: { name: 1 } })
+    .toArray();
+
+  return new Map(documents.map((project) => [idToString(project._id), project.name]));
+}
+
 export interface ActivityDto {
   id: string;
   action: string;
@@ -151,6 +170,8 @@ export interface ActivityDto {
   actorName: string;
   actorType: "user" | "guest" | "system";
   projectId: string | null;
+  /** The project it happened in, named. Null for what belongs to no project. */
+  projectName: string | null;
   videoId: string | null;
   assetId: string | null;
   metadata: Record<string, string | number | boolean | null>;
@@ -219,6 +240,13 @@ export async function listActivity(
       .map((entry) => (entry.actor as { userId: string }).userId),
   );
 
+  // Which project a line happened in, for the readers that span more than one.
+  // The audit log is every project at once, where "Uploaded v2 of IMG_7402"
+  // names the asset and leaves out the only other thing worth knowing.
+  const projectNames = await resolveProjectNames(
+    page.flatMap((entry) => (entry.projectId ? [entry.projectId] : [])),
+  );
+
   return {
     items: page.map((entry) => ({
       id: idToString(entry._id),
@@ -234,6 +262,7 @@ export async function listActivity(
             ? entry.actor.name
             : "System",
       projectId: entry.projectId ? idToString(entry.projectId) : null,
+      projectName: entry.projectId ? (projectNames.get(idToString(entry.projectId)) ?? null) : null,
       videoId: entry.videoId ? idToString(entry.videoId) : null,
       assetId: entry.assetId ? idToString(entry.assetId) : null,
       metadata: entry.metadata,

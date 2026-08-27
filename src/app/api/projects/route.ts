@@ -1,7 +1,8 @@
 import { createProjectSchema, listProjectsQuerySchema } from "@/schemas/project";
-import { listAccessibleProjectIds } from "@/server/permissions/permission-service";
+import { listAccessibleProjectIds, toObjectId } from "@/server/permissions/permission-service";
 import { createProject, listProjects } from "@/server/projects/project-service";
 import { requireSession } from "@/server/auth/session";
+import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -48,6 +49,15 @@ export async function POST(request: Request) {
       description: input.description,
       accent: input.accent,
       createdBy: user.id,
+    });
+
+    await recordActivity({
+      projectId: toObjectId(project.id, "project id"),
+      actor: { type: "user", userId: user.id },
+      action: "project.created",
+      entityType: "project",
+      entityId: project.id,
+      summary: `Created the project "${project.name}"`,
     });
 
     return jsonCreated(project);

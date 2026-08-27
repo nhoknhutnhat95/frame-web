@@ -6,6 +6,7 @@ import { fileTypeFromFile } from "file-type";
 import { env } from "@/lib/env";
 import { AppError, conflict, ERROR_CODES, notFound, payloadTooLarge } from "@/lib/errors";
 import { logger } from "@/lib/logger";
+import { recordActivity } from "@/server/activity/activity-service";
 import {
   assetsCollection,
   uploadSessionsCollection,
@@ -321,6 +322,22 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       { _id: session.assetId },
       { $set: { status: "error", errorCode: code, errorMessage: message, updatedAt: new Date() } },
     );
+
+    // A card that never becomes playable is the support question this answers.
+    // The reason was written onto the asset and nowhere a person looks: the
+    // feed said the upload started and then simply stopped talking about it.
+    await recordActivity({
+      projectId: session.projectId,
+      videoId: session.videoId ?? undefined,
+      assetId: session.assetId,
+      actor: { type: "user", userId: session.userId },
+      action: "version.processing_failed",
+      entityType: "version",
+      entityId: assetId,
+      summary: `Could not process "${session.fileName}": ${message}`,
+      metadata: { code },
+    });
+
     return new AppError(code as never, message, status);
   };
 

@@ -23,6 +23,19 @@ import {
 
 test.describe.configure({ mode: "serial" });
 
+/** Flips the installation-admin flag, which is the only way into /admin. */
+async function makeAdministrator(userId: string): Promise<void> {
+  await withDb(async (db) => {
+    const { ObjectId } = await import("mongodb");
+    await db.collection("user").updateOne(
+      {
+        $or: [{ id: userId }, ...(ObjectId.isValid(userId) ? [{ _id: new ObjectId(userId) }] : [])],
+      },
+      { $set: { isAdmin: true } },
+    );
+  });
+}
+
 /** Opens a project's settings, which is admin-only and therefore the way in. */
 async function openSettings(page: import("@playwright/test").Page, projectId: string) {
   await page.goto(`/projects/${projectId}`);
@@ -417,4 +430,79 @@ test("the log names the person and both sides of what changed", async ({ browser
   await expect(
     admin.page.getByText(`Removed ${member.account.name} from "Legible Logging"`).first(),
   ).toBeVisible({ timeout: 20_000 });
+});
+
+test("a project's whole life reaches the audit log", async ({ browser }) => {
+  const admin = await createActor(browser, "auditlife");
+  await makeAdministrator(admin.userId);
+
+  const projectId = await createProject(admin.page, "Audited Project");
+
+  // Renamed, archived, restored — each a different line, not three "Updated".
+  await openSettings(admin.page, projectId);
+  await admin.page.getByRole("button", { name: "Archive project" }).click();
+  await expect(admin.page.getByRole("button", { name: "Restore project" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await admin.page.getByRole("button", { name: "Restore project" }).click();
+  await expect(admin.page.getByRole("button", { name: "Archive project" })).toBeVisible({
+    timeout: 20_000,
+  });
+
+  // And deleted, which had no line at all — not even a name in the vocabulary.
+  await admin.page.getByRole("button", { name: "Delete project", exact: true }).click();
+  const dialog = admin.page.getByRole("alertdialog");
+  await dialog.getByLabel(/Type .* to confirm/).fill("Audited Project");
+  await dialog.getByRole("button", { name: "Delete project" }).click();
+  await expect(admin.page).toHaveURL(/\/projects$/, { timeout: 20_000 });
+
+  await admin.page.goto("/admin");
+  await admin.page.getByRole("button", { name: /^Audit log/ }).click();
+
+  const rows = admin.page.getByTestId("audit-row");
+  for (const line of [
+    'Created the project "Audited Project"',
+    'Archived the project "Audited Project"',
+    'Restored the project "Audited Project"',
+    // The count is taken before the cascade, because afterwards there is
+    // nothing left to count.
+    'Deleted the project "Audited Project" and its 0 assets',
+  ]) {
+    await expect(rows.filter({ hasText: line })).toHaveCount(1, { timeout: 20_000 });
+  }
+});
+
+test("sharing an asset by link, and taking it back, are both on the record", async ({
+  browser,
+}) => {
+  const admin = await createActor(browser, "auditshare");
+  await makeAdministrator(admin.userId);
+  const projectId = await createProject(admin.page, "Audited Sharing");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  await admin.page.goto(`/projects/${projectId}/videos/${videoId}`);
+  await admin.page.getByRole("button", { name: "Share", exact: true }).click();
+  const dialog = admin.page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Create link" }).click();
+
+  const revoke = dialog.getByRole("button", { name: "Revoke this share link" });
+  await expect(revoke.first()).toBeVisible({ timeout: 20_000 });
+  await revoke.first().click();
+  // Waited for rather than assumed: navigating away the instant the button is
+  // pressed aborts the request that was supposed to be logged.
+  await expect(revoke).toHaveCount(0, { timeout: 20_000 });
+
+  await admin.page.goto("/admin");
+  await admin.page.getByRole("button", { name: /^Audit log/ }).click();
+
+  const rows = admin.page.getByTestId("audit-row");
+  // A link works for whoever holds it, account or not — the one act here that
+  // reaches outside the system entirely, and it had no line at all.
+  await expect(rows.filter({ hasText: "Shared" }).first()).toBeVisible({ timeout: 20_000 });
+  await expect(rows.filter({ hasText: "Revoked the share link" }).first()).toBeVisible({
+    timeout: 20_000,
+  });
 });
