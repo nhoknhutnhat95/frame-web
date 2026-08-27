@@ -164,3 +164,53 @@ test("the script route answers the shape the app's sheet renders", async ({ brow
   const scriptId = await cardOfKind(admin.page, "script").getAttribute("data-video-id");
   expect((await get(admin.page, `/api/videos/${scriptId}/script`)).status).toBe(404);
 });
+
+test("the queue and the activity feed carry what the app's two newest screens read", async ({
+  browser,
+}) => {
+  const admin = await createActor(browser, "contractqueue");
+  const projectId = await createProject(admin.page, "Mobile Contract Queue");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  // --- the review queue ----------------------------------------------------
+  const listed = await get(admin.page, `/api/projects/${projectId}/videos`);
+  const card = (listed.body.items as Record<string, unknown>[])[0];
+
+  const missingOnCard = [
+    // Which of the two a row is — computed per viewer, and the reason the
+    // screen exists at all.
+    "isWaitingOnViewer",
+    "waitingOnNames",
+    "workflowStatus",
+    "updatedAt",
+    "currentVersionNumber",
+    "kind",
+    "title",
+  ].filter((key) => !has(card, key));
+
+  expect(missingOnCard, "fields the app's review queue reads").toEqual([]);
+  expect(typeof card.isWaitingOnViewer).toBe("boolean");
+  expect(Array.isArray(card.waitingOnNames)).toBe(true);
+
+  // --- the project's own activity ------------------------------------------
+  const feed = await get(admin.page, `/api/activity?projectId=${projectId}&limit=30`);
+  expect(feed.status).toBe(200);
+  expect(has(feed.body, "nextCursor"), "the app pages through this").toBe(true);
+
+  const entries = feed.body.items as Record<string, unknown>[];
+  expect(entries.length).toBeGreaterThan(0);
+
+  const missingOnEntry = ["id", "action", "summary", "actorName", "actorType", "createdAt"].filter(
+    (key) => !has(entries[0], key),
+  );
+  expect(missingOnEntry, "fields the app's activity screen reads").toEqual([]);
+
+  // The summary is the whole record — an entry without one is a blank row on a
+  // screen whose only job is saying what happened.
+  for (const entry of entries) {
+    expect(String(entry.summary ?? "").length).toBeGreaterThan(0);
+  }
+});
