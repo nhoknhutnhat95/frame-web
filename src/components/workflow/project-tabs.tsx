@@ -53,6 +53,11 @@ interface ProjectTabsProps {
   activityCursor: string | null;
   canManageMembers: boolean;
   canManageTags: boolean;
+  /** Whether the project is put away, and who may put it away or remove it. */
+  isProjectArchived: boolean;
+  projectAssetCount: number;
+  canArchiveProject: boolean;
+  canDeleteProject: boolean;
   canCreateVideo: boolean;
   folders: FolderSummaryDto[];
   folderBreadcrumb: FolderCrumbDto[];
@@ -248,6 +253,11 @@ export function ProjectTabs(props: ProjectTabsProps) {
       {props.activeTab === "settings" && props.canManageTags ? (
         <ProjectSettingsTab
           projectId={props.projectId}
+          projectName={props.projectName}
+          isArchived={props.isProjectArchived}
+          assetCount={props.projectAssetCount}
+          canArchiveProject={props.canArchiveProject}
+          canDeleteProject={props.canDeleteProject}
           tags={props.tags}
           defaultInternalReviewerIds={props.defaultInternalReviewerIds}
           defaultClientReviewerIds={props.defaultClientReviewerIds}

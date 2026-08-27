@@ -5,6 +5,7 @@ import {
   requireProjectContext,
 } from "@/server/permissions/permission-service";
 import { listVideos } from "@/server/videos/video-service";
+import { assetCountFor } from "@/server/projects/project-service";
 import { guardPage } from "@/server/http/page-guard";
 import { listTags } from "@/server/tags/tag-service";
 import {
@@ -46,6 +47,9 @@ export default async function ProjectPage({
   const context = await guardPage(() => requireProjectContext(projectId), { returnTo });
 
   const canManageMembers = context.capabilities.has("project.members.manage");
+  // Named in the delete confirmation, so it has to be the project's real total
+  // rather than the page of videos this screen happens to have loaded.
+  const assetCount = await assetCountFor(context.project._id);
   const requestedTab = typeof query.tab === "string" ? (query.tab as ProjectTabKey) : "videos";
   const activeTab: ProjectTabKey =
     VALID_TABS.includes(requestedTab) &&
@@ -146,6 +150,10 @@ export default async function ProjectPage({
       canUpload={context.capabilities.has("version.upload")}
       canManageMembers={canManageMembers}
       canManageTags={context.capabilities.has("tag.manage")}
+      isProjectArchived={context.project.status === "archived"}
+      projectAssetCount={assetCount}
+      canArchiveProject={context.capabilities.has("project.archive")}
+      canDeleteProject={context.capabilities.has("project.delete")}
       viewerId={context.user.id}
       canEditVideos={context.capabilities.has("video.updateMetadata")}
       canAdministerVideos={context.capabilities.has("video.archive")}

@@ -48,6 +48,10 @@ interface ProjectScreenProps {
   canUpload: boolean;
   canManageMembers: boolean;
   canManageTags: boolean;
+  isProjectArchived: boolean;
+  projectAssetCount: number;
+  canArchiveProject: boolean;
+  canDeleteProject: boolean;
   folders: FolderSummaryDto[];
   folderBreadcrumb: FolderCrumbDto[];
   folderOptions: FolderOptionDto[];
@@ -186,6 +190,10 @@ export function ProjectScreen(props: ProjectScreenProps) {
         activityCursor={props.activityCursor}
         canManageMembers={props.canManageMembers}
         canManageTags={props.canManageTags}
+        isProjectArchived={props.isProjectArchived}
+        projectAssetCount={props.projectAssetCount}
+        canArchiveProject={props.canArchiveProject}
+        canDeleteProject={props.canDeleteProject}
         canCreateVideo={props.canUpload}
         viewerId={props.viewerId}
         folders={props.folders}

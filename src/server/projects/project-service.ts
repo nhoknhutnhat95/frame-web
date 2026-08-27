@@ -328,6 +328,18 @@ export async function deleteProjectCascade(
   });
 }
 
+/**
+ * How many assets a project holds.
+ *
+ * The delete confirmation names the number out loud, and it has to be the real
+ * one: a page of videos is not the count, and "delete 20 assets" in front of a
+ * project holding two hundred is a worse lie than saying nothing.
+ */
+export async function assetCountFor(projectId: ObjectId): Promise<number> {
+  const assets = await assetsCollection();
+  return assets.countDocuments({ projectId, status: { $ne: "deleted" } });
+}
+
 /** Guards the archive toggle so an already-archived project is not re-stamped. */
 export function assertStatusTransition(current: ProjectStatus, next: ProjectStatus): void {
   if (current === next) {

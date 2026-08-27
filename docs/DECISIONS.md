@@ -2267,3 +2267,37 @@ script a cut belongs to. 404 rather than an empty body when there is none.
 **`capabilities.canRate`** was added for the same reason `isAdmin` reached the
 session: the app decides whether to draw a control before it calls anything, and
 learning the answer from a 403 is a poor way to find out.
+
+## D094 — Six features, and the one route nothing called
+
+An audit of what is actually built end to end — rating, tags, members, share
+links, asset details, and the project itself — against what the permission
+matrix proves is *reachable*. Being enforced correctly is not the same as being
+offered anywhere.
+
+**Everything was built except one thing: `PATCH /api/tags/:id` had no caller.**
+The route has existed since tags did, with a schema taking both a name and a
+colour, and the settings screen only ever offered archive. A tag named wrongly
+could only be archived and made again — which takes it off every video it was
+on. The tag rows now edit in place.
+
+**Archiving and deleting a project moved into the project's own settings**, next
+to where they already were on the projects list. They were only on the list,
+which meant the way to put a project away was to leave it first, and the
+settings of a thing are where people look for what to do with the thing. The
+confirmation is the same component the list uses — its prop narrowed from
+`ProjectDto` to `{ name, assetCount }` so both callers can hand it what they
+have, rather than a second dialog drifting into understating what it is about
+to do.
+
+**Five flows had no test at all**: renaming a tag, archiving one, changing
+somebody's roles, and archiving or deleting the project. Deleting a project is
+the most destructive act in the application and was the least covered of them.
+`project-settings.spec.ts` drives all five through the screens, and mutation
+confirms each bites — dropping the colour from the tag PATCH, stubbing out the
+delete call, and sending back a fixed role list were each caught.
+
+**The count in the delete confirmation is the project's real total**, from
+`assetCountFor`, not the page of videos the screen happens to have loaded.
+"Delete 20 assets" in front of a project holding two hundred is a worse lie than
+saying nothing.

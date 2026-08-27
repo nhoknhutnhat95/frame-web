@@ -180,8 +180,20 @@ export function ProjectFormDialog({
   );
 }
 
+/**
+ * Only what the confirmation says out loud.
+ *
+ * Narrower than `ProjectDto` on purpose: the same warning is shown from the
+ * projects list, which has a whole DTO, and from a project's own settings,
+ * which has its name and its count and no reason to assemble the rest.
+ */
+export interface DeletableProject {
+  name: string;
+  assetCount: number;
+}
+
 interface DeleteProjectBodyProps {
-  project: ProjectDto;
+  project: DeletableProject;
   isDeleting: boolean;
   onConfirm: () => void;
 }
@@ -234,7 +246,7 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
 }
 
 interface DeleteProjectDialogProps {
-  project: ProjectDto | null;
+  project: DeletableProject | null;
   onOpenChange: (open: boolean) => void;
   isDeleting: boolean;
   onConfirm: () => void;
