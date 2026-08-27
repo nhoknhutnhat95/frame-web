@@ -33,6 +33,19 @@ export async function resolveUserNames(userIds: string[]): Promise<Map<string, s
 }
 
 /**
+ * One person, by the name a reader would recognise.
+ *
+ * The activity log is read by people, and half its lines used to be about
+ * "a member" — which is the one thing a reader of "Changed a member's roles"
+ * needs and cannot get anywhere else, because the log stores no more than the
+ * sentence it was given.
+ */
+export async function displayNameFor(userId: string): Promise<string> {
+  const names = await resolveUserNames([userId]);
+  return names.get(userId) ?? "Unknown user";
+}
+
+/**
  * The account id behind an email address, if one exists.
  *
  * Invitations are addressed to an email, which may belong to nobody yet. That

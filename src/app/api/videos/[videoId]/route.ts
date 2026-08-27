@@ -82,7 +82,10 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
     // Every edit used to be filed as `Updated "IMG_7402"`, which is the same
     // line whether a title was fixed, a reviewer swapped or a tag put on — and
     // two of them in a row said nothing at all about what happened.
-    const described = await describeVideoChange(context.video, updated, changes);
+    const described = await describeVideoChange(context.video, updated, {
+      ...changes,
+      destinationName: destination?.name ?? null,
+    });
 
     await recordActivity({
       projectId: context.project._id,

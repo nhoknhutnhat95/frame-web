@@ -10,6 +10,9 @@ import {
   updateMemberRoles,
 } from "@/server/projects/project-member-service";
 import { recordActivity } from "@/server/activity/activity-service";
+import { memberRoles } from "@/server/projects/project-member-service";
+import { namedRoles } from "@/server/activity/wording";
+import { displayNameFor } from "@/server/db/users";
 import { notify } from "@/server/notifications/notification-service";
 import { idToString } from "@/server/db/serialize";
 import { handleRouteError, jsonOk, noContent, readJsonBody } from "@/server/http/respond";
@@ -31,7 +34,9 @@ export async function PATCH(
     const id = toObjectId(memberId, "member id");
 
     if (changes.roles) {
+      const before = await memberRoles(context.project._id, id);
       const updated = await updateMemberRoles(context.project, id, changes.roles, context.user.id);
+      const who = await displayNameFor(updated.userId);
 
       await recordActivity({
         projectId: context.project._id,
@@ -39,7 +44,9 @@ export async function PATCH(
         action: "member.roles_changed",
         entityType: "member",
         entityId: idToString(id),
-        summary: `Changed a member's roles to ${changes.roles.join(", ")}`,
+        // Both sides of the change, in the words the screen uses. The log keeps
+        // no more than this sentence, so what it does not say is lost.
+        summary: `Changed ${who} from ${namedRoles(before)} to ${namedRoles(changes.roles)}`,
         metadata: { roles: changes.roles.join(",") },
       });
 
@@ -57,7 +64,8 @@ export async function PATCH(
     }
 
     if (changes.status) {
-      await setMemberStatus(context.project, id, changes.status, context.user.id);
+      const member = await setMemberStatus(context.project, id, changes.status, context.user.id);
+      const who = await displayNameFor(member.userId);
 
       await recordActivity({
         projectId: context.project._id,
@@ -65,7 +73,10 @@ export async function PATCH(
         action: "member.suspended",
         entityType: "member",
         entityId: idToString(id),
-        summary: `Set a member to ${changes.status}`,
+        summary:
+          changes.status === "suspended"
+            ? `Suspended ${who} from "${context.project.name}"`
+            : `Let ${who} back into "${context.project.name}"`,
       });
     }
 
@@ -85,7 +96,8 @@ export async function DELETE(
     assertCan(context, "project.members.manage");
 
     const id = toObjectId(memberId, "member id");
-    await removeProjectMember(context.project, id, context.user.id);
+    const removed = await removeProjectMember(context.project, id, context.user.id);
+    const who = await displayNameFor(removed.userId);
 
     await recordActivity({
       projectId: context.project._id,
@@ -93,7 +105,7 @@ export async function DELETE(
       action: "member.removed",
       entityType: "member",
       entityId: idToString(id),
-      summary: `Removed a member from "${context.project.name}"`,
+      summary: `Removed ${who} from "${context.project.name}"`,
     });
 
     return noContent();

@@ -356,3 +356,65 @@ test("a tag can be made from the form that files something under it", async ({ b
     )
     .toEqual(["From the menu", "Made here"]);
 });
+
+test("the log names the person and both sides of what changed", async ({ browser }) => {
+  const admin = await createActor(browser, "logdetail");
+  const member = await createActor(browser, "logmember");
+  const projectId = await createProject(admin.page, "Legible Logging");
+  await grantRoles(projectId, member.userId, ["viewer"]);
+
+  // --- a role change, which used to read "Changed a member's roles to ..." --
+  await admin.page.goto(`/projects/${projectId}`);
+  await admin.page.getByRole("tab", { name: /^Members/ }).click();
+  await admin.page.getByRole("button", { name: `Actions for ${member.account.name}` }).click();
+  await admin.page.getByRole("menuitem", { name: "Change roles" }).click();
+
+  const dialog = admin.page.getByRole("dialog");
+  await dialog.getByText("Content creator", { exact: true }).click();
+  await dialog.getByRole("button", { name: "Save roles" }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
+
+  // --- a tag renamed and recoloured, which used to read "Renamed a tag to" --
+  await openSettings(admin.page, projectId);
+  await admin.page.getByLabel("New tag").fill("Hero");
+  await admin.page.getByRole("button", { name: "Add" }).click();
+  await expect(admin.page.getByText("Hero", { exact: true })).toBeVisible({ timeout: 20_000 });
+
+  await admin.page.getByRole("button", { name: "Rename the tag Hero" }).click();
+  await admin.page.getByLabel("Name for the tag Hero").fill("Hero cut");
+  await admin.page.getByLabel("Colour for the tag Hero").click();
+  await admin.page.getByRole("option", { name: "amber" }).click();
+  await admin.page.getByRole("button", { name: "Save the tag Hero" }).click();
+  await expect(admin.page.getByText("Hero cut")).toBeVisible({ timeout: 20_000 });
+
+  await admin.page.goto(`/projects/${projectId}?tab=activity`);
+
+  // The person by name, and both sides of the change. None of this can be
+  // recovered later: the log keeps the sentence and nothing else.
+  // The roles dialog adds rather than replaces, so the new set still has Viewer
+  // in it — which is exactly why the line has to name both sides.
+  await expect(
+    admin.page
+      .getByText(new RegExp(`Changed ${member.account.name} from Viewer to .*Content creator`))
+      .first(),
+  ).toBeVisible({ timeout: 20_000 });
+
+  await expect(
+    admin.page.getByText('Renamed the tag "Hero" to "Hero cut" and recoloured it amber').first(),
+  ).toBeVisible({ timeout: 20_000 });
+
+  // --- and removing somebody says who left ---------------------------------
+  await admin.page.goto(`/projects/${projectId}`);
+  await admin.page.getByRole("tab", { name: /^Members/ }).click();
+  await admin.page.getByRole("button", { name: `Actions for ${member.account.name}` }).click();
+  await admin.page.getByRole("menuitem", { name: /^Remove/ }).click();
+  const confirm = admin.page.getByRole("alertdialog");
+  if (await confirm.isVisible().catch(() => false)) {
+    await confirm.getByRole("button", { name: /Remove/ }).click();
+  }
+
+  await admin.page.goto(`/projects/${projectId}?tab=activity`);
+  await expect(
+    admin.page.getByText(`Removed ${member.account.name} from "Legible Logging"`).first(),
+  ).toBeVisible({ timeout: 20_000 });
+});

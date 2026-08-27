@@ -217,6 +217,18 @@ async function assertKeepsAnAdmin(
   );
 }
 
+/**
+ * The roles a member holds right now.
+ *
+ * Read before a change so the log can say both sides of it: nothing stores the
+ * old set, so a line that omits it can never be made to carry it later.
+ */
+export async function memberRoles(projectId: ObjectId, memberId: ObjectId): Promise<ProjectRole[]> {
+  const members = await projectMembersCollection();
+  const member = await members.findOne({ _id: memberId, projectId });
+  return member?.roles ?? [];
+}
+
 export async function updateMemberRoles(
   project: ProjectDocument,
   memberId: ObjectId,
@@ -250,7 +262,7 @@ export async function setMemberStatus(
   memberId: ObjectId,
   status: "active" | "suspended",
   actorId: string,
-): Promise<void> {
+): Promise<ProjectMemberDocument> {
   // Suspending the last admin locks the project just as surely as demoting them.
   if (status === "suspended") await assertKeepsAnAdmin(project._id, memberId, []);
   const members = await projectMembersCollection();
@@ -271,13 +283,17 @@ export async function setMemberStatus(
     userId: actorId,
     resultCode: status,
   });
+
+  // Handed back so the caller can say whose status changed: the log is read by
+  // people, and "a member" is the one thing they cannot look up afterwards.
+  return updated;
 }
 
 export async function removeProjectMember(
   project: ProjectDocument,
   memberId: ObjectId,
   actorId: string,
-): Promise<void> {
+): Promise<ProjectMemberDocument> {
   const members = await projectMembersCollection();
   const member = await members.findOne({ _id: memberId, projectId: project._id });
   if (!member) throw notFound(ERROR_CODES.NOT_FOUND, "Member not found");
@@ -291,6 +307,8 @@ export async function removeProjectMember(
     resourceId: idToString(memberId),
     userId: actorId,
   });
+
+  return member;
 }
 
 /** Drops a user from reviewer lists once they no longer hold the matching role. */

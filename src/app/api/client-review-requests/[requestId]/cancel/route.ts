@@ -6,6 +6,7 @@ import {
 } from "@/server/permissions/permission-service";
 import { cancelRequest, getRequest } from "@/server/workflow/review-request-service";
 import { recordActivity } from "@/server/activity/activity-service";
+import { findVideo } from "@/server/videos/video-service";
 import { idToString } from "@/server/db/serialize";
 import { handleRouteError, jsonOk, readJsonBody } from "@/server/http/respond";
 
@@ -31,6 +32,7 @@ export async function POST(
     assertCan(context, "review.reissueRequest");
 
     const cancelled = await cancelRequest(reviewRequest._id, context.user.id, input.reason);
+    const video = await findVideo(reviewRequest.videoId);
 
     await recordActivity({
       projectId: context.project._id,
@@ -40,7 +42,7 @@ export async function POST(
       action: "review.request_cancelled",
       entityType: "review",
       entityId: idToString(reviewRequest._id),
-      summary: `Cancelled the client review request for v${reviewRequest.requestNumber}`,
+      summary: `Cancelled the client review of "${video?.title ?? "an asset"}" (request ${reviewRequest.requestNumber})`,
       metadata: { reason: input.reason },
       clientVisible: true,
     });

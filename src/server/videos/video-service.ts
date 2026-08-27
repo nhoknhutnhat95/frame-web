@@ -591,6 +591,18 @@ export interface CreateVideoInput {
   createdBy: string;
 }
 
+/**
+ * One video by id, for a caller that already knows it may see it.
+ *
+ * Deliberately not a permission check — the routes that use this have one
+ * behind them already. It exists so a log line can name the asset it is about
+ * instead of a version number floating on its own.
+ */
+export async function findVideo(id: ObjectId): Promise<VideoDocument | null> {
+  const videos = await videosCollection();
+  return videos.findOne({ _id: id });
+}
+
 export async function createVideo(input: CreateVideoInput): Promise<VideoDocument> {
   await assertTagsBelongToProject(input.project._id, input.tagIds);
   await assertReviewersAreMembers(

@@ -2,6 +2,7 @@ import "server-only";
 import { ObjectId } from "mongodb";
 import { tagsCollection, type VideoDocument } from "@/server/db/collections";
 import type { ActivityAction } from "@/server/activity/activity-service";
+import { listed } from "@/server/activity/wording";
 
 /**
  * What an edit actually did, in the words somebody reading the log would use.
@@ -30,6 +31,8 @@ interface Changes {
   clientReviewerIds?: string[];
   lifecycleStatus?: "active" | "archived";
   folderId?: unknown;
+  /** Where it went, when this change moved it. Null is the top level. */
+  destinationName?: string | null;
 }
 
 /** Tag names for a set of ids, in the order the ids were given. */
@@ -39,12 +42,6 @@ async function namesOf(projectId: ObjectId, ids: ObjectId[]): Promise<string[]> 
   const found = await tags.find({ projectId, _id: { $in: ids } }).toArray();
   const byId = new Map(found.map((tag) => [tag._id.toHexString(), tag.name]));
   return ids.map((id) => byId.get(id.toHexString())).filter((name): name is string => name != null);
-}
-
-/** "a", "a and b", "a, b and c" — a list a person would read aloud. */
-function listed(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 export async function describeVideoChange(
@@ -114,7 +111,12 @@ export async function describeVideoChange(
   }
 
   if (changes.folderId !== undefined) {
-    return { action: "video.moved", summary: `Moved "${title}"` };
+    return {
+      action: "video.moved",
+      summary: changes.destinationName
+        ? `Moved "${title}" into "${changes.destinationName}"`
+        : `Moved "${title}" to the top level`,
+    };
   }
 
   return { action: "video.renamed", summary: `Updated "${title}"` };

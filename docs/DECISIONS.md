@@ -2362,3 +2362,35 @@ props, which only catch up after the route refreshes — so a second toggle in t
 same open menu was worked out from the state before the first. And the "New tag"
 chip sat inside the *else* of "are there any tags", hiding it in the one case
 that most needs it: a project with none.
+
+## D097 — The log keeps the sentence and nothing else
+
+Neither the activity feed nor the audit log stores old values, field names or
+anything a vague line could be expanded from later. The wording *is* the record.
+Half of it was written as if something else would fill in the rest.
+
+**What was there:** `Changed a member's roles to content_creator` — which member?
+`Set a member to suspended` — who? `Removed a member from "Project"` — who?
+`Invited someone to "Project"` — the email was right there. `Renamed a tag to
+"Hero cut"` — from what, and it said nothing about a recolour. `Set a new
+password on that account` — whose? `Cancelled the client review request for v2`
+— of what? `Moved "IMG_7402"` — where to?
+
+**Every one of those now names its subject**, in the words the screens use
+rather than the keys the database stores: `Changed Chris Creator from Viewer to
+Content creator`, `Renamed the tag "Hero" to "Hero cut" and recoloured it
+amber`, `Moved "IMG_7402" into "Cutdowns"`.
+
+**`server/activity/wording.ts` holds the phrasing** — `listed`, `namedRoles`,
+`describeTagChange` — because a sentence improvised at each call site is how
+`content_creator` reaches a reader in one place and `Content creator` in
+another.
+
+**Reading the old value is now part of making the change.** `memberRoles` runs
+before `updateMemberRoles`; `setMemberStatus` and `removeProjectMember` hand
+back the member they touched instead of `void`; `setPassword` reads the account
+first. None of that is recoverable afterwards, which is the whole argument for
+doing it before.
+
+**Every rewritten line says nothing when nothing changed** — `Left the tag
+"Hero" as it was` — rather than claiming an edit that did not happen.

@@ -172,6 +172,11 @@ export async function setPassword(
   if (password.length === 0) throw validationFailed("A password is required");
 
   const context = await (await getAuth()).$context;
+  // Read before the change so the log can name the account rather than an id
+  // the reader would have to go and look up.
+  const users = await authUsersCollection();
+  const record = await users.findOne(userFilter(userId), { projection: { email: 1 } });
+
   const hash = await context.password.hash(password);
   await context.internalAdapter.updatePassword(userId, hash);
 
@@ -183,6 +188,6 @@ export async function setPassword(
     entityType: "member",
     entityId: userId,
     // The password itself is never written anywhere but the hash.
-    summary: "Set a new password on that account",
+    summary: `Set a new password on ${record?.email ?? userId}`,
   });
 }

@@ -3,6 +3,7 @@ import { createInvitationSchema } from "@/schemas/workflow";
 import { assertCan, requireProjectContext } from "@/server/permissions/permission-service";
 import { createInvitation, listInvitations } from "@/server/projects/project-member-service";
 import { recordActivity } from "@/server/activity/activity-service";
+import { namedRoles } from "@/server/activity/wording";
 import { notify } from "@/server/notifications/notification-service";
 import { findUserIdByEmail } from "@/server/db/users";
 import { idToString } from "@/server/db/serialize";
@@ -49,7 +50,9 @@ export async function POST(
       action: "member.invited",
       entityType: "member",
       entityId: idToString(invitation._id),
-      summary: `Invited someone to "${context.project.name}" as ${input.roles.join(", ")}`,
+      // The address is the only thing anybody knows about an invited person,
+      // and it is exactly what the reader needs to recognise the invitation.
+      summary: `Invited ${input.email} to "${context.project.name}" as ${namedRoles(input.roles)}`,
       // The address is deliberately not logged in full.
       metadata: { roles: input.roles.join(",") },
     });

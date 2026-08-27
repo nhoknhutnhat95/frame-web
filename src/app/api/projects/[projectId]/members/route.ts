@@ -2,6 +2,8 @@ import { addMemberSchema } from "@/schemas/workflow";
 import { assertCan, requireProjectContext } from "@/server/permissions/permission-service";
 import { addProjectMember, listProjectMembers } from "@/server/projects/project-member-service";
 import { recordActivity } from "@/server/activity/activity-service";
+import { namedRoles } from "@/server/activity/wording";
+import { displayNameFor } from "@/server/db/users";
 import { notify } from "@/server/notifications/notification-service";
 import { idToString } from "@/server/db/serialize";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
@@ -48,7 +50,7 @@ export async function POST(
       action: "member.joined",
       entityType: "member",
       entityId: idToString(member._id),
-      summary: `Added a member to "${context.project.name}" as ${input.roles.join(", ")}`,
+      summary: `Added ${await displayNameFor(member.userId)} to "${context.project.name}" as ${namedRoles(input.roles)}`,
       metadata: { roles: input.roles.join(",") },
     });
 

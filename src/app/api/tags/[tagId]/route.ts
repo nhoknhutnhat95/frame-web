@@ -5,6 +5,7 @@ import { tagsCollection } from "@/server/db/collections";
 import { assertCan, requireProjectContext } from "@/server/permissions/permission-service";
 import { archiveTag, updateTag } from "@/server/tags/tag-service";
 import { recordActivity } from "@/server/activity/activity-service";
+import { describeTagChange } from "@/server/activity/wording";
 import { idToString } from "@/server/db/serialize";
 import { handleRouteError, jsonOk, noContent, readJsonBody } from "@/server/http/respond";
 
@@ -38,7 +39,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/tags/[tagI
       action: "tag.updated",
       entityType: "tag",
       entityId: idToString(tag._id),
-      summary: `Renamed a tag to "${updated.name}"`,
+      summary: describeTagChange(tag, updated),
     });
 
     return jsonOk({
