@@ -194,7 +194,7 @@ export function NewVersionDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{forVideo ? "Tải lên bản mới" : "Tài sản mới"}</DialogTitle>
+          <DialogTitle>{forVideo ? "Tải lên bản mới" : "Nội dung mới"}</DialogTitle>
           <DialogDescription>
             {forVideo ? (
               <>

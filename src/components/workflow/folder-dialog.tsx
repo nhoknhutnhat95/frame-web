@@ -100,7 +100,7 @@ export function FolderDialog({
           </Button>
           <Button onClick={() => void submit()} disabled={isBusy || !name.trim()}>
             {isBusy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            {editing ? "Rename" : "Create"}
+            {editing ? "Đổi tên" : "Tạo"}
           </Button>
         </DialogFooter>
       </DialogContent>

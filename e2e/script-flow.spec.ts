@@ -107,7 +107,7 @@ test("highlighting a line is what a comment on a script points at", async ({ bro
   await expect(marked).toHaveText("Mặt trời nhô lên khỏi mặ");
 
   // And the comment carries the quote so the panel says what it is about.
-  const quote = admin.page.getByRole("button", { name: /^Show the highlighted text/ });
+  const quote = admin.page.getByRole("button", { name: /^Xem đoạn đã bôi/ });
   await expect(quote).toBeVisible();
 
   // --- Choosing the comment travels to the passage -------------------------
@@ -168,10 +168,10 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // says so before the attempt rather than after: the row is there, disabled,
   // carrying the reason.
   await creator.page
-    .getByRole("button", { name: /^Actions for/ })
+    .getByRole("button", { name: /^Thao tác với/ })
     .first()
     .click();
-  const tooEarly = creator.page.getByRole("menuitem", { name: /^Add / });
+  const tooEarly = creator.page.getByRole("menuitem", { name: /^Thêm / });
   await expect(tooEarly).toHaveCount(0);
   await creator.page.keyboard.press("Escape");
 
@@ -186,10 +186,10 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // stand in for their decision.
   await creator.page.reload();
   await creator.page
-    .getByRole("button", { name: /^Actions for/ })
+    .getByRole("button", { name: /^Thao tác với/ })
     .first()
     .click();
-  await expect(creator.page.getByRole("menuitem", { name: /^Add / })).toHaveCount(0);
+  await expect(creator.page.getByRole("menuitem", { name: /^Thêm / })).toHaveCount(0);
   await creator.page.keyboard.press("Escape");
 
   expect(
@@ -205,7 +205,7 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // the point at which the work it describes can start.
   await creator.page.goto(`/projects/${projectId}`);
   await creator.page
-    .getByRole("button", { name: /^Actions for/ })
+    .getByRole("button", { name: /^Thao tác với/ })
     .first()
     .click();
 
@@ -213,7 +213,7 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // and nothing else, so what it wants next is the shoot. "Upload v2" was wrong
   // twice over — the number belongs to whichever line the file joins, and a cut
   // is not a revision of the script it came from.
-  const uploadNext = creator.page.getByRole("menuitem", { name: "Tạo tài sản từ cái này" });
+  const uploadNext = creator.page.getByRole("menuitem", { name: "Tạo nội dung từ cái này" });
   await expect(uploadNext).toBeVisible();
   await uploadNext.click();
 
@@ -221,14 +221,14 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   // form: there is no previous cut for anything to be a version of, and nothing
   // to answer "what changed" about.
   const dialog = creator.page.getByRole("dialog");
-  await expect(dialog.getByRole("heading")).toHaveText("Tài sản mới");
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
+  await expect(dialog.getByRole("heading")).toHaveText("Nội dung mới");
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE);
   // Already answered, because the upload was started from that script's card.
   await expect(dialog.getByLabel("Làm ra từ kịch bản")).toContainText(/sample-script/);
   await expect(dialog.getByRole("textbox", { name: "Ghi chú (không bắt buộc)" })).toBeVisible();
   await expect(dialog.getByText("Đã thay đổi gì")).toHaveCount(0);
-  await dialog.getByRole("textbox", { name: /Notes/ }).fill("Bản dựng đầu tiên từ kịch bản");
-  await dialog.getByRole("button", { name: "Upload" }).click();
+  await dialog.getByRole("textbox", { name: /Ghi chú/ }).fill("Bản dựng đầu tiên từ kịch bản");
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
   await waitForUploadsToSettle(creator.page);
 
   // A card of its own, pointing back at the script — not another version of it.
@@ -262,13 +262,13 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   await waitForUploadsToSettle(admin.page);
 
   const openDialog = async () => {
-    await admin.page.getByRole("button", { name: "Tài sản mới" }).first().click();
+    await admin.page.getByRole("button", { name: "Nội dung mới" }).first().click();
     return admin.page.getByRole("dialog");
   };
 
   // --- While the script is still in draft ---------------------------------
   let dialog = await openDialog();
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE);
 
   // The file has already answered "is this a new thing?" — nothing but a script
   // can start a card, so the question is not put.
@@ -276,8 +276,8 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
 
   // And there is nowhere to put it, said here with the reason rather than left
   // to the server to refuse after the bytes have moved.
-  await expect(dialog.getByRole("alert")).toContainText(/No script here has been approved/);
-  await expect(dialog.getByRole("button", { name: "Upload" })).toBeDisabled();
+  await expect(dialog.getByRole("alert")).toContainText(/Chưa có kịch bản nào ở đây được duyệt/);
+  await expect(dialog.getByRole("button", { name: "Tải lên" })).toBeDisabled();
   await admin.page.keyboard.press("Escape");
 
   // --- Once the client has approved it ------------------------------------
@@ -290,7 +290,7 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   await admin.page.reload();
 
   dialog = await openDialog();
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE);
 
   // The remaining question is the one that matters, and it is asked in those
   // words: which script is this made from.
@@ -308,9 +308,9 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   await option.click();
 
   await dialog
-    .getByRole("textbox", { name: /What changed|Notes/ })
+    .getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ })
     .fill("Bản dựng từ kịch bản đã duyệt");
-  await dialog.getByRole("button", { name: "Upload" }).click();
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(admin.page);
 
@@ -335,23 +335,23 @@ test("closing the dialog leaves nothing behind for the next person", async ({ br
   await waitForUploadsToSettle(admin.page);
 
   const open = async () => {
-    await admin.page.getByRole("button", { name: "Tài sản mới" }).first().click();
+    await admin.page.getByRole("button", { name: "Nội dung mới" }).first().click();
     return admin.page.getByRole("dialog");
   };
 
   // Fill it in, then leave by the button that used to reach past the clearing.
   let dialog = await open();
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
-  await dialog.getByLabel("Title").fill("A title nobody else should see");
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
+  await dialog.getByLabel("Tiêu đề").fill("A title nobody else should see");
   await dialog.getByLabel("Ghi chú (không bắt buộc)").fill("Notes nobody else should see");
   await dialog.getByLabel("Hạn duyệt").click();
-  await admin.page.getByRole("option", { name: /Urgent/ }).click();
+  await admin.page.getByRole("option", { name: /Gấp/ }).click();
   await dialog.getByRole("button", { name: "Huỷ" }).click();
   await expect(dialog).toBeHidden();
 
   dialog = await open();
-  await expect(dialog.getByRole("button", { name: /Choose a file/ })).toBeVisible();
-  await expect(dialog.getByLabel("Title")).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: /Chọn một tệp/ })).toBeVisible();
+  await expect(dialog.getByLabel("Tiêu đề")).toHaveValue("");
   await expect(dialog.getByLabel("Ghi chú (không bắt buộc)")).toHaveValue("");
   // An urgent deadline chosen once must not become the default for everything
   // after it.
@@ -359,7 +359,7 @@ test("closing the dialog leaves nothing behind for the next person", async ({ br
 
   // And the same file can be chosen again: the input element keeps its own
   // value, so a reset that only cleared React state left it unable to fire.
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
   await expect(dialog.getByRole("button", { name: /sample-script\.docx/ })).toBeVisible();
 });
 
@@ -375,7 +375,7 @@ test("upload asset from the board menu asks in a dialog, not in the queue", asyn
     admin.page.waitForEvent("filechooser"),
     (async () => {
       await admin.page.getByText("Chưa có gì ở đây").click({ button: "right" });
-      await admin.page.getByRole("menuitem", { name: "Tải tài sản lên" }).click();
+      await admin.page.getByRole("menuitem", { name: "Tải nội dung lên" }).click();
     })(),
   ]);
   await chooser.setFiles(FIXTURE);
@@ -385,5 +385,5 @@ test("upload asset from the board menu asks in a dialog, not in the queue", asyn
   await expect(dialog.getByRole("button", { name: /sample-5s\.mp4/ })).toBeVisible();
 
   // And it is the same dialog, so it puts the same question about the file.
-  await expect(dialog.getByRole("alert")).toContainText(/No script here has been approved/);
+  await expect(dialog.getByRole("alert")).toContainText(/Chưa có kịch bản nào ở đây được duyệt/);
 });

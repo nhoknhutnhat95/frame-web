@@ -82,7 +82,7 @@ test("several versions become a submenu, and each row fetches its own", async ({
   const versions = rows.filter((row) => /^v\d/.test(row));
   // Newest first, and each says how big it is.
   expect(versions).toHaveLength(3);
-  expect(versions[0]).toMatch(/^v3 · Current/);
+  expect(versions[0]).toMatch(/^v3 · Hiện tại/);
   expect(versions.every((row) => /\d+(\.\d+)? [KMG]?B/.test(row))).toBe(true);
 
   // Each row has to ask for its own version. Collected by the URL the browser

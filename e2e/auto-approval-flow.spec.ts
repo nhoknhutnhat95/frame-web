@@ -41,7 +41,7 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
   await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
   let dialog = admin.page.getByRole("dialog");
   await dialog.getByLabel("Hạn duyệt").click();
-  await admin.page.getByRole("option", { name: /Urgent/ }).click();
+  await admin.page.getByRole("option", { name: /Gấp/ }).click();
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
@@ -69,7 +69,7 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
 
   // The client is warned before it happens.
   await client.page.goto(reviewUrl(projectId, videoId));
-  await expect(client.page.getByText("tự động duyệt")).toBeVisible({ timeout: 20_000 });
+  await expect(client.page.getByText("tự động được duyệt")).toBeVisible({ timeout: 20_000 });
 
   // --- The deadline passes with no response -------------------------------
   await forceDeadlinePassed(videoId);

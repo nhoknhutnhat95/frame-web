@@ -85,7 +85,7 @@ async function putChunk(
         const payload = await response.json().catch(() => null);
         throw new ApiClientError(
           payload?.error?.code ?? "CONFLICT",
-          payload?.error?.message ?? "This chunk was rejected",
+          payload?.error?.message ?? "Mảnh dữ liệu này bị từ chối",
           response.status,
         );
       }
@@ -198,7 +198,7 @@ export function startUpload({
           phase: "error",
           uploadedBytes: totalBytes,
           asset,
-          error: asset.errorMessage ?? "This file could not be processed.",
+          error: asset.errorMessage ?? "Không xử lý được tệp này.",
         });
         return asset;
       }

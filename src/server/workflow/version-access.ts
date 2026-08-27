@@ -36,17 +36,17 @@ export async function requireVersionAccess(assetId: string | ObjectId): Promise<
     _id: version.videoId,
     lifecycleStatus: { $ne: "deleted" },
   });
-  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
   const context = await hideBehindNotFound(
     () => requireProjectContext(video.projectId),
     ERROR_CODES.ASSET_NOT_FOUND,
-    "Không tìm thấy tài sản",
+    "Không tìm thấy nội dung",
   );
 
   // A client reviewer may only reach versions that got past internal review.
   if (context.isClientReviewerOnly && !isClientVisibleStatus(version.workflowStatus)) {
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
   }
 
   return { ...context, video, version };
@@ -70,8 +70,8 @@ export function assertAssignedReviewer(access: VersionAccess, stage: "internal" 
   ) {
     throw forbidden(
       stage === "internal"
-        ? "Bạn không phải người duyệt nội bộ của tài sản này"
-        : "You are not a client reviewer for this asset",
+        ? "Bạn không phải người duyệt nội bộ của nội dung này"
+        : "Bạn không phải khách duyệt của nội dung này",
     );
   }
 }

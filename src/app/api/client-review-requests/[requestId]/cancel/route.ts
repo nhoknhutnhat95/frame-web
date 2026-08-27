@@ -42,7 +42,7 @@ export async function POST(
       action: "review.request_cancelled",
       entityType: "review",
       entityId: idToString(reviewRequest._id),
-      summary: `Huỷ vòng khách duyệt của "${video?.title ?? "một tài sản"}" (yêu cầu ${reviewRequest.requestNumber})`,
+      summary: `Huỷ vòng khách duyệt của "${video?.title ?? "một nội dung"}" (yêu cầu ${reviewRequest.requestNumber})`,
       metadata: { reason: input.reason },
       clientVisible: true,
     });

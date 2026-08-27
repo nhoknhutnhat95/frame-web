@@ -29,9 +29,9 @@ async function openQuality(page: Page) {
   await page.getByTestId("player-settings").click();
   // Hover puts the menu's focus on the row; the keyboard opens it. A pointer
   // travelling to a row opens every submenu it passes on the way.
-  await page.getByRole("menuitem", { name: /^Quality/ }).hover();
+  await page.getByRole("menuitem", { name: /^Chất lượng/ }).hover();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("menuitem", { name: /^Original/ })).toBeVisible({
+  await expect(page.getByRole("menuitem", { name: /^Gốc/ })).toBeVisible({
     timeout: 15_000,
   });
 }
@@ -109,7 +109,7 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
 
   // And back to the master.
   await openQuality(admin.page);
-  await admin.page.getByRole("menuitem", { name: /^Original/ }).click();
+  await admin.page.getByRole("menuitem", { name: /^Gốc/ }).click();
   await expect
     .poll(async () => video.evaluate((element: HTMLVideoElement) => element.videoHeight), {
       timeout: 30_000,
@@ -132,7 +132,9 @@ test("an open page picks the copies up without being reloaded", async ({ browser
   await expect(admin.page.getByTestId("player-settings")).toBeVisible({ timeout: 30_000 });
 
   await openQuality(admin.page);
-  await expect(admin.page.getByRole("menuitem", { name: /Making smaller versions/ })).toBeVisible();
+  await expect(
+    admin.page.getByRole("menuitem", { name: /Đang tạo các bản nhẹ hơn/ }),
+  ).toBeVisible();
   await closeMenus(admin.page);
 
   // The worker finishes behind its back. Nothing here reloads the page — that
@@ -180,14 +182,14 @@ test("a queue nothing is working on stops claiming to be working", async ({ brow
 
   // A spinner here would promise something that is not coming.
   await openQuality(admin.page);
-  await expect(admin.page.getByRole("menuitem", { name: /No smaller versions yet/ })).toBeVisible();
-  await expect(admin.page.getByRole("menuitem", { name: /Making smaller versions/ })).toHaveCount(
+  await expect(admin.page.getByRole("menuitem", { name: /Chưa có bản nhẹ hơn nào/ })).toBeVisible();
+  await expect(admin.page.getByRole("menuitem", { name: /Đang tạo các bản nhẹ hơn/ })).toHaveCount(
     0,
   );
 
   // The master is still there to play, which is the whole reason this is only
   // a disappointment and not a failure.
-  await expect(admin.page.getByRole("menuitem", { name: /^Original/ })).toBeVisible();
+  await expect(admin.page.getByRole("menuitem", { name: /^Gốc/ })).toBeVisible();
 });
 
 test("a source too small to shrink offers no choice at all", async ({ browser }) => {
@@ -209,6 +211,6 @@ test("a source too small to shrink offers no choice at all", async ({ browser })
   // Each row reads as "label" then its detail on a second line; only the
   // labels matter here.
   const labels = options.map((item) => item.split("\n")[0]);
-  expect(labels.filter((label) => /^\d+p$|^Original$/.test(label))).toEqual(["Original"]);
+  expect(labels.filter((label) => /^\d+p$|^Gốc$/.test(label))).toEqual(["Gốc"]);
   expect(labels.some((label) => /smaller versions/i.test(label))).toBe(false);
 });

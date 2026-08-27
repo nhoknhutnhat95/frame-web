@@ -79,7 +79,7 @@ function ProjectForm({ project, isSubmitting, onSubmit, onCancel }: ProjectFormP
         <DialogDescription>
           {isEdit
             ? "Sửa tên, mô tả và màu bìa của dự án."
-            : "Đặt tên cho dự án. Ngay sau đó bạn có thể tải tài sản vào."}
+            : "Đặt tên cho dự án. Ngay sau đó bạn có thể tải nội dung vào."}
         </DialogDescription>
       </DialogHeader>
 
@@ -208,7 +208,7 @@ function DeleteProjectBody({ project, isDeleting, onConfirm }: DeleteProjectBody
       <AlertDialogHeader>
         <AlertDialogTitle className="break-words">Xoá “{project.name}”?</AlertDialogTitle>
         <AlertDialogDescription>
-          Thao tác này xoá vĩnh viễn dự án, {project.assetCount} tài sản của nó, mọi bình luận và
+          Thao tác này xoá vĩnh viễn dự án, {project.assetCount} nội dung của nó, mọi bình luận và
           mọi link chia sẻ. Các tệp bị xoá khỏi ổ đĩa. Không thể hoàn tác.
         </AlertDialogDescription>
       </AlertDialogHeader>

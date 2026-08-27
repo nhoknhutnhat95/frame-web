@@ -135,7 +135,7 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
 
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Chia sẻ tài sản này</DialogTitle>
+          <DialogTitle>Chia sẻ nội dung này</DialogTitle>
           <DialogDescription>
             Ai có link đều mở được mà không cần đăng nhập. Chỉ những bình luận đánh dấu công khai
             mới hiện ra.

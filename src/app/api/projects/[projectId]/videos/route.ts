@@ -90,7 +90,7 @@ export async function POST(
       action: "video.created",
       entityType: "video",
       entityId: idToString(video._id),
-      summary: `Tạo tài sản "${video.title}"`,
+      summary: `Tạo nội dung "${video.title}"`,
     });
 
     return jsonCreated(

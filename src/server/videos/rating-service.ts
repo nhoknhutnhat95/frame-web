@@ -36,7 +36,7 @@ export async function setRating(input: {
   value: number;
 }): Promise<void> {
   if (!Number.isInteger(input.value) || input.value < MIN_RATING || input.value > MAX_RATING) {
-    throw validationFailed(`A rating is a whole number from ${MIN_RATING} to ${MAX_RATING}`);
+    throw validationFailed(`Điểm chấm là một số nguyên từ ${MIN_RATING} tới ${MAX_RATING}`);
   }
 
   const ratings = await ratingsCollection();

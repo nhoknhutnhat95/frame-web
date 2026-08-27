@@ -68,12 +68,12 @@ export function VersionSelector({ versions, selectedId }: VersionSelectorProps) 
               <span className="font-medium">v{version.versionNumber}</span>
               {version.isCurrent ? (
                 <span className="rounded bg-primary/15 px-1 py-0.5 text-[10px] text-primary">
-                  Current
+                  Hiện tại
                 </span>
               ) : null}
               {version.isApproved ? (
                 <span className="rounded bg-success/15 px-1 py-0.5 text-[10px] text-success">
-                  Approved
+                  Đã duyệt
                 </span>
               ) : null}
               <span className="ml-auto text-[10px] text-muted-foreground">

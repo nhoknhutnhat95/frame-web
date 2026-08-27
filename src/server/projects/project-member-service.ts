@@ -174,7 +174,7 @@ export async function addProjectMember(input: AddMemberInput): Promise<ProjectMe
     { upsert: true, returnDocument: "after" },
   );
 
-  if (!result) throw new AppError(ERROR_CODES.INTERNAL_ERROR, "Could not add the member", 500);
+  if (!result) throw new AppError(ERROR_CODES.INTERNAL_ERROR, "Không thêm được thành viên", 500);
 
   logger.info({
     action: "project.member.add",
@@ -454,13 +454,13 @@ export async function acceptInvitation(
     throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
   }
   if (invitation.revokedAt) {
-    throw new AppError(ERROR_CODES.CONFLICT, "This invitation was revoked", 410);
+    throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã bị thu hồi", 410);
   }
   if (invitation.acceptedAt) {
-    throw new AppError(ERROR_CODES.CONFLICT, "This invitation has already been used", 410);
+    throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã được dùng rồi", 410);
   }
   if (invitation.expiresAt.getTime() <= Date.now()) {
-    throw new AppError(ERROR_CODES.CONFLICT, "This invitation has expired", 410);
+    throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã hết hạn", 410);
   }
   if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
     throw forbidden("Lời mời này được gửi tới một địa chỉ email khác");
@@ -665,13 +665,13 @@ export async function acceptInvitationById(input: {
     throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
   }
   if (invitation.revokedAt) {
-    throw new AppError(ERROR_CODES.CONFLICT, "This invitation was revoked", 410);
+    throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã bị thu hồi", 410);
   }
   if (invitation.acceptedAt) {
-    throw new AppError(ERROR_CODES.CONFLICT, "This invitation has already been used", 410);
+    throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã được dùng rồi", 410);
   }
   if (invitation.expiresAt.getTime() <= Date.now()) {
-    throw new AppError(ERROR_CODES.CONFLICT, "This invitation has expired", 410);
+    throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã hết hạn", 410);
   }
 
   return redeem(invitation, input.userId);

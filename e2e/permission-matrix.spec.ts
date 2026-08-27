@@ -477,20 +477,20 @@ test("every route enforces the matrix", async () => {
   // proves they stayed together. It lives in this test rather than its own
   // because the actors are torn down after each one.
   const controls = [
-    { name: "Tài sản mới", allowed: WRITES },
+    { name: "Nội dung mới", allowed: WRITES },
     { name: "Thư mục mới", allowed: WRITES },
   ];
   // A tab's accessible name carries its count badge — "Members 5" — so it is
   // matched by its start rather than exactly.
   const tabs = [
-    { name: "Thành viên", match: /^Members/, allowed: ADMIN },
-    { name: "Thiết lập", match: /^Settings/, allowed: ADMIN },
+    { name: "Thành viên", match: /^Thành viên/, allowed: ADMIN },
+    { name: "Thiết lập", match: /^Thiết lập/, allowed: ADMIN },
   ];
 
   for (const role of ROLES) {
     const page = actors.get(role)!.page;
     await page.goto(`/projects/${world.projectId}`);
-    await expect(page.getByRole("tab", { name: /Assets/ })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("tab", { name: /Nội dung/ })).toBeVisible({ timeout: 20_000 });
 
     for (const control of controls) {
       const shown =

@@ -63,7 +63,7 @@ export function VideoSettingsDialog({
   async function save() {
     const trimmed = title.trim();
     if (!trimmed) {
-      toast.error("Tài sản cần có tiêu đề");
+      toast.error("Nội dung cần có tiêu đề");
       return;
     }
 
@@ -88,7 +88,7 @@ export function VideoSettingsDialog({
     setIsSaving(true);
     try {
       await apiFetch(`/api/videos/${video.id}`, { method: "PATCH", body: changes });
-      toast.success("Đã cập nhật tài sản");
+      toast.success("Đã cập nhật nội dung");
       onOpenChange(false);
       router.refresh();
     } catch (error) {
@@ -102,9 +102,9 @@ export function VideoSettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Thông tin tài sản</DialogTitle>
+          <DialogTitle>Thông tin nội dung</DialogTitle>
           <DialogDescription>
-            Thay đổi áp dụng cho cả tài sản, không riêng một phiên bản.
+            Thay đổi áp dụng cho cả nội dung, không riêng một phiên bản.
           </DialogDescription>
         </DialogHeader>
 

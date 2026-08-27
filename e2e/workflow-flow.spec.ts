@@ -52,7 +52,7 @@ test("internal review, client review and version history", async ({ browser }) =
 
   // Waiting on somebody, so the row carries a countdown. Internal review has a
   // deadline of its own; what it does not have is an automatic consequence.
-  await expect(creator.page.getByText(/left$/)).toBeVisible({ timeout: 20_000 });
+  await expect(creator.page.getByText(/^còn /)).toBeVisible({ timeout: 20_000 });
 
   // The uploader may not review their own work, even on their own screen.
   await expect(creator.page.getByRole("button", { name: "Duyệt nội bộ" })).toHaveCount(0);
@@ -79,7 +79,12 @@ test("internal review, client review and version history", async ({ browser }) =
 
   // --- Creator sees it on the dashboard and uploads v2 ---------------------
   await creator.page.goto(`/dashboard`);
-  await expect(creator.page.getByText("Yêu cầu sửa")).toBeVisible({ timeout: 20_000 });
+  // The dashboard card, by its heading. A bare text match now finds the status
+  // badges as well: in English "Changes requested" and "Internal changes" were
+  // different strings, and in Vietnamese one contains the other.
+  await expect(creator.page.getByRole("heading", { name: "Đang bị yêu cầu sửa" })).toBeVisible({
+    timeout: 20_000,
+  });
 
   // Another version of the cut, through that card's own menu. The New Asset
   // dialog makes a *new* asset from a script, which is a different act.
@@ -89,14 +94,14 @@ test("internal review, client review and version history", async ({ browser }) =
 
   const uploadDialog = creator.page.getByRole("dialog");
   await uploadDialog
-    .getByLabel("File", { exact: true })
+    .getByLabel("Tệp", { exact: true })
     .setInputFiles("src/test/fixtures/sample-5s.mp4");
   await uploadDialog
-    .getByRole("textbox", { name: /What changed|Notes/ })
+    .getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ })
     .fill("Trimmed the opening as requested");
   await uploadDialog.getByLabel("Hạn duyệt").click();
-  await creator.page.getByRole("option", { name: /Urgent/ }).click();
-  await uploadDialog.getByRole("button", { name: "Upload" }).click();
+  await creator.page.getByRole("option", { name: /Gấp/ }).click();
+  await uploadDialog.getByRole("button", { name: "Tải lên" }).click();
 
   await waitForUploadsToSettle(creator.page);
   await waitForVersionCount(videoId, 2);
@@ -126,11 +131,11 @@ test("internal review, client review and version history", async ({ browser }) =
 
   // And now it counts down, because this one has a deadline and passing it
   // approves the version.
-  await expect(reviewer.page.getByText(/left$/)).toBeVisible({ timeout: 20_000 });
+  await expect(reviewer.page.getByText(/^còn /)).toBeVisible({ timeout: 20_000 });
 
   // --- Client approves v2 --------------------------------------------------
   await client.page.goto(reviewUrl(projectId, videoId));
-  await expect(client.page.getByText("tự động duyệt")).toBeVisible({ timeout: 20_000 });
+  await expect(client.page.getByText("tự động được duyệt")).toBeVisible({ timeout: 20_000 });
 
   await client.page.getByRole("button", { name: "Duyệt bản này" }).first().click();
   dialog = client.page.getByRole("dialog");

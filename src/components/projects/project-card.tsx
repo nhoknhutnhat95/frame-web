@@ -78,7 +78,7 @@ export function ProjectCard({
 
       <div className="flex items-center justify-between gap-2 px-1 pt-2">
         <p className="truncate text-xs text-muted-foreground">
-          {project.assetCount > 0 ? `${project.assetCount} tài sản · ` : ""}
+          {project.assetCount > 0 ? `${project.assetCount} nội dung · ` : ""}
           Sửa {formatRelativeTime(project.updatedAt)}
         </p>
 

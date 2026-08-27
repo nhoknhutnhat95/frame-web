@@ -117,7 +117,7 @@ export function NewTagForm({
         ) : (
           <Plus aria-hidden />
         )}
-        Create
+        Tạo
       </Button>
     </div>
   );

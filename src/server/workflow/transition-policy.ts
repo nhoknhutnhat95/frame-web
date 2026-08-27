@@ -259,7 +259,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return {
       allowed: false,
       code: "INVALID_STATUS",
-      message: `This version is ${check.currentStatus.replace(/_/g, " ")} and cannot accept that action`,
+      message: `Bản này đang ở trạng thái "${WORKFLOW_STATUS_LABELS[check.currentStatus]}" nên không nhận được thao tác đó`,
     };
   }
 
@@ -273,7 +273,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
       return {
         allowed: false,
         code: "ROLE_NOT_PERMITTED",
-        message: "The system may only auto-approve",
+        message: "Hệ thống chỉ được phép tự động duyệt",
       };
     }
     return { allowed: true, isOverride: false };
@@ -283,7 +283,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return {
       allowed: false,
       code: "ROLE_NOT_PERMITTED",
-      message: "Auto-approval is performed by the system, not by a user",
+      message: "Việc tự động duyệt do hệ thống thực hiện, không phải do người dùng",
     };
   }
 
@@ -296,7 +296,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return {
       allowed: false,
       code: "ROLE_NOT_PERMITTED",
-      message: "Your role in this project does not allow that action",
+      message: "Vai trò của bạn trong dự án này không cho phép làm việc đó",
     };
   }
 
@@ -312,7 +312,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return {
       allowed: false,
       code: "SELF_APPROVAL",
-      message: "You cannot review a version you uploaded yourself",
+      message: "Bạn không duyệt được bản do chính mình tải lên",
     };
   }
 
@@ -324,7 +324,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return {
       allowed: false,
       code: "INTERNAL_APPROVAL_REQUIRED",
-      message: "This version has not completed internal review",
+      message: "Bản này chưa qua xong vòng duyệt nội bộ",
     };
   }
 
@@ -334,7 +334,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return {
       allowed: false,
       code: "VERSION_NOT_PLAYABLE",
-      message: "This version cannot be played, so there is nothing to review. Upload it again.",
+      message: "Bản này không phát được nên không có gì để duyệt. Hãy tải lên lại.",
     };
   }
 
@@ -358,7 +358,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     return {
       allowed: false,
       code: "NOT_ASSIGNED_REVIEWER",
-      message: "This is assigned to someone else for this stage",
+      message: "Ở vòng này việc được giao cho người khác",
     };
   }
 
@@ -370,7 +370,7 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
       return {
         allowed: false,
         code: "OVERRIDE_REASON_REQUIRED",
-        message: `An override needs a reason between ${OVERRIDE_REASON_MIN} and ${OVERRIDE_REASON_MAX} characters`,
+        message: `Việc can thiệp cần một lý do dài từ ${OVERRIDE_REASON_MIN} tới ${OVERRIDE_REASON_MAX} ký tự`,
       };
     }
   }

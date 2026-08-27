@@ -83,8 +83,7 @@ export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> 
     }
 
     const startedAt = Date.now();
-    const keyFor = (height: number) =>
-      renditionKey(idToString(asset.projectId), assetId, height);
+    const keyFor = (height: number) => renditionKey(idToString(asset.projectId), assetId, height);
 
     try {
       await mkdir(path.dirname(storage.resolvePath(keyFor(plans[0].height))), { recursive: true });

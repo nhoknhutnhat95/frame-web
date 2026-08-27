@@ -318,7 +318,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           stage: "internal",
           decision: isAutomatic ? "auto_approved" : isOverride ? "admin_override" : "approved",
           note: isAutomatic
-            ? "Automatically approved after no internal decision before the deadline"
+            ? "Tự động duyệt vì hết hạn mà nội bộ không quyết"
             : (input.note ?? input.overrideReason ?? null),
           decisionSource: isAutomatic ? "system" : "user",
           decidedBy: isAutomatic ? null : actor.userId,
@@ -453,7 +453,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           version: updated,
           stage: "client",
           decision: "auto_approved",
-          note: "Automatically approved after no client response before the deadline",
+          note: "Tự động duyệt vì hết hạn mà khách không trả lời",
           decisionSource: "system",
           decidedBy: null,
           attemptKey,
@@ -562,7 +562,7 @@ export async function autoApproveExpiredInternalReview(assetId: ObjectId): Promi
 
   const videos = await videosCollection();
   const video = await videos.findOne({ _id: version.videoId });
-  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
   try {
     await performTransition({
@@ -591,7 +591,7 @@ export async function autoApproveExpiredRequest(
     const version = await getVersion(assetId);
     const videos = await videosCollection();
     const video = await videos.findOne({ _id: version.videoId });
-    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
     await performTransition({
       video,

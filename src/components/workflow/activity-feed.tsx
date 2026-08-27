@@ -88,7 +88,7 @@ export function ActivityFeed({
         <div className="flex justify-center pt-5">
           <Button variant="outline" size="sm" onClick={loadMore} disabled={isLoading}>
             {isLoading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            Load more
+            Tải thêm
           </Button>
         </div>
       ) : null}

@@ -70,7 +70,7 @@ function SearchBody({ onNavigate }: SearchBodyProps) {
   return (
     // Results arrive already ranked by the server, so cmdk must not re-filter.
     <Command shouldFilter={false}>
-      <CommandInput placeholder="Tìm dự án và tài sản…" value={query} onValueChange={setQuery} />
+      <CommandInput placeholder="Tìm dự án và nội dung…" value={query} onValueChange={setQuery} />
       <CommandList>
         {trimmed.length === 0 ? (
           <div className="py-8 text-center text-sm text-muted-foreground">
@@ -105,7 +105,7 @@ function SearchBody({ onNavigate }: SearchBodyProps) {
         ) : null}
 
         {visible.assets.length > 0 ? (
-          <CommandGroup heading="Tài sản">
+          <CommandGroup heading="Nội dung">
             {visible.assets.map((asset) => (
               <CommandItem
                 key={asset.id}
@@ -141,7 +141,7 @@ export function GlobalSearchDialog({ open, onOpenChange }: GlobalSearchDialogPro
       open={open}
       onOpenChange={onOpenChange}
       title="Tìm kiếm"
-      description="Tìm dự án và tài sản bạn có quyền xem"
+      description="Tìm dự án và nội dung bạn có quyền xem"
     >
       <SearchBody
         onNavigate={(href) => {

@@ -66,18 +66,18 @@ test("one gear holds quality, speed, guides and zoom", async ({ browser }) => {
   await openGear(admin.page);
   const rows = await admin.page.getByRole("menuitem").allInnerTexts();
   expect(rows.map((row) => row.split("\n")[0])).toEqual([
-    "Quality",
-    "Speed",
-    "Guides",
-    "Zoom",
+    "Chất lượng",
+    "Tốc độ",
+    "Đường dẫn hướng",
+    "Thu phóng",
     "Đặt khung này làm ảnh đại diện",
     "Tải khung hình về",
   ]);
 
   // Each row shows where it currently stands, so the menu answers before it
   // is opened any further.
-  expect(rows.some((row) => row.startsWith("Speed") && row.includes("1×"))).toBe(true);
-  expect(rows.some((row) => row.startsWith("Zoom") && row.includes("Fit"))).toBe(true);
+  expect(rows.some((row) => row.startsWith("Tốc độ") && row.includes("1×"))).toBe(true);
+  expect(rows.some((row) => row.startsWith("Thu phóng") && row.includes("Vừa khung"))).toBe(true);
   await closeMenus(admin.page);
 });
 
@@ -94,7 +94,7 @@ test("zoom moves the picture, from the menu and from the keyboard", async ({ bro
   await expect(stage).toHaveAttribute("data-zoom", "fit");
 
   await openGear(admin.page);
-  await openSubmenu(admin.page, /^Zoom/, "Phóng to");
+  await openSubmenu(admin.page, /^Thu phóng/, "Phóng to");
   await admin.page.getByRole("menuitem", { name: "Phóng to", exact: true }).click();
   // Stepping in from a framing lands somewhere visibly larger, not at 100%.
   await expect(stage).toHaveAttribute("data-zoom", "1.5");
@@ -132,7 +132,7 @@ test("a stroke lands under the cursor however far the picture is zoomed", async 
   const stage = admin.page.getByTestId("video-stage");
   await expect(stage).toHaveAttribute("data-zoom", "2");
 
-  await admin.page.getByLabel("Vẽ lên tài sản này").click();
+  await admin.page.getByLabel("Vẽ lên nội dung này").click();
   await admin.page.getByLabel("Vẽ hình chữ nhật").click();
 
   // A small box around the middle of the stage. At 2x the picture overflows
@@ -186,7 +186,7 @@ test("guides draw over the frame and can be turned off again", async ({ browser 
   await expect(admin.page.getByTestId("stage-guides")).toHaveCount(0);
 
   await openGear(admin.page);
-  await openSubmenu(admin.page, /^Guides/, "Vùng an toàn");
+  await openSubmenu(admin.page, /^Đường dẫn hướng/, "Vùng an toàn");
   await admin.page.getByRole("menuitem", { name: "Vùng an toàn", exact: true }).click();
 
   const guides = admin.page.getByTestId("stage-guides");
@@ -195,7 +195,7 @@ test("guides draw over the frame and can be turned off again", async ({ browser 
   await expect(guides.locator("rect")).toHaveCount(2);
 
   await openGear(admin.page);
-  await openSubmenu(admin.page, /^Guides/, "Tắt");
+  await openSubmenu(admin.page, /^Đường dẫn hướng/, "Tắt");
   await admin.page.getByRole("menuitem", { name: "Tắt", exact: true }).click();
   await expect(admin.page.getByTestId("stage-guides")).toHaveCount(0);
 });

@@ -74,10 +74,10 @@ export function mayDeleteVideo(facts: DeleteVideoFacts): boolean {
 /** Why the delete was refused, in words a person can act on. */
 export function deleteRefusalReason(facts: DeleteVideoFacts): string {
   if (facts.canDeleteOwnDraft && facts.actorUserId !== facts.createdById) {
-    return "Only an admin can delete something somebody else uploaded";
+    return "Chỉ quản trị mới xoá được thứ do người khác tải lên";
   }
   if (facts.canDeleteOwnDraft) {
-    return "This version is with a reviewer. Only an admin can delete it now.";
+    return "Bản này đang ở chỗ người duyệt. Giờ chỉ quản trị mới xoá được.";
   }
-  return "You do not have permission to delete this asset";
+  return "Bạn không có quyền xoá nội dung này";
 }

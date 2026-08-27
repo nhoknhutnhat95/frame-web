@@ -141,10 +141,10 @@ export async function resolvePublicReviewAccess(token: string): Promise<PublicRe
   }
 
   if (link.revokedAt != null) {
-    throw new AppError(ERROR_CODES.SHARE_LINK_REVOKED, "This link has been revoked", 410);
+    throw new AppError(ERROR_CODES.SHARE_LINK_REVOKED, "Link này đã bị thu hồi", 410);
   }
   if (link.expiresAt != null && link.expiresAt.getTime() <= Date.now()) {
-    throw new AppError(ERROR_CODES.SHARE_LINK_EXPIRED, "This link has expired", 410);
+    throw new AppError(ERROR_CODES.SHARE_LINK_EXPIRED, "Link này đã hết hạn", 410);
   }
 
   const assets = await assetsCollection();

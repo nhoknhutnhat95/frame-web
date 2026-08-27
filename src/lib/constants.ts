@@ -168,7 +168,7 @@ export const PROJECT_ROLE_LABELS = {
 
 export const PROJECT_ROLE_DESCRIPTIONS = {
   project_admin: "Quản lý thành viên, thẻ và thiết lập, và có thể can thiệp vào quy trình duyệt.",
-  content_creator: "Tạo tài sản, tải phiên bản lên và gửi đi duyệt.",
+  content_creator: "Tạo nội dung, tải phiên bản lên và gửi đi duyệt.",
   internal_reviewer: "Duyệt nội bộ trước khi bất cứ thứ gì tới tay khách.",
   client_reviewer: "Chỉ thấy những gì đã qua duyệt nội bộ. Không thấy bản nháp hay ghi chú nội bộ.",
   viewer: "Chỉ xem nội dung nội bộ, không sửa được gì.",

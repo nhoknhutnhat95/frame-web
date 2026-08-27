@@ -81,9 +81,9 @@ describe("who may delete a video", () => {
 
 describe("saying why not", () => {
   it("names the real obstacle", () => {
-    expect(deleteRefusalReason(facts({ createdById: "somebody-else" }))).toMatch(/somebody else/i);
-    expect(deleteRefusalReason(facts({ status: "pending_client_review" }))).toMatch(/reviewer/i);
-    expect(deleteRefusalReason(facts({ canDeleteOwnDraft: false }))).toMatch(/permission/i);
+    expect(deleteRefusalReason(facts({ createdById: "somebody-else" }))).toMatch(/người khác/i);
+    expect(deleteRefusalReason(facts({ status: "pending_client_review" }))).toMatch(/người duyệt/i);
+    expect(deleteRefusalReason(facts({ canDeleteOwnDraft: false }))).toMatch(/không có quyền/i);
   });
 });
 

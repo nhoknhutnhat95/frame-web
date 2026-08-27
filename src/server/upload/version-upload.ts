@@ -60,7 +60,7 @@ export interface UploadTarget {
 export async function resolveUploadTarget(input: ResolveTargetInput): Promise<UploadTarget> {
   if (input.videoId) {
     if (!ObjectId.isValid(input.videoId)) {
-      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+      throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
     }
 
     const videos = await videosCollection();
@@ -69,7 +69,7 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
       projectId: input.project._id,
       lifecycleStatus: "active",
     });
-    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+    if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
     const cardKind = await kindOfCard(video._id);
 
@@ -87,7 +87,7 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
     if (cardKind !== "script") {
       throw conflict(
         ERROR_CODES.CONFLICT,
-        `This asset is a ${cardKind}. A ${input.kind} belongs to an asset of its own.`,
+        `Thẻ này là ${cardKind}. Một ${input.kind} thuộc về một thẻ của riêng nó.`,
       );
     }
     await assertScriptApproved(video);

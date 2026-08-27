@@ -149,7 +149,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                     type="button"
                     onClick={onToggleDrawing}
                     aria-pressed={isDrawing}
-                    aria-label={isDrawing ? "Đóng bộ công cụ vẽ" : "Vẽ lên tài sản này"}
+                    aria-label={isDrawing ? "Đóng bộ công cụ vẽ" : "Vẽ lên nội dung này"}
                     className={cn(
                       "flex size-7 items-center justify-center rounded-md transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       isDrawing || hasDrawing
@@ -160,7 +160,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                     <PenLine className="size-4" aria-hidden />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent>Vẽ lên tài sản này (D)</TooltipContent>
+                <TooltipContent>Vẽ lên nội dung này (D)</TooltipContent>
               </Tooltip>
             ) : null}
 

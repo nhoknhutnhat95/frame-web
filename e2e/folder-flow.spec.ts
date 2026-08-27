@@ -45,17 +45,17 @@ test("folders hold videos, and both menus offer the same actions", async ({ brow
   // --- Create a folder ----------------------------------------------------
   await admin.page.getByRole("button", { name: "Thư mục mới" }).click();
   await admin.page.getByLabel("Tên").fill("Locations");
-  await admin.page.getByRole("button", { name: "Create", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Tạo", exact: true }).click();
 
   const folder = admin.page.getByTestId("folder-card");
   await expect(folder).toHaveCount(1, { timeout: 20_000 });
-  await expect(folder).toContainText("0 Items");
+  await expect(folder).toContainText("0 mục");
 
   // A second folder of the same name is refused rather than silently made.
   await admin.page.getByRole("button", { name: "Thư mục mới" }).click();
   await admin.page.getByLabel("Tên").fill("locations");
-  await admin.page.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(admin.page.getByText(/already here/i)).toBeVisible({ timeout: 15_000 });
+  await admin.page.getByRole("button", { name: "Tạo", exact: true }).click();
+  await expect(admin.page.getByText(/đã có một thư mục tên/i)).toBeVisible({ timeout: 15_000 });
   await admin.page.getByRole("button", { name: "Huỷ" }).click();
 
   // --- The right-click menu and the ⋯ menu must agree ---------------------
@@ -67,7 +67,7 @@ test("folders hold videos, and both menus offer the same actions", async ({ brow
     await admin.page.keyboard.press("Escape");
 
     await card.hover();
-    await card.getByRole("button", { name: /^Actions for/ }).click();
+    await card.getByRole("button", { name: /^Thao tác với/ }).click();
     const fromDots = await admin.page.getByRole("menuitem").allInnerTexts();
     await admin.page.keyboard.press("Escape");
 
@@ -87,16 +87,18 @@ test("folders hold videos, and both menus offer the same actions", async ({ brow
   await card.click({ button: "right" });
   await admin.page.getByRole("menuitem", { name: "Chuyển tới…" }).click();
   await admin.page.getByRole("button", { name: /^Locations/ }).click();
-  await admin.page.getByRole("button", { name: "Move", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Chuyển", exact: true }).click();
 
   // The board it left now shows the folder and no loose video.
   await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
-  await expect(admin.page.getByTestId("folder-card")).toContainText("1 Item");
+  await expect(admin.page.getByTestId("folder-card")).toContainText("1 mục");
 
   // --- And it is inside, still there after a reload ------------------------
   await admin.page.getByTestId("folder-card").click();
   await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
-  await expect(admin.page.locator('nav[aria-label="Folder path"]')).toContainText("Locations");
+  await expect(admin.page.locator('nav[aria-label="Đường dẫn thư mục"]')).toContainText(
+    "Locations",
+  );
 
   const inside = admin.page.url();
   await admin.page.reload();
@@ -105,7 +107,7 @@ test("folders hold videos, and both menus offer the same actions", async ({ brow
 
   // --- Searching reaches across folders ------------------------------------
   await admin.page.goto(board);
-  await admin.page.getByLabel("Tìm tài sản").fill("sample");
+  await admin.page.getByLabel("Tìm nội dung").fill("sample");
   await admin.page.keyboard.press("Enter");
   await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
 
@@ -130,7 +132,7 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
 
   await admin.page.getByRole("button", { name: "Thư mục mới" }).click();
   await admin.page.getByLabel("Tên").fill("Rushes");
-  await admin.page.getByRole("button", { name: "Create", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Tạo", exact: true }).click();
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(1, { timeout: 20_000 });
 
   /** A real mouse drag, so the browser's own drag machinery runs. */
@@ -176,7 +178,7 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
   await expect(source).toHaveAttribute("data-dragging", "true");
   // And the upload overlay stays away: a card is not a file, even though
   // Chrome hands a dragged thumbnail over as an image.
-  await expect(admin.page.getByText("Thả vào để tạo tài sản mới")).toHaveCount(0);
+  await expect(admin.page.getByText("Thả vào để tạo nội dung mới")).toHaveCount(0);
 
   expect(
     await admin.page.evaluate(() => (window as unknown as { __dragImage?: unknown }).__dragImage),
@@ -185,13 +187,13 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
   await drop();
 
   await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
-  await expect(folder).toContainText("1 Item");
+  await expect(folder).toContainText("1 mục");
   // The bug this replaced: dragging a card reported a skipped upload.
   await expect(admin.page.getByText(/file skipped/i)).toHaveCount(0);
 
   // Something that just left the screen is hard to find again, so the
   // confirmation carries the way back to it.
-  await expect(admin.page.getByRole("button", { name: "Tới thư mục" })).toBeVisible();
+  await expect(admin.page.getByRole("button", { name: "Tới thư mục", exact: true })).toBeVisible();
 
   // --- And back out, by way of the breadcrumb ------------------------------
   await folder.click();
@@ -205,7 +207,7 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
 
   await admin.page.goto(board);
   await expect(admin.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
-  await expect(admin.page.getByTestId("folder-card")).toContainText("0 Items");
+  await expect(admin.page.getByTestId("folder-card")).toContainText("0 mục");
 });
 
 test("the board has its own menu, and a card's menu wins on a card", async ({ browser }) => {
@@ -218,14 +220,14 @@ test("the board has its own menu, and a card's menu wins on a card", async ({ br
 
   // Empty space below the cards.
   await admin.page.mouse.click(1000, 700, { button: "right" });
-  await expect(admin.page.getByRole("menuitem")).toHaveText(["Tải tài sản lên", "Thư mục mới"]);
+  await expect(admin.page.getByRole("menuitem")).toHaveText(["Tải nội dung lên", "Thư mục mới"]);
   await admin.page.keyboard.press("Escape");
 
   // On a card the two menus must not both open, and the card's must be the one.
   await admin.page.getByTestId("video-card").first().click({ button: "right" });
   const items = await admin.page.getByRole("menuitem").allInnerTexts();
   expect(items).toContain("Tải xuống");
-  expect(items).not.toContain("Tải tài sản lên");
+  expect(items).not.toContain("Tải nội dung lên");
   await expect(admin.page.locator('[data-slot="context-menu-content"]')).toHaveCount(1);
 
   // No label wraps. The menu used to be sized to whatever opened it, which for
@@ -235,7 +237,7 @@ test("the board has its own menu, and a card's menu wins on a card", async ({ br
 
   const card = admin.page.getByTestId("video-card").first();
   await card.hover();
-  await card.getByRole("button", { name: /^Actions for/ }).click();
+  await card.getByRole("button", { name: /^Thao tác với/ }).click();
   expect(await wrappedItems(admin.page)).toEqual([]);
 });
 
@@ -271,21 +273,21 @@ test("deleting a folder keeps the videos it held", async ({ browser }) => {
 
   await admin.page.getByRole("button", { name: "Thư mục mới" }).click();
   await admin.page.getByLabel("Tên").fill("Temporary");
-  await admin.page.getByRole("button", { name: "Create", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Tạo", exact: true }).click();
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(1, { timeout: 20_000 });
 
   await admin.page.getByTestId("video-card").first().click({ button: "right" });
   await admin.page.getByRole("menuitem", { name: "Chuyển tới…" }).click();
   await admin.page.getByRole("button", { name: /^Temporary/ }).click();
-  await admin.page.getByRole("button", { name: "Move", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Chuyển", exact: true }).click();
   await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
 
   // The dialog has to say the videos survive, because the opposite assumption
   // is the one that loses work.
   await admin.page.getByTestId("folder-card").click({ button: "right" });
   await admin.page.getByRole("menuitem", { name: "Xoá" }).click();
-  await expect(admin.page.getByRole("alertdialog")).toContainText("move up one level");
-  await admin.page.getByRole("button", { name: "Delete folder" }).click();
+  await expect(admin.page.getByRole("alertdialog")).toContainText("được đưa lên một cấp");
+  await admin.page.getByRole("button", { name: "Xoá thư mục" }).click();
 
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(0, { timeout: 20_000 });
   await expect(admin.page.getByTestId("video-card")).toHaveCount(1);
@@ -303,13 +305,13 @@ test("a client reviewer is not told what a folder holds", async ({ browser }) =>
 
   await admin.page.getByRole("button", { name: "Thư mục mới" }).click();
   await admin.page.getByLabel("Tên").fill("Internal");
-  await admin.page.getByRole("button", { name: "Create", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Tạo", exact: true }).click();
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(1, { timeout: 20_000 });
 
   await admin.page.getByTestId("video-card").first().click({ button: "right" });
   await admin.page.getByRole("menuitem", { name: "Chuyển tới…" }).click();
   await admin.page.getByRole("button", { name: /^Internal/ }).click();
-  await admin.page.getByRole("button", { name: "Move", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Chuyển", exact: true }).click();
   await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
 
   // The draft never reached the client stage, so the folder reports nothing:
@@ -317,7 +319,7 @@ test("a client reviewer is not told what a folder holds", async ({ browser }) =>
   await client.page.goto(`/projects/${projectId}`);
   const folder = client.page.getByTestId("folder-card");
   await expect(folder).toHaveCount(1, { timeout: 20_000 });
-  await expect(folder).toContainText("0 Items");
+  await expect(folder).toContainText("0 mục");
   await expect(folder).not.toContainText("MB");
 
   // And they cannot make or move folders.

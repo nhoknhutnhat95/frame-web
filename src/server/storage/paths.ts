@@ -42,7 +42,7 @@ export function resolveWithinRoot(root: string, ...segments: string[]): string {
   const target = path.resolve(absoluteRoot, ...segments);
   const relative = path.relative(absoluteRoot, target);
   if (relative.startsWith("..") || path.isAbsolute(relative)) {
-    throw new UnsafePathError("Resolved path escapes the storage root");
+    throw new UnsafePathError("Đường dẫn giải ra nằm ngoài thư mục gốc của kho");
   }
   return target;
 }

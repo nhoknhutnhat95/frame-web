@@ -134,13 +134,13 @@ export async function requireVideoContext(
 
   const videos = await videosCollection();
   const video = await videos.findOne({ _id: id, lifecycleStatus: { $ne: "deleted" } });
-  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
   // Hide the video behind the same 404 the project would give.
   const context = await hideBehindNotFound(
     () => requireProjectContext(video.projectId),
     ERROR_CODES.ASSET_NOT_FOUND,
-    "Không tìm thấy tài sản",
+    "Không tìm thấy nội dung",
   );
 
   if (capability) assertCan(context, capability);
@@ -152,7 +152,7 @@ export async function requireVideoContext(
   // how long it runs. The refusal is a 404 rather than a 403 so that asking
   // does not confirm the draft exists.
   if (context.isClientReviewerOnly && !(await isVideoClientVisible(video))) {
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
   }
 
   return { ...context, video };

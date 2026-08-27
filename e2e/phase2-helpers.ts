@@ -259,9 +259,9 @@ export async function uploadNextVersion(
   await page.getByRole("menuitem", { name: "Tải lên bản mới" }).click();
 
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(fixture);
-  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill(note);
-  await dialog.getByRole("button", { name: "Upload" }).click();
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(fixture);
+  await dialog.getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ }).fill(note);
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(page);
 }
@@ -278,7 +278,7 @@ export async function uploadMedia(page: Page, fixture: string): Promise<string> 
   await page.locator('[data-testid="upload-input"]').setInputFiles(FIXTURE_SCRIPT);
   const opening = page.getByRole("dialog");
   await expect(opening).toBeVisible({ timeout: 20_000 });
-  await opening.getByRole("button", { name: "Upload" }).click();
+  await opening.getByRole("button", { name: "Tải lên" }).click();
   await expect(opening).toBeHidden({ timeout: 15_000 });
 
   await expect(page.locator('[data-testid="video-card"]')).toHaveCount(before + 1, {
@@ -324,9 +324,9 @@ export async function approveScriptOf(page: Page): Promise<void> {
 
 /** Adds a version to the card most recently created on this board. */
 async function addVersionToNewestCard(page: Page, fixture: string): Promise<void> {
-  await page.getByRole("button", { name: "Tài sản mới" }).first().click();
+  await page.getByRole("button", { name: "Nội dung mới" }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(fixture);
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(fixture);
   // No "is this a new thing?" step: the file answered it. Anything but a script
   // has to join a script, so the only question left is which one.
   const scriptSelect = dialog.getByLabel("Làm ra từ kịch bản");
@@ -338,8 +338,8 @@ async function addVersionToNewestCard(page: Page, fixture: string): Promise<void
   await page.getByRole("listbox").getByRole("option").first().click();
   await expect(scriptSelect).not.toContainText("Chọn một kịch bản");
 
-  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Làm ra từ kịch bản");
-  await dialog.getByRole("button", { name: "Upload" }).click();
+  await dialog.getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ }).fill("Làm ra từ kịch bản");
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
 
   // The dialog closes only when it accepted; if it refused, say so here rather
   // than letting the caller wait for a version that is never coming.
@@ -427,13 +427,20 @@ export async function currentVersionStatus(videoId: string): Promise<string | nu
  */
 export async function waitForUploadsToSettle(page: Page): Promise<void> {
   const tray = page.getByRole("complementary", { name: "Hàng chờ tải lên" });
-  await expect(tray.getByRole("heading", { name: "Tải lên" })).toBeVisible({ timeout: 180_000 });
+  // Exact, and it has to be: an accessible name matches on a substring, and
+  // the heading while an upload is running — "Đang tải lên 1 tệp" — contains
+  // the one that means it has finished. A loose match returned the moment the
+  // upload started, and every assertion after it read a board that had not
+  // caught up yet.
+  await expect(tray.getByRole("heading", { name: "Tải lên", exact: true })).toBeVisible({
+    timeout: 180_000,
+  });
 
   // "Tải lên" is the heading for finished *and* for failed, so reaching it is
   // not the same as succeeding. A retry button appears on exactly the items
   // that broke; without this check a refused upload left the board unchanged
   // and every later assertion blamed the wrong thing.
-  const broken = tray.getByRole("button", { name: /^Retry uploading / });
+  const broken = tray.getByRole("button", { name: /^Tải lại / });
   if ((await broken.count()) > 0) {
     throw new Error(`An upload failed:
 ${(await tray.innerText()).trim()}`);

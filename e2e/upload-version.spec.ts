@@ -39,19 +39,21 @@ test("the card's menu uploads a version without asking which video", async ({ br
   // It names the target instead of asking for it.
   // It names the version and the card, and asks nothing else: a version of
   // this asset can only be this kind, on this card.
-  await expect(dialog).toContainText("This becomes v2 of");
+  await expect(dialog).toContainText("Đây sẽ là v2 của");
   await expect(dialog.getByLabel("Làm ra từ kịch bản")).toBeHidden();
-  await expect(dialog.getByLabel("Title")).toBeHidden();
+  await expect(dialog.getByLabel("Tiêu đề")).toBeHidden();
 
   // What changed is still required: a version with no note is a version nobody
   // can review against the last one.
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE);
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE);
 
-  await dialog.getByRole("button", { name: "Upload" }).click();
-  await expect(dialog).toContainText(/describe what changed/i);
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
+  await expect(dialog).toContainText(/Mô tả bản này thay đổi những gì/i);
 
-  await dialog.getByRole("textbox", { name: /What changed|Notes/ }).fill("Regraded the opening");
-  await dialog.getByRole("button", { name: "Upload" }).click();
+  await dialog
+    .getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ })
+    .fill("Regraded the opening");
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
 
   await waitForUploadsToSettle(admin.page);
   await waitForVersionCount(videoId, 2);
@@ -75,7 +77,9 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   await waitForUploadsToSettle(creator.page);
 
   const row = () =>
-    creator.page.getByRole("menuitem").filter({ hasText: /^(Upload a new version|Make an asset)/ });
+    creator.page
+      .getByRole("menuitem")
+      .filter({ hasText: /^(Tải lên bản mới|Tạo nội dung từ cái này)/ });
   async function openMenu() {
     await creator.page.reload();
     // The cut, not the script it was made from: the board groups by script, so
@@ -109,7 +113,7 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   // sound and stills can still be started from it while the cut waits.
   await cardOfKind(creator.page, "script").click({ button: "right" });
   await expect(
-    creator.page.getByRole("menuitem", { name: "Tạo tài sản từ cái này" }),
+    creator.page.getByRole("menuitem", { name: "Tạo nội dung từ cái này" }),
   ).toBeVisible();
   await creator.page.keyboard.press("Escape");
 
@@ -118,7 +122,7 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   await reviewer.page.getByRole("button", { name: "Yêu cầu sửa" }).click();
   const note = reviewer.page.getByRole("dialog");
   await note.getByRole("textbox").fill("Trim the opening");
-  await note.getByRole("button", { name: /Request changes|Submit|Send/ }).click();
+  await note.getByRole("button", { name: /Yêu cầu sửa|Gửi/ }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "internal_changes_requested",
@@ -151,7 +155,7 @@ test("a reviewer is never offered it", async ({ browser }) => {
     await expect(
       reviewer.page
         .getByRole("menuitem")
-        .filter({ hasText: /^(Upload a new version|Make an asset)/ }),
+        .filter({ hasText: /^(Tải lên bản mới|Tạo nội dung từ cái này)/ }),
     ).toHaveCount(0);
     await reviewer.page.keyboard.press("Escape");
   }

@@ -12,7 +12,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/assets/[asse
     const { asset } = await requireAssetAccess(assetId, "video.view");
 
     if (!asset.posterKey) {
-      throw notFound(ERROR_CODES.NOT_FOUND, "Tài sản này không có ảnh đại diện");
+      throw notFound(ERROR_CODES.NOT_FOUND, "Nội dung này không có ảnh đại diện");
     }
 
     return await streamMedia({

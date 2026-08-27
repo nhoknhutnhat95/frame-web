@@ -35,8 +35,8 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await admin.page.goto(`/projects/${projectId}?tab=settings`);
 
   for (const name of ["Hero", "Cutdown"]) {
-    await admin.page.getByLabel("New tag").fill(name);
-    await admin.page.getByRole("button", { name: "Add" }).click();
+    await admin.page.getByLabel("Thẻ mới").fill(name);
+    await admin.page.getByRole("button", { name: "Thêm" }).click();
     await expect(admin.page.getByRole("listitem").filter({ hasText: name })).toBeVisible({
       timeout: 20_000,
     });
@@ -65,7 +65,7 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   ] as const) {
     await cards
       .nth(index)
-      .getByRole("button", { name: /^Actions for/ })
+      .getByRole("button", { name: /^Thao tác với/ })
       .click();
     await admin.page.getByRole("menuitem", { name: "Sửa thông tin" }).click();
 
@@ -76,7 +76,7 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   }
 
   // --- Filtering by tag returns exactly that video -------------------------
-  await admin.page.getByRole("button", { name: /^Tags/ }).click();
+  await admin.page.getByRole("button", { name: /^Thẻ/ }).click();
   await admin.page.getByRole("menuitemcheckbox", { name: /Hero/ }).click();
   await admin.page.keyboard.press("Escape");
 
@@ -112,7 +112,7 @@ test("tags organise a project and workflow actions move the dashboard", async ({
 
   // --- A workflow action moves the dashboard count -------------------------
   await admin.page.goto(`/dashboard`);
-  const before = Number(await stat(admin.page, "Internal review").innerText());
+  const before = Number(await stat(admin.page, "Duyệt nội bộ").innerText());
 
   await admin.page.goto(reviewUrl(projectId, heroId));
   await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
@@ -143,20 +143,20 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await expect(row).toContainText("Video");
 
   await admin.page.goto(`/dashboard`);
-  await expect(stat(admin.page, "Internal review")).toHaveText(String(before + 1), {
+  await expect(stat(admin.page, "Duyệt nội bộ")).toHaveText(String(before + 1), {
     timeout: 20_000,
   });
 
   // --- Activity records the actor and the action ---------------------------
   await admin.page.goto(`/projects/${projectId}?tab=activity`);
-  await expect(admin.page.getByText(/submitted .* for internal review/i).first()).toBeVisible({
+  await expect(admin.page.getByText(/Gửi .* đi duyệt nội bộ/i).first()).toBeVisible({
     timeout: 20_000,
   });
   await expect(admin.page.getByText("Test orgadmin").first()).toBeVisible();
 
   // --- The reviewer is notified, and mark-read persists --------------------
   await reviewer.page.goto(`/dashboard`);
-  const bell = reviewer.page.getByRole("button", { name: /Notifications, \d+ unread/ });
+  const bell = reviewer.page.getByRole("button", { name: /Thông báo, \d+ chưa đọc/ });
   await expect(bell).toBeVisible({ timeout: 30_000 });
 
   await bell.click();

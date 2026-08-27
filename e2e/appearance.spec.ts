@@ -15,7 +15,7 @@ test.describe.configure({ mode: "serial" });
 async function openAppearance(page: Page) {
   // Exact: the account button is labelled with the actor's name, which in this
   // spec contains the word too.
-  await page.getByRole("button", { name: "Appearance", exact: true }).click();
+  await page.getByRole("button", { name: "Hiển thị", exact: true }).click();
 }
 
 async function closePanel(page: Page) {
@@ -36,7 +36,7 @@ async function mediaBox(page: Page) {
 
 test("card size and shape change the board and survive a reload", async ({ browser }) => {
   const admin = await createActor(browser, "appearance");
-  const projectId = await createProject(admin.page, "Appearance");
+  const projectId = await createProject(admin.page, "Hiển thị");
 
   await admin.page.goto(`/projects/${projectId}`);
   await uploadVideo(admin.page);
@@ -46,13 +46,13 @@ test("card size and shape change the board and survive a reload", async ({ brows
   const medium = await mediaBox(admin.page);
 
   await openAppearance(admin.page);
-  await admin.page.getByRole("radio", { name: "Large" }).click();
+  await admin.page.getByRole("radio", { name: "Lớn" }).click();
   await closePanel(admin.page);
   const large = await mediaBox(admin.page);
   expect(large.width).toBeGreaterThan(medium.width);
 
   await openAppearance(admin.page);
-  await admin.page.getByRole("radio", { name: "Small" }).click();
+  await admin.page.getByRole("radio", { name: "Nhỏ" }).click();
   await closePanel(admin.page);
   expect((await mediaBox(admin.page)).width).toBeLessThan(medium.width);
 
@@ -124,7 +124,7 @@ test("list layout puts a card on a row, and hiding info keeps its menu", async (
   await closePanel(admin.page);
 
   await card.hover();
-  const dots = card.getByRole("button", { name: /^Actions for/ });
+  const dots = card.getByRole("button", { name: /^Thao tác với/ });
   await expect(dots).toBeVisible();
   await dots.click();
   await expect(admin.page.getByRole("menuitem", { name: "Mở", exact: true })).toBeVisible();
@@ -141,7 +141,7 @@ test("flattening folders shows everything at once, and says so in the URL", asyn
 
   await admin.page.getByRole("button", { name: "Thư mục mới" }).click();
   await admin.page.getByLabel("Tên").fill("Rushes");
-  await admin.page.getByRole("button", { name: "Create", exact: true }).click();
+  await admin.page.getByRole("button", { name: "Tạo", exact: true }).click();
   await expect(admin.page.getByTestId("folder-card")).toHaveCount(1, { timeout: 20_000 });
 
   // The board holds two cards: the script, and the cut made from it. Each asset
@@ -152,7 +152,7 @@ test("flattening folders shows everything at once, and says so in the URL", asyn
     await admin.page.getByTestId("video-card").first().click({ button: "right" });
     await admin.page.getByRole("menuitem", { name: "Chuyển tới…" }).click();
     await admin.page.getByRole("button", { name: /^Rushes/ }).click();
-    await admin.page.getByRole("button", { name: "Move", exact: true }).click();
+    await admin.page.getByRole("button", { name: "Chuyển", exact: true }).click();
     await expect(admin.page.getByTestId("video-card")).toHaveCount(1 - moved, { timeout: 20_000 });
   }
 

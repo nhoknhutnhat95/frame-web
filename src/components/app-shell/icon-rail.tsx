@@ -108,7 +108,7 @@ export function IconRail({
       <NotificationBell />
       {onOpenSearch ? <RailItem label="Tìm kiếm" icon={Search} onClick={onOpenSearch} /> : null}
       {onOpenUpload ? (
-        <RailItem label="Tải tài sản lên" icon={CloudUpload} onClick={onOpenUpload} />
+        <RailItem label="Tải nội dung lên" icon={CloudUpload} onClick={onOpenUpload} />
       ) : null}
 
       <div className="flex-1" />

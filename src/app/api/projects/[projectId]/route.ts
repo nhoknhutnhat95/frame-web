@@ -154,7 +154,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/projects/
       action: "project.deleted",
       entityType: "project",
       entityId: projectId,
-      summary: `Xoá dự án "${project.name}" cùng ${assetCount} tài sản của nó`,
+      summary: `Xoá dự án "${project.name}" cùng ${assetCount} nội dung của nó`,
       metadata: { assetCount },
     });
 

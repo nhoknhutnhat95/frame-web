@@ -4,7 +4,7 @@ import { createProject, makeAccount, signUp } from "./helpers";
 import { uploadMedia } from "./phase2-helpers";
 
 /**
- * Flow 3 from the spec: create a "Can comment" share link, use it from a signed
+ * Flow 3 from the spec: create a "Được bình luận" share link, use it from a signed
  * out browser context, see the guest comment back in the app, then revoke the
  * link and confirm it stops working.
  */
@@ -29,22 +29,22 @@ test("public share link accepts a guest comment and stops working once revoked",
   // A public comment from the owner, so the guest has something to read.
   await page.getByLabel("Bình luận", { exact: true }).click();
   await page.getByLabel("Bình luận", { exact: true }).fill("Client visible note");
-  await page.getByRole("button", { name: /Team only|Public/ }).click();
-  await page.getByRole("menuitem", { name: /Public/ }).click();
+  await page.getByRole("button", { name: /Chỉ nội bộ|Công khai/ }).click();
+  await page.getByRole("menuitem", { name: /Công khai/ }).click();
   await page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(page.getByText("Client visible note")).toBeVisible({ timeout: 15_000 });
 
   // A team-only comment that must never reach the share link.
   await page.getByLabel("Bình luận", { exact: true }).fill("Internal only note");
-  await page.getByRole("button", { name: /Team only|Public/ }).click();
-  await page.getByRole("menuitem", { name: /Team only/ }).click();
+  await page.getByRole("button", { name: /Chỉ nội bộ|Công khai/ }).click();
+  await page.getByRole("menuitem", { name: /Chỉ nội bộ/ }).click();
   await page.getByRole("button", { name: "Gửi bình luận" }).click();
   await expect(page.getByText("Internal only note")).toBeVisible({ timeout: 15_000 });
 
-  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("button", { name: "Chia sẻ", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox").first().click();
-  await page.getByRole("option", { name: /Can comment/ }).click();
+  await page.getByRole("option", { name: /Được bình luận/ }).click();
   await dialog.getByRole("button", { name: "Tạo link" }).click();
 
   const shareInput = dialog.locator("input[readonly]");
@@ -72,7 +72,7 @@ test("public share link accepts a guest comment and stops working once revoked",
   await expect(page.getByText("Please trim this shot")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByText("Client A").first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Share", exact: true }).click();
+  await page.getByRole("button", { name: "Chia sẻ", exact: true }).click();
   await page.getByRole("button", { name: "Thu hồi link chia sẻ này" }).first().click();
   await expect(page.getByText("Đã thu hồi link")).toBeVisible({ timeout: 15_000 });
 

@@ -21,7 +21,7 @@ const SHORTCUTS: Array<[string, string]> = [
   ["C", "Nhảy vào ô bình luận"],
   ["D", "Bật tắt vẽ"],
   ["Esc", "Thoát vẽ hoặc bỏ chọn"],
-  ["[ / ]", "Tài sản trước hoặc sau"],
+  ["[ / ]", "Nội dung trước hoặc sau"],
   ["Ctrl/Cmd + Enter", "Gửi bình luận"],
 ];
 

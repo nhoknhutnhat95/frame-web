@@ -49,7 +49,7 @@ export function resolveWriteAudience(
   }
 
   if (!context.capabilities.has("comment.internal")) {
-    throw forbidden("Bạn không bình luận được vào tài sản này");
+    throw forbidden("Bạn không bình luận được vào nội dung này");
   }
   return audience;
 }

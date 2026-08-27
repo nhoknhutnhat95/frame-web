@@ -128,14 +128,14 @@ export function MoveToDialog({
 
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isBusy}>
-            Cancel
+            Huỷ
           </Button>
           <Button
             onClick={() => void move()}
             disabled={isBusy || !selection || destination === currentFolderId}
           >
             {isBusy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            Move
+            Chuyển
           </Button>
         </DialogFooter>
       </DialogContent>

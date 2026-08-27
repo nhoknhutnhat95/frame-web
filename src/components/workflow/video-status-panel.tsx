@@ -134,7 +134,7 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
         </p>
         <p className="text-[11px] text-muted-foreground">
           {video.processingError ??
-            "Chưa có phiên bản nào được lưu cho tài sản này. Tải lại, hoặc xoá nó đi."}
+            "Chưa có phiên bản nào được lưu cho nội dung này. Tải lại, hoặc xoá nó đi."}
         </p>
       </div>
     );

@@ -375,7 +375,7 @@ export function VideoCard({
       ? ([
           {
             key: "start-asset",
-            label: "Tạo tài sản từ cái này",
+            label: "Tạo nội dung từ cái này",
             icon: Sparkles,
             onSelect: onStartAsset,
           },
@@ -790,10 +790,10 @@ export function VideoCard({
           <AlertDialogHeader>
             <AlertDialogTitle>
               {confirming === "archive"
-                ? "Lưu trữ tài sản này?"
+                ? "Lưu trữ nội dung này?"
                 : removesVersion
                   ? `Xoá v${video.currentVersionNumber}?`
-                  : "Xoá tài sản này?"}
+                  : "Xoá nội dung này?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming === "archive"

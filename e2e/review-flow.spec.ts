@@ -83,7 +83,7 @@ test.describe("review flow", () => {
     expect(await currentTime(page)).toBeLessThan(0.5);
 
     await page
-      .getByRole("button", { name: /Jump to/ })
+      .getByRole("button", { name: /Nhảy tới/ })
       .first()
       .click();
 
@@ -121,10 +121,10 @@ test.describe("review flow", () => {
     // must not also move the playhead out from under whoever opened it.
     await seekTo(page, 0);
     await page
-      .getByRole("button", { name: /^Actions for comment/ })
+      .getByRole("button", { name: /^Thao tác với bình luận/ })
       .first()
       .click();
-    await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Sửa" })).toBeVisible();
     expect(await currentTime(page)).toBeLessThan(0.5);
     await page.keyboard.press("Escape");
   });
@@ -137,7 +137,7 @@ test.describe("review flow", () => {
 
     // A drawing made at one second in.
     await seekTo(page, 1);
-    await page.getByLabel("Vẽ lên tài sản này").click();
+    await page.getByLabel("Vẽ lên nội dung này").click();
     await page.getByLabel("Vẽ hình chữ nhật").click();
 
     const stage = page.locator('[data-testid="video-stage"]');
@@ -184,7 +184,7 @@ test.describe("review flow", () => {
     await uploadAndOpen(page, "Drawing Flow");
     await waitForVideoReady(page);
 
-    await page.getByLabel("Vẽ lên tài sản này").click();
+    await page.getByLabel("Vẽ lên nội dung này").click();
     await page.getByLabel("Vẽ hình chữ nhật").click();
 
     const stage = page.locator('[data-testid="video-stage"]');

@@ -37,7 +37,7 @@ test("the script opens over the player, moves, and leaves it working", async ({ 
     timeout: 20_000,
   });
   // And it says which version is being read, so nobody has to guess.
-  await expect(panel).toContainText(/v1 · Approved/);
+  await expect(panel).toContainText(/v1 · Đã duyệt/);
 
   // Moved by its handle, and it stays where it is put.
   const before = await panel.boundingBox();

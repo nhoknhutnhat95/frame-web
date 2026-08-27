@@ -29,7 +29,7 @@ export function assertIsVersion(asset: AssetDocument): AssetVersionDocument {
   if (!version.videoId || typeof version.versionNumber !== "number") {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      "Tệp này chưa được gắn với tài sản nào. Hãy chạy migration Phase 2.",
+      "Tệp này chưa được gắn với nội dung nào. Hãy chạy migration Phase 2.",
     );
   }
   return asset as AssetVersionDocument;
@@ -84,7 +84,7 @@ export async function allocateVersionNumber(videoId: ObjectId): Promise<number> 
     { $inc: { latestVersionNumber: 1 }, $set: { updatedAt: new Date() } },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
   return highest + 1;
 }
@@ -206,7 +206,7 @@ export async function assertCanCreateVersionFrom(
   basedOn: AssetVersionDocument,
 ): Promise<void> {
   if (!basedOn.videoId.equals(video._id)) {
-    throw validationFailed("Phiên bản đó thuộc về một tài sản khác");
+    throw validationFailed("Phiên bản đó thuộc về một nội dung khác");
   }
 
   // Only the newest may be built on.
@@ -214,7 +214,7 @@ export async function assertCanCreateVersionFrom(
   if (newest && !newest._id.equals(basedOn._id)) {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      `Only the newest version can be revised. This one is on v${newest.versionNumber}.`,
+      `Chỉ bản mới nhất mới sửa được. Thẻ này đang ở v${newest.versionNumber}.`,
     );
   }
 

@@ -108,7 +108,7 @@ test("somebody who cannot upload can still press things", async ({ browser }) =>
   // fails on the old code: the click is refused with "element is not enabled"
   // against a button whose own `disabled` is false.
   await reviewer.page
-    .getByRole("button", { name: /^Actions for/ })
+    .getByRole("button", { name: /^Thao tác với/ })
     .first()
     .click();
   await expect(reviewer.page.getByRole("menuitem").first()).toBeVisible();
@@ -186,7 +186,7 @@ test("somebody who may only look gets stars they cannot press", async ({ browser
     "4",
   );
   // And cannot change it: the stars are drawn, not offered.
-  await expect(viewer.page.getByRole("button", { name: /out of 5$/ })).toHaveCount(0);
+  await expect(viewer.page.getByRole("button", { name: /trên 5$/ })).toHaveCount(0);
 
   // Nor through the route behind them: hiding a control is a courtesy, not a
   // permission, and a read-only member posting the request directly must be

@@ -112,7 +112,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
     // The tab still keys on "videos" — that is the URL and the collection — but
     // what it holds is no longer only video, and a filmstrip beside a board of
     // photographs says otherwise.
-    { key: "videos", label: "Tài sản", icon: LayoutGrid, count: props.videos.length },
+    { key: "videos", label: "Nội dung", icon: LayoutGrid, count: props.videos.length },
     {
       key: "queue",
       label: "Hàng chờ duyệt",
@@ -171,7 +171,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
             {props.canCreateVideo ? (
               <Button size="sm" onClick={props.onCreateVideo}>
                 <Plus aria-hidden />
-                New asset
+                Nội dung mới
               </Button>
             ) : null}
           </div>

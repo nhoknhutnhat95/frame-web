@@ -34,8 +34,8 @@ export function assertTimeWithinAsset(timeMs: number, asset: AssetDocument): voi
   // A comment captured on the last frame can round just past the duration.
   const tolerance = 250;
   if (timeMs > asset.durationMs + tolerance) {
-    throw validationFailed("Mốc thời gian đó vượt quá độ dài của tài sản này", [
-      { path: "timeMs", message: `Must be between 0 and ${asset.durationMs} ms` },
+    throw validationFailed("Mốc thời gian đó vượt quá độ dài của nội dung này", [
+      { path: "timeMs", message: `Phải nằm trong khoảng 0 tới ${asset.durationMs} ms` },
     ]);
   }
 }

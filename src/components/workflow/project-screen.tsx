@@ -139,7 +139,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
 
   // --- Uploading a whole directory ----------------------------------------
 
-
   // The rail upload action routes here with ?upload=1.
   const autoOpenedRef = useRef(false);
   useEffect(() => {
@@ -239,7 +238,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
         }
         onUploadAsset={open}
       />
-
 
       <UploadQueuePanel
         items={queue.items}

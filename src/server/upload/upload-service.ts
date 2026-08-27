@@ -82,7 +82,7 @@ export async function createUploadSession(
 
   if (input.byteSize > config.MAX_UPLOAD_BYTES) {
     throw payloadTooLarge(
-      `This file is larger than the ${Math.floor(config.MAX_UPLOAD_BYTES / 1024 ** 3)} GB limit`,
+      `Tệp này lớn hơn giới hạn ${Math.floor(config.MAX_UPLOAD_BYTES / 1024 ** 3)} GB`,
     );
   }
 
@@ -194,7 +194,7 @@ export async function loadSession(
   if (session.expiresAt.getTime() <= Date.now()) {
     throw new AppError(
       ERROR_CODES.UPLOAD_SESSION_EXPIRED,
-      "This upload session has expired. Start the upload again.",
+      "Phiên tải lên này đã hết hạn. Hãy tải lại từ đầu.",
       409,
     );
   }
@@ -298,7 +298,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
   if (session.status === "completed") {
     const existing = await assets.findOne({ _id: session.assetId });
     if (existing) return serializeAsset(existing);
-    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+    throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
   }
 
   const claimed = await sessions.findOneAndUpdate(
@@ -355,7 +355,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     );
     throw new AppError(
       ERROR_CODES.UPLOAD_INCOMPLETE,
-      `${missing.length} chunk(s) are still missing`,
+      `Còn thiếu ${missing.length} mảnh dữ liệu`,
       409,
       { missing: missing.slice(0, 50) },
     );
@@ -365,7 +365,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
   if (totalBytes !== session.byteSize) {
     throw await failSession(
       ERROR_CODES.UPLOAD_INCOMPLETE,
-      "The uploaded data does not match the declared file size",
+      "Dữ liệu tải lên không khớp kích thước tệp đã khai",
     );
   }
 
@@ -374,7 +374,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     { $set: { status: "assembling", updatedAt: new Date() } },
     { returnDocument: "after" },
   );
-  if (!assembling) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+  if (!assembling) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
   const kind = mediaKindOf(assembling);
   const capabilities = capabilitiesOf(kind);
@@ -415,7 +415,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
   if (detectedKind !== kind) {
     throw await failSession(
       ERROR_CODES.UNSUPPORTED_MIME,
-      `This file was uploaded as ${describeKind(kind)}, but its contents are not.`,
+      `Tệp này được tải lên như ${describeKind(kind)}, nhưng nội dung bên trong thì không phải.`,
       422,
     );
   }
@@ -446,7 +446,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     const message =
       error instanceof AppError
         ? error.message
-        : `Could not read this file as ${describeKind(kind)}`;
+        : `Không đọc được tệp này như ${describeKind(kind)}`;
     throw await failSession(ERROR_CODES.MEDIA_PROBE_FAILED, message, 422);
   }
 
@@ -484,7 +484,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       },
       { returnDocument: "after" },
     );
-    if (!errored) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+    if (!errored) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
     // Link it anyway. A rejected file that is not a version of anything leaves
     // its video with nothing to show but a spinner, and the reason it was
@@ -561,7 +561,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     },
     { returnDocument: "after" },
   );
-  if (!ready) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+  if (!ready) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
   await sessions.updateOne(
     { _id: session._id },

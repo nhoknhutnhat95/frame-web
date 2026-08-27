@@ -121,23 +121,19 @@ export async function extractScript(absolutePath: string): Promise<ExtractedScri
   } catch {
     throw new AppError(
       ERROR_CODES.MEDIA_PROBE_FAILED,
-      "This file could not be read as a Word document",
+      "Không đọc được tệp này như một tài liệu Word",
       422,
     );
   }
 
   const blocks = blocksFromHtml(html);
   if (blocks.length === 0) {
-    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "This document has no text in it", 422);
+    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Tài liệu này không có chữ nào", 422);
   }
 
   const characterCount = blocks.reduce((total, block) => total + block.text.length, 0);
   if (characterCount > MAX_CHARACTERS) {
-    throw new AppError(
-      ERROR_CODES.MEDIA_PROBE_FAILED,
-      "This document is too long to review here",
-      422,
-    );
+    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Tài liệu này quá dài để duyệt ở đây", 422);
   }
 
   return { blocks, characterCount };

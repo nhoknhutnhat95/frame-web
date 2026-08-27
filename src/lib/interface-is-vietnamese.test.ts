@@ -16,15 +16,35 @@ import { describe, expect, it } from "vitest";
  * it, so a sentence in the wrong language trips this while a product name, a
  * codec or a unit does not.
  *
- * What it will not catch is a label with no function word in it at all —
- * "Download", "Save changes". Those are for a reader to notice; this is for
- * the sentences, which are the ones nobody re-reads.
+ * A sentence rule misses a button, though — "New asset" and "Delete folder"
+ * carry no function word at all, and all three of those slipped past the first
+ * version of this file and cost an E2E run each. So the second test below
+ * comes at labels from the other side: a short run of ASCII words between two
+ * tags, with no Vietnamese in it, is a label nobody translated.
  *
  * Comments are exempt: they explain the code to whoever maintains it, and this
  * file is written in English itself for the same reason.
  */
 
-const ROOTS = ["src/components", "src/app"];
+/**
+ * Everywhere copy can live.
+ *
+ * `src/lib` and `src/server` were missing from the first version of this list,
+ * and `video-deletion.ts` sat there in English through every sweep — the
+ * refusal a creator sees when they try to delete somebody else's upload.
+ */
+const ROOTS = ["src/components", "src/app", "src/lib", "src/server", "src/schemas"];
+
+/**
+ * Files that only ever speak to whoever runs the app, not to whoever uses it.
+ *
+ * `env.ts` refuses to start when the configuration is wrong, which nobody sees
+ * unless they are the one deploying it.
+ */
+const DEVELOPER_FACING = /[\\/]lib[\\/]env\.ts$/;
+
+/** JSX only lives in the first two; the label rules have nothing to say elsewhere. */
+const JSX_ROOTS = ["src/components", "src/app"];
 
 /** Words that only ever turn up in English prose. */
 const FUNCTION_WORDS =
@@ -41,6 +61,28 @@ const JSX_TEXT = />([^<>{}]{12,400})</g;
  * then reports is a stretch of source rather than anything anybody reads.
  */
 const QUOTED = /["`]([^"`\n]{12,400})["`]/g;
+
+/**
+ * A short run of text between two tags, allowing an expression on either side.
+ *
+ * `{icon}\n  New asset\n</Button>` is the shape a button label takes, and the
+ * `}` in front of it is why a plain `>text<` pattern never saw one.
+ */
+const SHORT_LABEL = /[>}]\s*\n?\s*([A-Z][A-Za-z][A-Za-z0-9 ,.'’\-&()/]{1,80}?)\s*\n?\s*[<{]/g;
+
+/** Words that read the same in both languages, or are not words at all. */
+const SAME_IN_BOTH =
+  /^(?:Video|Email|Timecode|Admin|Frame Review|Promise|Cho|Tham gia|MP4|WebM|VFR|OK|ID|URL|API)$/;
+
+/**
+ * Strings that are addressed to a machine rather than to a reader: keyboard
+ * keys, HTTP verbs and headers, and PascalCase identifiers.
+ */
+const TECHNICAL =
+  /^(?:Space|Escape|Enter|Backspace|Shift|Control|Alt|Meta|Tab|Home|End|PageUp|PageDown|Arrow(?:Left|Right|Up|Down)|GET|POST|PATCH|PUT|DELETE|OPTIONS|HEAD|Content-Type|Content-Length|Content-Range|Cache-Control|Authorization|[A-Z][a-z]+(?:[A-Z][a-z]+)+)$/;
+
+/** Line endings, whichever way the file happens to be stored. */
+const NEWLINE = /\r?\n/;
 
 /** Vietnamese is diacritic-heavy; one is enough to say a string is translated. */
 const VIETNAMESE = /[àáâãèéêìíòóôõùúýăđĩũơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
@@ -78,8 +120,26 @@ function looksLikeClasses(text: string): boolean {
   return tokens.length > words.length / 2;
 }
 
+/**
+ * Source code that a quoted-string pattern picked up by accident.
+ *
+ * A template literal holding an expression puts arrows, brackets and
+ * semicolons inside what looks like a string, and prose never contains those.
+ */
+const CODE = /=>|\(\)|;|\|\||&&|\.\w+\(|\$\{[^}]*\.[^}]*\}$/;
+
+/**
+ * A line whose strings are not addressed to anybody using the app.
+ *
+ * Matching against somebody else's error text, logging, and the startup check
+ * that runs before the app can serve a request at all — `env.ts` talks to
+ * whoever is deploying it, in the language the rest of the code is written in.
+ */
+const NOT_COPY =
+  /\.(?:includes|startsWith|endsWith|match|test|replace)\(|console\.|===|!==|logger\./;
+
 function englishIn(text: string): boolean {
-  if (VIETNAMESE.test(text) || looksLikeClasses(text)) return false;
+  if (VIETNAMESE.test(text) || looksLikeClasses(text) || CODE.test(text)) return false;
   return (text.match(FUNCTION_WORDS) ?? []).length >= 1;
 }
 
@@ -89,25 +149,111 @@ describe("the interface", () => {
 
     for (const root of ROOTS) {
       for (const file of filesUnder(root)) {
+        if (DEVELOPER_FACING.test(file)) continue;
         const source = readableParts(readFileSync(file, "utf8"));
 
         // Prose between tags, joined first: a sentence wrapped by the
         // formatter is still one sentence, and checking it line by line is how
         // three of them survived the sweep that produced this test.
-        for (const match of source.matchAll(JSX_TEXT)) {
-          const text = match[1].replace(/\s+/g, " ").trim();
-          if (englishIn(text)) offenders.push(`${file}  ${text.slice(0, 100)}`);
+        //
+        // Only where there is JSX. In a `.ts` file the same pattern reads a
+        // generic — `Pick<TagDocument, …>, after: Pick<` — as a run of text
+        // between two tags, which it is not.
+        if (file.endsWith(".tsx")) {
+          for (const match of source.matchAll(JSX_TEXT)) {
+            const text = match[1].replace(/\s+/g, " ").trim();
+            if (englishIn(text)) offenders.push(`${file}  ${text.slice(0, 100)}`);
+          }
         }
 
-        for (const match of source.matchAll(QUOTED)) {
-          const text = match[1];
-          // A className is a long quoted string full of short words; none of
-          // them are English function words, so it never reaches here.
-          if (englishIn(text)) offenders.push(`${file}  ${text.slice(0, 100)}`);
+        // Line by line for the quoted strings, so the line itself can say
+        // whether what is on it is copy: a string being compared against, or
+        // logged, is neither read by anybody nor ours to translate.
+        for (const line of source.split(NEWLINE)) {
+          if (NOT_COPY.test(line)) continue;
+          for (const match of line.matchAll(QUOTED)) {
+            const text = match[1];
+            // A className is a long quoted string full of short words; none of
+            // them are English function words, so it never reaches here.
+            if (englishIn(text)) offenders.push(`${file}  ${text.slice(0, 100)}`);
+          }
         }
       }
     }
 
     expect(offenders, "copy still in English").toEqual([]);
+  });
+
+  /**
+   * The buttons and menu rows the sentence rule cannot see.
+   *
+   * A label is one or two ASCII words with no function word among them, which
+   * is exactly the shape the rule above is blind to. Coming at it from the
+   * other side — anything short, ASCII and undiacriticked between two tags —
+   * catches those, at the cost of also catching the handful of words that are
+   * the same in both languages. Those are named rather than guessed at.
+   */
+  it("puts no untranslated label on a button either", () => {
+    const offenders: string[] = [];
+
+    for (const root of JSX_ROOTS) {
+      for (const file of filesUnder(root)) {
+        if (!file.endsWith(".tsx")) continue;
+        const source = readableParts(readFileSync(file, "utf8"));
+
+        for (const match of source.matchAll(SHORT_LABEL)) {
+          const text = match[1].replace(/\s+/g, " ").trim();
+          if (VIETNAMESE.test(text) || SAME_IN_BOTH.test(text)) continue;
+
+          const words = text.split(" ");
+          if (words.length > 4) continue;
+          // Every word alphabetic: a `Promise<T>` or a `1.5×` is not a label.
+          if (!words.every((word) => /^[A-Za-z][A-Za-z'’\-&.,()/]*$/.test(word))) continue;
+
+          offenders.push(`${file}  ${text}`);
+        }
+      }
+    }
+
+    expect(offenders, "labels still in English").toEqual([]);
+  });
+
+  /**
+   * Labels that never become text nodes at all.
+   *
+   * `{editing ? "Rename" : "Create"}` renders a button's whole label out of a
+   * string literal, so neither rule above sees it — and that one shipped.
+   *
+   * The tell is length. Vietnamese is written one syllable per word, and a
+   * syllable that needs six letters almost always needs a diacritic too
+   * ("nghiêng", "thường"); English words of that length are ordinary. So an
+   * undiacriticked ASCII word of six letters or more, in a component file, is
+   * English. Short ones — "Xong", "Tua", "Ngang" — are left to the rules above.
+   */
+  it("puts no untranslated label inside an expression either", () => {
+    const offenders: string[] = [];
+
+    for (const root of JSX_ROOTS) {
+      for (const file of filesUnder(root)) {
+        if (!file.endsWith(".tsx")) continue;
+        const source = readableParts(readFileSync(file, "utf8"));
+
+        for (const line of source.split(/\r?\n/)) {
+          // A class list, a `data-` value and a console line are not copy —
+          // the last of those goes to whoever is debugging, like the comments.
+          if (/className|data-[a-z]|\bfrom\s+"|console\./.test(line)) continue;
+
+          for (const match of line.matchAll(/"([A-Z][A-Za-z][A-Za-z0-9 '’\-&.,()/]{0,60})"/g)) {
+            const text = match[1];
+            if (VIETNAMESE.test(text) || SAME_IN_BOTH.test(text) || TECHNICAL.test(text)) continue;
+            if (!text.split(/[\s\-']/).some((word) => /^[A-Za-z]{6,}$/.test(word))) continue;
+
+            offenders.push(`${file}  ${text}`);
+          }
+        }
+      }
+    }
+
+    expect(offenders, "labels in an expression, still in English").toEqual([]);
   });
 });

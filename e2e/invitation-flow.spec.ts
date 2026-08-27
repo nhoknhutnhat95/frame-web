@@ -22,15 +22,12 @@ test("an invited person signs up through the link and joins the project", async 
 
   // --- The admin invites an address --------------------------------------
   await admin.page.goto(`/projects/${projectId}?tab=members`);
-  await admin.page
-    .getByRole("button", { name: /Invite/i })
-    .first()
-    .click();
+  await admin.page.getByRole("button", { name: /Mời/i }).first().click();
 
   const dialog = admin.page.getByRole("dialog");
   await dialog.getByLabel(/Email/i).fill(invitee.email);
   await dialog
-    .getByRole("button", { name: /Send invitation|Invite|Create/i })
+    .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
     .first()
     .click();
 
@@ -44,7 +41,7 @@ test("an invited person signs up through the link and joins the project", async 
   const guest = await guestContext.newPage();
   await guest.goto(inviteUrl);
 
-  await expect(guest.getByRole("heading", { name: /You have been invited/ })).toBeVisible({
+  await expect(guest.getByRole("heading", { name: /Bạn được mời/ })).toBeVisible({
     timeout: 20_000,
   });
   // It has to name the address, or you cannot know which account to use.
@@ -52,13 +49,13 @@ test("an invited person signs up through the link and joins the project", async 
 
   // --- Signed in as somebody else, it says so -----------------------------
   await bystander.page.goto(inviteUrl);
-  await expect(bystander.page.getByRole("heading", { name: /different account/ })).toBeVisible({
+  await expect(bystander.page.getByRole("heading", { name: /tài khoản khác/ })).toBeVisible({
     timeout: 20_000,
   });
-  await expect(bystander.page.getByRole("button", { name: /Accept invitation/ })).toHaveCount(0);
+  await expect(bystander.page.getByRole("button", { name: /Chấp nhận lời mời/ })).toHaveCount(0);
 
   // --- Creating an account through the link comes back to it --------------
-  await guest.getByRole("link", { name: /Create an account/i }).click();
+  await guest.getByRole("link", { name: /Tạo tài khoản/i }).click();
   await guest.waitForURL(/\/sign-up/, { timeout: 20_000 });
 
   // Filled in place rather than through the shared helper: that one navigates
@@ -69,18 +66,18 @@ test("an invited person signs up through the link and joins the project", async 
   await guest.getByRole("button", { name: "Tạo tài khoản" }).click();
 
   await guest.waitForURL((url) => url.pathname.startsWith("/invitations/"), { timeout: 30_000 });
-  await expect(guest.getByRole("heading", { name: /Join "Invitation Flow"/ })).toBeVisible({
+  await expect(guest.getByRole("heading", { name: /Tham gia "Invitation Flow"/ })).toBeVisible({
     timeout: 20_000,
   });
 
   // --- Accepting lands inside the project ---------------------------------
-  await guest.getByRole("button", { name: /Accept invitation/i }).click();
+  await guest.getByRole("button", { name: /Chấp nhận lời mời/i }).click();
   await guest.waitForURL(/\/projects\//, { timeout: 30_000 });
   await expect(guest.getByText("Invitation Flow").first()).toBeVisible({ timeout: 20_000 });
 
   // --- The link is spent, and the admin sees the new member ---------------
   await guest.goto(inviteUrl);
-  await expect(guest.getByRole("heading", { name: /already been used/ })).toBeVisible({
+  await expect(guest.getByRole("heading", { name: /đã được dùng rồi/ })).toBeVisible({
     timeout: 20_000,
   });
 
@@ -99,15 +96,12 @@ test("an invitation reaches an existing account without the link", async ({ brow
   /** Invites an address to the given project and waits for the link to appear. */
   async function invite(project: string, email: string) {
     await admin.page.goto(`/projects/${project}?tab=members`);
-    await admin.page
-      .getByRole("button", { name: /Invite/i })
-      .first()
-      .click();
+    await admin.page.getByRole("button", { name: /Mời/i }).first().click();
 
     const dialog = admin.page.getByRole("dialog");
     await dialog.getByLabel(/Email/i).fill(email);
     await dialog
-      .getByRole("button", { name: /Send invitation|Invite|Create/i })
+      .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
       .first()
       .click();
     await expect(dialog.locator("input[readonly]").first()).toBeVisible({ timeout: 20_000 });
@@ -125,7 +119,7 @@ test("an invitation reaches an existing account without the link", async ({ brow
   await expect(banner.getByText("Banner Flow")).toBeVisible();
 
   // --- Accepting from the banner lands inside the project ------------------
-  await banner.getByRole("button", { name: "Accept" }).first().click();
+  await banner.getByRole("button", { name: "Tham gia" }).first().click();
   await invitee.page.waitForURL(/\/projects\//, { timeout: 30_000 });
   await expect(invitee.page.getByText("Banner Flow").first()).toBeVisible({ timeout: 20_000 });
 
@@ -144,9 +138,9 @@ test("an invitation reaches an existing account without the link", async ({ brow
   await invite(second, invitee.account.email);
 
   await invitee.page.goto(`/projects`);
-  await expect(invitee.page.getByRole("button", { name: /Notifications, \d+ unread/ })).toBeVisible(
-    { timeout: 20_000 },
-  );
+  await expect(invitee.page.getByRole("button", { name: /Thông báo, \d+ chưa đọc/ })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(invitee.page.getByTestId("pending-invitations")).toBeVisible({ timeout: 20_000 });
 
   await Promise.all([admin.close(), invitee.close()]);

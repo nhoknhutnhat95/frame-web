@@ -64,9 +64,7 @@ export async function generatePoster(input: GeneratePosterInput): Promise<boolea
    * writes an empty file.
    */
   const attempts: Array<number | null> =
-    input.durationMs && input.durationMs > 0
-      ? [...new Set([timestamp, 0]), null]
-      : [null];
+    input.durationMs && input.durationMs > 0 ? [...new Set([timestamp, 0]), null] : [null];
 
   for (const seek of attempts) {
     try {

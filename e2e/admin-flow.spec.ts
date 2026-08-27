@@ -59,7 +59,7 @@ test("an administrator creates an account that can sign in", async ({ browser })
   // Three characters, which sign-up would refuse. An administrator handing
   // somebody their first password is a different act from choosing your own.
   await dialog.getByLabel("Mật khẩu", { exact: true }).fill("111");
-  await dialog.getByRole("button", { name: "Create" }).click();
+  await dialog.getByRole("button", { name: "Tạo" }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
   await expect(admin.page.getByTestId("admin-user-row").filter({ hasText: email })).toHaveCount(1, {
@@ -75,7 +75,7 @@ test("an administrator creates an account that can sign in", async ({ browser })
 
   // And making it is on the record, in the log only an administrator reads.
   await admin.page.goto("/admin");
-  await admin.page.getByRole("button", { name: /^Audit log/ }).click();
+  await admin.page.getByRole("button", { name: /^Nhật ký kiểm toán/ }).click();
   await expect(admin.page.getByTestId("audit-row").filter({ hasText: email })).toHaveCount(1, {
     timeout: 20_000,
   });

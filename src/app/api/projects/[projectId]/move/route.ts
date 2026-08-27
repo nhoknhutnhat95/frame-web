@@ -46,7 +46,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/projects/[p
 
     if (movedVideos > 0 || folders.length > 0) {
       const what = [
-        movedVideos > 0 ? `${movedVideos} tài sản` : null,
+        movedVideos > 0 ? `${movedVideos} nội dung` : null,
         folders.length > 0 ? `${folders.length} thư mục` : null,
       ]
         .filter(Boolean)

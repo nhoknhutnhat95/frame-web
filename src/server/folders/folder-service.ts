@@ -91,7 +91,7 @@ async function assertNameFree(
       sibling.name.toLocaleLowerCase() === name.toLocaleLowerCase() &&
       !(except && sibling._id.equals(except)),
   );
-  if (clash) throw conflict(ERROR_CODES.CONFLICT, `A folder called "${name}" is already here`);
+  if (clash) throw conflict(ERROR_CODES.CONFLICT, `Ở đây đã có một thư mục tên "${name}"`);
 }
 
 /** The folder itself, or a 404 that does not confirm the id exists elsewhere. */
@@ -132,7 +132,7 @@ export async function createFolder(input: CreateFolderInput): Promise<FolderDocu
   if (ancestorIds.length >= MAX_FOLDER_DEPTH) {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      `Folders only nest ${MAX_FOLDER_DEPTH} deep. Make this one higher up instead.`,
+      `Thư mục chỉ lồng được ${MAX_FOLDER_DEPTH} cấp. Hãy đặt thư mục này lên cao hơn.`,
     );
   }
 
@@ -157,7 +157,7 @@ export async function createFolder(input: CreateFolderInput): Promise<FolderDocu
     // The unique index is the authority here, not a prior read: two people
     // creating "Locations" at the same moment must not both succeed.
     if (isDuplicateKeyError(error)) {
-      throw conflict(ERROR_CODES.CONFLICT, `A folder called "${name}" is already here`);
+      throw conflict(ERROR_CODES.CONFLICT, `Ở đây đã có một thư mục tên "${name}"`);
     }
     throw error;
   }
@@ -184,7 +184,7 @@ export async function renameFolder(
     await folders.updateOne({ _id: folder._id }, { $set: { name, updatedAt: new Date() } });
   } catch (error) {
     if (isDuplicateKeyError(error)) {
-      throw conflict(ERROR_CODES.CONFLICT, `A folder called "${name}" is already here`);
+      throw conflict(ERROR_CODES.CONFLICT, `Ở đây đã có một thư mục tên "${name}"`);
     }
     throw error;
   }
@@ -230,10 +230,7 @@ export async function moveFolder(
     0,
   );
   if (newAncestors.length + deepest >= MAX_FOLDER_DEPTH) {
-    throw conflict(
-      ERROR_CODES.CONFLICT,
-      `That would nest folders more than ${MAX_FOLDER_DEPTH} deep.`,
-    );
+    throw conflict(ERROR_CODES.CONFLICT, `Như vậy thư mục sẽ lồng quá ${MAX_FOLDER_DEPTH} cấp.`);
   }
 
   const now = new Date();

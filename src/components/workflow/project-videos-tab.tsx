@@ -387,8 +387,8 @@ export function ProjectVideosTab({
             if (event.key === "Enter") setParams({ search: search.trim() || null });
           }}
           onBlur={() => setParams({ search: search.trim() || null })}
-          placeholder="Tìm tài sản…"
-          aria-label="Tìm tài sản"
+          placeholder="Tìm nội dung…"
+          aria-label="Tìm nội dung"
           className="h-8 w-56 text-sm"
         />
 
@@ -403,7 +403,7 @@ export function ProjectVideosTab({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <TagIcon className="size-4" aria-hidden />
-            Tags
+            Thẻ
             {selectedTagIds.size > 0 ? (
               <span className="rounded bg-primary/20 px-1 text-[10px] text-primary">
                 {selectedTagIds.size}
@@ -438,7 +438,7 @@ export function ProjectVideosTab({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <ListFilter className="size-4" aria-hidden />
-            Status
+            Trạng thái
             {selectedStatuses.size > 0 ? (
               <span className="rounded bg-primary/20 px-1 text-[10px] text-primary">
                 {selectedStatuses.size}
@@ -544,7 +544,7 @@ export function ProjectVideosTab({
                 canCreate && !search && selectedTagIds.size === 0 ? (
                   <Button onClick={onCreate}>
                     <Plus aria-hidden />
-                    Tài sản mới
+                    Nội dung mới
                   </Button>
                 ) : undefined
               }
@@ -617,7 +617,7 @@ export function ProjectVideosTab({
                       </h3>
                     ) : (
                       <SectionHeading
-                        label={`${group.videos.length} tài sản`}
+                        label={`${group.videos.length} nội dung`}
                         byteSize={group.videos.reduce((sum, video) => sum + video.byteSize, 0)}
                       />
                     )}
@@ -711,7 +711,7 @@ function BoardContextMenu({
       ? ([
           {
             key: "upload",
-            label: "Tải tài sản lên",
+            label: "Tải nội dung lên",
             icon: Upload,
             onSelect: () => onUploadAsset?.(),
           },

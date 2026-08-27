@@ -66,7 +66,7 @@ test("a creator can delete their own draft", async ({ browser }) => {
   const items = await menuOf(creator.page);
   expect(items).toContain("Xoá");
   // Archiving is still an admin action; only the delete was loosened.
-  expect(items).not.toContain("Archive");
+  expect(items).not.toContain("Lưu trữ");
 
   await creator.page.getByRole("menuitem", { name: "Xoá" }).click();
   await creator.page.getByRole("button", { name: "Xoá", exact: true }).click();
@@ -104,7 +104,7 @@ test("a creator cannot delete their own work once a reviewer has it", async ({ b
   // ...and the request refuses it, with a reason that says what changed.
   const refused = await deleteViaApi(creator.page, videoId);
   expect(refused.status).toBe(403);
-  expect(refused.message).toMatch(/reviewer/i);
+  expect(refused.message).toMatch(/người duyệt/i);
 
   // An admin is still able to, which is the whole point of the exception.
   await admin.page.goto(`/projects/${projectId}`);
@@ -136,7 +136,7 @@ test("a creator cannot delete somebody else's video", async ({ browser }) => {
 
   const refused = await deleteViaApi(creator.page, videoId);
   expect(refused.status).toBe(403);
-  expect(refused.message).toMatch(/somebody else/i);
+  expect(refused.message).toMatch(/người khác/i);
 });
 
 test("a reviewer is never offered a delete, and is refused if they ask", async ({ browser }) => {
@@ -155,7 +155,7 @@ test("a reviewer is never offered a delete, and is refused if they ask", async (
 
   const items = await menuOf(reviewer.page);
   expect(items).not.toContain("Xoá");
-  expect(items).not.toContain("Archive");
+  expect(items).not.toContain("Lưu trữ");
   await reviewer.page.keyboard.press("Escape");
 
   expect(await deleteViaApi(reviewer.page, videoId)).toMatchObject({ status: 403 });
@@ -185,10 +185,10 @@ test("deleting a later version keeps the card and everything said about the firs
   // anybody learns what "delete" means here.
   await cardOfKind(admin.page, "video").click({ button: "right" });
   const items = await menuOf(admin.page);
-  expect(items).toContain("Delete v2");
+  expect(items).toContain("Xoá v2");
   expect(items).not.toContain("Xoá");
 
-  await admin.page.getByRole("menuitem", { name: "Delete v2" }).click();
+  await admin.page.getByRole("menuitem", { name: "Xoá v2" }).click();
   await admin.page.getByRole("button", { name: "Xoá", exact: true }).click();
 
   // The card is still there, standing on v1 again.

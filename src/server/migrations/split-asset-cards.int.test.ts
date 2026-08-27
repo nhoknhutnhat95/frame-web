@@ -18,8 +18,7 @@ describe("splitting a card that holds several kinds", () => {
   const scriptId = new ObjectId();
   const cutOne = new ObjectId();
   const cutTwo = new ObjectId();
-  const SCRIPT_MIME =
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const SCRIPT_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
   beforeAll(async () => {
     await ensureTestDatabase();

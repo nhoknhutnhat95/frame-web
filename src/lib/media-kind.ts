@@ -322,7 +322,7 @@ export const ACCEPTED_FORMATS_SENTENCE =
  * sentence and a wasted transfer.
  */
 export const SCRIPT_FIRST_REFUSAL =
-  "Mọi tài sản đều bắt đầu từ kịch bản. Hãy tải kịch bản (.docx) lên trước — khi nó được duyệt, thêm video, âm thanh hay hình ảnh vào đó như phiên bản tiếp theo.";
+  "Mọi nội dung đều bắt đầu từ kịch bản. Hãy tải kịch bản (.docx) lên trước — khi nó được duyệt, thêm video, âm thanh hay hình ảnh vào đó như phiên bản tiếp theo.";
 
 /** Said to somebody who picked the old Word format, which is a different file. */
 export const LEGACY_DOC_REFUSAL =

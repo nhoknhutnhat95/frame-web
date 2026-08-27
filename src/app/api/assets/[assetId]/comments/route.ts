@@ -53,7 +53,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
       !access.capabilities.has("comment.internal") &&
       !access.capabilities.has("comment.client")
     ) {
-      throw forbidden("Bạn không bình luận được vào tài sản này");
+      throw forbidden("Bạn không bình luận được vào nội dung này");
     }
 
     // The stored audience is decided here, never taken from the request body.

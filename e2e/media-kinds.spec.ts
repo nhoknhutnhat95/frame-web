@@ -52,18 +52,18 @@ test("an image is reviewed without a timeline", async ({ browser }) => {
   await expect(admin.page.getByRole("button", { name: "Phát", exact: true })).toHaveCount(0);
   await expect(admin.page.getByRole("button", { name: "Phát lặp" })).toHaveCount(0);
   // And no place for a timestamp on a comment that can only be about one place.
-  await expect(admin.page.getByLabel(/^Comment will be placed at/)).toHaveCount(0);
+  await expect(admin.page.getByLabel(/^Bình luận sẽ được đặt tại/)).toHaveCount(0);
 
   // The gear keeps what applies to a picture and drops what does not.
   await openGear(admin.page);
   const rows = (await admin.page.getByRole("menuitem").allInnerTexts()).map(
     (row) => row.split("\n")[0],
   );
-  expect(rows).toContain("Zoom");
-  expect(rows).toContain("Guides");
+  expect(rows).toContain("Thu phóng");
+  expect(rows).toContain("Đường dẫn hướng");
   // Nothing to transcode and nothing to play faster.
-  expect(rows).not.toContain("Quality");
-  expect(rows).not.toContain("Speed");
+  expect(rows).not.toContain("Chất lượng");
+  expect(rows).not.toContain("Tốc độ");
   // And nothing that lifts one moment out of something that plays: a still is
   // already the frame, and the card menu hands over the original file.
   expect(rows).not.toContain("Tải khung hình về");
@@ -81,7 +81,7 @@ test("a drawing on an image is anchored where it was made", async ({ browser }) 
   await expect(admin.page.getByTestId("review-image")).toBeVisible({ timeout: 30_000 });
 
   // The whole point of putting an image through this app: marking it up.
-  await admin.page.getByLabel("Vẽ lên tài sản này").click();
+  await admin.page.getByLabel("Vẽ lên nội dung này").click();
   await admin.page.getByLabel("Vẽ hình chữ nhật").click();
 
   const stage = admin.page.getByTestId("video-stage");
@@ -104,7 +104,7 @@ test("a drawing on an image is anchored where it was made", async ({ browser }) 
     hasText: "Crop this tighter",
   });
   await expect(comment).toHaveCount(1);
-  await expect(comment.getByRole("button", { name: /^Jump to/ })).toHaveCount(0);
+  await expect(comment.getByRole("button", { name: /^Nhảy tới/ })).toHaveCount(0);
 });
 
 test("audio keeps its timeline and loses everything about a picture", async ({ browser }) => {
@@ -130,16 +130,16 @@ test("audio keeps its timeline and loses everything about a picture", async ({ b
   const rows = (await admin.page.getByRole("menuitem").allInnerTexts()).map(
     (row) => row.split("\n")[0],
   );
-  expect(rows).toContain("Speed");
+  expect(rows).toContain("Tốc độ");
   // No picture: nothing to magnify, frame, or save as a still.
-  expect(rows).not.toContain("Zoom");
-  expect(rows).not.toContain("Guides");
+  expect(rows).not.toContain("Thu phóng");
+  expect(rows).not.toContain("Đường dẫn hướng");
   expect(rows).not.toContain("Tải khung hình về");
   expect(rows).not.toContain("Đặt khung này làm ảnh đại diện");
   await admin.page.keyboard.press("Escape");
 
   // And no drawing tool, because there is nothing to draw on.
-  await expect(admin.page.getByLabel("Vẽ lên tài sản này")).toHaveCount(0);
+  await expect(admin.page.getByLabel("Vẽ lên nội dung này")).toHaveCount(0);
 
   // A comment on audio is still anchored to a moment.
   await admin.page.getByTestId("review-video").evaluate((element: HTMLVideoElement) => {
@@ -154,5 +154,5 @@ test("audio keeps its timeline and loses everything about a picture", async ({ b
     hasText: "Level drops here",
   });
   await expect(comment).toHaveCount(1);
-  await expect(comment.getByRole("button", { name: /^Jump to/ })).toBeVisible();
+  await expect(comment.getByRole("button", { name: /^Nhảy tới/ })).toBeVisible();
 });

@@ -42,8 +42,7 @@ describe("ratings", () => {
     project = await makeProject(owner.userId);
   });
 
-  const newVideo = (title: string) =>
-    makeVideo(project, { createdBy: owner.userId, title });
+  const newVideo = (title: string) => makeVideo(project, { createdBy: owner.userId, title });
 
   it("averages what everybody gave", async () => {
     const video = await newVideo("Averaged");

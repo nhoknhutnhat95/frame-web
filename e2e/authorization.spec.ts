@@ -286,7 +286,7 @@ test("wearing both hats does not let you sign off your own upload", async ({ bro
     decision: "approve",
   });
   expect(selfApprove.status).toBe(403);
-  expect(JSON.stringify(selfApprove.json)).toContain("cannot review a version you uploaded");
+  expect(JSON.stringify(selfApprove.json)).toContain("không duyệt được bản do chính mình tải lên");
 
   // Nor by requesting changes on it, which is the same signature by another
   // name — a version that never leaves your own hands.
@@ -322,7 +322,7 @@ test("wearing both hats does not let you sign off your own upload", async ({ bro
     overrideReason: "Approving my own upload because I am the admin",
   });
   expect(adminSelf.status).toBe(403);
-  expect(JSON.stringify(adminSelf.json)).toContain("cannot review a version you uploaded");
+  expect(JSON.stringify(adminSelf.json)).toContain("không duyệt được bản do chính mình tải lên");
 
   // And somebody else can, which is what makes the refusal a rule rather than
   // a broken route.

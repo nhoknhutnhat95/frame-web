@@ -14,10 +14,7 @@ import type { AssetDto } from "@/types/dto";
 const now = new Date("2026-08-21T12:00:00Z");
 const queuedAt = (msAgo: number) => new Date(now.getTime() - msAgo).toISOString();
 
-type Facts = Pick<
-  AssetDto,
-  "renditions" | "renditionStatus" | "renditionQueuedAt" | "createdAt"
->;
+type Facts = Pick<AssetDto, "renditions" | "renditionStatus" | "renditionQueuedAt" | "createdAt">;
 
 function asset(overrides: Partial<AssetDto> = {}): Facts {
   return {

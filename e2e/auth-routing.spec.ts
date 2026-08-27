@@ -29,7 +29,9 @@ test("a signed-out deep link goes to sign-in and comes back", async ({ browser }
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
   await page.waitForURL((url) => url.pathname === deepLink, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { name: "Việc của tôi" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("heading", { name: "Việc của tôi" })).toBeVisible({
+    timeout: 20_000,
+  });
 
   await guest.close();
 });
@@ -46,7 +48,10 @@ test("a malformed id is a missing page, not a failure", async ({ browser }) => {
     "/projects/not-an-id/videos/not-an-id",
   ]) {
     await actor.page.goto(path);
-    await expect(actor.page.getByRole("heading", { name: "Không tìm thấy trang" }), path).toBeVisible({
+    await expect(
+      actor.page.getByRole("heading", { name: "Không tìm thấy trang" }),
+      path,
+    ).toBeVisible({
       timeout: 20_000,
     });
     // The error boundary's advice would send someone to check the database.

@@ -92,7 +92,7 @@ export function TagPicker({
               className="inline-flex items-center gap-1 rounded-md border border-dashed border-border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <Plus className="size-3" aria-hidden />
-              New tag
+              Thẻ mới
             </button>
           ) : null}
         </div>

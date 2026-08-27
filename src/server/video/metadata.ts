@@ -99,13 +99,21 @@ async function runProbe(absolutePath: string): Promise<FfprobeOutput> {
     );
     stdout = result.stdout;
   } catch {
-    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read this file as media", 422);
+    throw new AppError(
+      ERROR_CODES.MEDIA_PROBE_FAILED,
+      "Không đọc được tệp này như một tệp media",
+      422,
+    );
   }
 
   try {
     return JSON.parse(stdout) as FfprobeOutput;
   } catch {
-    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read media metadata", 422);
+    throw new AppError(
+      ERROR_CODES.MEDIA_PROBE_FAILED,
+      "Không đọc được thông tin của tệp media",
+      422,
+    );
   }
 }
 
@@ -116,11 +124,7 @@ export async function probeVideo(absolutePath: string): Promise<MediaMetadata> {
   const audio = streams.find((stream) => stream.codec_type === "audio");
 
   if (!video) {
-    throw new AppError(
-      ERROR_CODES.MEDIA_PROBE_FAILED,
-      "This file does not contain a video stream",
-      422,
-    );
+    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Tệp này không có luồng hình", 422);
   }
 
   const averageFps = parseFrameRate(video.avg_frame_rate);
@@ -162,11 +166,7 @@ export async function probeMedia(absolutePath: string, kind: MediaKind): Promise
 
   if (kind === "audio") {
     if (!audio) {
-      throw new AppError(
-        ERROR_CODES.MEDIA_PROBE_FAILED,
-        "This file does not contain an audio track",
-        422,
-      );
+      throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Tệp này không có rãnh tiếng", 422);
     }
     return {
       durationMs: toMs(parsed.format?.duration) ?? toMs(audio.duration),
@@ -187,7 +187,11 @@ export async function probeMedia(absolutePath: string, kind: MediaKind): Promise
   // the width and height come from; everything about time is discarded.
   const picture = streams.find((stream) => stream.codec_type === "video");
   if (!picture || typeof picture.width !== "number" || typeof picture.height !== "number") {
-    throw new AppError(ERROR_CODES.MEDIA_PROBE_FAILED, "Could not read this file as an image", 422);
+    throw new AppError(
+      ERROR_CODES.MEDIA_PROBE_FAILED,
+      "Không đọc được tệp này như một hình ảnh",
+      422,
+    );
   }
 
   return {

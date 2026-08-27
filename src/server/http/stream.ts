@@ -79,11 +79,7 @@ export async function streamMedia(options: StreamOptions): Promise<Response> {
   try {
     stat = await storage.stat(storageKey);
   } catch {
-    throw new AppError(
-      ERROR_CODES.STORAGE_FILE_MISSING,
-      "This media file is no longer available",
-      404,
-    );
+    throw new AppError(ERROR_CODES.STORAGE_FILE_MISSING, "Tệp media này không còn nữa", 404);
   }
 
   const totalSize = stat.byteSize;

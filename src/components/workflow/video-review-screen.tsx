@@ -121,7 +121,7 @@ export function VideoReviewScreen({
             <Link
               href={previousHref ?? "#"}
               aria-disabled={previousHref == null}
-              aria-label="Tài sản trước"
+              aria-label="Nội dung trước"
               className={NAV_BUTTON}
               onClick={(event) => previousHref == null && event.preventDefault()}
             >
@@ -133,7 +133,7 @@ export function VideoReviewScreen({
             <Link
               href={nextHref ?? "#"}
               aria-disabled={nextHref == null}
-              aria-label="Tài sản sau"
+              aria-label="Nội dung sau"
               className={NAV_BUTTON}
               onClick={(event) => nextHref == null && event.preventDefault()}
             >

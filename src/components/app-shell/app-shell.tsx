@@ -74,10 +74,7 @@ export function AppShell({ user, uploadTargets, canAdminister, children }: AppSh
         <div className="flex min-w-0 flex-1 flex-col">{children}</div>
       </div>
 
-      <GlobalSearchDialog
-        open={isSearchOpen}
-        onOpenChange={setIsSearchOpen}
-      />
+      <GlobalSearchDialog open={isSearchOpen} onOpenChange={setIsSearchOpen} />
       <UploadTargetDialog
         open={isUploadOpen}
         onOpenChange={setIsUploadOpen}

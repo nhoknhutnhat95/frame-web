@@ -51,7 +51,7 @@ export function PublicReviewScreen({
             <>
               <MessageSquare className="size-3.5 text-muted-foreground" aria-hidden />
               <span className="text-xs text-muted-foreground">
-                Bạn có thể để lại bình luận cho tài sản này. Ai có link đều nhìn thấy chúng.
+                Bạn có thể để lại bình luận cho nội dung này. Ai có link đều nhìn thấy chúng.
               </span>
             </>
           ) : (

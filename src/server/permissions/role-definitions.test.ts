@@ -13,7 +13,6 @@ import type { ProjectRole } from "@/server/db/collections";
  * fail here rather than ship.
  */
 const EXPECTED: Record<Capability, ProjectRole[]> = {
-
   "project.view": [
     "project_admin",
     "content_creator",

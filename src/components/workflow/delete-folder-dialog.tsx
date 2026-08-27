@@ -74,7 +74,7 @@ export function DeleteFolderDialog({
             }}
           >
             {isBusy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            Delete folder
+            Xoá thư mục
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

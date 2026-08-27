@@ -211,8 +211,8 @@ export function ProjectSettingsTab({
       <section className="mb-10 max-w-2xl">
         <h3 className="mb-1 text-sm font-medium">Người duyệt mặc định</h3>
         <p className="mb-4 text-xs text-muted-foreground">
-          Tài sản mới sẽ bắt đầu với những người duyệt này. Chỉ chọn được người đã giữ đúng vai trò
-          trong dự án, và đổi mặc định không ảnh hưởng tới tài sản đã có.
+          Nội dung mới sẽ bắt đầu với những người duyệt này. Chỉ chọn được người đã giữ đúng vai trò
+          trong dự án, và đổi mặc định không ảnh hưởng tới nội dung đã có.
         </p>
 
         <div className="mb-3 grid gap-3 sm:grid-cols-2">
@@ -247,8 +247,8 @@ export function ProjectSettingsTab({
       <section className="max-w-2xl">
         <h3 className="mb-1 text-sm font-medium">Thẻ</h3>
         <p className="mb-4 text-xs text-muted-foreground">
-          Thẻ dùng để nhóm tài sản trong dự án. Lưu trữ một thẻ sẽ gỡ nó khỏi mọi tài sản nhưng vẫn
-          giữ nguyên lịch sử.
+          Thẻ dùng để nhóm nội dung trong dự án. Lưu trữ một thẻ sẽ gỡ nó khỏi mọi nội dung nhưng
+          vẫn giữ nguyên lịch sử.
         </p>
 
         <div className="mb-4 flex items-end gap-2">
@@ -364,7 +364,7 @@ export function ProjectSettingsTab({
                   />
                   <span className="min-w-0 flex-1 truncate text-sm">{tag.name}</span>
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {tag.videoCount} tài sản
+                    {tag.videoCount} nội dung
                   </span>
                   <Button
                     variant="ghost"
@@ -430,7 +430,7 @@ export function ProjectSettingsTab({
                 <div className="min-w-0">
                   <p className="text-sm font-medium">Xoá dự án này</p>
                   <p className="text-xs text-muted-foreground">
-                    Mọi tài sản, bình luận và link chia sẻ đều mất, và các tệp bị xoá khỏi ổ đĩa.
+                    Mọi nội dung, bình luận và link chia sẻ đều mất, và các tệp bị xoá khỏi ổ đĩa.
                   </p>
                 </div>
                 <Button variant="destructive" size="sm" onClick={() => setIsConfirmingDelete(true)}>

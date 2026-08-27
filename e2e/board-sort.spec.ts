@@ -33,15 +33,15 @@ const SECOND_UPLOADED = "Zebra brief";
  * fixture twice fires no change event and the second dialog never opens.
  */
 async function uploadScriptNamed(page: Page, title: string, expectedCards: number) {
-  await page.getByRole("button", { name: "Tài sản mới" }).first().click();
+  await page.getByRole("button", { name: "Nội dung mới" }).first().click();
 
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible({ timeout: 20_000 });
-  await dialog.getByLabel("File", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
+  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
   // The name is what this test is about, so it is set rather than left to the
   // file — both uploads are the same fixture.
-  await dialog.getByLabel("Title", { exact: true }).fill(title);
-  await dialog.getByRole("button", { name: "Upload" }).click();
+  await dialog.getByLabel("Tiêu đề", { exact: true }).fill(title);
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
 
   await expect(page.locator('[data-testid="video-card"][data-processing="ready"]')).toHaveCount(

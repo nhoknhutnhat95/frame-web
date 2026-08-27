@@ -674,10 +674,10 @@ export function VideoReviewPlayer({
         <div className="shrink-0 border-b border-border p-2">
           <TabsList className="w-full">
             <TabsTrigger value="comments" className="flex-1">
-              Comments
+              Bình luận
             </TabsTrigger>
             <TabsTrigger value="fields" className="flex-1">
-              Fields
+              Thông tin
             </TabsTrigger>
           </TabsList>
         </div>
@@ -916,7 +916,7 @@ export function VideoReviewPlayer({
         <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
           <SheetTitle className="sr-only">Bình luận và thông tin</SheetTitle>
           <SheetDescription className="sr-only">
-            Bình luận duyệt và thông tin của tài sản
+            Bình luận duyệt và thông tin của nội dung
           </SheetDescription>
           {panel}
         </SheetContent>

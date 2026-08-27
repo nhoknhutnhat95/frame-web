@@ -66,7 +66,7 @@ export const createCommentSchema = z
 export const createGuestCommentSchema = z
   .object({
     ...commentBodyBase,
-    guestName: z.string().trim().min(1, "Enter your name").max(GUEST_NAME_MAX_LENGTH),
+    guestName: z.string().trim().min(1, "Nhập tên của bạn").max(GUEST_NAME_MAX_LENGTH),
   })
   .strict()
   .refine(requireContent, {

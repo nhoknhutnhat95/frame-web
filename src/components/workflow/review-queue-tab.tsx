@@ -65,7 +65,7 @@ export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
     return (
       <EmptyState
         title="Không có gì đang duyệt"
-        description="Tài sản sẽ hiện ở đây khi được gửi đi duyệt nội bộ."
+        description="Nội dung sẽ hiện ở đây khi được gửi đi duyệt nội bộ."
       />
     );
   }

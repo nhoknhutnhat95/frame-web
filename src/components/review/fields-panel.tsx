@@ -83,7 +83,7 @@ export function FieldsPanel({ asset }: FieldsPanelProps) {
                   <span className="ml-1 cursor-help text-warning">(thay đổi)</span>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-56">
-                  Tốc độ khung hình thay đổi trong chính tài sản này, nên số khung và timecode chỉ
+                  Tốc độ khung hình thay đổi trong chính nội dung này, nên số khung và timecode chỉ
                   là xấp xỉ.
                 </TooltipContent>
               </Tooltip>

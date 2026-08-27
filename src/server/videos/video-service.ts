@@ -753,7 +753,7 @@ export async function updateVideo(
     { $set: update },
     { returnDocument: "after" },
   );
-  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy tài sản");
+  if (!updated) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
 
   logger.info({
     action: "video.update",
@@ -814,7 +814,7 @@ export async function purgeVideo(video: VideoDocument): Promise<void> {
 async function assertTagsBelongToProject(projectId: ObjectId, tagIds: ObjectId[]): Promise<void> {
   if (tagIds.length === 0) return;
   if (tagIds.length > MAX_TAGS_PER_VIDEO) {
-    throw validationFailed(`A video can carry at most ${MAX_TAGS_PER_VIDEO} tags`);
+    throw validationFailed(`Một nội dung mang tối đa ${MAX_TAGS_PER_VIDEO} thẻ`);
   }
 
   const tags = await tagsCollection();

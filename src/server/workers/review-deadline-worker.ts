@@ -140,7 +140,7 @@ export async function runDeadlinePass(now: Date = new Date()): Promise<WorkerRun
   for (const { request, versionStatus } of inconsistent) {
     await cancelStaleRequest(
       request._id,
-      `Version is ${versionStatus ?? "missing"}, so this request no longer applies`,
+      `Phiên bản đang ở trạng thái ${versionStatus ?? "không còn"}, nên yêu cầu này không còn giá trị`,
     );
     result.reconciled += 1;
     logger.warn({

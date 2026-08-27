@@ -69,7 +69,7 @@ export function checkCompatibility(
   if (metadata.audioCodec && !matches(metadata.audioCodec, SUPPORTED_AUDIO_CODECS)) {
     return {
       playable: false,
-      reason: `The audio codec ${metadata.audioCodec} cannot be played in a browser. Upload MP4 with AAC audio, or WebM with Opus or Vorbis.`,
+      reason: `Codec tiếng ${metadata.audioCodec} không phát được trên trình duyệt. Hãy tải lên MP4 với tiếng AAC, hoặc WebM với Opus hay Vorbis.`,
     };
   }
 

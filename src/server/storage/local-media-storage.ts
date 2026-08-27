@@ -122,7 +122,7 @@ export class LocalMediaStorage implements MediaStorage {
       await body.cancel().catch(() => undefined);
       throw new AppError(
         ERROR_CODES.CHUNK_SIZE_MISMATCH,
-        "This chunk was already uploaded with a different size",
+        "Mảnh này đã được tải lên trước đó với kích thước khác",
         409,
       );
     }
@@ -138,7 +138,7 @@ export class LocalMediaStorage implements MediaStorage {
         await unlink(tempPath).catch(() => undefined);
         throw new AppError(
           ERROR_CODES.CHUNK_SIZE_MISMATCH,
-          "Uploaded chunk size did not match Content-Length",
+          "Kích thước mảnh tải lên không khớp Content-Length",
           409,
         );
       }
@@ -216,7 +216,7 @@ export class LocalMediaStorage implements MediaStorage {
       await unlink(assemblingPath).catch(() => undefined);
       throw new AppError(
         ERROR_CODES.UPLOAD_INCOMPLETE,
-        "Assembled file size did not match the declared upload size",
+        "Kích thước tệp sau khi ghép không khớp con số đã khai",
         409,
       );
     }
@@ -232,7 +232,7 @@ export class LocalMediaStorage implements MediaStorage {
     } catch {
       throw new AppError(
         ERROR_CODES.STORAGE_FILE_MISSING,
-        "The media file is no longer available on disk",
+        "Tệp media không còn trên ổ đĩa",
         404,
       );
     }

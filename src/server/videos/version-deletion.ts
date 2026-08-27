@@ -90,10 +90,10 @@ export async function deleteNewestVersion(
   const [newest, previous] = await listVersions(video._id);
 
   if (!newest) {
-    throw conflict(ERROR_CODES.CONFLICT, "Tài sản này không có phiên bản nào để xoá");
+    throw conflict(ERROR_CODES.CONFLICT, "Nội dung này không có phiên bản nào để xoá");
   }
   if (!previous) {
-    throw conflict(ERROR_CODES.CONFLICT, "Đây là phiên bản duy nhất. Xoá nó là xoá cả tài sản.");
+    throw conflict(ERROR_CODES.CONFLICT, "Đây là phiên bản duy nhất. Xoá nó là xoá cả nội dung.");
   }
   // Somebody uploaded while this page was open. Deleting what they just added,
   // when the reader meant the version they were looking at, is the one mistake
@@ -101,7 +101,7 @@ export async function deleteNewestVersion(
   if (expectedVersionId && expectedVersionId !== idToString(newest._id)) {
     throw conflict(
       ERROR_CODES.CONFLICT,
-      `Tài sản này giờ đang ở v${newest.versionNumber}. Tải lại trang trước khi xoá.`,
+      `Nội dung này giờ đang ở v${newest.versionNumber}. Tải lại trang trước khi xoá.`,
     );
   }
 

@@ -178,7 +178,7 @@ export async function DELETE(request: Request, ctx: RouteContext<"/api/videos/[v
       action: "video.archived",
       entityType: "video",
       entityId: idToString(context.video._id),
-      summary: `Xoá tài sản "${context.video.title}"`,
+      summary: `Xoá nội dung "${context.video.title}"`,
     });
 
     return jsonOk({ removed: "asset" as const });

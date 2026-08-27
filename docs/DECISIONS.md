@@ -2633,3 +2633,43 @@ every English literal that left `src` is a candidate, and anything a spec still
 quoted was a selector about to find nothing. Fixture data was deliberately left
 alone: `Hero`, `Teaser` and the like are tag names the tests create, and
 `approved`, `content_creator`, `script` are values rather than words.
+
+## D106 — What translating the copy did to the E2E suite
+
+D105 said 250 selectors moved with the wording. That was the easy half. Getting
+from 5 passing to 95 took six runs, and every round found a shape the previous
+sweep had not looked at:
+
+- **selectors by visible name** — `getByRole("button", { name: "Create" })`
+- **regex selectors** — `name: /^Actions for/`, and regexes passed in through a
+  variable, which never sit on the same line as the call
+- **an `aria-label` used as a CSS selector** — `nav[aria-label="Folder path"]`
+- **assertions on what the API answered** — `toContain("cannot review a version
+  you uploaded")`
+- **single words matched against a menu's rows** — `toContain("Zoom")`, and
+  `not.toContain("Quality")`, which passes for the wrong reason once the label
+  moves
+- **a `data-` attribute built out of copy** — `[data-label="Internal review"]`
+
+Two of them were not about naming at all.
+
+**An accessible name matches on a substring.** `getByRole("heading", { name:
+"Tải lên" })` also matches "Đang tải lên 1 tệp", so the helper that waits for an
+upload to finish returned the moment one started, and every assertion after it
+read a board that had not caught up. English hid this — "Uploads" is not inside
+"Uploading 1 file" — and Vietnamese shares stems constantly. The wait is now
+`exact`. A sweep for loose selectors with a longer match in the app found four
+more; the rest are scoped to a dialog or a menu, and an ambiguous one there
+fails immediately with "resolved to N elements" rather than hanging.
+
+**Some assertions depended on English word order.** `getByText(/left$/)` matched
+"4h 12m left"; the Vietnamese is "còn 4g 12p" and leads with the word. And
+`getByText("automatically approved")` matched a contiguous phrase that becomes
+"tự động **được** duyệt" — a word lands in the middle of it. Neither can be
+found by comparing strings; only a run finds them.
+
+The one thing that made this tractable was building the check from `git diff`
+rather than by hand, and then, when `name: "Create"` still slipped through
+because `CreateUserDialog` contains it, rebuilding the haystack out of *what the
+app can render* — string literals and JSX text — rather than out of every
+character in the source.
