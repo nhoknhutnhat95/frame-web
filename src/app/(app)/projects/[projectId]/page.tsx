@@ -142,6 +142,7 @@ export default async function ProjectPage({
       folderOptions={folderOptions}
       currentFolderId={currentFolder?._id.toHexString() ?? null}
       canManageFolders={context.capabilities.has("folder.manage")}
+      canAssignTags={context.capabilities.has("tag.assign")}
       tags={tags}
       members={members}
       invitations={invitations}

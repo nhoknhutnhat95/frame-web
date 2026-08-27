@@ -1,6 +1,8 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { useState } from "react";
+import { Check, Plus } from "lucide-react";
+import { NewTagForm } from "@/components/workflow/new-tag-form";
 import { cn } from "@/lib/utils";
 import type { TagSummaryDto } from "@/types/workflow-dto";
 
@@ -29,22 +31,37 @@ export function TagPicker({
   selected,
   onChange,
   label = "Tags",
+  projectId,
 }: {
   tags: TagSummaryDto[];
   selected: string[];
   onChange: (next: string[]) => void;
   label?: string;
+  /** Given when this picker may also make a tag that does not exist yet. */
+  projectId?: string;
 }) {
+  const [isCreating, setIsCreating] = useState(false);
+  /**
+   * Tags made here, which the props behind this picker do not know about yet.
+   *
+   * The list comes from a server render, and waiting for that to come round
+   * again would mean the tag somebody just made — and is about to put on —
+   * briefly not being there.
+   */
+  const [made, setMade] = useState<TagSummaryDto[]>([]);
+  const all = [...tags, ...made.filter((tag) => !tags.some((known) => known.id === tag.id))];
+
   return (
     <div className="flex flex-col gap-2">
       <span className="text-sm font-medium">{label}</span>
-      {tags.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          This project has no tags yet. An admin can create them in Settings.
-        </p>
+      {all.length === 0 && !projectId ? (
+        <p className="text-xs text-muted-foreground">This project has no tags yet.</p>
       ) : (
+        // The chip lives outside the "are there any" branch on purpose: a
+        // project with no tags is exactly where making the first one has to be
+        // offered, and it was hidden there.
         <div className="flex flex-wrap gap-1.5">
-          {tags.map((tag) => {
+          {all.map((tag) => {
             const isOn = selected.includes(tag.id);
             return (
               <button
@@ -67,8 +84,33 @@ export function TagPicker({
               </button>
             );
           })}
+
+          {projectId && !isCreating ? (
+            <button
+              type="button"
+              onClick={() => setIsCreating(true)}
+              className="inline-flex items-center gap-1 rounded-md border border-dashed border-border px-2 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <Plus className="size-3" aria-hidden />
+              New tag
+            </button>
+          ) : null}
         </div>
       )}
+
+      {projectId && isCreating ? (
+        <NewTagForm
+          projectId={projectId}
+          onCancel={() => setIsCreating(false)}
+          onCreated={(tag) => {
+            setMade((current) => [...current, tag]);
+            // Made in order to be used: putting it on is the next thing anybody
+            // would do, so it is already done.
+            onChange([...selected, tag.id]);
+            setIsCreating(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

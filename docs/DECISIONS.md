@@ -2327,3 +2327,38 @@ catch up after the route refreshes — so a second toggle in the same open menu
 was computed from the state before the first, and adding one tag then removing
 another sent the removal as if the addition had never happened. The card now
 holds its own belief while the menu is open and drops it when the menu closes.
+
+## D096 — Filing is everybody's, and the log should say what was filed
+
+Three things about tags, from one report: anybody should be able to add them,
+the log only ever said `Updated "IMG_7402"`, and there was no way to make a tag
+where you were trying to use one.
+
+**`tag.assign` moved into `BASE_VIEW`, so every role has it — viewer and client
+reviewer included.** A tag is how somebody finds their way back to a piece of
+work, and the person who needs to find it is not always the person allowed to
+rename it. This does mean a viewer is no longer strictly read-only; it touches
+no content, and the alternative is a reader who cannot file what they are
+reading and so cannot find it again.
+
+**Making a tag rides on `tag.assign` too.** You cannot file under a label that
+does not exist yet. Renaming and archiving stay `tag.manage`, because those
+reach across every asset the tag is already on.
+
+**The PATCH route picks its capability from what the request actually changes.**
+A tags-only change asks for `tag.assign`; it used to ask for
+`video.updateMetadata`, which meant tagging quietly required the right to
+rename.
+
+**`describeVideoChange` writes what happened**: `Tagged "IMG_7402" Hero`,
+`Took Hero off "IMG_7402"`, `Renamed "IMG_7402" to "Hero cut"`. Neither the feed
+nor the audit log stores the old values, so a line that does not say what
+changed can never be made to say it afterwards — and two identical `Updated`
+lines, which is exactly what putting two tags on produced, told a reader
+nothing.
+
+**Two bugs the tests caught, both mine.** The card computed each toggle from its
+props, which only catch up after the route refreshes — so a second toggle in the
+same open menu was worked out from the state before the first. And the "New tag"
+chip sat inside the *else* of "are there any tags", hiding it in the one case
+that most needs it: a project with none.

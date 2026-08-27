@@ -51,7 +51,15 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
     "viewer",
   ],
 
-  "tag.assign": ["project_admin", "content_creator"],
+  // Everybody. Filing is how people find their way back to something, and the
+  // person who needs to find it is not always the one who may rename it.
+  "tag.assign": [
+    "project_admin",
+    "content_creator",
+    "internal_reviewer",
+    "client_reviewer",
+    "viewer",
+  ],
   "tag.manage": ["project_admin"],
 
   "folder.manage": ["project_admin", "content_creator"],
@@ -98,6 +106,7 @@ describe("project role capabilities", () => {
     const client = capabilitiesForProjectRole("client_reviewer");
     for (const capability of [
       "version.upload",
+      "tag.manage",
       "video.create",
       "video.updateMetadata",
       "project.members.manage",
@@ -117,12 +126,15 @@ describe("project role capabilities", () => {
     expect(capabilitiesForProjectRole("viewer").has("review.internalDecision")).toBe(false);
   });
 
-  it("gives a viewer no write capability at all", () => {
+  it("gives a viewer nothing to write but the label it files something under", () => {
     const viewer = capabilitiesForProjectRole("viewer");
     const writes = [...viewer].filter(
       (capability) => !capability.endsWith(".view") && !capability.startsWith("activity."),
     );
-    expect(writes.filter((c) => !c.startsWith("version.view"))).toEqual([]);
+    // Tagging is the one exception, and a deliberate one: a viewer who cannot
+    // file what they are reading cannot find it again. It touches no content —
+    // making, renaming and archiving the tags themselves stay elsewhere.
+    expect(writes.filter((c) => !c.startsWith("version.view"))).toEqual(["tag.assign"]);
   });
 
   it("makes project_admin a superset of creator and internal reviewer", () => {

@@ -4,6 +4,7 @@ import {
   createActor,
   createProject,
   grantRoles,
+  uploadVideo,
   waitForUploadsToSettle,
   withDb,
 } from "./phase2-helpers";
@@ -251,4 +252,107 @@ test("an asset is tagged as it is made, and from its own menu afterwards", async
       { timeout: 20_000 },
     )
     .toEqual(["Teaser"]);
+});
+
+test("the log says which tag went on, and a viewer may put one there", async ({ browser }) => {
+  const admin = await createActor(browser, "taglog");
+  const looker = await createActor(browser, "taglooker");
+  const projectId = await createProject(admin.page, "Tag Logging");
+  await grantRoles(projectId, looker.userId, ["viewer"]);
+
+  await openSettings(admin.page, projectId);
+  await admin.page.getByLabel("New tag").fill("Hero");
+  await admin.page.getByRole("button", { name: "Add" }).click();
+  await expect(admin.page.getByText("Hero", { exact: true })).toBeVisible({ timeout: 20_000 });
+
+  await admin.page.goto(`/projects/${projectId}`);
+  await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+
+  // A viewer is read-only about content, and deliberately not about filing:
+  // somebody who cannot file what they are reading cannot find it again.
+  await looker.page.goto(`/projects/${projectId}`);
+  await cardOfKind(looker.page, "script").click({ button: "right" });
+  await looker.page.getByRole("menuitem", { name: "Tags" }).click();
+  await looker.page.getByRole("menuitem", { name: "Hero" }).click();
+  await looker.page.keyboard.press("Escape");
+
+  // --- and the log says what happened, not that something happened ---------
+  await admin.page.goto(`/projects/${projectId}?tab=activity`);
+  await expect(admin.page.getByText(/Tagged .* Hero/).first()).toBeVisible({ timeout: 20_000 });
+
+  // Taking it off says so too, rather than being a second identical line.
+  await looker.page.reload();
+  await cardOfKind(looker.page, "script").click({ button: "right" });
+  await looker.page.getByRole("menuitem", { name: "Tags" }).click();
+  await looker.page.getByRole("menuitem", { name: "Hero" }).click();
+  await looker.page.keyboard.press("Escape");
+
+  await admin.page.goto(`/projects/${projectId}?tab=activity`);
+  await expect(admin.page.getByText(/Took Hero off/).first()).toBeVisible({ timeout: 20_000 });
+});
+
+test("a tag can be made from the form that files something under it", async ({ browser }) => {
+  const admin = await createActor(browser, "tagmake");
+  const projectId = await createProject(admin.page, "Making Tags Inline");
+
+  // No tags at all: the point is that the first one can be made here.
+  await admin.page.goto(`/projects/${projectId}`);
+  await admin.page.getByRole("button", { name: "New asset", exact: true }).first().click();
+
+  const dialog = admin.page.getByRole("dialog");
+  await dialog
+    .getByLabel("File", { exact: true })
+    .setInputFiles("src/test/fixtures/sample-script.docx");
+  await dialog.getByRole("button", { name: "New tag" }).click();
+  await dialog.getByLabel("Name for the new tag").fill("Made here");
+  await dialog.getByRole("button", { name: "Create" }).click();
+
+  // Made in order to be used, so it is already on.
+  const chip = dialog.getByRole("button", { name: "Made here", exact: true });
+  await expect(chip).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+
+  await dialog.getByRole("button", { name: "Upload" }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
+  await waitForUploadsToSettle(admin.page);
+  await admin.page.reload();
+
+  const scriptId = await cardOfKind(admin.page, "script").getAttribute("data-video-id");
+  const filed = await withDb(async (db) => {
+    const { ObjectId } = await import("mongodb");
+    const video = await db
+      .collection("videos")
+      .findOne({ _id: ObjectId.createFromHexString(scriptId!) });
+    const tags = await db.collection("tags").find({ _id: { $in: video!.tagIds } }).toArray();
+    return tags.map((tag) => tag.name as string);
+  });
+  expect(filed).toEqual(["Made here"]);
+
+  // And the card's own menu can make one too, for the same reason.
+  await cardOfKind(admin.page, "script").click({ button: "right" });
+  await admin.page.getByRole("menuitem", { name: "Tags" }).click();
+  await admin.page.getByRole("menuitem", { name: "New tag…" }).click();
+
+  const madeDialog = admin.page.getByRole("dialog");
+  await madeDialog.getByLabel("Name for the new tag").fill("From the menu");
+  await madeDialog.getByRole("button", { name: "Create" }).click();
+  await expect(madeDialog).toBeHidden({ timeout: 20_000 });
+
+  await expect
+    .poll(
+      async () =>
+        withDb(async (db) => {
+          const { ObjectId } = await import("mongodb");
+          const video = await db
+            .collection("videos")
+            .findOne({ _id: ObjectId.createFromHexString(scriptId!) });
+          const tags = await db
+            .collection("tags")
+            .find({ _id: { $in: video!.tagIds } })
+            .toArray();
+          return tags.map((tag) => tag.name as string).sort();
+        }),
+      { timeout: 20_000 },
+    )
+    .toEqual(["From the menu", "Made here"]);
 });

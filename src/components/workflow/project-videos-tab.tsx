@@ -110,6 +110,8 @@ interface ProjectVideosTabProps {
   canDeleteOwnDraft: boolean;
   canRate: boolean;
   canManageFolders: boolean;
+  /** Filing under a tag, which everybody in the project may do. */
+  canAssignTags: boolean;
   onCreate?: () => void;
   onUploadVersion?: (video: VideoSummaryDto) => void;
   /** Starts a new asset from an approved script. */
@@ -132,6 +134,7 @@ export function ProjectVideosTab({
   canDeleteOwnDraft,
   canRate,
   canManageFolders,
+  canAssignTags,
   onCreate,
   onUploadVersion,
   onStartAsset,
@@ -599,6 +602,7 @@ export function ProjectVideosTab({
                           canDeleteOwnDraft={canDeleteOwnDraft}
                           canRate={canRate}
                           canManageFolders={canManageFolders}
+                          canAssignTags={canAssignTags}
                           onMove={() =>
                             setMoving({ videoIds: [video.id], folderIds: [], label: video.title })
                           }

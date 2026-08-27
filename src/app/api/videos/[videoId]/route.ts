@@ -5,6 +5,7 @@ import { getVersion, listVersions } from "@/server/videos/version-service";
 import { deleteNewestVersion } from "@/server/videos/version-deletion";
 import { workflowCapabilitiesFor } from "@/server/workflow/capabilities";
 import { deleteRefusalReason, deleteRemoves, mayDeleteVideo } from "@/lib/video-deletion";
+import { describeVideoChange } from "@/server/videos/describe-change";
 import { forbidden } from "@/lib/errors";
 import { requireVideoContext } from "@/server/permissions/permission-service";
 import { getVideoDto, softDeleteVideo, updateVideo } from "@/server/videos/video-service";
@@ -45,12 +46,19 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
     const changes = updateVideoSchema.parse(await readJsonBody(request));
 
     // Archiving is an admin action; moving belongs to whoever arranges the
-    // project; editing metadata is a creator action.
+    // project; filing under a tag is everybody's; editing metadata is a
+    // creator action. Each is decided by what the request actually changes,
+    // so tagging does not quietly require the right to rename.
+    const only = (field: keyof typeof changes) =>
+      changes[field] !== undefined && Object.keys(changes).length === 1;
+
     const capability = changes.lifecycleStatus
       ? "video.archive"
-      : changes.folderId !== undefined && Object.keys(changes).length === 1
+      : only("folderId")
         ? "folder.manage"
-        : "video.updateMetadata";
+        : only("tagIds")
+          ? "tag.assign"
+          : "video.updateMetadata";
     const context = await requireVideoContext(videoId, capability);
 
     // The destination is resolved against this video's own project, so a
@@ -70,16 +78,20 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/videos/[vi
       context.user.id,
     );
 
+    // What actually changed, in the words somebody reading the log would use.
+    // Every edit used to be filed as `Updated "IMG_7402"`, which is the same
+    // line whether a title was fixed, a reviewer swapped or a tag put on — and
+    // two of them in a row said nothing at all about what happened.
+    const described = await describeVideoChange(context.video, updated, changes);
+
     await recordActivity({
       projectId: context.project._id,
       videoId: updated._id,
       actor: { type: "user", userId: context.user.id },
-      action: changes.lifecycleStatus ? "video.archived" : "video.renamed",
+      action: described.action,
       entityType: "video",
       entityId: idToString(updated._id),
-      summary: changes.lifecycleStatus
-        ? `Set "${updated.title}" to ${changes.lifecycleStatus}`
-        : `Updated "${updated.title}"`,
+      summary: described.summary,
       metadata: { fields: Object.keys(changes).join(",") },
     });
 

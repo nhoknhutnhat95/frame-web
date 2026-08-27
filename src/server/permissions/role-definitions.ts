@@ -58,8 +58,17 @@ export type Capability =
   | "activity.viewClient"
   | "notification.receiveInternal";
 
-/** Everyone who can open the project at all. */
-const BASE_VIEW: Capability[] = ["project.view", "video.view"];
+/**
+ * Everyone who can open the project at all.
+ *
+ * Tagging is here rather than with the editing capabilities: a tag is how
+ * somebody finds their way back to a piece of work, and the person who needs to
+ * find it is not always the person allowed to rename it. Making one is the same
+ * act — you cannot file under a label that does not exist yet. Renaming and
+ * archiving tags stay an admin's, because those reach across every asset the
+ * tag is on.
+ */
+const BASE_VIEW: Capability[] = ["project.view", "video.view", "tag.assign"];
 
 const VIEWER: Capability[] = [
   ...BASE_VIEW,
@@ -87,7 +96,6 @@ const CONTENT_CREATOR: Capability[] = [
   "video.updateMetadata",
   "version.upload",
   "video.deleteOwnDraft",
-  "tag.assign",
   // Whoever puts the content in the project is who arranges it.
   "folder.manage",
   "review.submitInternal",

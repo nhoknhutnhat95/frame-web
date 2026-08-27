@@ -156,9 +156,12 @@ function actions(): Action[] {
       call: () => ({ method: "GET", url: `/api/projects/${world.projectId}/reviewers` }),
     },
     {
+      // Making one is part of filing, so it went where filing is: everybody.
+      // Renaming and archiving a tag stay `tag.manage`, because those reach
+      // across every asset the tag is already on.
       name: "create a tag",
-      capability: "tag.manage",
-      allowed: ADMIN,
+      capability: "tag.assign",
+      allowed: ALL,
       call: () => ({
         method: "POST",
         url: `/api/projects/${world.projectId}/tags`,
@@ -183,6 +186,16 @@ function actions(): Action[] {
         method: "POST",
         url: `/api/projects/${world.projectId}/move`,
         body: { videoIds: [world.videoId], folderIds: [], destinationFolderId: world.folderId },
+      }),
+    },
+    {
+      name: "put a tag on an asset",
+      capability: "tag.assign",
+      allowed: ALL,
+      call: () => ({
+        method: "PATCH",
+        url: `/api/videos/${world.videoId}`,
+        body: { tagIds: [] },
       }),
     },
     {

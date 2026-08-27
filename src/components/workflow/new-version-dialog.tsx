@@ -81,6 +81,7 @@ function stripExtension(name: string): string {
 export function NewVersionDialog({
   open,
   onOpenChange,
+  projectId,
   videos,
   forVideo,
   tags,
@@ -278,7 +279,13 @@ export function NewVersionDialog({
           {/* Filed as it is made. A version joins a card that is already filed,
               so the question only belongs on the form that creates one. */}
           {isNewVersion ? null : (
-            <TagPicker tags={tags} selected={tagIds} onChange={setTagIds} label="Tags (optional)" />
+            <TagPicker
+              tags={tags}
+              selected={tagIds}
+              onChange={setTagIds}
+              label="Tags (optional)"
+              projectId={projectId}
+            />
           )}
 
           {needsAScript && !isNewVersion ? (

@@ -14,6 +14,7 @@ import {
   MessageSquare,
   MoreHorizontal,
   MoveRight,
+  Plus,
   Tag as TagIcon,
   Pencil,
   Upload,
@@ -41,6 +42,14 @@ import {
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { VideoSettingsDialog } from "@/components/workflow/video-settings-dialog";
+import { NewTagForm } from "@/components/workflow/new-tag-form";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { DragPreview } from "@/components/workflow/drag-preview";
 import { ThumbnailScrubber } from "@/components/workflow/thumbnail-scrubber";
@@ -95,6 +104,12 @@ interface VideoCardProps {
   canRate: boolean;
   /** Moving between folders. */
   canManageFolders: boolean;
+  /**
+   * Filing it under a tag, which everybody in the project may do — including
+   * making the tag. It is not the same right as editing the asset: the person
+   * who needs to find something again is not always the one who may rename it.
+   */
+  canAssignTags: boolean;
   onMove: () => void;
   /** Writes what this drag carries. */
   onDragStart: (dataTransfer: DataTransfer) => void;
@@ -124,6 +139,7 @@ export function VideoCard({
   canDeleteOwnDraft,
   canRate,
   canManageFolders,
+  canAssignTags,
   onMove,
   onDragStart,
   onUploadVersion,
@@ -147,6 +163,7 @@ export function VideoCard({
    * sent the removal as if the addition had never happened.
    */
   const [pendingTagIds, setPendingTagIds] = useState<string[] | null>(null);
+  const [makingTag, setMakingTag] = useState(false);
   const shownTagIds = pendingTagIds ?? video.tagIds;
   const [isDragging, setIsDragging] = useState(false);
   const preview = useRef<HTMLDivElement>(null);
@@ -377,19 +394,30 @@ export function VideoCard({
       : []),
     // Only where there are tags to put on: a submenu opening onto nothing is
     // worse than no submenu, because it reads as something being broken.
-    ...(canEdit && tags.length > 0
+    ...(canAssignTags
       ? ([
           {
             key: "tags",
             label: "Tags",
             icon: TagIcon,
-            items: tags.map((tag) => ({
-              key: tag.id,
-              label: tag.name,
-              icon: TagIcon,
-              checked: shownTagIds.includes(tag.id),
-              onSelect: () => void toggleTag(tag.id),
-            })),
+            items: [
+              ...tags.map((tag) => ({
+                key: tag.id,
+                label: tag.name,
+                icon: TagIcon,
+                checked: shownTagIds.includes(tag.id),
+                onSelect: () => void toggleTag(tag.id),
+              })),
+              // Last, and always there: a project with no tags yet still has to
+              // offer the way to make the first one.
+              {
+                key: "new-tag",
+                label: "New tag…",
+                icon: Plus,
+                separatorBefore: tags.length > 0,
+                onSelect: () => setMakingTag(true),
+              },
+            ],
           },
         ] as CardAction[])
       : []),
@@ -733,6 +761,29 @@ export function VideoCard({
           canAssignReviewers={canAdminister}
         />
       ) : null}
+
+      {/* Making a tag from the menu that was about to put one on. A dialog
+          rather than a row that turns into a field, because a menu closes the
+          moment focus leaves it and a field inside one cannot be typed in. */}
+      <Dialog open={makingTag} onOpenChange={setMakingTag}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>New tag</DialogTitle>
+            <DialogDescription>
+              It goes on “{video.title}” as soon as it exists, and everybody in the project can use
+              it afterwards.
+            </DialogDescription>
+          </DialogHeader>
+          <NewTagForm
+            projectId={projectId}
+            onCancel={() => setMakingTag(false)}
+            onCreated={(tag) => {
+              setMakingTag(false);
+              void toggleTag(tag.id);
+            }}
+          />
+        </DialogContent>
+      </Dialog>
 
       <AlertDialog open={confirming != null} onOpenChange={(open) => !open && setConfirming(null)}>
         <AlertDialogContent>

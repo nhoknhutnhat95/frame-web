@@ -131,7 +131,12 @@ export function VideoSettingsDialog({
             />
           </div>
 
-          <TagPicker tags={tags} selected={tagIds} onChange={setTagIds} />
+          <TagPicker
+            tags={tags}
+            selected={tagIds}
+            onChange={setTagIds}
+            projectId={projectId}
+          />
 
           {canAssignReviewers ? (
             <>

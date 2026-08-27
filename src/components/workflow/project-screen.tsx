@@ -57,6 +57,7 @@ interface ProjectScreenProps {
   folderOptions: FolderOptionDto[];
   currentFolderId: string | null;
   canManageFolders: boolean;
+  canAssignTags: boolean;
   canEditVideos: boolean;
   canAdministerVideos: boolean;
   canDeleteOwnDraft: boolean;
@@ -201,6 +202,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
         folderOptions={props.folderOptions}
         currentFolderId={props.currentFolderId}
         canManageFolders={props.canManageFolders}
+        canAssignTags={props.canAssignTags}
         canEditVideos={props.canEditVideos}
         canAdministerVideos={props.canAdministerVideos}
         canDeleteOwnDraft={props.canDeleteOwnDraft}

@@ -25,7 +25,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/projects/[p
     const input = createTagSchema.parse(await readJsonBody(request));
 
     const context = await requireProjectContext(projectId);
-    assertCan(context, "tag.manage");
+    // Making one, not administering them: you cannot file something under a
+    // label that does not exist yet, so whoever may tag may also make a tag.
+    // Renaming and archiving stay `tag.manage`, because those reach across
+    // every asset the tag is already on.
+    assertCan(context, "tag.assign");
 
     const tag = await createTag({
       project: context.project,
