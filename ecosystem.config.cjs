@@ -32,10 +32,27 @@
  */
 const workerArgs = (script) => `--conditions react-server scripts/${script} --watch`;
 
+/**
+ * Where every one of these runs from, pinned rather than inherited.
+ *
+ * PM2 takes the working directory from wherever `pm2 start` was called, and the
+ * scripts below are relative paths, so a start from the wrong shell finds no
+ * `node_modules` and says so. The quieter failure is `STORAGE_ROOT`: it is
+ * resolved with `path.resolve(process.cwd(), …)`, so a relative one points at a
+ * different directory for every process that disagrees about where it is —
+ * the web process writes an upload into a folder the transcoder never looks in,
+ * and neither of them reports anything wrong.
+ *
+ * An absolute `STORAGE_ROOT` is the belt to this brace, and worth setting even
+ * with this here.
+ */
+const cwd = __dirname;
+
 module.exports = {
   apps: [
     {
       name: "frame-web",
+      cwd,
       // The binary rather than `pnpm start`, so PM2 supervises the server
       // itself instead of a package manager that would sit between them.
       script: "node_modules/next/dist/bin/next",
@@ -49,19 +66,39 @@ module.exports = {
     },
     {
       name: "frame-deadlines",
+      cwd,
+      // Two settings, and both are needed because `.bin/tsx` is a `/bin/sh`
+      // shim rather than a Node file.
+      //
+      // `exec_mode: "fork"` — and `instances` left out, because setting it is
+      // what puts PM2 into cluster mode. Cluster forks through Node's own
+      // `cluster` module, which can only fork JavaScript; it died instantly and
+      // wrote nothing to either log, so the symptom was two workers that had
+      // never run and a deadline nobody enforced.
+      //
+      // `interpreter: "none"` — fork mode alone is not enough. PM2 still
+      // `require()`s the script into a Node wrapper, and Node reads the shim's
+      // first shell comment as a syntax error. This tells PM2 to execute the
+      // file the way a shell would.
+      //
+      // `frame-web` survived both mistakes only because Next's binary happens
+      // to be a real Node file.
+      exec_mode: "fork",
+      interpreter: "none",
       script: "node_modules/.bin/tsx",
       args: workerArgs("process-review-deadlines.ts"),
       env: { NODE_ENV: "production" },
-      instances: 1,
     },
     {
       name: "frame-transcodes",
+      cwd,
       // Needs ffmpeg and ffprobe on PATH, or FFMPEG_PATH and FFPROBE_PATH
       // pointing at them. It is the only process here that shells out.
+      exec_mode: "fork",
+      interpreter: "none",
       script: "node_modules/.bin/tsx",
       args: workerArgs("process-transcodes.ts"),
       env: { NODE_ENV: "production" },
-      instances: 1,
       // Transcoding holds memory for the length of a job, so a ceiling here is
       // a restart between jobs rather than a killed one.
       max_memory_restart: "2G",
