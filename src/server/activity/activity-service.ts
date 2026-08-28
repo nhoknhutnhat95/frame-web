@@ -8,7 +8,7 @@ import {
   type ActivityEntityType,
   type ActivityLogDocument,
 } from "@/server/db/collections";
-import { cursorFilter, decodeCursor, encodeCursor, sortSpec } from "@/server/db/cursor";
+import { allOf, cursorFilter, decodeCursor, encodeCursor, sortSpec } from "@/server/db/cursor";
 import { idToString } from "@/server/db/serialize";
 import { resolveUserNames } from "@/server/db/users";
 
@@ -201,9 +201,7 @@ export async function listActivity(
   const cursor = decodeCursor(input.cursor);
   const sortField = { field: "createdAt", direction: -1 } as const;
 
-  const filter: Filter<ActivityLogDocument> = {
-    ...cursorFilter<ActivityLogDocument>(cursor, sortField),
-  };
+  const filter: Filter<ActivityLogDocument> = {};
 
   if (input.projectId) filter.projectId = input.projectId;
   if (input.videoId) filter.videoId = input.videoId;
@@ -216,15 +214,25 @@ export async function listActivity(
       : ({ $in: input.visibleProjectIds } as never);
   }
 
+  // In a client-only project, only client-visible events are readable.
+  let visible: Filter<ActivityLogDocument> | null = null;
   const clientOnly = input.clientOnlyProjectIds;
   if (clientOnly && clientOnly.size > 0) {
-    // In a client-only project, only client-visible events are readable.
     const clientIds = [...clientOnly].map((id) => ObjectId.createFromHexString(id));
-    filter.$or = [
-      { projectId: { $nin: clientIds } },
-      { projectId: { $in: clientIds }, clientVisible: true },
-    ];
+    visible = {
+      $or: [
+        { projectId: { $nin: clientIds } },
+        { projectId: { $in: clientIds }, clientVisible: true },
+      ],
+    };
   }
+
+  // Combined rather than assigned one after the other: both of these are `$or`s
+  // and the second would replace the first. The one that lost was the cursor.
+  Object.assign(
+    filter,
+    allOf<ActivityLogDocument>(cursorFilter<ActivityLogDocument>(cursor, sortField), visible),
+  );
 
   const documents = await activity
     .find(filter)

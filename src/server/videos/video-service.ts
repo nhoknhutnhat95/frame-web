@@ -26,6 +26,7 @@ import {
   type VideoVersionWorkflowStatus,
 } from "@/server/db/collections";
 import {
+  allOf,
   cursorFilter,
   decodeCursor,
   encodeCursor,
@@ -204,7 +205,6 @@ export async function listVideos(
   const filter: Filter<VideoDocument> = {
     projectId: input.projectId,
     lifecycleStatus: "active",
-    ...cursorFilter<VideoDocument>(cursor, sortField),
   };
 
   if (input.folderId !== undefined) {
@@ -220,11 +220,20 @@ export async function listVideos(
       input.assignedToUserId;
   }
 
+  // A search across two fields is an `$or`, and so is the keyset. Assigned one
+  // after the other, the search replaces the cursor — and a board that has been
+  // searched then answers "load more" with the first page, for ever.
+  let matching: Filter<VideoDocument> | null = null;
   if (input.search?.trim()) {
     // Escaped literal, never interpreted as a pattern.
     const pattern = new RegExp(input.search.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
-    filter.$or = [{ title: pattern }, { description: pattern }];
+    matching = { $or: [{ title: pattern }, { description: pattern }] };
   }
+
+  Object.assign(
+    filter,
+    allOf<VideoDocument>(cursorFilter<VideoDocument>(cursor, sortField), matching),
+  );
 
   // The collation goes on the whole query or none of it: the keyset filter
   // above compares titles too, and a cursor that compared them one way while

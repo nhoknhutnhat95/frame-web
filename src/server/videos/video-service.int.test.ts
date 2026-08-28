@@ -618,4 +618,42 @@ describe("video summaries for the project grid", () => {
 
     expect(seen.slice().sort()).toEqual(["Apple", "Banana", "apple"]);
   });
+
+  /**
+   * Paging a board that has been searched.
+   *
+   * The search is an `$or` across the title and the description, and so is the
+   * keyset that finds the next page. Assigned into the same filter one after
+   * the other, the search replaced the cursor and every "load more" answered
+   * with the first page again — in perfect order, which is what made it
+   * invisible.
+   *
+   * Bounded, because the bug this was written for does not terminate.
+   */
+  it("hands every match to a searched board exactly once", async () => {
+    for (const title of ["Cut một", "Cut hai", "Cut ba", "Cut bốn", "Cut năm", "Bản khác"]) {
+      const video = await makeVideo(project, { createdBy: creator.userId, title });
+      await makeVersion(project, video, { uploadedBy: creator.userId });
+    }
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+
+    for (let page = 0; page < 10; page += 1) {
+      const result = await listVideos({
+        projectId: project._id,
+        search: "Cut",
+        sort: "name-asc",
+        limit: 2,
+        cursor,
+      });
+      seen.push(...result.items.map((item) => item.title));
+      if (!result.nextCursor) break;
+      cursor = result.nextCursor;
+    }
+
+    expect(seen).toHaveLength(5);
+    expect(new Set(seen).size).toBe(5);
+    expect(seen).not.toContain("Bản khác");
+  });
 });

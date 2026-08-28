@@ -2980,9 +2980,41 @@ asset board and the folder tree and missed this one, which has `name-asc` and
 among the As on the other. The `byName` flag moved onto `CursorField`, where
 both services read it from.
 
-Found while reading for this and not fixed here: `listActivity` builds its
-filter by spreading `cursorFilter(...)`, which returns an `$or`, and then
-assigns `filter.$or` again for client-visible scoping. The second assignment
-replaces the first, so a viewer with any client-only project loses the cursor
-and "load more" returns the first page for ever. It is a correctness bug rather
-than an index one and wants its own test.
+Found while reading for this: `listActivity` loses its cursor to the
+client-visibility rule. D115 has it — and it turned out not to be alone.
+
+## D115 — Two `$or`s in one filter, and the one that lost was the cursor
+
+`listActivity` built its filter by spreading `cursorFilter(...)` — which returns
+an `$or` — and then assigned `filter.$or` again for the client-visibility rule.
+The second assignment replaced the first. Any viewer with a client-only project
+lost the keyset entirely, so "load more" returned the first page, and then the
+first page again.
+
+Reading for it turned up a second one on a busier screen: `listVideos` does the
+same thing with its search, which is an `$or` across the title and the
+description. A board that has been searched could not be paged past its first
+page either.
+
+**What makes this shape dangerous is that it looks right.** A filter missing its
+keyset still returns a page, still in perfect order, still respecting every
+other condition. Nothing errors and nothing is out of place. The only way to see
+it is to page all the way through and ask whether you saw each row once — which
+is what both new tests do, bounded, because the bug does not terminate.
+
+`allOf` sits next to `cursorFilter` in the same file, because that is where the
+hazard comes from: it is the function whose return value gets overwritten. It
+drops empty conditions and returns a single one unwrapped, so a first page with
+no search is still a plain filter rather than an `$and` of one thing.
+
+A rule in `cursor.test.ts` fails on an assignment to `.$or` or `.$and` in any
+file that uses a cursor. Both offenders would have been caught by it on the day
+they were written.
+
+**One of the tests here was written weak and then rewritten.** The check that a
+client reviewer still cannot see internal events recorded one and asserted it
+was absent — but the feed is newest first, so a freshly written row lands on the
+first page, and the first page is the one page a broken combination still
+filters correctly. It survived the mutation that drops the visibility rule
+entirely. Dated back so the second page has to reach it, it fails as it should.
+The test was asking its question on the only page that could not answer it.

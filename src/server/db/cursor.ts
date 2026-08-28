@@ -83,6 +83,32 @@ export function cursorFilter<T>(
   } as Filter<T>;
 }
 
+/**
+ * Every one of these conditions, where more than one of them is an `$or`.
+ *
+ * `cursorFilter` returns an `$or`. So does a search across a title and a
+ * description, and so does a visibility rule that reads one set of projects
+ * differently from the rest. Written into the same filter object, the last one
+ * assigned wins and the others simply vanish.
+ *
+ * What vanishes quietly is the cursor, because a query without it still returns
+ * a page in perfect order — the first page, and then the first page again. The
+ * feed looks like it is working right up until somebody scrolls.
+ *
+ * Empty conditions are dropped, and a single one is returned as it is, so this
+ * adds no `$and` to a query that does not need one.
+ */
+export function allOf<T>(...conditions: Array<Filter<T> | null | undefined>): Filter<T> {
+  const present = conditions.filter(
+    (condition): condition is Filter<T> =>
+      condition != null && Object.keys(condition).length > 0,
+  );
+
+  if (present.length === 0) return {};
+  if (present.length === 1) return present[0];
+  return { $and: present } as Filter<T>;
+}
+
 export function sortSpec({ field, direction }: CursorField): Sort {
   return { [field]: direction, _id: direction };
 }
