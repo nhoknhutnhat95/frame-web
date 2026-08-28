@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
-import { formatRelativeTime } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import type { VersionSummaryDto } from "@/types/workflow-dto";
 
@@ -77,7 +77,7 @@ export function VersionSelector({ versions, selectedId }: VersionSelectorProps) 
                 </span>
               ) : null}
               <span className="ml-auto text-[10px] text-muted-foreground">
-                {formatRelativeTime(version.createdAt)}
+                <RelativeTime value={version.createdAt} />
               </span>
             </div>
             <div className="flex w-full items-center gap-2 pl-5">

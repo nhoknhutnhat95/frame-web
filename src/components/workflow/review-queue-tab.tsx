@@ -7,7 +7,8 @@ import { WorkflowStageTrack } from "@/components/workflow/workflow-stage-track";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { KindTag } from "@/components/media/kind-icon";
 import { useNow } from "@/hooks/use-now";
-import { formatRemaining, formatRelativeTime } from "@/lib/format";
+import { formatRemaining } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import type { VideoSummaryDto, WorkflowStatusDto } from "@/types/workflow-dto";
 
@@ -123,7 +124,7 @@ export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
                       </span>
                       <span className="block truncate text-xs text-muted-foreground">
                         v{video.currentVersionNumber} · {video.createdByName ?? "Không rõ"} ·{" "}
-                        {formatRelativeTime(video.updatedAt)}
+                        <RelativeTime value={video.updatedAt} />
                         {video.waitingOnNames.length > 0 ? (
                           <>
                             {" · "}

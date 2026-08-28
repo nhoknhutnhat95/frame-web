@@ -1,7 +1,7 @@
 "use client";
 
 import { Bot, Check, CircleDashed, MinusCircle, ShieldAlert, Sparkles, User } from "lucide-react";
-import { formatRelativeTime } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import type {
   DecisionSummaryDto,
@@ -129,7 +129,7 @@ export function ChangesPanel({
                       <span className="text-muted-foreground">
                         {" "}
                         · {decision.stage === "internal" ? "Nội bộ" : "Khách"} ·{" "}
-                        {formatRelativeTime(decision.createdAt)}
+                        <RelativeTime value={decision.createdAt} />
                       </span>
                     </p>
                     <p className="flex items-center gap-1 text-[11px] text-muted-foreground">

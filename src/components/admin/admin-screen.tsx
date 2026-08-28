@@ -18,7 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WorkerPanel } from "@/components/admin/worker-panel";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import { formatRelativeTime } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import type { AdminUser } from "@/server/admin/admin-service";
 import type { ActivityDto } from "@/server/activity/activity-service";
@@ -171,7 +171,7 @@ export function AdminScreen({
                 <div key={entry.id} data-testid="audit-row" className="px-4 py-3">
                   <p className="text-sm">{entry.summary}</p>
                   <p className="text-xs text-muted-foreground">
-                    {entry.actorName} · {formatRelativeTime(entry.createdAt)} · {entry.action}
+                    {entry.actorName} · <RelativeTime value={entry.createdAt} /> · {entry.action}
                   </p>
                 </div>
               ))

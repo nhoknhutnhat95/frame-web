@@ -34,8 +34,15 @@ const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ["minute", 60 * 1000],
 ];
 
-/** "Sửa 7g trước"-style label. Deterministic given `now`, so it is testable. */
-export function formatRelativeTime(input: string | Date, now: Date = new Date()): string {
+/**
+ * "Sửa 7g trước"-style label.
+ *
+ * `now` is required, with no default. A default is how fifteen callers ended up
+ * taking the clock of whichever process happened to run them — which in a
+ * client component is two processes, and a hydration mismatch. Render one
+ * through `RelativeTime`, whose clock belongs to the reader.
+ */
+export function formatRelativeTime(input: string | Date, now: Date): string {
   const date = typeof input === "string" ? new Date(input) : input;
   const elapsed = date.getTime() - now.getTime();
   if (!Number.isFinite(elapsed)) return "Không rõ";

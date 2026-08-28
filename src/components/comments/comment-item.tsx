@@ -12,7 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { COMMENT_MAX_LENGTH, type TimeFormat } from "@/lib/constants";
-import { formatRelativeTime, initialsOf } from "@/lib/format";
+import { initialsOf } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { formatTimeByFormat, normalizeFps } from "@/lib/timecode";
 import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
 import { cn } from "@/lib/utils";
@@ -108,7 +109,7 @@ export function CommentItem({
               <span className="text-[10px] text-muted-foreground uppercase">Khách</span>
             ) : null}
             <span className="text-xs text-muted-foreground">
-              {formatRelativeTime(comment.createdAt)}
+              <RelativeTime value={comment.createdAt} />
             </span>
             {comment.editedAt ? (
               <span className="text-xs text-muted-foreground">(đã sửa)</span>

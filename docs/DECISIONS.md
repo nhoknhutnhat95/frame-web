@@ -2788,3 +2788,41 @@ It runs over every root, not just the two with JSX in them, because more than
 half of what it found was on the server — refusals, notification bodies, and
 log summaries that reach a reader through the API rather than through a
 component.
+
+## D110 — Fifteen more clocks the server had no business reading
+
+D103 fixed the countdown and left every other relative time alone. They were
+all the same shape — `formatRelativeTime(x)` with the `now` parameter defaulted
+to `new Date()` — so each one silently read the clock of whichever process ran
+it. In a client component that is two processes, and the reported mismatch was
+an asset card whose HTML said "16g trước" and whose first frame said "4g
+trước": twelve hours apart, because the HTML was that much older than the
+browser reading it.
+
+The formatter itself was never wrong. `formatRelativeTime` is a pure function
+of `(date, now)`; the defaulted argument was the whole bug, and a default is
+the kind of convenience that hides exactly this.
+
+So there is one `RelativeTime` component. It holds `useNow`, renders a dash on
+the server pass and on the first client pass — which is what makes the two
+identical — and the real distance after that. The absolute date goes in its
+title for the same reason D103 gives: a timezone only means something once
+there is a reader in one.
+
+Two things enforce it, and they are different in kind. The `now` parameter is
+required now, so the accidental version is a type error. A rule in
+`no-implicit-locale.test.ts` keeps the call itself inside the two files that
+own a clock, so the deliberate version — a component passing `new Date()`
+itself — is a failing test.
+
+The component's own tests are in two halves, because the first half alone is
+satisfied by a component that renders a dash for ever: the server pass must be
+identical twelve hours apart, and the browser pass must actually say "12g
+trước".
+
+Still outstanding, and worth naming: `formatAbsoluteDate` has the same problem
+one layer down. It names its locale but not its timezone, so a server component
+formatting a date shows every reader the server's zone. It matches today only
+because this machine runs both halves. That is a separate decision about what
+an absolute time should say before the browser has spoken, and it has not been
+made.

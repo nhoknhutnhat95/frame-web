@@ -41,6 +41,15 @@ function filesUnder(directory: string): string[] {
 const IMPLICIT_LOCALE =
   /new Intl\.\w+Format\s*\(\s*(?:undefined|\))|\.toLocale(?:Date|Time)?String\s*\(\s*(?:undefined|\))/;
 
+/** Working out how long ago something was. */
+const RELATIVE_TIME = /formatRelativeTime\s*\(/;
+
+/**
+ * The two files allowed to: the formatter itself, and the component that holds
+ * the reader's clock and hands it over.
+ */
+const OWNS_A_CLOCK = /[\\/]lib[\\/]format\.ts$|[\\/]common[\\/]relative-time\.tsx$/;
+
 /** Line endings, whichever way the file happens to be stored. */
 const NEWLINE = /\r?\n/;
 
@@ -63,5 +72,39 @@ describe("date formatting", () => {
     }
 
     expect(offenders, "format these through `formatAbsoluteDate` instead").toEqual([]);
+  });
+
+  /**
+   * A distance from now, worked out somewhere that has no reader.
+   *
+   * The same failure one step along: not the locale this time but the clock.
+   * `formatRelativeTime` used to default its `now` to `new Date()`, so every
+   * caller silently read whichever process ran it, and a client component runs
+   * in two. It showed as a card whose HTML said "16g trước" and whose first
+   * frame said "4g trước".
+   *
+   * The parameter is required now, which stops the accident. This stops the
+   * deliberate version — a caller passing `new Date()` itself — by keeping the
+   * call in the one component that has a clock belonging to the reader.
+   */
+  it("works out a distance from now in one place, which has the reader's clock", () => {
+    const offenders: string[] = [];
+
+    for (const root of ROOTS) {
+      for (const file of filesUnder(root)) {
+        if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) continue;
+        if (OWNS_A_CLOCK.test(file)) continue;
+
+        readFileSync(file, "utf8")
+          .split(NEWLINE)
+          .forEach((line, index) => {
+            if (RELATIVE_TIME.test(line)) {
+              offenders.push(`${file}:${index + 1}  ${line.trim().slice(0, 90)}`);
+            }
+          });
+      }
+    }
+
+    expect(offenders, "render these through `<RelativeTime>` instead").toEqual([]);
   });
 });

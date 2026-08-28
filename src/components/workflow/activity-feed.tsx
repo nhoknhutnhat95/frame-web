@@ -5,7 +5,7 @@ import { Bot, Loader2, User, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/common/empty-state";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import { formatRelativeTime } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { toast } from "sonner";
 import type { ActivitySummaryDto } from "@/types/workflow-dto";
 
@@ -76,7 +76,7 @@ export function ActivityFeed({
               <div className="min-w-0 flex-1">
                 <p className="text-sm break-words">{entry.summary}</p>
                 <p className="text-xs text-muted-foreground">
-                  {entry.actorName} · {formatRelativeTime(entry.createdAt)}
+                  {entry.actorName} · <RelativeTime value={entry.createdAt} />
                 </p>
               </div>
             </li>

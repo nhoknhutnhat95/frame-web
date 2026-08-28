@@ -14,8 +14,7 @@ import {
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import { formatAbsoluteDate, formatRelativeTime } from "@/lib/format";
-import { useNow } from "@/hooks/use-now";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import type { WorkerStatusDto } from "@/server/workers/worker-status";
 
@@ -69,8 +68,6 @@ export function WorkerPanel() {
   const [error, setError] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [pausing, setPausing] = useState<string | null>(null);
-  // Null on the server, so the ages below render identically on both passes.
-  const now = useNow();
 
   const load = useCallback(async () => {
     try {
@@ -217,24 +214,14 @@ export function WorkerPanel() {
               <dl className="flex shrink-0 flex-col items-end gap-0.5 text-xs text-muted-foreground">
                 <div className="flex gap-1.5">
                   <dt>Lượt gần nhất</dt>
-                  <dd
-                    className="font-medium text-foreground"
-                    title={worker.lastRunAt ? formatAbsoluteDate(worker.lastRunAt) : undefined}
-                  >
-                    {worker.lastRunAt && now != null
-                      ? formatRelativeTime(worker.lastRunAt, new Date(now))
-                      : "—"}
+                  <dd>
+                    <RelativeTime value={worker.lastRunAt} className="font-medium text-foreground" />
                   </dd>
                 </div>
                 <div className="flex gap-1.5">
                   <dt>Khởi động</dt>
-                  <dd
-                    className="font-medium text-foreground"
-                    title={worker.startedAt ? formatAbsoluteDate(worker.startedAt) : undefined}
-                  >
-                    {worker.startedAt && now != null
-                      ? formatRelativeTime(worker.startedAt, new Date(now))
-                      : "—"}
+                  <dd>
+                    <RelativeTime value={worker.startedAt} className="font-medium text-foreground" />
                   </dd>
                 </div>
                 {worker.intervalSeconds ? (

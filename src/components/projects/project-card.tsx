@@ -11,7 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ACCENT_CLASS } from "@/lib/constants";
-import { formatRelativeTime } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import type { ProjectDto } from "@/types/dto";
 
@@ -79,7 +79,7 @@ export function ProjectCard({
       <div className="flex items-center justify-between gap-2 px-1 pt-2">
         <p className="truncate text-xs text-muted-foreground">
           {project.assetCount > 0 ? `${project.assetCount} nội dung · ` : ""}
-          Sửa {formatRelativeTime(project.updatedAt)}
+          Sửa <RelativeTime value={project.updatedAt} />
         </p>
 
         {hasMenu ? (

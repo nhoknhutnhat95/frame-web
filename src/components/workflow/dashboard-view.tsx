@@ -15,7 +15,7 @@ import {
 import { EmptyState } from "@/components/common/empty-state";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
-import { formatRelativeTime } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 
 /** The role-aware dashboard: what needs this person's attention, and the numbers. */
@@ -155,7 +155,7 @@ export function DashboardView({ data, overview }: DashboardViewProps) {
                           <span className="block truncate text-sm">{item.title}</span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {item.projectName} · v{item.versionNumber} ·{" "}
-                            {formatRelativeTime(item.updatedAt)}
+                            <RelativeTime value={item.updatedAt} />
                           </span>
                         </span>
 

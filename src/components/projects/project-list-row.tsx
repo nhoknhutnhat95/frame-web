@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { ACCENT_CLASS } from "@/lib/constants";
-import { formatRelativeTime } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import type { ProjectCardActions } from "@/components/projects/project-card";
 import type { ProjectDto } from "@/types/dto";
@@ -78,7 +78,7 @@ export function ProjectListRow({
           {project.assetCount} video
         </span>
         <span className="hidden w-32 shrink-0 text-xs text-muted-foreground md:block">
-          Sửa {formatRelativeTime(project.updatedAt)}
+          Sửa <RelativeTime value={project.updatedAt} />
         </span>
       </Link>
 

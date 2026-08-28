@@ -58,9 +58,9 @@ import {
   formatAbsoluteDate,
   formatBytes,
   formatDuration,
-  formatRelativeTime,
   initialsOf,
 } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { ASSET_COLUMNS, NotApplicable } from "@/components/workflow/asset-columns";
 import { RatingStars } from "@/components/workflow/rating-stars";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
@@ -722,7 +722,7 @@ export function VideoCard({
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <span className="truncate">{video.createdByName ?? "Không rõ"}</span>
               <span>·</span>
-              <span className="shrink-0">{formatRelativeTime(video.updatedAt)}</span>
+              <RelativeTime value={video.updatedAt} className="shrink-0" />
             </p>
 
             {videoTags.length > 0 ? (

@@ -7,7 +7,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
-import { formatRelativeTime } from "@/lib/format";
+import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import type { NotificationSummaryDto } from "@/types/workflow-dto";
 
@@ -151,7 +151,7 @@ export function NotificationBell() {
                       {notification.body}
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
-                      {formatRelativeTime(notification.createdAt)}
+                      <RelativeTime value={notification.createdAt} />
                     </p>
                   </button>
                 </li>
