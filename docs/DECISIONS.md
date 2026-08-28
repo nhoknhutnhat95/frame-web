@@ -2826,3 +2826,33 @@ formatting a date shows every reader the server's zone. It matches today only
 because this machine runs both halves. That is a separate decision about what
 an absolute time should say before the browser has spoken, and it has not been
 made.
+
+## D111 — The app is written in Vietnam time, and says so
+
+D110 left this open and it is now settled: every date this app renders is in
+`Asia/Ho_Chi_Minh`, whoever is reading and wherever the server is.
+
+The alternative was to defer to the reader's own zone, which is what `Intl`
+does when nobody names one. It sounds more considerate and is wrong here for
+two reasons. The deadlines this app enforces are agreed in Vietnam time — a
+review due "cuối ngày thứ sáu" is a Vietnamese Friday, not the reader's — so a
+date shown in another zone is not a translation but a different fact. And an
+unnamed zone is not the reader's zone anyway: it is whichever process ran the
+formatter, which for a client component is the server for the HTML and the
+browser for the hydration.
+
+One constant, `TIME_ZONE`, in the one place that formats an absolute date. The
+guard sits beside the locale rule it belongs with: an `Intl.DateTimeFormat`
+built without a `timeZone` in its options fails the test, and only as far as
+those options close — a `timeZone` further down the file belongs to some other
+call.
+
+The test moves the process to UTC and then to Los Angeles and demands the same
+answer. The instant it uses is 17:34 UTC, which is half past midnight the
+following day in Hanoi: the day and the time both have to move for it to pass,
+so a formatter left on the server's zone cannot slip through by agreeing about
+one of them. Without the pin it reads "17:34 27 thg 8" on a UTC server and
+"10:34" on an American one.
+
+This does not touch what is stored. Every instant in the database is UTC and
+stays that way; the zone is a fact about how it is written down.

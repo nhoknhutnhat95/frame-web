@@ -26,6 +26,18 @@ export function formatDuration(ms: number | null | undefined): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`;
 }
 
+/**
+ * The timezone every date in this app is written in.
+ *
+ * Pinned rather than read from whoever is looking. `Intl` without a `timeZone`
+ * uses the zone of the process that runs it — which for a client component is
+ * the server for the HTML and the browser for the hydration, two answers, and
+ * neither of them chosen. The deadlines this app enforces are agreed in
+ * Vietnam time, so that is what a date means here regardless of where it is
+ * read.
+ */
+export const TIME_ZONE = "Asia/Ho_Chi_Minh";
+
 const RELATIVE_UNITS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ["year", 365 * 24 * 60 * 60 * 1000],
   ["month", 30 * 24 * 60 * 60 * 1000],
@@ -74,6 +86,7 @@ export function formatAbsoluteDate(input: string | Date): string {
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: TIME_ZONE,
   }).format(date);
 }
 

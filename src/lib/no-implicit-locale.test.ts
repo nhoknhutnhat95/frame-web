@@ -50,6 +50,17 @@ const RELATIVE_TIME = /formatRelativeTime\s*\(/;
  */
 const OWNS_A_CLOCK = /[\\/]lib[\\/]format\.ts$|[\\/]common[\\/]relative-time\.tsx$/;
 
+/** Building a date formatter, which needs the zone named as well as the locale. */
+const DATE_FORMATTER = /new Intl\.DateTimeFormat\s*\(/g;
+
+/**
+ * How far past the constructor to look for the zone.
+ *
+ * Only as far as the options object closes. A `timeZone` further down the file
+ * belongs to some other call and says nothing about this one.
+ */
+const OPTIONS_END = "})";
+
 /** Line endings, whichever way the file happens to be stored. */
 const NEWLINE = /\r?\n/;
 
@@ -72,6 +83,38 @@ describe("date formatting", () => {
     }
 
     expect(offenders, "format these through `formatAbsoluteDate` instead").toEqual([]);
+  });
+
+  /**
+   * The other half of the same choice.
+   *
+   * Naming the locale fixes the words; the zone decides which day it is. Left
+   * out, a date is written wherever the process happens to be — 17:34 on the
+   * 27th to a UTC server, 10:34 to an American one, half past midnight on the
+   * 28th to the reader it was meant for. The app pins Vietnam time, and this
+   * keeps every formatter saying so.
+   */
+  it("never leaves the timezone to whoever is running the code", () => {
+    const offenders: string[] = [];
+
+    for (const root of ROOTS) {
+      for (const file of filesUnder(root)) {
+        if (file.endsWith(".test.ts") || file.endsWith(".test.tsx")) continue;
+
+        const source = readFileSync(file, "utf8");
+        for (const match of source.matchAll(DATE_FORMATTER)) {
+          const after = source.slice(match.index, match.index + 400);
+          const end = after.indexOf(OPTIONS_END);
+          const call = end === -1 ? after : after.slice(0, end);
+
+          if (!call.includes("timeZone")) {
+            offenders.push(`${file}  ${call.replace(NEWLINE, " ").slice(0, 90)}`);
+          }
+        }
+      }
+    }
+
+    expect(offenders, "name the zone, through `TIME_ZONE`").toEqual([]);
   });
 
   /**
