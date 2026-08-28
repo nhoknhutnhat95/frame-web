@@ -34,8 +34,14 @@ curl -fsSL https://deb.nodesource.com/setup_24.x | sudo -E bash - && sudo apt in
 ```
 
 ```bash
-sudo corepack enable && corepack prepare pnpm@11.22.0 --activate
+sudo npm install -g pnpm@11.22.0
 ```
+
+Pinned to the version in `package.json`'s `packageManager`. Installed rather
+than enabled through corepack: corepack is not in every Node build, and where
+it is, it fetches pnpm on first use — which makes the first deployment depend
+on one more network call than it needs to. A mismatched pnpm will warn on
+`--frozen-lockfile`, and can refuse outright if the lockfile format has moved.
 
 ```bash
 sudo npm install -g pm2
