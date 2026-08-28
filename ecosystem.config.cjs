@@ -32,10 +32,27 @@
  */
 const workerArgs = (script) => `--conditions react-server scripts/${script} --watch`;
 
+/**
+ * Where every one of these runs from, pinned rather than inherited.
+ *
+ * PM2 takes the working directory from wherever `pm2 start` was called, and the
+ * scripts below are relative paths, so a start from the wrong shell finds no
+ * `node_modules` and says so. The quieter failure is `STORAGE_ROOT`: it is
+ * resolved with `path.resolve(process.cwd(), …)`, so a relative one points at a
+ * different directory for every process that disagrees about where it is —
+ * the web process writes an upload into a folder the transcoder never looks in,
+ * and neither of them reports anything wrong.
+ *
+ * An absolute `STORAGE_ROOT` is the belt to this brace, and worth setting even
+ * with this here.
+ */
+const cwd = __dirname;
+
 module.exports = {
   apps: [
     {
       name: "frame-web",
+      cwd,
       // The binary rather than `pnpm start`, so PM2 supervises the server
       // itself instead of a package manager that would sit between them.
       script: "node_modules/next/dist/bin/next",
@@ -49,6 +66,7 @@ module.exports = {
     },
     {
       name: "frame-deadlines",
+      cwd,
       script: "node_modules/.bin/tsx",
       args: workerArgs("process-review-deadlines.ts"),
       env: { NODE_ENV: "production" },
@@ -56,6 +74,7 @@ module.exports = {
     },
     {
       name: "frame-transcodes",
+      cwd,
       // Needs ffmpeg and ffprobe on PATH, or FFMPEG_PATH and FFPROBE_PATH
       // pointing at them. It is the only process here that shells out.
       script: "node_modules/.bin/tsx",
