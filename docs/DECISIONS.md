@@ -3018,3 +3018,41 @@ first page, and the first page is the one page a broken combination still
 filters correctly. It survived the mutation that drops the visibility rule
 entirely. Dated back so the second page has to reach it, it fails as it should.
 The test was asking its question on the only page that could not answer it.
+
+## D116 — One row of preferences per person, and an index that says so
+
+The last `workspaceId` left in the index file, and the only one that was not
+simply dead weight: `notification_preferences` was unique on
+`{ userId, workspaceId }`, so what it enforced was one row per person *per
+workspace* — in a product that has no workspaces, over a document type that no
+longer declares the field.
+
+It was not wrong, and that is the uncomfortable part. Every row it guards has
+`workspaceId` missing, and missing compares equal to missing, so the constraint
+happens to mean "one row per person" today. An accident is a poor thing to
+leave holding the only rule that keeps a person's notification settings from
+splitting in two.
+
+Keyed on the person alone it says what the code already assumes.
+`getMutedProjectIds` reads one row by `userId`; `setMutedProjectIds` upserts
+one. Neither can see a second row — it would just mean the muting somebody set
+applies on some page loads and not others.
+
+**The duplicates are merged, not resolved by picking one.** `drop-workspaces`
+unset the field but left the rows it had allowed, so somebody with preferences
+in two workspaces can still have two. A muted project is a choice a person
+made, and the union of the two lists keeps all of them; choosing a survivor
+would quietly un-mute whatever was only on the loser.
+
+The merge runs before the index is created, because the index cannot be built
+over duplicates — and a `createIndex` that throws leaves the old constraint in
+place, so nothing looks wrong and nothing has changed.
+
+Its tests have to take the unique index off before they can set up the state
+the migration exists for, which is the clearest statement of what the index is
+worth: with it in place, the rows it repairs cannot be written.
+
+Also checked this sitting, at the request of the parallel session: the
+`"video.create"` in `activity-service.int.test.ts` was real for a few minutes
+and is fixed — the union member is `"video.created"` and typecheck is clean. It
+was not pre-existing; that file was written earlier the same day.

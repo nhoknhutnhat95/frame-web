@@ -3,6 +3,7 @@ import type { Collection, CreateIndexesOptions, Db, Document, IndexSpecification
 import { COLLECTION_NAMES, PHASE2_COLLECTION_NAMES } from "@/server/db/collections";
 import { NAME_COLLATION } from "@/server/db/collation";
 import { getDb } from "@/server/db/mongodb";
+import { mergeDuplicatePreferences } from "@/server/migrations/merge-notification-preferences";
 
 /** Mongo's way of saying an index of this name already exists, defined differently. */
 const CONFLICTING_DEFINITION = new Set([85, 86]);
@@ -398,8 +399,27 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   );
 
   const preferences = db.collection(PHASE2_COLLECTION_NAMES.notificationPreferences);
+  // One row per person. The old index also keyed `workspaceId`, so what it
+  // actually enforced was one row per person *per workspace* — in a product
+  // that has no workspaces, over documents whose type no longer declares the
+  // field. Every row it was guarding has that field missing, which makes the
+  // constraint accidental rather than wrong, and accidental is not something to
+  // leave holding the only rule that keeps a person's muting from splitting in
+  // two.
+  //
+  // The merge runs first because the index cannot be built over duplicates, and
+  // a `createIndex` that throws leaves the old constraint in place — nothing
+  // looks wrong and nothing has changed.
+  await record("notification_preferences.merge", async () =>
+    String(await mergeDuplicatePreferences(db)),
+  );
+  await retireIndex(preferences, "userId_1_workspaceId_1");
   await record("notification_preferences.unique", () =>
-    preferences.createIndex({ userId: 1, workspaceId: 1 }, { unique: true }),
+    replaceIndex(
+      preferences,
+      { userId: 1 },
+      { name: "notification_preferences_user", unique: true },
+    ),
   );
 
   return created;

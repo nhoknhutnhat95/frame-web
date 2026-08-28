@@ -201,7 +201,13 @@ describe("indexes for fields nothing queries", () => {
     const db = await getDb();
     const survivors: string[] = [];
 
-    for (const name of ["projects", "assets", "activity_logs", "videos"]) {
+    for (const name of [
+      "projects",
+      "assets",
+      "activity_logs",
+      "videos",
+      "notification_preferences",
+    ]) {
       for (const index of await db.collection(name).indexes()) {
         if ("workspaceId" in index.key) survivors.push(`${name}.${index.name}`);
       }
