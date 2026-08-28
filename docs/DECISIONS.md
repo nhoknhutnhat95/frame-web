@@ -2882,3 +2882,61 @@ and test without standing up an auth instance to ask. The tests pin both
 failure directions: too short locks a real deployment out of its own login
 page, too long is a cross-origin hole in the one endpoint where it matters most
 — so production still trusts nothing that was not named, loopback included.
+
+## D113 — A→Z means the Vietnamese alphabet
+
+The limitation D099 shipped knowingly, now closed. Mongo compares strings by
+byte value unless told otherwise, and bytes are not an alphabet: every capital
+sorts before every lowercase, so `IMG_7402` and `Zebra` came before `apple`,
+and every Vietnamese letter sorts after the whole of ASCII, so `Ánh` landed
+past `Zebra` at the end of a board somebody was scanning alphabetically. The
+second half was the worse one and D099 did not mention it.
+
+`{ locale: "vi", strength: 2 }`, named once as `NAME_COLLATION`. **`vi` rather
+than `en`**, because Vietnamese has letters English does not: `đ` follows `d`
+as a letter of its own, not as a decorated `d`, and so do `ă`, `â`, `ê`, `ô`,
+`ơ` and `ư`. An English collation sorts them as variants of their base letter,
+which is a different alphabet from the one on the screen. **Strength 2**
+compares base letters and diacritics but not case, which is what A→Z means to
+somebody scanning a list.
+
+**Applied only to sorts by name.** A collation changes every string comparison
+in a query, equality matches on status fields included, so an index built
+without it stops serving them — asking for it on a query sorted by date would
+trade a date index for a collection scan. The sort option carries a `byName`
+flag rather than the query working it out, because what it decides is which
+indexes can answer.
+
+**D099's two worries both turned out to be unfounded, and testing them took ten
+minutes.** `$regex` works under a non-simple collation — the search filter was
+the reason this was deferred. And the keyset cursor needed nothing: the
+collation covers the whole query, so the `>` that finds the next page is made
+in the same alphabet as the sort.
+
+What the collation does change is that two names can now be *equal* — `apple`
+and `Apple` — which makes the cursor's `_id` tie-break load-bearing on this
+board for the first time. Without it, `> "apple"` excludes `Apple` and a row
+falls between two pages, each of which is in order on its own. There is a test
+that pages one at a time across exactly that pair.
+
+**Two things came out of writing it.** The in-memory sort in
+`reviewer-assignment` used `localeCompare` with no locale, which is the same
+failure as an unnamed timezone one layer along — not the reader's locale, the
+server's. It goes through `compareNames` now, the `Intl` spelling of the same
+alphabet, and the implicit-locale rule has grown a clause for it.
+
+And the two indexes D099 added to stop the board sorting in memory **were not
+stopping it**. `sortSpec` always appends `_id` so the ordering is total, and an
+index keyed only as far as `title` is chosen for the scan and then sorted on
+top of. Both now end in `_id`, and the four shapes the board asks for — first
+page, next page, Z→A, one folder — plan as an index scan with no sort stage.
+
+The same is true of every other listing index in that file: they are keyed on
+`updatedAt` and stop there, while the sort is `{ updatedAt, _id }`. That is a
+separate sweep with its own verification and has not been done.
+
+`createIndex` refuses rather than migrates when a definition changes, and that
+refusal is worst here: an index with the wrong collation still exists, so
+nothing looks broken while the query it was built for quietly stops using it.
+So a conflict is now a drop and a rebuild, and the two indexes that were
+replaced are retired by name.

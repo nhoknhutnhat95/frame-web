@@ -1,7 +1,54 @@
 import "server-only";
-import type { Db } from "mongodb";
+import type { Collection, CreateIndexesOptions, Db, Document, IndexSpecification } from "mongodb";
 import { COLLECTION_NAMES, PHASE2_COLLECTION_NAMES } from "@/server/db/collections";
+import { NAME_COLLATION } from "@/server/db/collation";
 import { getDb } from "@/server/db/mongodb";
+
+/** Mongo's way of saying an index of this name already exists, defined differently. */
+const CONFLICTING_DEFINITION = new Set([85, 86]);
+
+function isConflict(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    CONFLICTING_DEFINITION.has(Number((error as { code: unknown }).code))
+  );
+}
+
+/**
+ * An index that may already exist under an older definition.
+ *
+ * `createIndex` is idempotent until the definition changes, and then it refuses
+ * rather than migrating. That refusal is worst in exactly the case that matters
+ * here: an index whose collation is out of date still exists, so nothing looks
+ * broken, while the query it was built for quietly stops using it and sorts in
+ * memory instead. So a conflict is a drop and a rebuild, not an error.
+ */
+async function replaceIndex(
+  collection: Collection<Document>,
+  keys: IndexSpecification,
+  options: CreateIndexesOptions & { name: string },
+): Promise<string> {
+  try {
+    return await collection.createIndex(keys, options);
+  } catch (error) {
+    if (!isConflict(error)) throw error;
+    await collection.dropIndex(options.name);
+    return await collection.createIndex(keys, options);
+  }
+}
+
+/**
+ * An index this file used to define and no longer does.
+ *
+ * Left behind it is not harmless: it is still maintained on every write, and
+ * still offered to the planner, which is how a replaced index goes on being
+ * chosen over the one meant to replace it.
+ */
+async function retireIndex(collection: Collection<Document>, name: string): Promise<void> {
+  await collection.dropIndex(name).catch(() => undefined);
+}
 
 /**
  * Index definitions, applied by `pnpm db:indexes` and by the seed script.
@@ -100,11 +147,31 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   // opens in now. Without these the most-loaded query in the product sorts in
   // memory on every visit, while five indexes sit there answering the order
   // hardly anybody asks for.
+  //
+  // Collated, and named for it. A collated index only answers a query asking
+  // for the same collation, so these two and the listing that reads them have
+  // to agree — and the uncollated pair they replace would otherwise sit there
+  // being offered to the planner for a query that can no longer use them.
+  //
+  // `_id` on the end because `sortSpec` puts it there: the sort is always
+  // `{ title, _id }`, so that a name shared by two cards still has one order.
+  // An index stopping at `title` is chosen and then sorted on top of, which is
+  // what these were doing before — the scan was indexed and the order was not.
+  await retireIndex(videos, "projectId_1_lifecycleStatus_1_title_1");
+  await retireIndex(videos, "projectId_1_folderId_1_lifecycleStatus_1_title_1");
   await record("videos.listingByName", () =>
-    videos.createIndex({ projectId: 1, lifecycleStatus: 1, title: 1 }),
+    replaceIndex(
+      videos,
+      { projectId: 1, lifecycleStatus: 1, title: 1, _id: 1 },
+      { name: "videos_listing_by_name", collation: NAME_COLLATION },
+    ),
   );
   await record("videos.byFolderName", () =>
-    videos.createIndex({ projectId: 1, folderId: 1, lifecycleStatus: 1, title: 1 }),
+    replaceIndex(
+      videos,
+      { projectId: 1, folderId: 1, lifecycleStatus: 1, title: 1, _id: 1 },
+      { name: "videos_by_folder_name", collation: NAME_COLLATION },
+    ),
   );
   await record("videos.byTag", () =>
     videos.createIndex({ projectId: 1, tagIds: 1, updatedAt: -1 }),
@@ -126,11 +193,13 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   );
 
   const folders = db.collection(PHASE2_COLLECTION_NAMES.folders);
-  // The listing for one level of one project, sorted by name.
+  // The listing for one level of one project, sorted by name — in the app's
+  // collation, which is what the listing now asks for.
   await record("folders.byParent", () =>
-    folders.createIndex(
+    replaceIndex(
+      folders,
       { projectId: 1, parentFolderId: 1, name: 1 },
-      { name: "folders_by_parent" },
+      { name: "folders_by_parent", collation: NAME_COLLATION },
     ),
   );
   // "Everything under this folder", which a move and a delete both need.
@@ -138,10 +207,10 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   // Two folders may not share a name beside each other, which is what keeps a
   // path readable. Strength 2 makes that case-insensitive.
   //
-  // Same key as the listing index above, deliberately: a collated index only
-  // serves queries that ask for the same collation, and the listing does not,
-  // so one index cannot do both jobs. Both are named explicitly because the
-  // auto-generated names would collide.
+  // Same key as the listing index above, deliberately, and a separate index: it
+  // is unique, which the listing index must not be, and the two need not agree
+  // about collation. Both are named explicitly because the auto-generated names
+  // would collide.
   const ratings = db.collection(PHASE2_COLLECTION_NAMES.ratings);
 
   // One score per person per video. The unique index is what makes rating

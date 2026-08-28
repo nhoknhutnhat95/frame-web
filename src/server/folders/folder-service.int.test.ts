@@ -409,4 +409,37 @@ describe("project folders", () => {
       expect((await videos.findOne({ _id: stranger._id }))?.folderId ?? null).toBeNull();
     });
   });
+
+  /**
+   * The order a level of the tree comes back in.
+   *
+   * Folders and assets sit on the same board, so they have to agree about the
+   * alphabet or the screen reads as two lists that were sorted by different
+   * rules. Mongo's default is bytes: capitals first, then lowercase, then every
+   * Vietnamese letter after the whole of ASCII.
+   */
+  describe("the order a level comes back in", () => {
+    it("reads as a Vietnamese alphabet rather than as bytes", async () => {
+      for (const name of ["Zebra", "apple", "Ánh", "IMG_7402", "đá", "Bình", "Ăn"]) {
+        await make(name);
+      }
+
+      const level = await listFolders({
+        projectId: project._id,
+        parentFolderId: null,
+        visibleVideoIds: [],
+        posterUrlFor: (assetId) => `/api/assets/${assetId.toHexString()}/poster`,
+      });
+
+      expect(level.map((folder) => folder.name)).toEqual([
+        "Ánh",
+        "apple",
+        "Ăn",
+        "Bình",
+        "đá",
+        "IMG_7402",
+        "Zebra",
+      ]);
+    });
+  });
 });

@@ -33,13 +33,19 @@ function filesUnder(directory: string): string[] {
 }
 
 /**
- * A formatter built without being told which locale to use.
+ * A formatter or a comparison built without being told which locale to use.
  *
- * Either an `Intl` constructor whose first argument is missing or `undefined`,
- * or one of the `toLocale*String` methods called the same way.
+ * An `Intl` constructor whose first argument is missing or `undefined`, one of
+ * the `toLocale*String` methods called the same way, or a `localeCompare` given
+ * only the string to compare against.
+ *
+ * That last one decides an order rather than a spelling, and Vietnamese is not
+ * an alphabet to guess at: `đ` follows `d` as a letter of its own here and is a
+ * decorated `d` nearly everywhere else. Sorted names go through `compareNames`,
+ * which uses the same alphabet the database does.
  */
 const IMPLICIT_LOCALE =
-  /new Intl\.\w+Format\s*\(\s*(?:undefined|\))|\.toLocale(?:Date|Time)?String\s*\(\s*(?:undefined|\))/;
+  /new Intl\.\w+Format\s*\(\s*(?:undefined|\))|\.toLocale(?:Date|Time)?String\s*\(\s*(?:undefined|\))|\.localeCompare\s*\([^,)]*\)/;
 
 /** Working out how long ago something was. */
 const RELATIVE_TIME = /formatRelativeTime\s*\(/;

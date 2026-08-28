@@ -1,4 +1,5 @@
 import "server-only";
+import { compareNames } from "@/lib/name-order";
 import type { ObjectId } from "mongodb";
 import { validationFailed } from "@/lib/errors";
 import { projectMembersCollection } from "@/server/db/collections";
@@ -71,7 +72,7 @@ export async function listAssignableReviewers(
     rows
       .filter((row) => row.roles.includes(role))
       .map((row) => ({ userId: row.userId, name: names.get(row.userId) ?? "Unknown user" }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => compareNames(a.name, b.name));
 
   return {
     internal_reviewer: build("internal_reviewer"),

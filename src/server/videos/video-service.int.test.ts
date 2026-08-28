@@ -504,4 +504,118 @@ describe("video summaries for the project grid", () => {
 
     expect(await titlesOf("updated-desc")).toEqual(["Zebra cut", "Aardvark cut"]);
   });
+
+  /**
+   * What A→Z means once the names are not all ASCII capitals.
+   *
+   * Mongo compares bytes unless told otherwise, and bytes are not an alphabet:
+   * every capital sorts before every lowercase, and every Vietnamese letter
+   * after the whole of ASCII. On a Vietnamese board that puts `Ánh` past
+   * `Zebra`, at the end of a list somebody is scanning alphabetically. D099
+   * shipped this knowingly; these hold the fix.
+   */
+  const MIXED = ["Zebra", "apple", "Ánh", "IMG_7402", "đá", "Bình", "Ăn"];
+
+  async function boardOfMixedNames() {
+    for (const title of MIXED) {
+      const video = await makeVideo(project, { createdBy: creator.userId, title });
+      await makeVersion(project, video, { uploadedBy: creator.userId });
+    }
+  }
+
+  it("reads as an alphabet rather than as bytes", async () => {
+    await boardOfMixedNames();
+
+    // Vietnamese order: a, ă, â, b … d, đ … and case is not a difference.
+    expect(await titlesOf("name-asc")).toEqual([
+      "Ánh",
+      "apple",
+      "Ăn",
+      "Bình",
+      "đá",
+      "IMG_7402",
+      "Zebra",
+    ]);
+  });
+
+  it("reverses into the same alphabet, not a different one", async () => {
+    await boardOfMixedNames();
+
+    expect(await titlesOf("name-desc")).toEqual([
+      "Zebra",
+      "IMG_7402",
+      "đá",
+      "Bình",
+      "Ăn",
+      "apple",
+      "Ánh",
+    ]);
+  });
+
+  /**
+   * The half of this that is easy to get wrong.
+   *
+   * Paging is a keyset: the next page asks for everything after the last title
+   * of this one. That comparison has to be made in the same alphabet as the
+   * sort, or the boundary falls in a different place than the ordering does and
+   * the rows in between are never returned by any page. It goes unnoticed
+   * because each page is in order on its own.
+   */
+  it("hands the same alphabet to the cursor, so no row falls between pages", async () => {
+    await boardOfMixedNames();
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+
+    do {
+      const page = await listVideos({
+        projectId: project._id,
+        limit: 2,
+        sort: "name-asc",
+        cursor: cursor ?? undefined,
+      });
+      seen.push(...page.items.map((item) => item.title));
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    // Both halves matter. Against the unpaged answer, because a cursor that
+    // disagrees with the sort is the bug; and against the alphabet written out,
+    // because otherwise the two would agree about being wrong together.
+    expect(seen).toEqual(await titlesOf("name-asc"));
+    expect(seen).toEqual(["Ánh", "apple", "Ăn", "Bình", "đá", "IMG_7402", "Zebra"]);
+  });
+
+  /**
+   * What "case is not a difference" costs, and what pays for it.
+   *
+   * Under this collation `apple` and `Apple` compare equal, so the sort cannot
+   * separate them and the keyset filter's `>` would exclude both. What saves it
+   * is the `_id` tie-break the cursor carries — which is load-bearing precisely
+   * here and nowhere else on this board, since two names equal under the
+   * collation is the only way a sort value repeats.
+   *
+   * Paged one at a time so every boundary is a boundary between two of them.
+   */
+  it("loses neither of two names that differ only in case", async () => {
+    for (const title of ["apple", "Apple", "Banana"]) {
+      const video = await makeVideo(project, { createdBy: creator.userId, title });
+      await makeVersion(project, video, { uploadedBy: creator.userId });
+    }
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+
+    do {
+      const page = await listVideos({
+        projectId: project._id,
+        limit: 1,
+        sort: "name-asc",
+        cursor: cursor ?? undefined,
+      });
+      seen.push(...page.items.map((item) => item.title));
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    expect(seen.slice().sort()).toEqual(["Apple", "Banana", "apple"]);
+  });
 });

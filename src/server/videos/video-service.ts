@@ -1,6 +1,7 @@
 import "server-only";
 import { ObjectId, type Filter } from "mongodb";
 import { DEFAULT_ASSET_SORT, LIST_PAGE_SIZE } from "@/lib/constants";
+import { NAME_COLLATION } from "@/server/db/collation";
 import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
@@ -150,13 +151,20 @@ export interface VideoDto {
 export interface VideoSortOption {
   field: "updatedAt" | "title" | "createdAt";
   direction: 1 | -1;
+  /**
+   * Whether the field is a name, and so wants the app's collation.
+   *
+   * Marked rather than worked out from the field: it decides which indexes can
+   * serve the query, so it belongs beside the sort it applies to.
+   */
+  byName?: boolean;
 }
 
 const SORT_OPTIONS: Record<string, VideoSortOption> = {
   "updated-desc": { field: "updatedAt", direction: -1 },
   "updated-asc": { field: "updatedAt", direction: 1 },
-  "name-asc": { field: "title", direction: 1 },
-  "name-desc": { field: "title", direction: -1 },
+  "name-asc": { field: "title", direction: 1, byName: true },
+  "name-desc": { field: "title", direction: -1, byName: true },
   "created-desc": { field: "createdAt", direction: -1 },
 };
 
@@ -220,11 +228,11 @@ export async function listVideos(
     filter.$or = [{ title: pattern }, { description: pattern }];
   }
 
-  const documents = await videos
-    .find(filter)
-    .sort(sortSpec(sortField))
-    .limit(limit + 1)
-    .toArray();
+  // The collation goes on the whole query or none of it: the keyset filter
+  // above compares titles too, and a cursor that compared them one way while
+  // the sort ordered them another would skip rows at every page boundary.
+  const found = videos.find(filter).sort(sortSpec(sortField)).limit(limit + 1);
+  const documents = await (sortField.byName ? found.collation(NAME_COLLATION) : found).toArray();
 
   const hasMore = documents.length > limit;
   const page = hasMore ? documents.slice(0, limit) : documents;

@@ -11,6 +11,7 @@ import {
   type VideoDocument,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
+import { NAME_COLLATION } from "@/server/db/collation";
 import { isDuplicateKeyError } from "@/server/activity/activity-service";
 
 /**
@@ -364,6 +365,7 @@ export async function listFolders(input: ListFoldersInput): Promise<FolderDto[]>
   const level = await folders
     .find({ projectId: input.projectId, parentFolderId: input.parentFolderId })
     .sort({ name: 1 })
+    .collation(NAME_COLLATION)
     .toArray();
   if (level.length === 0) return [];
 
@@ -471,7 +473,7 @@ export async function breadcrumbFor(folder: FolderDocument | null): Promise<Brea
 /** Every folder in the project, flattened in the order a tree reads. */
 export async function folderTree(projectId: ObjectId): Promise<FolderDocument[]> {
   const folders = await foldersCollection();
-  const all = await folders.find({ projectId }).sort({ name: 1 }).toArray();
+  const all = await folders.find({ projectId }).sort({ name: 1 }).collation(NAME_COLLATION).toArray();
 
   const byParent = new Map<string, FolderDocument[]>();
   for (const folder of all) {
