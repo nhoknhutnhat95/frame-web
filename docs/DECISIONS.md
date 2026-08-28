@@ -2931,12 +2931,58 @@ index keyed only as far as `title` is chosen for the scan and then sorted on
 top of. Both now end in `_id`, and the four shapes the board asks for — first
 page, next page, Z→A, one folder — plan as an index scan with no sort stage.
 
-The same is true of every other listing index in that file: they are keyed on
-`updatedAt` and stop there, while the sort is `{ updatedAt, _id }`. That is a
-separate sweep with its own verification and has not been done.
+The same was true of every other listing index in that file; D114 finishes it.
 
 `createIndex` refuses rather than migrates when a definition changes, and that
 refusal is worst here: an index with the wrong collation still exists, so
 nothing looks broken while the query it was built for quietly stops using it.
 So a conflict is now a drop and a rebuild, and the two indexes that were
 replaced are retired by name.
+
+## D114 — Every listing index answers the sort it was built for
+
+The sweep D113 deferred. Each listing index stopped one key short of the sort
+it existed for: `sortSpec` appends `_id` so that rows sharing a sort value
+still come back in one order, so the sort is `{ updatedAt, _id }` and an index
+keyed as far as `updatedAt` cannot supply it. Mongo picked those indexes,
+scanned them, and sorted the result in memory anyway.
+
+That is the part worth naming. A missing index shows up as a slow page. An
+index one key short shows up as nothing at all — it is chosen, it appears in
+the plan, and it is not helping. Only `explain` says so, which is why the
+finding is now a test rather than a paragraph: fourteen listing shapes, each
+asserted to plan as a scan of the intended index with no `SORT` stage. It runs
+against empty collections on purpose, because what is being asserted is the
+plan, and the planner reads the query and the indexes rather than the rows.
+
+The `_id` runs the same direction as the key in front of it, so one index
+serves both directions by being read backwards — the board's "oldest first" is
+the same index as "newest first".
+
+**Four indexes were removed rather than fixed.** Three were keyed on
+`workspaceId`, a field the `drop-workspaces` migration removes and nothing has
+queried since; the fourth was keyed on who acted, which no screen filters by.
+A dead index is not inert — it is written on every update and offered to the
+planner on every read. A test now fails if one keyed on `workspaceId` comes
+back.
+
+**The project list gets no index, and that was measured rather than assumed.**
+Its filter is an explicit `_id: { $in: … }` of what the viewer may open, which
+is selective enough that the planner takes `_id_` and sorts on top of it
+whatever else is available — candidates keyed on status, `updatedAt` and name
+were each offered and each ignored. The sort is over the projects one person
+can see. What was there was keyed on `workspaceId` and had never answered that
+query at all.
+
+**The project list was also still sorting by byte value.** D113 collated the
+asset board and the folder tree and missed this one, which has `name-asc` and
+`name-desc` of its own — so `Ánh sáng` sat at the bottom of one screen and
+among the As on the other. The `byName` flag moved onto `CursorField`, where
+both services read it from.
+
+Found while reading for this and not fixed here: `listActivity` builds its
+filter by spreading `cursorFilter(...)`, which returns an `$or`, and then
+assigns `filter.$or` again for client-visible scoping. The second assignment
+replaces the first, so a viewer with any client-only project loses the cursor
+and "load more" returns the first page for ever. It is a correctness bug rather
+than an index one and wants its own test.

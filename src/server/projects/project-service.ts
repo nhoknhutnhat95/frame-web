@@ -1,4 +1,5 @@
 import "server-only";
+import { NAME_COLLATION } from "@/server/db/collation";
 import { ObjectId, type Filter } from "mongodb";
 import { LIST_PAGE_SIZE } from "@/lib/constants";
 import { conflict, ERROR_CODES, notFound } from "@/lib/errors";
@@ -32,8 +33,8 @@ import type { PaginatedDto, ProjectDto } from "@/types/dto";
  */
 
 const SORT_FIELDS: Record<ProjectSort, CursorField> = {
-  "name-asc": { field: "name", direction: 1 },
-  "name-desc": { field: "name", direction: -1 },
+  "name-asc": { field: "name", direction: 1, byName: true },
+  "name-desc": { field: "name", direction: -1, byName: true },
   "updated-desc": { field: "updatedAt", direction: -1 },
   "updated-asc": { field: "updatedAt", direction: 1 },
 };
@@ -140,11 +141,11 @@ export async function listProjects(input: ListProjectsInput): Promise<PaginatedD
   };
 
   // Fetch one extra row to tell whether another page exists.
-  const documents = await projects
-    .find(filter)
-    .sort(sortSpec(sortField))
-    .limit(limit + 1)
-    .toArray();
+  // Sorted by name, it is sorted in the app's alphabet — the same one the
+  // asset board uses, so the two screens do not disagree about where `Ánh`
+  // goes. On the whole query, because the keyset filter compares names too.
+  const found = projects.find(filter).sort(sortSpec(sortField)).limit(limit + 1);
+  const documents = await (sortField.byName ? found.collation(NAME_COLLATION) : found).toArray();
 
   const hasMore = documents.length > limit;
   const page = hasMore ? documents.slice(0, limit) : documents;

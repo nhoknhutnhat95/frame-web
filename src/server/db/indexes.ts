@@ -64,9 +64,15 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   };
 
   const projects = db.collection(COLLECTION_NAMES.projects);
-  await record("projects.listing", () =>
-    projects.createIndex({ workspaceId: 1, status: 1, updatedAt: -1 }),
-  );
+  // No listing index, deliberately, and measured rather than assumed. The
+  // project list is bounded by an explicit `_id: { $in: … }` of what the viewer
+  // may open, which is selective enough that the planner picks `_id_` and sorts
+  // on top whatever else is offered — candidates keyed on status, updatedAt and
+  // name were all ignored. The sort is over the projects one person can see.
+  //
+  // What was here was keyed on `workspaceId`, a field `drop-workspaces` removes
+  // and nothing has queried since, so it never answered this query at all.
+  await retireIndex(projects, "workspaceId_1_status_1_updatedAt_-1");
   await record("projects.text", () =>
     projects.createIndex(
       { name: "text", description: "text" },
@@ -78,7 +84,7 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   await record("assets.byProject", () =>
     assets.createIndex({ projectId: 1, status: 1, updatedAt: -1 }),
   );
-  await record("assets.byWorkspace", () => assets.createIndex({ workspaceId: 1, updatedAt: -1 }));
+  await retireIndex(assets, "workspaceId_1_updatedAt_-1");
   await record("assets.text", () =>
     assets.createIndex(
       { displayName: "text", originalName: "text" },
@@ -140,8 +146,18 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   );
 
   const videos = db.collection(PHASE2_COLLECTION_NAMES.videos);
+  // Every listing index here ends in `_id`, for the reason the two below it
+  // do: `sortSpec` appends it so that rows sharing a sort value still have one
+  // order, and an index stopping a key short is picked for the scan and then
+  // sorted on top of. That sort does not show up as a missing index — it shows
+  // up as an index that is being used and is not helping.
+  await retireIndex(videos, "projectId_1_lifecycleStatus_1_updatedAt_-1");
   await record("videos.listing", () =>
-    videos.createIndex({ projectId: 1, lifecycleStatus: 1, updatedAt: -1 }),
+    replaceIndex(
+      videos,
+      { projectId: 1, lifecycleStatus: 1, updatedAt: -1, _id: -1 },
+      { name: "videos_listing" },
+    ),
   );
   // The same two listings keyed by name, because that is the order a board
   // opens in now. Without these the most-loaded query in the product sorts in
@@ -173,17 +189,37 @@ export async function createIndexes(database?: Db): Promise<string[]> {
       { name: "videos_by_folder_name", collation: NAME_COLLATION },
     ),
   );
+  await retireIndex(videos, "projectId_1_tagIds_1_updatedAt_-1");
   await record("videos.byTag", () =>
-    videos.createIndex({ projectId: 1, tagIds: 1, updatedAt: -1 }),
+    replaceIndex(
+      videos,
+      { projectId: 1, tagIds: 1, updatedAt: -1, _id: -1 },
+      { name: "videos_by_tag" },
+    ),
   );
+  await retireIndex(videos, "projectId_1_internalReviewerIds_1_updatedAt_-1");
   await record("videos.byInternalReviewer", () =>
-    videos.createIndex({ projectId: 1, internalReviewerIds: 1, updatedAt: -1 }),
+    replaceIndex(
+      videos,
+      { projectId: 1, internalReviewerIds: 1, updatedAt: -1, _id: -1 },
+      { name: "videos_by_internal_reviewer" },
+    ),
   );
+  await retireIndex(videos, "projectId_1_clientReviewerIds_1_updatedAt_-1");
   await record("videos.byClientReviewer", () =>
-    videos.createIndex({ projectId: 1, clientReviewerIds: 1, updatedAt: -1 }),
+    replaceIndex(
+      videos,
+      { projectId: 1, clientReviewerIds: 1, updatedAt: -1, _id: -1 },
+      { name: "videos_by_client_reviewer" },
+    ),
   );
+  await retireIndex(videos, "projectId_1_folderId_1_lifecycleStatus_1_updatedAt_-1");
   await record("videos.byFolder", () =>
-    videos.createIndex({ projectId: 1, folderId: 1, lifecycleStatus: 1, updatedAt: -1 }),
+    replaceIndex(
+      videos,
+      { projectId: 1, folderId: 1, lifecycleStatus: 1, updatedAt: -1, _id: -1 },
+      { name: "videos_by_folder" },
+    ),
   );
   await record("videos.text", () =>
     videos.createIndex(
@@ -311,15 +347,24 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   await record("tags.byProject", () => tags.createIndex({ projectId: 1, updatedAt: -1 }));
 
   const activity = db.collection(PHASE2_COLLECTION_NAMES.activityLogs);
-  await record("activity_logs.byWorkspace", () =>
-    activity.createIndex({ workspaceId: 1, createdAt: -1 }),
-  );
+  // `workspaceId` is a field the migration in `drop-workspaces` removes, and
+  // nothing has queried it since. An index on it is not merely useless: it is
+  // maintained on every write and offered to the planner for every read.
+  await retireIndex(activity, "workspaceId_1_createdAt_-1");
+  // Nor does anything filter the log by who acted — the screens ask by project
+  // and by video, and that is what these two answer.
+  await retireIndex(activity, "actor.userId_1_createdAt_-1");
+  await retireIndex(activity, "projectId_1_createdAt_-1");
   await record("activity_logs.byProject", () =>
-    activity.createIndex({ projectId: 1, createdAt: -1 }),
+    replaceIndex(
+      activity,
+      { projectId: 1, createdAt: -1, _id: -1 },
+      { name: "activity_by_project" },
+    ),
   );
-  await record("activity_logs.byVideo", () => activity.createIndex({ videoId: 1, createdAt: -1 }));
-  await record("activity_logs.byActor", () =>
-    activity.createIndex({ "actor.userId": 1, createdAt: -1 }),
+  await retireIndex(activity, "videoId_1_createdAt_-1");
+  await record("activity_logs.byVideo", () =>
+    replaceIndex(activity, { videoId: 1, createdAt: -1, _id: -1 }, { name: "activity_by_video" }),
   );
   await record("activity_logs.dedupe", () =>
     activity.createIndex(
@@ -329,11 +374,21 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   );
 
   const notifications = db.collection(PHASE2_COLLECTION_NAMES.notifications);
+  await retireIndex(notifications, "recipientId_1_readAt_1_createdAt_-1");
   await record("notifications.unread", () =>
-    notifications.createIndex({ recipientId: 1, readAt: 1, createdAt: -1 }),
+    replaceIndex(
+      notifications,
+      { recipientId: 1, readAt: 1, createdAt: -1, _id: -1 },
+      { name: "notifications_unread" },
+    ),
   );
+  await retireIndex(notifications, "recipientId_1_createdAt_-1");
   await record("notifications.byRecipient", () =>
-    notifications.createIndex({ recipientId: 1, createdAt: -1 }),
+    replaceIndex(
+      notifications,
+      { recipientId: 1, createdAt: -1, _id: -1 },
+      { name: "notifications_by_recipient" },
+    ),
   );
   await record("notifications.dedupe", () =>
     notifications.createIndex(

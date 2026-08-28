@@ -15,6 +15,15 @@ export interface CursorField {
   /** Document field the sort is keyed on, e.g. `updatedAt` or `name`. */
   field: string;
   direction: SortDirection;
+  /**
+   * Whether the field is a name, and so wants the app's collation.
+   *
+   * Marked here rather than worked out from the field name, because what it
+   * decides is which indexes can answer the query — a collated one is offered
+   * only to a query asking for the same collation, and an uncollated one only
+   * to a query asking for none.
+   */
+  byName?: boolean;
 }
 
 export interface DecodedCursor {

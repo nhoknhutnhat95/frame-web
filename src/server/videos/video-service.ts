@@ -25,7 +25,13 @@ import {
   type VideoDocument,
   type VideoVersionWorkflowStatus,
 } from "@/server/db/collections";
-import { cursorFilter, decodeCursor, encodeCursor, sortSpec } from "@/server/db/cursor";
+import {
+  cursorFilter,
+  decodeCursor,
+  encodeCursor,
+  sortSpec,
+  type CursorField,
+} from "@/server/db/cursor";
 import { idToString, serializeAsset } from "@/server/db/serialize";
 import { resolveUserNames } from "@/server/db/users";
 import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
@@ -148,16 +154,8 @@ export interface VideoDto {
   createdAt: string;
 }
 
-export interface VideoSortOption {
+export interface VideoSortOption extends CursorField {
   field: "updatedAt" | "title" | "createdAt";
-  direction: 1 | -1;
-  /**
-   * Whether the field is a name, and so wants the app's collation.
-   *
-   * Marked rather than worked out from the field: it decides which indexes can
-   * serve the query, so it belongs beside the sort it applies to.
-   */
-  byName?: boolean;
 }
 
 const SORT_OPTIONS: Record<string, VideoSortOption> = {

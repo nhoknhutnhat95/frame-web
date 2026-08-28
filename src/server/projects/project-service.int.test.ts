@@ -399,4 +399,34 @@ describe("project service", () => {
 
     expect(page.items).toHaveLength(2);
   });
+
+  /**
+   * The same alphabet the asset board uses.
+   *
+   * Two screens sorting names by different rules is the kind of difference
+   * nobody reports and everybody notices: a project called `Ánh sáng` at the
+   * bottom of one list and in among the As on the other. Mongo's default is
+   * byte order, which is neither.
+   */
+  it("orders projects by the Vietnamese alphabet, not by byte value", async () => {
+    for (const name of ["Zebra", "apple", "Ánh", "IMG_7402", "đá", "Bình", "Ăn"]) {
+      await createProject({ name, description: "", accent: "blue", createdBy: owner.userId });
+    }
+
+    const page = await listProjects({
+      visibleProjectIds: await allProjectIds(),
+      sort: "name-asc",
+      limit: 50,
+    });
+
+    expect(page.items.map((project) => project.name)).toEqual([
+      "Ánh",
+      "apple",
+      "Ăn",
+      "Bình",
+      "đá",
+      "IMG_7402",
+      "Zebra",
+    ]);
+  });
 });
