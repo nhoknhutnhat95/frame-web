@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# The template is opted in: `env.ts` tells whoever is deploying to copy it,
+# and it holds nothing but placeholders and localhost.
+!.env.example
 
 # vercel
 .vercel

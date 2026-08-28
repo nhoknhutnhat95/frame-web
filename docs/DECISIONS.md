@@ -2856,3 +2856,29 @@ one of them. Without the pin it reads "17:34 27 thg 8" on a UTC server and
 
 This does not touch what is stored. Every instant in the database is UTC and
 stays that way; the zone is a fact about how it is written down.
+
+## D112 — A second name for the same installation
+
+`mbcap.plusstudio.vn` needed to reach an app that derives everything it trusts
+from the two URLs it is configured with. Both places that check an origin —
+the auth endpoints and Next's dev asset check — refuse a name they were never
+told about, and neither had anywhere to be told.
+
+The tempting fix is one line with the hostname in it. That puts one
+deployment's name in every deployment's source, and the next one needs a second
+line. So it is configuration: `EXTRA_TRUSTED_ORIGINS`, comma separated, read by
+both.
+
+A bare hostname is taken as https, because that is the only way a second public
+name is served and the scheme is exactly what somebody leaves out. The parsing
+is shared rather than written twice: the two readers run at different moments —
+`env.ts` when the app boots, `next.config.ts` before the app exists — and two
+copies would be two chances for a name to be trusted by one and refused by the
+other, which presents as an intermittent login failure.
+
+`trustedOriginsFor` moved out of `auth.ts` on the way. It decides who may talk
+to the endpoint that hands out sessions, and that is worth being able to read
+and test without standing up an auth instance to ask. The tests pin both
+failure directions: too short locks a real deployment out of its own login
+page, too long is a cross-origin hole in the one endpoint where it matters most
+— so production still trusts nothing that was not named, loopback included.

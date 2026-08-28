@@ -4,6 +4,7 @@ import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { bearer } from "better-auth/plugins";
 import { env } from "@/lib/env";
 import { getDb } from "@/server/db/mongodb";
+import { trustedOriginsFor } from "@/server/auth/trusted-origins";
 
 /**
  * Email/password auth backed by MongoDB.
@@ -12,39 +13,6 @@ import { getDb } from "@/server/db/mongodb";
  * personal workspace to hang permissions off; permissions hang off project
  * membership now, and a person with no projects simply has none yet.
  */
-
-/**
- * Origins allowed to POST to the auth endpoints.
- *
- * Outside production the loopback spellings of each configured port are added
- * too: the same server answers on localhost, on 127.0.0.1 and on its LAN
- * address, and tooling disagrees about which to use. Production trusts only
- * what is configured.
- *
- * The mobile scheme is trusted everywhere: the React Native app sends it as its
- * Origin because a native app has no web origin of its own.
- */
-function trustedOriginsFor(config: ReturnType<typeof env>): string[] {
-  const configured = [config.BETTER_AUTH_URL, config.PUBLIC_APP_URL];
-  if (config.NODE_ENV === "production")
-    return [...new Set([...configured, config.MOBILE_APP_SCHEME])];
-
-  const withTwins = configured.flatMap((value) => {
-    try {
-      const url = new URL(value);
-      const loopback = ["localhost", "127.0.0.1"].map((hostname) => {
-        const twin = new URL(value);
-        twin.hostname = hostname;
-        return twin.origin;
-      });
-      return [url.origin, ...loopback];
-    } catch {
-      return [value];
-    }
-  });
-
-  return [...new Set([...withTwins, config.MOBILE_APP_SCHEME])];
-}
 
 async function createAuth() {
   const db = await getDb();

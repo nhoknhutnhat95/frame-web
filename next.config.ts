@@ -1,13 +1,21 @@
 import type { NextConfig } from "next";
+import { parseOriginList } from "./src/lib/origins";
 
 /**
  * Origins allowed to request dev-only assets.
  *
  * The LAN address is read from the same URLs the app is configured with, so a
- * phone or emulator on the network works without anyone editing this file.
+ * phone or emulator on the network works without anyone editing this file, and
+ * any further name the installation answers to comes from the same variable
+ * the auth endpoints trust.
  */
 function devOrigins(): string[] {
-  const hosts = [process.env.PUBLIC_APP_URL, process.env.BETTER_AUTH_URL].flatMap((value) => {
+  // Read raw rather than through `env()`: this file is evaluated before the
+  // app, and by tooling that never boots it.
+  const extra = parseOriginList(process.env.EXTRA_TRUSTED_ORIGINS);
+
+  const configured = [process.env.PUBLIC_APP_URL, process.env.BETTER_AUTH_URL, ...extra];
+  const hosts = configured.flatMap((value) => {
     if (!value) return [];
     try {
       return [new URL(value).hostname];

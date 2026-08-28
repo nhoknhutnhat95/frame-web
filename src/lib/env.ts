@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseOriginList } from "@/lib/origins";
 
 /**
  * Server-side environment. Parsed once, fails fast on boot when a required
@@ -50,6 +51,20 @@ const serverEnvSchema = z.object({
   FFPROBE_PATH: z.string().min(1).default("ffprobe"),
 
   PUBLIC_APP_URL: z.url(),
+
+  /**
+   * Other names this installation answers to, comma separated.
+   *
+   * The app derives what it trusts from the two URLs it is configured with,
+   * which covers a deployment served under one name. A second public name in
+   * front of the same server — a customer subdomain, a tunnel, a staging alias
+   * — has nowhere else to be declared, and both the auth endpoints and Next's
+   * dev asset check refuse an origin they were never told about.
+   *
+   * A bare hostname is read as https, because that is the only way a second
+   * public name is served.
+   */
+  EXTRA_TRUSTED_ORIGINS: z.string().default("").transform(parseOriginList),
   COMMENT_POLL_INTERVAL_MS: z.coerce.number().int().min(2000).max(120_000).default(10_000),
 
   /**
