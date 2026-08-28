@@ -110,6 +110,13 @@ database is reachable.
 pnpm build
 ```
 
+Changing a variable later almost never means building again. Everything the
+server reads goes through `env()`, which parses `process.env` when it runs, so
+`MONGODB_URI`, `PUBLIC_APP_URL`, `BETTER_AUTH_URL` and the rest take effect on
+`pm2 restart all`. The exception is anything prefixed `NEXT_PUBLIC_` — Next
+replaces those with their value at build time, so `NEXT_PUBLIC_APP_NAME` is the
+one variable here that needs a rebuild.
+
 **5. Create the indexes.**
 
 ```bash
