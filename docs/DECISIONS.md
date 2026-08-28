@@ -1089,7 +1089,7 @@ Linear is the honest mapping and the wrong one: a voiceover recorded at -18 dB �
 which is to say a normal one — draws as a hairline. Logarithmic overcorrects and
 saturates nearly everything into a solid block. Rendering the same quiet-then-
 loud signal four ways showed `sqrt` is the only setting where quiet material
-becomes visible *and* loud still reads as clearly louder.
+becomes visible _and_ loud still reads as clearly louder.
 
 **Nothing is queued that no worker will act on.** Audio and images have no
 rendition ladder, so they are written `renditionStatus: "done"` on arrival
@@ -1153,7 +1153,7 @@ Two fixes, and the second matters more than the first:
    happened to expose it.
 
 Found by reading the E2E server log rather than by a failing assertion — every
-test passed, because they all checked that the *key* was recorded. The
+test passed, because they all checked that the _key_ was recorded. The
 integration test now stats the actual file, and fails when the `-ss` behaviour
 is put back.
 
@@ -1162,8 +1162,8 @@ is put back.
 ## D053 — A drawing belongs to the moment it was drawn on
 
 Selecting a comment showed its drawing, and the drawing then stayed on screen
-over every frame the reviewer moved to afterwards. The rule only hid it *while
-playing* — so for anybody paused, which is exactly what clicking a comment
+over every frame the reviewer moved to afterwards. The rule only hid it _while
+playing_ — so for anybody paused, which is exactly what clicking a comment
 leaves you, it never went away at all, and pausing after playing past it
 brought it back.
 
@@ -1260,7 +1260,7 @@ refused, and a stated override reason does not buy either of them past it.
 
 **And `uploadMedia` returns the wrong id after the board reorders.** It reads
 the first card, and the board sorts by recent activity — so submitting an older
-video for review moves it to the front and the helper hands back *that* one.
+video for review moves it to the front and the helper hands back _that_ one.
 The authorization suite reads the id from the database instead.
 
 ---
@@ -1389,7 +1389,7 @@ the same grid, showing an em dash for the columns that only apply to an asset.
 
 **One grid template, three components.** The heading, the asset row and the
 folder row all read `ASSET_COLUMNS`. Nothing in the type system makes them
-agree, so the E2E compares the *computed* `grid-template-columns` of the header
+agree, so the E2E compares the _computed_ `grid-template-columns` of the header
 against a row rather than trusting that all three import the constant.
 
 **A grid, not a `table`.** Each row is already a card: it drags, it takes a
@@ -1451,7 +1451,7 @@ on a reviewer's page: "element is not enabled", against a button whose own
 `disabled` was false. Three measured hypotheses died first — the saving flag
 (no `disabled` mutation ever fired), a Radix tooltip wrapping the buttons
 (removed, still failed), and a 14-pixel hit target (widened, still failed). The
-turn came from dropping the subject entirely and clicking an *unrelated* button
+turn came from dropping the subject entirely and clicking an _unrelated_ button
 in the same row: the row menu failed too, so it was never about ratings.
 
 Two things cost time and are worth naming. The ancestor dump that "proved"
@@ -1486,7 +1486,7 @@ uploaded by other people. Word has written `.docx` by default since 2007, so
 the refusal names the fix.
 
 **`mayUploadNewVersion` had to learn what it was looking at.** Approving a video
-ends it; approving a *script* is the moment the work it describes can start. A
+ends it; approving a _script_ is the moment the work it describes can start. A
 status-only rule left the only way forward being an admin reopening the
 approval that had just been given.
 
@@ -1509,7 +1509,7 @@ was highlighted rather than pointing at whatever now sits in that range.
 
 **Blocks are plain text on purpose.** Bold and italics survive in the original,
 which stays downloadable, but a paragraph rendered as one text node means a
-selection offset *is* a character offset.
+selection offset _is_ a character offset.
 
 **And the offset is still counted by walking text nodes.** A block stops being
 one node the moment an earlier comment is highlighted inside it. Reading
@@ -1545,7 +1545,7 @@ media follows as the next version, through the dialog a person would use.
 The rule "the client approved it, so no new version" was already written down,
 and the app still offered the upload. The reason was not the rule but the
 numbering: one counter per card meant a video uploaded onto a card whose script
-was approved arrived as *v2 of the script*, and every question asked about it —
+was approved arrived as _v2 of the script_, and every question asked about it —
 may this be revised, what is it based on, is it the newest — was answered about
 the wrong thing.
 
@@ -1554,7 +1554,7 @@ v1, v2; the cut made from it has its own v1. Nothing on one line is described as
 a revision of anything on another.
 
 **`mayUploadNewVersion` stopped taking a kind.** It used to make an exception —
-an approved *script* still allowed an upload — which was this same confusion
+an approved _script_ still allowed an upload — which was this same confusion
 written as a special case: the thing it wanted to allow was a video, on a
 different line, and saying so on the script's line meant an approved script
 could be overwritten. Approved is finished, whatever it is. Starting a new line
@@ -1628,7 +1628,7 @@ single yes or no would be right for at most one of them.
 storage keys lost their leading `workspaces/{id}` segment, and `workspaceId`
 came off 18 collections. `dropWorkspaces` migrates an existing database, and its
 first step is the one that matters: an administrator's implicit access is
-written down as real membership *before* the evidence for it is deleted.
+written down as real membership _before_ the evidence for it is deleted.
 
 ## D070 — The file already knows what kind of upload this is
 
@@ -1706,7 +1706,7 @@ it. A reset that names fields one by one is a reset that goes stale; this one is
 at least now beside the state it clears.
 
 **The file input keeps its own value, and React cannot clear it.** After a reset
-that only touched state, choosing the *same* file again fired no change event —
+that only touched state, choosing the _same_ file again fired no change event —
 so the dialog stayed empty and Upload refused a file the person had just picked.
 It clears `inputRef.current.value` too.
 
@@ -1777,7 +1777,7 @@ dialog useful, and lost it when drag-and-drop went.
 **The reasoning was wrong on its own terms.** Straight to the queue is only
 quick when the file is a script; anything else is refused there, with a toast
 and no next step. The dialog is the only place a title, a note and a parent
-script can be given, so for every kind but one it was the *shorter* path, not
+script can be given, so for every kind but one it was the _shorter_ path, not
 the longer one.
 
 **One file goes to the dialog; several stay a batch.** A dialog can only ask
@@ -1894,7 +1894,7 @@ zero does what a reviewer clicking approve does: the version goes to the client,
 and the client's clock starts.
 
 **Said plainly, because the consequence compounds.** An unattended version now
-reaches *approved* about 48 hours after submission with nobody having opened it:
+reaches _approved_ about 48 hours after submission with nobody having opened it:
 24 internal, then 24 more on the client's side. That is what the two rules mean
 together, and the comment on the constant says so.
 
@@ -1904,7 +1904,7 @@ a person's `approved` and from `admin_override`.
 
 **The claim is the write itself.** The client side claims a request row; the
 internal side has none, so `applyStatusChange`'s conditional update — matching
-the status *and* the revision read at the start — is what stops two workers, or
+the status _and_ the revision read at the start — is what stops two workers, or
 a worker racing a reviewer, from approving twice.
 
 **One rule had to be widened, and only in one direction.** `evaluateTransition`
@@ -1924,7 +1924,7 @@ drew them. Reviewers were reading a flattened version of what somebody wrote.
 
 **The loss was in two places, and only one of them was mammoth's.** Mammoth
 already emitted `<strong>`, `<em>`, lists and tables; the extraction threw them
-away. Beneath that, mammoth by design produces *semantic* HTML — no fonts, no
+away. Beneath that, mammoth by design produces _semantic_ HTML — no fonts, no
 sizes, no alignment, no page breaks — so no amount of using it better would have
 given the document's shape.
 
@@ -2004,7 +2004,7 @@ a different screen, and nobody asked for it yet.
 
 Creating an account and reading the whole audit log do not happen inside a
 project, so no project role can grant them. An administrator of the
-*installation* is a single flag on the account, and there is nothing above it —
+_installation_ is a single flag on the account, and there is nothing above it —
 the owner tier the demo cast still carried had become a second name for project
 admin the moment workspaces went.
 
@@ -2135,7 +2135,7 @@ button, and it opens the document over the player.
 
 **Not a modal, which is the whole design.** An overlay would grey out the
 player and a focus trap would stop the scrubbing — and reading the script
-*while* watching the cut is the entire reason to have it on screen. It floats,
+_while_ watching the cut is the entire reason to have it on screen. It floats,
 it is dragged by its title strip, and everything underneath keeps working. The
 E2E asserts exactly that by clicking a control behind it, because “not a modal”
 is a claim about what still works, not about how it looks.
@@ -2200,7 +2200,7 @@ paper size at all. Every real `.docx` states one, and without it `docx-preview`
 renders a fluid column that resizes with its container instead of a page.
 
 That is why the overflow above was never caught: the fixture **could not**
-overflow, and a zoom test written against it measured a page that got *smaller*
+overflow, and a zoom test written against it measured a page that got _smaller_
 as it zoomed in, because the text was reflowing into a box the zoom had
 narrowed. The fixture now declares A4 with one-inch margins, and the whole
 script suite runs against something shaped like the files people actually
@@ -2209,7 +2209,7 @@ upload.
 ## D092 — The matrix was a claim about data, not about the running system
 
 `role-definitions.test.ts` asserts the capability table exhaustively, and it
-passed the whole time. What nothing asked was whether the routes *enforce* that
+passed the whole time. What nothing asked was whether the routes _enforce_ that
 table: a handler that forgets its `assertCan`, or reaches for the wrong
 capability, satisfies every unit test in the repo.
 
@@ -2226,7 +2226,7 @@ said more quietly.
 
 **The first draft reported two findings that were not there.** A tag colour is a
 named enum, not a hex, and the reviewers route has no `PUT` — so both probes were
-answered with 400 and 405 *before any guard ran*, and my classifier read
+answered with 400 and 405 _before any guard ran_, and my classifier read
 "not 403" as "allowed", for all five roles at once. That is precisely how an
 audit reports a clean bill of health it never took. Those statuses now fail the
 audit on their own terms instead of being counted as findings about the
@@ -2272,7 +2272,7 @@ learning the answer from a 403 is a poor way to find out.
 
 An audit of what is actually built end to end — rating, tags, members, share
 links, asset details, and the project itself — against what the permission
-matrix proves is *reachable*. Being enforced correctly is not the same as being
+matrix proves is _reachable_. Being enforced correctly is not the same as being
 offered anywhere.
 
 **Everything was built except one thing: `PATCH /api/tags/:id` had no caller.**
@@ -2360,13 +2360,13 @@ nothing.
 **Two bugs the tests caught, both mine.** The card computed each toggle from its
 props, which only catch up after the route refreshes — so a second toggle in the
 same open menu was worked out from the state before the first. And the "New tag"
-chip sat inside the *else* of "are there any tags", hiding it in the one case
+chip sat inside the _else_ of "are there any tags", hiding it in the one case
 that most needs it: a project with none.
 
 ## D097 — The log keeps the sentence and nothing else
 
 Neither the activity feed nor the audit log stores old values, field names or
-anything a vague line could be expanded from later. The wording *is* the record.
+anything a vague line could be expanded from later. The wording _is_ the record.
 Half of it was written as if something else would fill in the rest.
 
 **What was there:** `Changed a member's roles to content_creator` — which member?
@@ -2399,7 +2399,7 @@ doing it before.
 
 `ActivityAction` lists what the application is supposed to record. Nineteen of
 its forty-eight names had no writer at all, and the most destructive act in the
-product — deleting a project — had no *name*, so it could not be recorded even
+product — deleting a project — had no _name_, so it could not be recorded even
 in principle. Creating a project, renaming one, archiving one: all silent.
 
 A declared action nothing writes is worse than a missing one. It reads as
@@ -2645,7 +2645,7 @@ sweep had not looked at:
   variable, which never sit on the same line as the call
 - **an `aria-label` used as a CSS selector** — `nav[aria-label="Folder path"]`
 - **assertions on what the API answered** — `toContain("cannot review a version
-  you uploaded")`
+you uploaded")`
 - **single words matched against a menu's rows** — `toContain("Zoom")`, and
   `not.toContain("Quality")`, which passes for the wrong reason once the label
   moves
@@ -2670,8 +2670,8 @@ found by comparing strings; only a run finds them.
 
 The one thing that made this tractable was building the check from `git diff`
 rather than by hand, and then, when `name: "Create"` still slipped through
-because `CreateUserDialog` contains it, rebuilding the haystack out of *what the
-app can render* — string literals and JSX text — rather than out of every
+because `CreateUserDialog` contains it, rebuilding the haystack out of _what the
+app can render_ — string literals and JSX text — rather than out of every
 character in the source.
 
 ## D107 — A worker page that reports the rules, not just the pulse
@@ -2725,8 +2725,8 @@ wrong the first time somebody ran the worker somewhere else. Worse, a route
 that spawns processes on request is a way in — the kind of thing that is only
 ever admin-only until it isn't.
 
-What an administrator actually wants is rarely "end that process". It is *stop
-it acting*: while a rule is being changed, while a migration runs, while
+What an administrator actually wants is rarely "end that process". It is _stop
+it acting_: while a rule is being changed, while a migration runs, while
 somebody works out why it approved something it should not have. That is a
 smaller thing and it can be done honestly.
 
@@ -2913,7 +2913,7 @@ the reason this was deferred. And the keyset cursor needed nothing: the
 collation covers the whole query, so the `>` that finds the next page is made
 in the same alphabet as the sort.
 
-What the collation does change is that two names can now be *equal* — `apple`
+What the collation does change is that two names can now be _equal_ — `apple`
 and `Apple` — which makes the cursor's `_id` tie-break load-bearing on this
 board for the first time. Without it, `> "apple"` excludes `Apple` and a row
 falls between two pages, each of which is in order on its own. There is a test
@@ -3023,8 +3023,8 @@ The test was asking its question on the only page that could not answer it.
 
 The last `workspaceId` left in the index file, and the only one that was not
 simply dead weight: `notification_preferences` was unique on
-`{ userId, workspaceId }`, so what it enforced was one row per person *per
-workspace* — in a product that has no workspaces, over a document type that no
+`{ userId, workspaceId }`, so what it enforced was one row per person _per
+workspace_ — in a product that has no workspaces, over a document type that no
 longer declares the field.
 
 It was not wrong, and that is the uncomfortable part. Every row it guards has
@@ -3109,3 +3109,38 @@ interpolates the whole file, and the PM2 config resolves to the three intended
 commands. The `transcoder` stage has not been built — the Docker daemon was not
 running, and an earlier "exit 0" from the build was the exit code of the `tail`
 it was piped into rather than of the build.
+
+## D118 — The process manager config that silently ran nothing
+
+`ecosystem.config.cjs` shipped with both workers disabled, and it took a
+production deployment to notice. They were never started successfully once.
+
+Two mistakes, each enough on its own, and neither wrote a single line to a log.
+
+**`instances: 1` puts PM2 into cluster mode.** It reads as "run one copy",
+which is what it does — by going through Node's `cluster` module, which forks
+JavaScript. `node_modules/.bin/tsx` is a `/bin/sh` shim, so it died instantly.
+
+**Fork mode alone does not fix it.** PM2 still `require()`s the script into a
+Node wrapper, and Node reads the shim's first shell comment as a syntax error.
+`interpreter: "none"` is what makes PM2 execute the file the way a shell would.
+
+`frame-web` survived both, which is why the mistake was invisible: Next's
+binary happens to start `#!/usr/bin/env node`, so cluster mode could fork it
+and `require()` could load it. One of three processes being a real Node file
+made the other two look like a different problem.
+
+**The admin worker page was right and I doubted it.** It reported "chưa từng
+chạy" — never seen — which is exactly the state it exists to show, and the
+state a table built from heartbeats could never show. I read it as a missing
+`tsx`, then as a missing dependency, and only found the real cause by reading
+the process manager's own error log. The screen had been correct from the
+first minute.
+
+Also learned on that server, and worth writing down because it is invisible
+from inside the app: **every write needing a secondary's acknowledgement cost
+exactly 2000ms**, one heartbeat interval, on a healthy three-member set with no
+lag. `w: 1` cost 2ms. Creating a project does three writes, so it took six
+seconds while every other layer measured clean — the app, nginx, TLS, the
+network, and the connection string were each ruled out before the write concern
+was. `DEPLOY.md` carries the symptom now.

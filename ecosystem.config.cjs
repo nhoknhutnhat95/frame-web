@@ -67,20 +67,38 @@ module.exports = {
     {
       name: "frame-deadlines",
       cwd,
+      // Two settings, and both are needed because `.bin/tsx` is a `/bin/sh`
+      // shim rather than a Node file.
+      //
+      // `exec_mode: "fork"` — and `instances` left out, because setting it is
+      // what puts PM2 into cluster mode. Cluster forks through Node's own
+      // `cluster` module, which can only fork JavaScript; it died instantly and
+      // wrote nothing to either log, so the symptom was two workers that had
+      // never run and a deadline nobody enforced.
+      //
+      // `interpreter: "none"` — fork mode alone is not enough. PM2 still
+      // `require()`s the script into a Node wrapper, and Node reads the shim's
+      // first shell comment as a syntax error. This tells PM2 to execute the
+      // file the way a shell would.
+      //
+      // `frame-web` survived both mistakes only because Next's binary happens
+      // to be a real Node file.
+      exec_mode: "fork",
+      interpreter: "none",
       script: "node_modules/.bin/tsx",
       args: workerArgs("process-review-deadlines.ts"),
       env: { NODE_ENV: "production" },
-      instances: 1,
     },
     {
       name: "frame-transcodes",
       cwd,
       // Needs ffmpeg and ffprobe on PATH, or FFMPEG_PATH and FFPROBE_PATH
       // pointing at them. It is the only process here that shells out.
+      exec_mode: "fork",
+      interpreter: "none",
       script: "node_modules/.bin/tsx",
       args: workerArgs("process-transcodes.ts"),
       env: { NODE_ENV: "production" },
-      instances: 1,
       // Transcoding holds memory for the length of a job, so a ceiling here is
       // a restart between jobs rather than a killed one.
       max_memory_restart: "2G",

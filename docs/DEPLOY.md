@@ -245,16 +245,18 @@ exists, it is still chosen by the planner, and it quietly stops doing its job.
 
 ## What goes wrong, and what it looks like
 
-| Symptom                                             | Cause                                                               |
-| --------------------------------------------------- | ------------------------------------------------------------------- |
-| Uploads fail immediately, nothing in the app's logs | `client_max_body_size` below `UPLOAD_CHUNK_BYTES`                   |
-| Reviews never auto-approve, countdown sits at zero  | Deadline worker not running                                         |
-| Videos play but never at a lower resolution         | Transcode worker not running, or `ffmpeg` missing                   |
-| Duplicate tags and folders can be created           | `pnpm db:indexes` never ran                                         |
-| Names sort with capitals first, accents last        | Same — the collated indexes are missing                             |
-| Sign-in refused on a second domain                  | That name is not in `PUBLIC_APP_URL` or `EXTRA_TRUSTED_ORIGINS`     |
-| Uploads succeed but never finish processing         | The workers resolve `STORAGE_ROOT` differently from the web process |
-| Screen and worker disagree about a deadline         | Worker not restarted after a deploy — see the admin worker page     |
+| Symptom                                                | Cause                                                                                                                                          |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Uploads fail immediately, nothing in the app's logs    | `client_max_body_size` below `UPLOAD_CHUNK_BYTES`                                                                                              |
+| Reviews never auto-approve, countdown sits at zero     | Deadline worker not running                                                                                                                    |
+| Videos play but never at a lower resolution            | Transcode worker not running, or `ffmpeg` missing                                                                                              |
+| Duplicate tags and folders can be created              | `pnpm db:indexes` never ran                                                                                                                    |
+| Names sort with capitals first, accents last           | Same — the collated indexes are missing                                                                                                        |
+| Sign-in refused on a second domain                     | That name is not in `PUBLIC_APP_URL` or `EXTRA_TRUSTED_ORIGINS`                                                                                |
+| Uploads succeed but never finish processing            | The workers resolve `STORAGE_ROOT` differently from the web process                                                                            |
+| Screen and worker disagree about a deadline            | Worker not restarted after a deploy — see the admin worker page                                                                                |
+| Workers report "never seen" and their logs are empty   | PM2 is loading the `tsx` shim as JavaScript. It needs `exec_mode: "fork"` and `interpreter: "none"`, both of which `ecosystem.config.cjs` sets |
+| Every write takes about two seconds, reads are instant | The replica set is acknowledging majority writes only on its heartbeat. Compare `w:1` against `w:majority` directly before blaming the app     |
 
 ## Docker instead
 
