@@ -87,6 +87,40 @@ const NEWLINE = /\r?\n/;
 /** Vietnamese is diacritic-heavy; one is enough to say a string is translated. */
 const VIETNAMESE = /[àáâãèéêìíòóôõùúýăđĩũơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
 
+/** A backtick string, escapes and all. */
+const TEMPLATE = /`((?:[^`\\]|\\.)*)`/g;
+
+/** The `${...}` holes in one, which say nothing about the language. */
+const INTERPOLATION = /\$\{[^}]*\}/g;
+
+/**
+ * A style value rather than a sentence.
+ *
+ * `translate(${x}px, ${y}px)` and `calc(100% - var(--edge))` read as prose to
+ * anything counting words: they have spaces in them and "translate" is nine
+ * letters long. A CSS function or a unit is what tells them apart from copy.
+ */
+const CSS_VALUE =
+  /\b(?:calc|clamp|translate|scale|rotate|var|min|max|rgb|hsl|url)\(|--[a-z]|\d\s*(?:px|rem|em|vw|vh|%)/;
+
+/**
+ * Whether what is left of a literal is something a person reads.
+ *
+ * A word here is alphabetic and free of the characters that mark an identifier
+ * — a slash, an equals sign, an underscore. So `/videos/?version=` has no
+ * words in it, `reminder:` has one, and `Client approved of` has three. Prose
+ * is two or more, one of them six letters or longer.
+ */
+function readsAsProse(text: string): boolean {
+  const words = text
+    .split(/\s+/)
+    .filter((token) => token.length > 0 && !/[/=_${}\\]/.test(token))
+    .map((token) => token.replace(/[^A-Za-z]/g, ""))
+    .filter((word) => /^[A-Za-z]+$/.test(word));
+
+  return words.length >= 2 && words.some((word) => word.length >= 6);
+}
+
 function filesUnder(directory: string): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(directory)) {
@@ -255,5 +289,44 @@ describe("the interface", () => {
     }
 
     expect(offenders, "labels in an expression, still in English").toEqual([]);
+  });
+
+  /**
+   * Copy inside a template literal, anywhere in the codebase.
+   *
+   * ``Client approved ${versionLabel}`` is a sentence somebody reads in the
+   * activity log, and every rule above was blind to it: the sentence rule wants
+   * an English function word and there is none, and the label rules only read
+   * double-quoted strings in `.tsx`. Six of those survived the sweep, including
+   * the title of a notification sent to clients.
+   *
+   * So: strip the interpolations, and what is left is flagged when it reads as
+   * prose — two or more words with a six-letter one among them, on the same
+   * length argument as the rule above. A path, a dedupe key or a mongo field is
+   * one run of characters with no space in it, and never qualifies.
+   */
+  it("puts no untranslated sentence in a template literal", () => {
+    const offenders: string[] = [];
+
+    for (const root of ROOTS) {
+      for (const file of filesUnder(root)) {
+        if (DEVELOPER_FACING.test(file)) continue;
+        const source = readableParts(readFileSync(file, "utf8"));
+
+        for (const line of source.split(NEWLINE)) {
+          if (NOT_COPY.test(line)) continue;
+
+          for (const match of line.matchAll(TEMPLATE)) {
+            const text = match[1].replace(INTERPOLATION, " ");
+            if (VIETNAMESE.test(text) || SAME_IN_BOTH.test(text.trim())) continue;
+            if (CSS_VALUE.test(text) || !readsAsProse(text)) continue;
+
+            offenders.push(`${file}  ${text.trim().slice(0, 100)}`);
+          }
+        }
+      }
+    }
+
+    expect(offenders, "sentences in a template literal, still in English").toEqual([]);
   });
 });

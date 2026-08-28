@@ -220,7 +220,7 @@ export function VideoControls({
               <DropdownMenu>
                 <DropdownMenuTrigger
                   className="flex items-center gap-1.5 rounded-md px-2 py-1 font-mono text-xs text-white/80 transition-colors duration-150 hover:bg-white/10 hover:text-white focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  aria-label={`Time format: ${TIME_FORMAT_LABEL[timeFormat]}. Change format`}
+                  aria-label={`Định dạng thời gian: ${TIME_FORMAT_LABEL[timeFormat]}. Đổi định dạng`}
                 >
                   <span>
                     {formatTimeByFormat(timeFormat, currentTimeMs, fps, effectiveDuration)}

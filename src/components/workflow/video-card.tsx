@@ -203,7 +203,7 @@ export function VideoCard({
   /**
    * Puts a tag on this asset, or takes it off.
    *
-   * The same change `Edit details` makes, one row at a time. That dialog is
+   * The same change `Sửa thông tin` makes, one row at a time. That dialog is
    * where a name and a description are edited too, and reaching for it to add
    * one tag meant opening a form, finding the tag, and saving — for something
    * that is one click on the menu already open.

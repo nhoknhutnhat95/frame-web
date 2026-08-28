@@ -77,7 +77,7 @@ export interface CreateTagInput {
 export async function createTag(input: CreateTagInput): Promise<TagDocument> {
   const name = input.name.trim().replace(/\s+/g, " ");
   if (name.length === 0 || name.length > TAG_NAME_MAX) {
-    throw validationFailed(`A tag name must be 1 to ${TAG_NAME_MAX} characters`);
+    throw validationFailed(`Tên thẻ phải từ 1 đến ${TAG_NAME_MAX} ký tự`);
   }
 
   const tags = await tagsCollection();
@@ -100,7 +100,7 @@ export async function createTag(input: CreateTagInput): Promise<TagDocument> {
   } catch (error) {
     // The partial unique index covers live tags only.
     if (isDuplicateKeyError(error)) {
-      throw conflict(ERROR_CODES.CONFLICT, `A tag called "${name}" already exists here`);
+      throw conflict(ERROR_CODES.CONFLICT, `Ở đây đã có thẻ tên "${name}"`);
     }
     throw error;
   }
@@ -124,7 +124,7 @@ export async function updateTag(
   if (changes.name !== undefined) {
     const name = changes.name.trim().replace(/\s+/g, " ");
     if (name.length === 0 || name.length > TAG_NAME_MAX) {
-      throw validationFailed(`A tag name must be 1 to ${TAG_NAME_MAX} characters`);
+      throw validationFailed(`Tên thẻ phải từ 1 đến ${TAG_NAME_MAX} ký tự`);
     }
     update.name = name;
     update.nameNormalized = normalizeTagName(name);

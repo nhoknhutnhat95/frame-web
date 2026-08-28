@@ -86,7 +86,7 @@ export function assertValidRoles(roles: string[]): ProjectRole[] {
 
   for (const role of unique) {
     if (!PROJECT_ROLES.includes(role as ProjectRole)) {
-      throw validationFailed(`Unknown role: ${role}`);
+      throw validationFailed(`Không có vai trò "${role}"`);
     }
   }
 

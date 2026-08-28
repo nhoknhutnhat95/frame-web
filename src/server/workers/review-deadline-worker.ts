@@ -197,8 +197,8 @@ async function sendReminder(request: ClientReviewRequestDocument, now: Date): Pr
     assetId: request.assetId,
     actorId: null,
     type: "review.deadline_reminder",
-    title: `Review closing soon — ${CLIENT_REVIEW_TYPE_LABELS[request.requestType]}`,
-    body: `"${video.title}" will be approved automatically in about ${hoursLeft.toFixed(1)} hours if there is no response.`,
+    title: `Sắp hết hạn duyệt — ${CLIENT_REVIEW_TYPE_LABELS[request.requestType]}`,
+    body: `"${video.title}" sẽ được tự duyệt sau khoảng ${hoursLeft.toFixed(1)} giờ nữa nếu không có phản hồi.`,
     href: `/videos/${idToString(request.videoId)}?version=${idToString(request.assetId)}`,
     dedupeKey: `reminder:${idToString(request._id)}`,
   });

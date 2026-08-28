@@ -2760,3 +2760,31 @@ so, and a log that was a snapshot from whenever the page opened is the wrong
 thing on a screen whose entire subject is what is true right now. That one was
 found by an E2E test failing on the audit assertion — and the fix belonged in
 the page, not the test.
+
+## D109 — The language test could not see inside a template literal
+
+Eleven strings were still in English after the sweep D105 describes, and the
+three rules it added were each blind to them for the same reason: every one of
+those rules reads a double-quoted string or a run of text between two tags.
+A template literal is neither.
+
+They were not marginal. A client waiting on a review got a notification titled
+"Review closing soon"; the activity log said "Client approved v3"; naming a tag
+that already existed answered in English. The strings most likely to be written
+as templates are exactly the ones with a name or a number in them, which is to
+say the ones a person is most likely to read.
+
+The fourth rule strips the `${…}` holes and asks whether what is left reads as
+prose: two or more words, one of them six letters or longer — the same length
+argument D105 makes about Vietnamese syllables. A path, a dedupe key or a mongo
+field is one run of characters with no space in it and never qualifies, which
+is what keeps `/videos/?version=` and `reminder:` out of it.
+
+Style values had to be named as an exception. `translate(${x}px, ${y}px)` is
+two words with a nine-letter one among them and is not a sentence; a CSS
+function or unit is what tells it apart from copy.
+
+It runs over every root, not just the two with JSX in them, because more than
+half of what it found was on the server — refusals, notification bodies, and
+log summaries that reach a reader through the API rather than through a
+component.

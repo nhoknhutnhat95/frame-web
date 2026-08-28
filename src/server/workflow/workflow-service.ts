@@ -421,10 +421,10 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           entityType: "review",
           entityId: idToString(updated._id),
           summary: isOverride
-            ? `An admin recorded a client ${approved ? "approval" : "change request"} on ${versionLabel} of "${video.title}", standing in for the client`
+            ? `Quản trị viên thay khách ghi nhận ${approved ? "một lượt duyệt" : "một yêu cầu sửa"} trên ${versionLabel} của "${video.title}"`
             : approved
-              ? `Client approved ${versionLabel} of "${video.title}"`
-              : `Client requested changes on ${versionLabel} of "${video.title}"`,
+              ? `Khách đã duyệt ${versionLabel} của "${video.title}"`
+              : `Khách yêu cầu sửa ${versionLabel} của "${video.title}"`,
           metadata: { versionNumber: updated.versionNumber },
           dedupeKey: `client-decision:${idToString(updated._id)}:${attemptKey}`,
           clientVisible: true,

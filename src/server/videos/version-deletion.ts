@@ -122,7 +122,7 @@ export async function deleteNewestVersion(
     await cancelRequest(
       newest.activeClientReviewRequestId,
       actorId,
-      `v${newest.versionNumber} was deleted`,
+      `Đã xoá v${newest.versionNumber}`,
     );
   }
 

@@ -57,7 +57,7 @@ function normaliseName(raw: string): string {
   if (!name) throw validationFailed("Thư mục cần có tên");
   if (name.length > MAX_FOLDER_NAME_LENGTH) {
     throw validationFailed(
-      `A folder name cannot be longer than ${MAX_FOLDER_NAME_LENGTH} characters`,
+      `Tên thư mục không được dài quá ${MAX_FOLDER_NAME_LENGTH} ký tự`,
     );
   }
   // A name is a path segment on screen; these would make it ambiguous.

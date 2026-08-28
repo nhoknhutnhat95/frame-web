@@ -36,8 +36,8 @@ export async function POST(
       entityId: commentId,
       summary:
         toggled.status === "resolved"
-          ? `Resolved a comment on "${access.asset.displayName}"`
-          : `Reopened a comment on "${access.asset.displayName}"`,
+          ? `Đánh dấu xong một bình luận trên "${access.asset.displayName}"`
+          : `Mở lại một bình luận trên "${access.asset.displayName}"`,
     });
 
     return jsonOk(toggled);
