@@ -510,7 +510,10 @@ export type ActivityEntityType =
   | "folder"
   // A link, which is the one entity here that is held by somebody with no
   // account at all.
-  | "share";
+  | "share"
+  // A background process. Not a record anybody owns, but turning one off stops
+  // deadlines being enforced, and that belongs in the same history as the rest.
+  | "worker";
 
 export interface ActivityLogDocument {
   _id: ObjectId;
@@ -557,6 +560,20 @@ export interface NotificationPreferenceDocument {
   mutedProjectIds: ObjectId[];
   createdAt: Date;
   updatedAt: Date;
+}
+
+/**
+ * An administrator's switch for one worker.
+ *
+ * Its own collection rather than a field on the heartbeat: the heartbeat is
+ * written by the worker and this is written about it, and one document with
+ * two writers is how a pause gets cleared by the next pass.
+ */
+export interface WorkerControlDocument {
+  _id: string;
+  paused: boolean;
+  pausedAt: Date | null;
+  pausedBy: string | null;
 }
 
 /** Heartbeat written by each worker so /api/health and the admin page can report on it. */
@@ -643,6 +660,7 @@ export const PHASE2_COLLECTION_NAMES = {
   notifications: "notifications",
   notificationPreferences: "notification_preferences",
   workerHeartbeats: "worker_heartbeats",
+  workerControls: "worker_controls",
   folders: "folders",
   ratings: "ratings",
 } as const;
@@ -700,6 +718,12 @@ export async function notificationPreferencesCollection(): Promise<
 > {
   return (await getDb()).collection<NotificationPreferenceDocument>(
     PHASE2_COLLECTION_NAMES.notificationPreferences,
+  );
+}
+
+export async function workerControlsCollection(): Promise<Collection<WorkerControlDocument>> {
+  return (await getDb()).collection<WorkerControlDocument>(
+    PHASE2_COLLECTION_NAMES.workerControls,
   );
 }
 

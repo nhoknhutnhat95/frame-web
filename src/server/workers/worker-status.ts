@@ -1,5 +1,6 @@
 import "server-only";
 import { workerHeartbeatsCollection } from "@/server/db/collections";
+import { listControls, type WorkerControl } from "@/server/workers/worker-control";
 import { LADDER } from "@/server/video/renditions";
 import {
   CLIENT_REVIEW_TIMEOUT_HOURS,
@@ -36,6 +37,14 @@ export interface WorkerStatusDto {
   title: string;
   description: string;
   state: WorkerState;
+  /**
+   * The administrator's switch.
+   *
+   * Separate from `state`: a paused worker is still running and still
+   * reporting, and collapsing the two would hide the difference between "we
+   * turned it off" and "it stopped answering".
+   */
+  control: WorkerControl;
   /** "ok" or "partial" from its last pass; null when it has never run. */
   lastResult: string | null;
   lastRunAt: string | null;
@@ -95,6 +104,14 @@ const KNOWN: KnownWorker[] = [
   },
 ];
 
+/** The ids this installation knows, for a route that must refuse the rest. */
+export const KNOWN_WORKER_IDS: string[] = KNOWN.map((worker) => worker.id);
+
+/** What a worker is called on screen, for a log line about it. */
+export function workerTitle(workerId: string): string {
+  return KNOWN.find((worker) => worker.id === workerId)?.title ?? workerId;
+}
+
 function asStrings(rules: Record<string, number | string>): Record<string, string> {
   return Object.fromEntries(Object.entries(rules).map(([key, value]) => [key, String(value)]));
 }
@@ -124,9 +141,14 @@ function legacyCounters(beat: {
 }
 
 export async function listWorkerStatus(now: Date = new Date()): Promise<WorkerStatusDto[]> {
+  const ids = KNOWN.map((worker) => worker.id);
   const heartbeats = await workerHeartbeatsCollection();
-  const rows = await heartbeats.find({ _id: { $in: KNOWN.map((worker) => worker.id) } }).toArray();
+  const [rows, controls] = await Promise.all([
+    heartbeats.find({ _id: { $in: ids } }).toArray(),
+    listControls(ids),
+  ]);
   const byId = new Map(rows.map((row) => [row._id, row]));
+  const running: WorkerControl = { paused: false, pausedAt: null, pausedBy: null };
 
   return KNOWN.map((worker) => {
     const beat = byId.get(worker.id);
@@ -138,6 +160,7 @@ export async function listWorkerStatus(now: Date = new Date()): Promise<WorkerSt
         title: worker.title,
         description: worker.description,
         state: "never-seen" as const,
+        control: controls.get(worker.id) ?? running,
         lastResult: null,
         lastRunAt: null,
         startedAt: null,
@@ -166,7 +189,9 @@ export async function listWorkerStatus(now: Date = new Date()): Promise<WorkerSt
       id: worker.id,
       title: worker.title,
       description: worker.description,
-      state: age <= lateAfterMs(beat.intervalSeconds ?? null) ? ("running" as const) : ("late" as const),
+      state:
+        age <= lateAfterMs(beat.intervalSeconds ?? null) ? ("running" as const) : ("late" as const),
+      control: controls.get(worker.id) ?? running,
       lastResult: beat.lastResult,
       lastRunAt: beat.lastRunAt.toISOString(),
       startedAt: beat.startedAt ? beat.startedAt.toISOString() : null,

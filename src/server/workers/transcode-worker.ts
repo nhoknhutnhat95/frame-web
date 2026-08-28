@@ -8,6 +8,7 @@ import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { renditionKey } from "@/server/storage/paths";
 import { generateRenditions, LADDER, planRenditions } from "@/server/video/renditions";
 import { recordHeartbeat } from "@/server/workers/heartbeat";
+import { isPaused } from "@/server/workers/worker-control";
 
 /**
  * Makes the smaller copies of a version, one asset at a time.
@@ -61,9 +62,35 @@ async function claimNext(): Promise<AssetDocument | null> {
   );
 }
 
+/**
+ * Written on every pass, including the empty ones and the paused ones.
+ *
+ * A worker with nothing to do and a worker that died look identical from the
+ * outside, and the second is the one that leaves uploads on "đang xử lý"
+ * indefinitely.
+ */
+async function writeHeartbeat(result: TranscodePassResult, state?: "paused"): Promise<void> {
+  await recordHeartbeat({
+    workerId: WORKER_ID,
+    now: new Date(),
+    result: state ?? (result.failed > 0 ? "partial" : "ok"),
+    counters: { ...result },
+    rules: { ladder: LADDER.join(", ") },
+    intervalSeconds: Number(process.env.TRANSCODE_INTERVAL_SECONDS ?? 15),
+  });
+}
+
 /** Encodes up to `limit` assets. One pass; the script decides how often to run. */
 export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> {
   const result: TranscodePassResult = { claimed: 0, encoded: 0, failed: 0, skipped: 0 };
+
+  // Before anything is claimed: a paused worker that had already taken an asset
+  // would hold the claim until the stale window let somebody else have it.
+  if (await isPaused(WORKER_ID)) {
+    await writeHeartbeat(result, "paused");
+    return result;
+  }
+
   const assets = await assetsCollection();
   const storage = getMediaStorage();
 
@@ -143,17 +170,6 @@ export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> 
     }
   }
 
-  // Written on every pass, including the empty ones. A worker with nothing to
-  // do and a worker that died look identical from the outside, and the second
-  // is the one that leaves uploads stuck on "đang xử lý" indefinitely.
-  await recordHeartbeat({
-    workerId: WORKER_ID,
-    now: new Date(),
-    result: result.failed > 0 ? "partial" : "ok",
-    counters: result as unknown as Record<string, number>,
-    rules: { ladder: LADDER.join(", ") },
-    intervalSeconds: Number(process.env.TRANSCODE_INTERVAL_SECONDS ?? 15),
-  });
-
+  await writeHeartbeat(result);
   return result;
 }

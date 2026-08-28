@@ -25,6 +25,7 @@ import {
   internalDueAtOf,
 } from "@/server/workflow/transition-policy";
 import { recordHeartbeat } from "@/server/workers/heartbeat";
+import { isPaused } from "@/server/workers/worker-control";
 
 /**
  * Deadline worker.
@@ -66,6 +67,15 @@ export async function runDeadlinePass(now: Date = new Date()): Promise<WorkerRun
     failed: 0,
     maxDelayMs: 0,
   };
+
+  // Read every pass, before anything is claimed. An administrator turning this
+  // off wants the next turn to be quiet, not the next restart — and a heartbeat
+  // still goes out, because a paused worker and a dead one must not look the
+  // same on the page that reports both.
+  if (await isPaused(WORKER_ID)) {
+    await writeHeartbeat(now, result, "paused");
+    return result;
+  }
 
   /* --- Overdue requests ------------------------------------------------- */
 
@@ -211,11 +221,15 @@ function loadedRules(): Record<string, number> {
   };
 }
 
-async function writeHeartbeat(now: Date, result: WorkerRunResult): Promise<void> {
+async function writeHeartbeat(
+  now: Date,
+  result: WorkerRunResult,
+  state?: "paused",
+): Promise<void> {
   await recordHeartbeat({
     workerId: WORKER_ID,
     now,
-    result: result.failed > 0 ? "partial" : "ok",
+    result: state ?? (result.failed > 0 ? "partial" : "ok"),
     counters: {
       scanned: result.scanned,
       autoApproved: result.autoApproved,

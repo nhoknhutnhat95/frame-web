@@ -1,8 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clearTestDatabase, ensureTestDatabase } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
-import { workerHeartbeatsCollection } from "@/server/db/collections";
+import { workerControlsCollection, workerHeartbeatsCollection } from "@/server/db/collections";
 import { listWorkerStatus } from "@/server/workers/worker-status";
+import { setPaused } from "@/server/workers/worker-control";
+import { runDeadlinePass } from "@/server/workers/review-deadline-worker";
 import {
   CLIENT_REVIEW_TIMEOUT_HOURS,
   INTERNAL_REVIEW_TIMEOUT_HOURS,
@@ -172,5 +174,79 @@ describe("what the admin page can say about a worker", () => {
     expect(worker.counters).toEqual({ scanned: 7, autoApproved: 2, failed: 0 });
     // No rules reported is not a clean bill of health.
     expect(worker.rules.worker).toBeNull();
+  });
+});
+
+describe("the switch an administrator has", () => {
+  beforeEach(async () => {
+    await clearTestDatabase();
+  });
+
+  it("reports a paused worker as paused and still running", async () => {
+    await beat();
+    await setPaused(DEADLINE, true, "admin-1", NOW);
+
+    const worker = await deadlineWorker();
+    // Two different facts, deliberately not collapsed: somebody turned it off,
+    // and it is still answering. A worker that had stopped answering would be
+    // "late", and the difference is what tells you which one to go and fix.
+    expect(worker.control.paused).toBe(true);
+    expect(worker.state).toBe("running");
+  });
+
+  /**
+   * Checked against the stored row, not the DTO.
+   *
+   * `listControls` answers "running" for anything not paused whatever else the
+   * row holds, so reading it back through the DTO cannot see a stale name left
+   * behind — the first version of this test passed with the clear removed.
+   */
+  it("clears who paused it when it is let go again", async () => {
+    await beat();
+    await setPaused(DEADLINE, true, "admin-1", NOW);
+    await setPaused(DEADLINE, false, "admin-2", NOW);
+
+    const controls = await workerControlsCollection();
+    const row = await controls.findOne({ _id: DEADLINE });
+    expect(row).toMatchObject({ paused: false, pausedAt: null, pausedBy: null });
+
+    expect((await deadlineWorker()).control.paused).toBe(false);
+  });
+
+  it("leaves a worker running until somebody says otherwise", async () => {
+    await beat();
+    expect((await deadlineWorker()).control.paused).toBe(false);
+  });
+});
+
+describe("a paused worker's pass", () => {
+  beforeEach(async () => {
+    await clearTestDatabase();
+  });
+
+  /**
+   * The pass reads the switch before it claims anything, and still reports.
+   *
+   * A paused worker that went quiet would be indistinguishable from one that
+   * died, on the very page whose job is telling those apart.
+   */
+  it("does nothing, and says so rather than going quiet", async () => {
+    await setPaused(DEADLINE, true, "admin-1", NOW);
+
+    const result = await runDeadlinePass(NOW);
+    expect(result).toEqual({
+      scanned: 0,
+      autoApproved: 0,
+      internalAutoApproved: 0,
+      skipped: 0,
+      remindersSent: 0,
+      reconciled: 0,
+      failed: 0,
+      maxDelayMs: 0,
+    });
+
+    const worker = await deadlineWorker();
+    expect(worker.lastResult).toBe("paused");
+    expect(worker.state).toBe("running");
   });
 });

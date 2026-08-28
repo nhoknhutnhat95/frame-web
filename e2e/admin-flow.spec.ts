@@ -138,3 +138,67 @@ test("the worker page says when one is alive and enforcing an old rule", async (
   await expect(stale).toContainText("Nội bộ · gấp");
   await expect(stale).toContainText("worker 24");
 });
+
+/**
+ * Turning a worker off, and being told what that does and does not mean.
+ *
+ * Pausing is a flag the worker reads, so what it stops is the work rather than
+ * the process — and it cannot reload code. Both halves are on the page, because
+ * a switch that looked like a restart would be a trap for the one problem this
+ * screen was built for.
+ */
+test("an administrator can stop a worker acting, and is told what that means", async ({
+  browser,
+}) => {
+  const admin = await createActor(browser, "workerpause");
+  await makeAdministrator(admin.userId);
+
+  // A worker has to have reported before there is anything to pause.
+  await withDb(async (db) => {
+    await db.collection("worker_heartbeats").updateOne(
+      { _id: "review-deadline-worker" as never },
+      {
+        $set: {
+          lastRunAt: new Date(),
+          lastResult: "ok",
+          counters: { scanned: 0 },
+          rules: {
+            internalStandardHours: 24,
+            internalUrgentHours: 5,
+            clientStandardHours: 24,
+            clientUrgentHours: 5,
+          },
+          intervalSeconds: 45,
+          startedAt: new Date(),
+        },
+      },
+      { upsert: true },
+    );
+  });
+
+  await admin.page.goto("/admin");
+  await admin.page.getByRole("button", { name: /^Worker/ }).click();
+
+  const row = admin.page.locator('[data-worker="review-deadline-worker"]');
+  await expect(row).toHaveAttribute("data-paused", "false", { timeout: 20_000 });
+
+  await row.getByTestId("worker-pause").click();
+
+  // Paused, and still running: the two are different facts and the page keeps
+  // them apart, because "we turned it off" and "it stopped answering" want
+  // different responses.
+  await expect(row).toHaveAttribute("data-paused", "true", { timeout: 20_000 });
+  await expect(row).toHaveAttribute("data-state", "running");
+  await expect(row.getByTestId("worker-paused-note")).toContainText("không có hạn duyệt nào");
+
+  // And the log carries it, because a paused deadline worker is a quiet that
+  // wants a name against it.
+  await admin.page.getByRole("button", { name: /^Nhật ký kiểm toán/ }).click();
+  await expect(
+    admin.page.getByTestId("audit-row").filter({ hasText: "Tạm dừng worker" }),
+  ).toHaveCount(1, { timeout: 20_000 });
+
+  await admin.page.getByRole("button", { name: /^Worker/ }).click();
+  await row.getByTestId("worker-pause").click();
+  await expect(row).toHaveAttribute("data-paused", "false", { timeout: 20_000 });
+});

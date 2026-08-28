@@ -73,7 +73,9 @@ export type ActivityAction =
   | "comment.deleted"
   | "comment.resolved"
   | "share.created"
-  | "share.revoked";
+  | "share.revoked"
+  | "worker.paused"
+  | "worker.resumed";
 
 export interface RecordActivityInput {
   projectId?: ObjectId | null;

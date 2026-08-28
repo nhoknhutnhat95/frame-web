@@ -2711,3 +2711,52 @@ started, which is the state most worth seeing.
 `clearTestDatabase` was a hand-kept list of collections and had fallen two
 behind — `ratings` and `worker_heartbeats` survived every reset, so one suite's
 rows were another's starting state. It reads the name map now.
+
+## D108 — Pausing a worker is a flag it reads, not a signal to a process
+
+The question behind the monitor page was whether an administrator can freely
+stop and start a worker. The obvious reading — a button that kills the process
+and spawns a new one — is the one thing that screen must not do.
+
+The web server does not own those processes. They are started outside it, by
+`scripts/dev.ts` or by hand, possibly on another machine; an HTTP handler that
+tried to signal one would be guessing at a pid it has no claim on, and would be
+wrong the first time somebody ran the worker somewhere else. Worse, a route
+that spawns processes on request is a way in — the kind of thing that is only
+ever admin-only until it isn't.
+
+What an administrator actually wants is rarely "end that process". It is *stop
+it acting*: while a rule is being changed, while a migration runs, while
+somebody works out why it approved something it should not have. That is a
+smaller thing and it can be done honestly.
+
+So pausing writes a flag, and each worker reads it at the top of every pass,
+**before it claims anything**. It keeps running, keeps reporting, and does
+nothing. Read fresh each pass rather than cached: a switch that needed a
+restart to take effect would be no better than restarting it in the first
+place.
+
+Two details the tests pin down:
+
+**An unreadable switch means "not paused".** If the database cannot be reached,
+the worker works. The alternative is a worker that quietly stops whenever the
+control collection hiccups, which is the exact failure this whole area exists
+to prevent — silence that looks like health.
+
+**The page says pausing does not fix stale code.** A paused worker resumed is
+the same process with the same rules it booted with. Without that sentence the
+button becomes a trap for D107's problem: the one case where somebody reaches
+for it hardest is the one case it cannot help.
+
+Two of the tests written for this were tautologies and only the mutation pass
+found them. `lateAfterMs` is covered in D107; the other asked whether resuming
+clears `pausedBy` by reading the sanitised DTO, which reports a running worker
+identically either way — it could not have failed. It asserts on the stored
+document now.
+
+The panel calls `router.refresh()` after the switch, because the audit tab
+beside it is server-rendered: pausing the deadline worker writes a line saying
+so, and a log that was a snapshot from whenever the page opened is the wrong
+thing on a screen whose entire subject is what is true right now. That one was
+found by an E2E test failing on the audit assertion — and the fix belonged in
+the page, not the test.
