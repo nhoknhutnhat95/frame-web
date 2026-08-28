@@ -101,3 +101,20 @@ USER node
 # import; without it the first import throws.
 CMD ["./node_modules/.bin/tsx", "--conditions", "react-server", \
      "scripts/process-review-deadlines.ts", "--watch"]
+
+# --- Transcode worker -------------------------------------------------------
+#
+# The deadline worker decides things; this one runs ffmpeg, so it is the review
+# image plus the binaries. A separate stage rather than putting ffmpeg in both:
+# the deadline worker would carry a hundred megabytes it never calls, and a
+# single shared image would let a transcoder be built from a stage that cannot
+# transcode — which fails at the first job rather than at build time.
+FROM worker AS transcoder
+USER root
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ffmpeg ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+USER node
+
+CMD ["./node_modules/.bin/tsx", "--conditions", "react-server", \
+     "scripts/process-transcodes.ts", "--watch"]

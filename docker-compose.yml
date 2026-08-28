@@ -16,6 +16,38 @@ services:
       retries: 10
       start_period: 20s
 
+  # Indexes and the migrations that have to run before them, once, before
+  # anything serves a request.
+  #
+  # Nothing creates these at startup — there is no instrumentation hook, and
+  # `createIndexes` is called only by the seeds and the tests. Skipped, the app
+  # comes up perfectly and has no unique constraints at all: two tags with the
+  # same name, two folders beside each other, two ratings from one person. The
+  # collated indexes are missing too, so A–Z falls back to byte order.
+  #
+  # Run as a one-shot the app waits on, rather than a step in its entrypoint: it
+  # must not run once per replica, and a failure here has to stop the deploy
+  # rather than be swallowed by a container that carries on starting.
+  indexes:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: worker
+    restart: "no"
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: ${MONGODB_DB:-frame_review}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+      STORAGE_ROOT: /data/media
+    command:
+      ["./node_modules/.bin/tsx", "--conditions", "react-server", "scripts/create-indexes.ts"]
+
   app:
     build:
       context: .
@@ -24,6 +56,8 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      indexes:
+        condition: service_completed_successfully
     ports:
       - "${APP_PORT:-3000}:3000"
     environment:
@@ -43,9 +77,21 @@ services:
       UPLOAD_CHUNK_BYTES: ${UPLOAD_CHUNK_BYTES:-8388608}
       UPLOAD_SESSION_TTL_HOURS: ${UPLOAD_SESSION_TTL_HOURS:-24}
 
-      ALLOWED_VIDEO_MIME: video/mp4,video/webm
+      # Optional, and left unset so every format the app supports is accepted —
+      # video, audio and images. This was written here as ALLOWED_VIDEO_MIME,
+      # which is not a name the app reads: the restriction it looks like it is
+      # applying has never been applied. Set it only to accept *less* than the
+      # app supports, and remember that naming video formats here now refuses
+      # the audio and images it also handles.
+      # ALLOWED_UPLOAD_MIME: video/mp4,video/webm
       FFMPEG_PATH: ffmpeg
       FFPROBE_PATH: ffprobe
+
+      # Further names this installation answers to, comma separated — a
+      # subdomain in front of the same server, a tunnel, a staging alias.
+      EXTRA_TRUSTED_ORIGINS: ${EXTRA_TRUSTED_ORIGINS:-}
+      # The Origin the React Native app sends, which has no web origin of its own.
+      MOBILE_APP_SCHEME: ${MOBILE_APP_SCHEME:-framer://}
 
       COMMENT_POLL_INTERVAL_MS: ${COMMENT_POLL_INTERVAL_MS:-10000}
 
@@ -68,6 +114,8 @@ services:
     depends_on:
       mongo:
         condition: service_healthy
+      indexes:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: production
 
@@ -88,6 +136,42 @@ services:
     volumes:
       # Read-only: the worker decides, it does not touch media.
       - media_data:/data/media:ro
+
+  # The lighter copies of an upload. Its own service because it is its own kind
+  # of work: this one runs ffmpeg for minutes at a time, where the deadline
+  # worker wakes, reads and goes back to sleep, and neither should be able to
+  # starve or crash the other.
+  #
+  # Without it an upload still plays — the original file is what the player
+  # falls back to — but `renditionStatus` stays "pending" for ever and nobody
+  # on a phone or a thin connection is offered anything smaller.
+  transcoder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: transcoder
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+      indexes:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: ${MONGODB_DB:-frame_review}
+
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?BETTER_AUTH_SECRET is required}
+      BETTER_AUTH_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:3000}
+
+      STORAGE_ROOT: /data/media
+      FFMPEG_PATH: ffmpeg
+      FFPROBE_PATH: ffprobe
+    volumes:
+      # Writable, unlike the deadline worker beside it: this one produces files.
+      - media_data:/data/media
 
 volumes:
   mongo_data:

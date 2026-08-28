@@ -3056,3 +3056,56 @@ Also checked this sitting, at the request of the parallel session: the
 `"video.create"` in `activity-service.int.test.ts` was real for a few minutes
 and is fixed — the union member is `"video.created"` and typecheck is clean. It
 was not pre-existing; that file was written earlier the same day.
+
+## D117 — What a deployment has to run, written down where it runs
+
+Deploying on Ubuntu under PM2 turned up three things the repository assumed
+somebody knew.
+
+**Nothing creates the indexes.** `createIndexes` is called by the seeds and by
+the test helper, and by nothing else — there is no `instrumentation.ts` and no
+startup hook. A deployment that skips `pnpm db:indexes` comes up perfectly and
+has no unique constraints at all: two tags with the same name, two folders
+beside each other, two ratings from one person. The collated indexes are absent
+too, so A–Z quietly reverts to byte order. `docker-compose.yml` now runs it as
+a one-shot the app and both workers wait on — a step in an entrypoint would run
+once per replica, and a failure would be swallowed by a container that carries
+on starting.
+
+**There are two workers and compose defined one.** The transcode worker was
+missing entirely. It is a separate service rather than a second process beside
+the deadline worker because it is a different kind of work — ffmpeg for minutes
+at a time against a loop that wakes, reads and sleeps — and neither should be
+able to starve or crash the other. It also needs a writable media volume, where
+the deadline worker is mounted read-only, and it needs ffmpeg, which the
+`worker` stage does not install. Hence a `transcoder` stage: the deadline image
+would otherwise carry a hundred megabytes it never calls, and one shared image
+would let a transcoder be built from a stage that cannot transcode — a failure
+that arrives at the first job rather than at build time.
+
+**`ALLOWED_VIDEO_MIME` is not a name the app reads.** The variable is
+`ALLOWED_UPLOAD_MIME`, so the restriction that line looked like it was applying
+had never been applied. Left commented out rather than corrected in place: the
+app has grown past video since that line was written, and switching it on now
+would refuse the audio and images it also handles.
+
+`ecosystem.config.cjs` says the same three processes for a PM2 deployment, and
+says in its own comments why all three restart together. A worker holds the
+code it loaded at boot — the lesson of D107 — so restarting only the web
+process leaves the screen and the sweep disagreeing about a rule, with a
+heartbeat reading "ok" throughout.
+
+Two things a deployment still has to do by hand, and they are worth naming
+because neither is discoverable from inside the app. Nginx needs
+`client_max_body_size` above `UPLOAD_CHUNK_BYTES`, or every upload fails on its
+first chunk with an error that comes from nginx and never reaches the app's
+logs. And the first administrator has to be set in the database:
+`set-default-passwords` is the only code that writes `isAdmin`, and it refuses
+to run under `NODE_ENV=production` — correctly, since handing every account the
+same password is not a migration.
+
+Verified as far as this machine allowed: `docker compose config` parses and
+interpolates the whole file, and the PM2 config resolves to the three intended
+commands. The `transcoder` stage has not been built — the Docker daemon was not
+running, and an earlier "exit 0" from the build was the exit code of the `tail`
+it was piped into rather than of the build.
