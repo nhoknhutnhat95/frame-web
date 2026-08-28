@@ -1,6 +1,7 @@
 import type { MediaExtension, MediaKind } from "@/lib/media-kind";
 import type { Annotation } from "@/schemas/annotation";
 import type { ProjectAccent, TimeFormat } from "@/lib/constants";
+import type { WorkflowStatusDto } from "./workflow-dto";
 
 /**
  * Wire types shared by the server and the browser.
@@ -182,7 +183,13 @@ export interface SearchResultsDto {
   assets: Array<{
     id: string;
     projectId: string;
+    /** The project it lives in, named. A title alone says nothing about where. */
+    projectName: string;
     displayName: string;
+    /** What it is, so a row can be read without opening it. */
+    kind: MediaKind;
+    /** Where it stands in review; null for a card whose version has no status. */
+    workflowStatus: WorkflowStatusDto | null;
     posterUrl: string | null;
     durationMs: number | null;
   }>;

@@ -9,6 +9,7 @@ import {
   type ProjectDocument,
   type VideoDocument,
 } from "@/server/db/collections";
+import { mediaKindOf } from "@/lib/media-kind";
 import { idToString } from "@/server/db/serialize";
 import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 import type { SearchResultsDto } from "@/types/dto";
@@ -40,6 +41,22 @@ export interface SearchInput {
 }
 
 const EMPTY: SearchResultsDto = { projects: [], assets: [] };
+
+/**
+ * Names for the projects a page of hits came from.
+ *
+ * One query for the whole page rather than one per row, and only the names:
+ * a result is a line of text, and a project document would be the largest
+ * thing fetched to render the smallest part of one.
+ */
+async function resolveProjectNames(ids: ObjectId[]): Promise<Map<string, string>> {
+  const unique = [...new Map(ids.map((id) => [idToString(id), id])).values()];
+  if (unique.length === 0) return new Map();
+
+  const projects = await projectsCollection();
+  const rows = await projects.find({ _id: { $in: unique } }, { projection: { name: 1 } }).toArray();
+  return new Map(rows.map((project) => [idToString(project._id), project.name]));
+}
 
 export async function searchEverything({
   query,
@@ -105,6 +122,11 @@ export async function searchEverything({
     })
     .slice(0, SEARCH_GROUP_LIMIT);
 
+  // Which project each hit sits in. A result list crosses every project the
+  // viewer is in, and two projects can hold a "Teaser 30s" — the name is what
+  // tells them apart, and it is the first thing anybody asks of a search hit.
+  const projectNames = await resolveProjectNames(visible.map(({ video }) => video.projectId));
+
   return {
     projects: projectDocs.map((project) => ({
       id: idToString(project._id),
@@ -115,7 +137,11 @@ export async function searchEverything({
     assets: visible.map(({ video, version }) => ({
       id: idToString(video._id),
       projectId: idToString(video.projectId),
+      projectName: projectNames.get(idToString(video.projectId)) ?? "",
       displayName: video.title,
+      // Taken from the version rather than the card, which is where the file is.
+      kind: mediaKindOf(version!),
+      workflowStatus: version?.workflowStatus ?? null,
       posterUrl:
         version?.posterKey != null ? `/api/assets/${idToString(version!._id)}/poster` : null,
       durationMs: version?.durationMs ?? null,

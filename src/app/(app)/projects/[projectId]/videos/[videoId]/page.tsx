@@ -105,6 +105,11 @@ export default async function VideoReviewPage({
   const index = order.indexOf(videoId);
   const basePath = `/projects/${projectId}/videos`;
 
+  // Worked out once and read twice: what this viewer may do here, and whether
+  // that includes writing a comment. The second used to be its own copy of the
+  // rule, which is how two answers to one question start disagreeing.
+  const workflowCapabilities = workflowCapabilitiesFor(context, selected, current);
+
   return (
     <VideoReviewScreen
       projectId={projectId}
@@ -129,11 +134,9 @@ export default async function VideoReviewPage({
       script={script}
       request={request ? serializeReviewRequest(request) : null}
       pollIntervalMs={env().COMMENT_POLL_INTERVAL_MS}
-      capabilities={workflowCapabilitiesFor(context, selected, current)}
-      canComment={
-        context.capabilities.has("comment.internal") || context.capabilities.has("comment.client")
-      }
-      canShare={context.capabilities.has("share.manage")}
+      capabilities={workflowCapabilities}
+      canComment={workflowCapabilities.canComment}
+      canShare={workflowCapabilities.canShare}
       defaultAudience={context.isClientReviewerOnly ? "client" : "internal"}
       position={index >= 0 ? index + 1 : 1}
       total={order.length}

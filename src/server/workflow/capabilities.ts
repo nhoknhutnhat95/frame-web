@@ -58,6 +58,12 @@ export function workflowCapabilitiesFor(
     canUploadVersion:
       context.capabilities.has("version.upload") &&
       mayUploadNewVersion(current?.workflowStatus ?? null),
+    // Either audience: which one a comment is filed under is decided when it
+    // is written, and a client reviewer holds only the second.
+    canComment:
+      context.capabilities.has("comment.internal") || context.capabilities.has("comment.client"),
+    canAssignTags: context.capabilities.has("tag.assign"),
+    canShare: context.capabilities.has("share.manage"),
     canEditMetadata: context.capabilities.has("video.updateMetadata"),
     // An opinion rather than an edit, so it is a question of its own. The web
     // screens are handed this from the page they are rendered by; the app has

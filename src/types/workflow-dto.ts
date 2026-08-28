@@ -80,6 +80,12 @@ export interface WorkflowCapabilitiesDto {
   canDecideInternal: boolean;
   canDecideClient: boolean;
   canUploadVersion: boolean;
+  /** Whether they may write a comment on this at all, of either audience. */
+  canComment: boolean;
+  /** Put an existing tag on it, which is not the same as making the tags. */
+  canAssignTags: boolean;
+  /** Hand out a link to somebody with no account. */
+  canShare: boolean;
   /** May change the video's details, which includes the frame on its card. */
   canEditMetadata: boolean;
   /** May score it out of five. An opinion, not an edit. */

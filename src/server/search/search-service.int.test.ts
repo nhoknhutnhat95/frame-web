@@ -91,6 +91,21 @@ describe("workspace search", () => {
     });
   });
 
+  it("says which project a hit is in, what it is, and where it stands", async () => {
+    // A result list crosses every project at once, so a row that carries only
+    // a title cannot be read: two projects can hold a "Hero cut", and knowing
+    // whether one is a script still in draft is the whole use of the row.
+    const { video } = await videoAt(alpha, "Hero cut v final", "pending_internal_review");
+
+    const results = await search("hero");
+    expect(results.assets[0]).toMatchObject({
+      id: video._id.toHexString(),
+      projectName: "Alpha Campaign",
+      kind: "video",
+      workflowStatus: "pending_internal_review",
+    });
+  });
+
   it("returns one row per video, not one per version", async () => {
     const { video } = await videoAt(alpha, "Hero cut", "draft");
     // A second and third revision of the same content.
