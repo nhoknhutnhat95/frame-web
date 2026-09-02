@@ -1,8 +1,7 @@
-import { ERROR_CODES, AppError } from "@/lib/errors";
 import { shareTokenSchema } from "@/schemas/share-link";
 import { resolvePublicReviewAccess } from "@/server/share/share-service";
-import { contentTypeForExtension, streamMedia } from "@/server/http/stream";
-import { pickRendition } from "@/server/video/pick-rendition";
+import { streamMedia } from "@/server/http/stream";
+import { resolveStreamSource } from "@/server/video/pick-rendition";
 import { handleRouteError } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -13,20 +12,12 @@ async function handle(request: Request, rawToken: string) {
   const token = shareTokenSchema.parse(rawToken);
   const { asset } = await resolvePublicReviewAccess(token);
 
-  if (!asset.storageKey || asset.status !== "ready") {
-    throw new AppError(ERROR_CODES.ASSET_NOT_READY, "Nội dung này chưa sẵn sàng để phát", 409);
-  }
-
   // The same parameter the signed-in route takes, resolved by the same
   // function: a guest and a member must not get different bytes for the same
   // request.
-  const rendition = pickRendition(asset, new URL(request.url).searchParams.get("height"));
+  const source = resolveStreamSource(asset, new URL(request.url).searchParams.get("height"));
 
-  return streamMedia({
-    storageKey: rendition?.storageKey ?? asset.storageKey,
-    request,
-    contentType: rendition ? "video/mp4" : contentTypeForExtension(asset.safeExtension),
-  });
+  return streamMedia({ storageKey: source.storageKey, request, contentType: source.contentType });
 }
 
 export async function GET(request: Request, ctx: RouteContext<"/api/review/[token]/stream">) {

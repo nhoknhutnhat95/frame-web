@@ -2,15 +2,22 @@ import {
   SUPPORTED_AUDIO_CODECS,
   SUPPORTED_STANDALONE_AUDIO_CODECS,
   SUPPORTED_VIDEO_CODECS,
+  TRANSCODABLE_VIDEO_CODECS,
 } from "@/lib/constants";
 import type { MediaKind } from "@/lib/media-kind";
 import type { MediaMetadata } from "@/server/video/metadata";
 
 /**
- * Browser playability check.
+ * What can be done with a file in this codec.
  *
- * Nothing is transcoded on the way in, so an incompatible file is stored but
- * marked `error` with an explanation instead of silently failing to play.
+ * Three answers, not two. A browser plays the original as it is; or it cannot,
+ * but ffmpeg can read the file and the transcode worker will make H.264 copies
+ * that every browser plays; or nothing here can decode it at all. The middle
+ * answer used to be folded into the last — "nothing is transcoded on the way
+ * in" was true when this was written and stopped being true when the worker
+ * arrived — so every iPhone clip, which is HEVC by default, was refused with an
+ * instruction to re-export it, while a process sat one collection away that
+ * could have made it playable in a minute.
  *
  * What counts as compatible depends on what the file is. The obvious trap is
  * the codec lists: a still image arrives as an `mjpeg` or `png` "video stream"
@@ -20,15 +27,27 @@ import type { MediaMetadata } from "@/server/video/metadata";
  */
 
 export interface CompatibilityResult {
+  /** A browser can play the original file directly. */
   playable: boolean;
+  /**
+   * Something playable can be made from it. True whenever `playable` is, and
+   * also for a codec the encoder reads but browsers do not — the original is
+   * kept, the worker makes the copies, and those are what gets played.
+   */
+  transcodable: boolean;
+  /** Why it is not playable, in the words shown to whoever uploaded it. */
   reason: string | null;
 }
 
-const PLAYABLE: CompatibilityResult = { playable: true, reason: null };
+const PLAYABLE: CompatibilityResult = { playable: true, transcodable: true, reason: null };
 
 function matches(codec: string | null, supported: readonly string[]): boolean {
   if (!codec) return false;
   return supported.some((entry) => codec.includes(entry));
+}
+
+function refused(reason: string): CompatibilityResult {
+  return { playable: false, transcodable: false, reason };
 }
 
 export function checkCompatibility(
@@ -50,27 +69,34 @@ export function checkCompatibility(
 
   if (kind === "audio") {
     if (!matches(metadata.audioCodec, SUPPORTED_STANDALONE_AUDIO_CODECS)) {
-      return {
-        playable: false,
-        reason: `Codec tiếng ${metadata.audioCodec ?? "không xác định và"} không phát được trên trình duyệt. Hãy tải lên MP3, M4A (AAC), WAV, OGG (Opus hoặc Vorbis) hay FLAC.`,
-      };
+      return refused(
+        `Codec tiếng ${metadata.audioCodec ?? "không xác định và"} không phát được trên trình duyệt. Hãy tải lên MP3, M4A (AAC), WAV, OGG (Opus hoặc Vorbis) hay FLAC.`,
+      );
     }
     return PLAYABLE;
   }
 
   if (!matches(metadata.videoCodec, SUPPORTED_VIDEO_CODECS)) {
-    return {
-      playable: false,
-      reason: `Codec hình ${metadata.videoCodec ?? "không xác định và"} không được hỗ trợ. Hãy tải lên MP4 (H.264 hoặc AV1) hay WebM (VP8, VP9 hoặc AV1).`,
-    };
+    if (matches(metadata.videoCodec, TRANSCODABLE_VIDEO_CODECS)) {
+      // The copies the worker makes are H.264 with AAC whatever the source
+      // carried, so the audio track is not asked about: it is re-encoded along
+      // with the picture.
+      return {
+        playable: false,
+        transcodable: true,
+        reason: `Codec hình ${metadata.videoCodec} không phát được trực tiếp trên trình duyệt. Bản gốc được giữ lại và một bản H.264 đang được dựng để phát.`,
+      };
+    }
+    return refused(
+      `Codec hình ${metadata.videoCodec ?? "không xác định và"} không được hỗ trợ. Hãy tải lên MP4 (H.264, HEVC hoặc AV1) hay WebM (VP8, VP9 hoặc AV1).`,
+    );
   }
 
   // No audio track at all is fine in a video.
   if (metadata.audioCodec && !matches(metadata.audioCodec, SUPPORTED_AUDIO_CODECS)) {
-    return {
-      playable: false,
-      reason: `Codec tiếng ${metadata.audioCodec} không phát được trên trình duyệt. Hãy tải lên MP4 với tiếng AAC, hoặc WebM với Opus hay Vorbis.`,
-    };
+    return refused(
+      `Codec tiếng ${metadata.audioCodec} không phát được trên trình duyệt. Hãy tải lên MP4 với tiếng AAC, hoặc WebM với Opus hay Vorbis.`,
+    );
   }
 
   return PLAYABLE;

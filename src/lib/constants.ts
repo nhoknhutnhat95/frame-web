@@ -66,10 +66,25 @@ export const MIME_TO_EXTENSION: Record<string, MediaExtension> = Object.fromEntr
 );
 
 /**
- * Codecs accepted on upload. Nothing is transcoded, so this is exactly the set
- * of things a browser is expected to decode by itself.
+ * Codecs a browser plays as they are. An upload in one of these is playable
+ * from its original the moment it arrives.
  */
 export const SUPPORTED_VIDEO_CODECS = ["h264", "avc1", "vp8", "vp9", "av1", "av01"] as const;
+
+/**
+ * Codecs accepted because the transcode worker can read them, even though no
+ * browser will.
+ *
+ * HEVC is what every iPhone records by default. The original is kept exactly
+ * as uploaded, the worker makes H.264 copies from it, and those are what gets
+ * played — so the only cost of arriving in this list rather than the one above
+ * is a wait of about a minute per twenty minutes of footage before the first
+ * play. Refusing these, which is what happened before the worker existed,
+ * sent every client who filmed on a phone away to re-export.
+ *
+ * Both spellings, because ffprobe says `hevc` and some tooling says `h265`.
+ */
+export const TRANSCODABLE_VIDEO_CODECS = ["hevc", "h265"] as const;
 
 /**
  * Accepted, but not by every viewer.

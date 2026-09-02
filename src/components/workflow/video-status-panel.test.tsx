@@ -45,6 +45,7 @@ function cardInClientReview(overrides: Partial<VideoSummaryDto> = {}): VideoSumm
     height: 1080,
     processingStatus: "ready",
     processingError: null,
+    playback: "ready",
     createdByName: "Chris Creator",
     createdById: "user-1",
     deleteRemoves: "asset",
@@ -142,5 +143,38 @@ describe("the pace on a card", () => {
     );
 
     expect(markup).not.toContain("Gấp");
+  });
+});
+
+/**
+ * A processed version with nothing to play yet.
+ *
+ * An HEVC master is fully processed the moment its poster exists, and has
+ * nothing to show until the worker has made a copy. That is a wait; the panel
+ * that says "không phát được" is for a fault, and showing it here would tell
+ * somebody their upload had failed when it had not.
+ */
+describe("a version whose copies are still being made", () => {
+  it("is not reported as a failure", () => {
+    const markup = renderToStaticMarkup(
+      <VideoStatusPanel video={cardInClientReview({ playback: "preparing" })} />,
+    );
+
+    expect(markup).not.toContain("Không phát được");
+    expect(markup).not.toContain('data-status="failed"');
+  });
+
+  it("is reported as one once the copies could not be made", () => {
+    const markup = renderToStaticMarkup(
+      <VideoStatusPanel
+        video={cardInClientReview({
+          playback: "unplayable",
+          processingError: "Không dựng được bản phát được từ tệp này.",
+        })}
+      />,
+    );
+
+    expect(markup).toContain('data-status="failed"');
+    expect(markup).toContain("Không dựng được bản phát được");
   });
 });

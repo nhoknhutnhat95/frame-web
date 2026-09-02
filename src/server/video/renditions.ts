@@ -6,12 +6,14 @@ import { runCommand } from "@/server/video/run-command";
 import { probeVideo } from "@/server/video/metadata";
 
 /**
- * Smaller copies of a video, for people who cannot stream the original.
+ * Smaller copies of a video, for people who cannot stream the original — and,
+ * for a master no browser plays, the only copies there are.
  *
  * Transcoding takes about a minute per twenty minutes of 1080p on one core, so
  * it never runs inside an upload — a worker picks the asset up afterwards and
  * the versions appear when they are ready. Until then the original is the only
- * thing to play, which is exactly what happened before this existed.
+ * thing to play, which is exactly what happened before this existed. When the
+ * original is HEVC there is nothing to play until then, and the screen says so.
  *
  * Every rendition is H.264 in MP4 whatever the source was. That is the point as
  * much as the smaller size is: an AV1 master plays in Chrome and Firefox but
@@ -25,7 +27,8 @@ export const LADDER = [1080, 720, 480] as const;
 export type RenditionHeight = (typeof LADDER)[number];
 
 export interface RenditionPlan {
-  height: RenditionHeight;
+  /** A ladder step, or the source's own height when nothing on the ladder fits. */
+  height: number;
   /** Quality for the video encoder; smaller frames tolerate more compression. */
   crf: number;
   audioBitrate: string;
@@ -40,17 +43,36 @@ const SETTINGS: Record<RenditionHeight, Omit<RenditionPlan, "height">> = {
 /**
  * Which copies to make of a source this tall.
  *
- * Strictly smaller than the source, always: a rendition at or above the source
- * height is either an upscale, which invents detail, or a re-encode of the same
- * frame that costs time and quality to produce something no better than what is
- * already there.
+ * Strictly smaller than the source, always, when the source itself plays: a
+ * rendition at or above the source height is either an upscale, which invents
+ * detail, or a re-encode of the same frame that costs time and quality to
+ * produce something no better than what is already there.
+ *
+ * When the source does not play in a browser — HEVC — that argument inverts. A
+ * copy at the source's own height is not a pointless re-encode of a playable
+ * frame; it is the only playable frame there will be. So the ladder is allowed
+ * to reach the source height, and a source below every step gets one copy at
+ * its own size, because a 360p phone clip still has to play somewhere.
+ * Nothing is ever upscaled either way.
  */
-export function planRenditions(sourceHeight: number | null): RenditionPlan[] {
+export function planRenditions(
+  sourceHeight: number | null,
+  options: { originalPlayable?: boolean } = {},
+): RenditionPlan[] {
   if (!sourceHeight || !Number.isFinite(sourceHeight) || sourceHeight <= 0) return [];
-  return LADDER.filter((height) => height < sourceHeight).map((height) => ({
-    height,
-    ...SETTINGS[height],
-  }));
+  const originalPlayable = options.originalPlayable ?? true;
+
+  const steps = LADDER.filter((height) =>
+    originalPlayable ? height < sourceHeight : height <= sourceHeight,
+  ).map((height) => ({ height, ...SETTINGS[height] }));
+
+  if (steps.length === 0 && !originalPlayable) {
+    // Below the whole ladder and unplayable as it is: one copy, at its own
+    // size, compressed like the smallest step since it is no bigger than one.
+    return [{ height: Math.round(sourceHeight), ...SETTINGS[480] }];
+  }
+
+  return steps;
 }
 
 export interface GeneratedRendition {
@@ -63,7 +85,12 @@ export interface GenerateRenditionsInput {
   sourcePath: string;
   /** Where each rendition is written, keyed by height. */
   outputPathFor: (height: number) => string;
-  sourceHeight: number | null;
+  /**
+   * What to make. Decided once, by the caller, which has the whole asset in
+   * hand: this used to re-derive a plan from the height alone and so could
+   * disagree with the worker about whether an unplayable master gets a copy.
+   */
+  plans: RenditionPlan[];
   /** Seconds before the whole run is abandoned. */
   timeoutMs?: number;
 }
@@ -79,7 +106,7 @@ export interface GenerateRenditionsInput {
 export async function generateRenditions(
   input: GenerateRenditionsInput,
 ): Promise<GeneratedRendition[]> {
-  const plans = planRenditions(input.sourceHeight);
+  const { plans } = input;
   if (plans.length === 0) return [];
 
   // [0:v]split=N[a][b];[a]scale=-2:720[v720];[b]scale=-2:480[v480]

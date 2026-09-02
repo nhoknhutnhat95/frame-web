@@ -10,6 +10,12 @@ import {
 import { closeMongoClient } from "@/server/db/mongodb";
 import { assetsCollection, type ProjectDocument } from "@/server/db/collections";
 import { runTranscodePass } from "@/server/workers/transcode-worker";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { getMediaStorage } from "@/server/storage/local-media-storage";
+import { originalKey } from "@/server/storage/paths";
+
+const HEVC_FIXTURE = path.resolve("src/test/fixtures/sample-hevc.mp4");
 
 /**
  * The queue behind the encoder.
@@ -165,5 +171,44 @@ describe("the transcode queue", () => {
     await makeQueued({ height: 240 });
 
     expect(await runTranscodePass(3)).toMatchObject({ claimed: 3, skipped: 3 });
+  });
+
+  /**
+   * The case the queue now exists for as much as for shrinking.
+   *
+   * A 360p HEVC clip sits below every step of the ladder. Playable, it would be
+   * finished with nothing made — and that is still right for H.264. Unplayable,
+   * that same answer leaves a version nothing can show, so the plan reaches its
+   * own height and ffmpeg is actually run. A real encode, not a stub: this is
+   * the one place the whole HEVC path is proven end to end.
+   */
+  it("encodes a copy at its own height for a master no browser plays", async () => {
+    const id = new ObjectId();
+    const key = originalKey(project._id.toHexString(), id.toHexString(), "mp4");
+    await getMediaStorage().writeFile(key, await readFile(HEVC_FIXTURE));
+    await makeQueued({
+      _id: id,
+      height: 360,
+      width: 640,
+      videoCodec: "hevc",
+      originalPlayable: false,
+      storageKey: key,
+    });
+
+    const result = await runTranscodePass();
+
+    expect(result).toMatchObject({ claimed: 1, encoded: 1, skipped: 0, failed: 0 });
+    const after = await reload(id);
+    expect(after?.renditionStatus).toBe("done");
+    expect(after?.renditions?.map((rendition) => rendition.height)).toEqual([360]);
+    expect(await getMediaStorage().exists(after!.renditions![0].storageKey)).toBe(true);
+  }, 120_000);
+
+  it("still makes nothing for a playable source below the ladder", async () => {
+    // The same height, the same absence of a plan, the opposite outcome — and
+    // the right one, since the original plays.
+    const id = await makeQueued({ height: 360, width: 640, originalPlayable: true });
+    expect(await runTranscodePass()).toMatchObject({ claimed: 1, skipped: 1 });
+    expect((await reload(id))?.renditions).toEqual([]);
   });
 });

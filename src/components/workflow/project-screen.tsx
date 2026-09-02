@@ -158,9 +158,12 @@ export function ProjectScreen(props: ProjectScreenProps) {
     ) ||
     props.videos.some(
       (video) =>
-        video.processingStatus != null &&
-        video.processingStatus !== "ready" &&
-        video.processingStatus !== "error",
+        (video.processingStatus != null &&
+          video.processingStatus !== "ready" &&
+          video.processingStatus !== "error") ||
+        // A processed version whose playable copies are still being made is
+        // as much a thing to wait for as one still being probed.
+        video.playback === "preparing",
     );
   useEffect(() => {
     if (!hasPending) return;

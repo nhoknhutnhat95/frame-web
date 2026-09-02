@@ -135,6 +135,15 @@ export interface AssetDocument {
   videoCodec: string | null;
   audioCodec: string | null;
   hasAudio: boolean | null;
+  /**
+   * Whether a browser can play the original file directly.
+   *
+   * False for a codec the worker reads but browsers do not — HEVC — where the
+   * original is kept and the copies the worker makes are what gets played.
+   * Absent on anything uploaded before this existed, all of which was refused
+   * unless playable, so absent reads as true.
+   */
+  originalPlayable?: boolean | null;
 
   createdAt: Date;
   updatedAt: Date;
@@ -722,9 +731,7 @@ export async function notificationPreferencesCollection(): Promise<
 }
 
 export async function workerControlsCollection(): Promise<Collection<WorkerControlDocument>> {
-  return (await getDb()).collection<WorkerControlDocument>(
-    PHASE2_COLLECTION_NAMES.workerControls,
-  );
+  return (await getDb()).collection<WorkerControlDocument>(PHASE2_COLLECTION_NAMES.workerControls);
 }
 
 export async function workerHeartbeatsCollection(): Promise<Collection<WorkerHeartbeatDocument>> {

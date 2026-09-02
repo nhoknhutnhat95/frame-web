@@ -14,7 +14,12 @@
  * because a parser was too strict would be worse than the wait it saves.
  */
 
-import { RISKY_CODEC_WARNING, RISKY_VIDEO_CODECS, SUPPORTED_VIDEO_CODECS } from "@/lib/constants";
+import {
+  RISKY_CODEC_WARNING,
+  RISKY_VIDEO_CODECS,
+  SUPPORTED_VIDEO_CODECS,
+  TRANSCODABLE_VIDEO_CODECS,
+} from "@/lib/constants";
 import { formatForFile } from "@/lib/media-kind";
 
 /** How much of each end to read. `moov` sits at one or the other. */
@@ -45,7 +50,13 @@ const WEBM_CODECS: Record<string, string> = {
   "V_MPEG4/ISO/AVC": "h264",
 };
 
-export type CodecVerdict = "ok" | "risky" | "refused" | "unknown";
+/**
+ * `transcode` is accepted: the file goes up, the worker makes H.264 copies,
+ * and the person is told there will be a wait before the first play. It is not
+ * a caveat to weigh like `risky`, and it must not disable the button like
+ * `refused` — before it existed, HEVC did exactly that.
+ */
+export type CodecVerdict = "ok" | "risky" | "transcode" | "refused" | "unknown";
 
 /**
  * What will happen to a file in this codec.
@@ -57,6 +68,7 @@ export function assessCodec(codec: string | null): CodecVerdict {
   if (!codec) return "unknown";
   if (RISKY_VIDEO_CODECS.some((risky) => codec.includes(risky))) return "risky";
   if (SUPPORTED_VIDEO_CODECS.some((supported) => codec.includes(supported))) return "ok";
+  if (TRANSCODABLE_VIDEO_CODECS.some((entry) => codec.includes(entry))) return "transcode";
   return "refused";
 }
 
@@ -231,6 +243,12 @@ export async function describeCodec(file: File): Promise<CodecNotice | null> {
     }
     if (verdict === "risky") {
       return { verdict, message: `Tệp này là ${codec!.toUpperCase()}. ${RISKY_CODEC_WARNING}` };
+    }
+    if (verdict === "transcode") {
+      return {
+        verdict,
+        message: `Tệp này là ${codec!.toUpperCase()}, trình duyệt không phát trực tiếp được. Cứ tải lên: bản gốc được giữ nguyên và một bản H.264 sẽ được dựng để phát, mất chừng một phút cho mỗi hai mươi phút video.`,
+      };
     }
     return null;
   } catch {

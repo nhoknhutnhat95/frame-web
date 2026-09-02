@@ -88,7 +88,9 @@ export function PlayerSettingsMenu({
   const canGrabFrame = capabilities.hasPicture && capabilities.hasTimeline;
   const progress = renditionProgress(asset);
   const current = asset.renditions.find((rendition) => rendition.height === quality);
-  const qualityLabel = current ? `${current.height}p` : "Gốc";
+  // A master no browser plays is never on offer and never the answer to
+  // "what is playing"; until a copy exists this menu is not shown at all.
+  const qualityLabel = current ? `${current.height}p` : asset.originalPlayable ? "Gốc" : "—";
 
   return (
     <DropdownMenu>
@@ -122,18 +124,20 @@ export function PlayerSettingsMenu({
               </span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
-              <DropdownMenuItem onSelect={() => onQualityChange(null)}>
-                <Check
-                  className={cn("size-4", quality == null ? "opacity-100" : "opacity-0")}
-                  aria-hidden
-                />
-                Gốc
-                {asset.height ? (
-                  <span className="ml-auto pl-3 text-xs text-muted-foreground">
-                    {asset.height}p
-                  </span>
-                ) : null}
-              </DropdownMenuItem>
+              {asset.originalPlayable ? (
+                <DropdownMenuItem onSelect={() => onQualityChange(null)}>
+                  <Check
+                    className={cn("size-4", quality == null ? "opacity-100" : "opacity-0")}
+                    aria-hidden
+                  />
+                  Gốc
+                  {asset.height ? (
+                    <span className="ml-auto pl-3 text-xs text-muted-foreground">
+                      {asset.height}p
+                    </span>
+                  ) : null}
+                </DropdownMenuItem>
+              ) : null}
 
               {asset.renditions.map((rendition) => (
                 <DropdownMenuItem

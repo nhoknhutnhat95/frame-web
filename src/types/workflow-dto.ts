@@ -199,6 +199,16 @@ export interface VideoSummaryDto {
   processingStatus: AssetStatusDto | null;
   /** Why processing failed, in words, when it did. */
   processingError: string | null;
+  /**
+   * Whether the card can be watched right now.
+   *
+   * Not the same question as processingStatus. A version can be fully
+   * processed and still have nothing to play: an HEVC master whose H.264
+   * copies a worker has not made yet. That is a wait, not a fault, and the
+   * screen has to be able to tell the two apart without knowing how the file
+   * got that way.
+   */
+  playback: "ready" | "preparing" | "unplayable";
   createdByName: string | null;
   /** Who uploaded it, so the delete rule can ask whether it is theirs. */
   createdById: string;

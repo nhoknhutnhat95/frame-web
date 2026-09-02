@@ -102,6 +102,12 @@ export interface AssetDto {
   videoCodec: string | null;
   audioCodec: string | null;
   hasAudio: boolean | null;
+  /**
+   * Whether the master itself plays in a browser. False for HEVC and the like:
+   * the player then never offers "Gốc" and waits for a rendition before it
+   * mounts a video element at all.
+   */
+  originalPlayable: boolean;
 
   posterUrl: string | null;
   streamUrl: string | null;

@@ -463,8 +463,11 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     hasAudio: metadata.hasAudio,
   };
 
-  if (!compatibility.playable) {
-    // The file is kept so the owner can download or delete it deliberately.
+  if (!compatibility.transcodable) {
+    // Nothing here can decode it. The file is kept so the owner can download
+    // or delete it deliberately. A codec that merely fails to play in a browser
+    // is not this case any more: it goes on to be readied like any other, with
+    // originalPlayable false and the worker queued to make the copies.
     await sessions.updateOne(
       { _id: session._id },
       { $set: { status: "completed", updatedAt: new Date() } },
@@ -547,10 +550,16 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
         // with nothing to transcode is done on arrival rather than sitting in a
         // queue no worker will act on, because a spinner for work that is not
         // happening is worse than no spinner.
+        //
+        // An unplayable original changes the plan, not the mechanism: it is
+        // always queued, and the plan reaches its own height so that there is
+        // at least one copy to play.
         renditionStatus:
-          capabilities.hasRenditions && planRenditions(metadata.height).length > 0
+          capabilities.hasRenditions &&
+          planRenditions(metadata.height, { originalPlayable: compatibility.playable }).length > 0
             ? "pending"
             : "done",
+        originalPlayable: compatibility.playable,
         renditionQueuedAt: new Date(),
         renditions: [],
         status: "ready",

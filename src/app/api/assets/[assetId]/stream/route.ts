@@ -1,7 +1,6 @@
-import { ERROR_CODES, AppError } from "@/lib/errors";
 import { requireAssetAccess } from "@/server/permissions/access";
-import { contentTypeForExtension, streamMedia } from "@/server/http/stream";
-import { pickRendition } from "@/server/video/pick-rendition";
+import { streamMedia } from "@/server/http/stream";
+import { resolveStreamSource } from "@/server/video/pick-rendition";
 import { handleRouteError } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -17,19 +16,12 @@ export const dynamic = "force-dynamic";
  */
 async function handle(request: Request, assetId: string) {
   const { asset } = await requireAssetAccess(assetId, "video.view");
+  // Which file, and when the answer is a refusal because the master is
+  // unplayable and its copies are not made yet, is decided in one place shared
+  // with the public route, so a guest and a member never get different bytes.
+  const source = resolveStreamSource(asset, new URL(request.url).searchParams.get("height"));
 
-  if (!asset.storageKey || asset.status !== "ready") {
-    throw new AppError(ERROR_CODES.ASSET_NOT_READY, "Nội dung này chưa sẵn sàng để phát", 409);
-  }
-
-  const rendition = pickRendition(asset, new URL(request.url).searchParams.get("height"));
-
-  return streamMedia({
-    storageKey: rendition?.storageKey ?? asset.storageKey,
-    request,
-    // Every rendition is MP4 whatever the master was.
-    contentType: rendition ? "video/mp4" : contentTypeForExtension(asset.safeExtension),
-  });
+  return streamMedia({ storageKey: source.storageKey, request, contentType: source.contentType });
 }
 
 export async function GET(request: Request, ctx: RouteContext<"/api/assets/[assetId]/stream">) {

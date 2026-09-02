@@ -101,7 +101,11 @@ describe("reading a codec from a container", () => {
     // Accepted, but not by every viewer: Safari needs hardware support.
     expect(assessCodec("av1")).toBe("risky");
 
-    expect(assessCodec("hevc")).toBe("refused");
+    // Accepted for the worker to convert, which is neither "ok" nor "refused":
+    // the upload goes ahead and the person is told there will be a wait.
+    expect(assessCodec("hevc")).toBe("transcode");
+    expect(assessCodec("h265")).toBe("transcode");
+
     expect(assessCodec("prores")).toBe("refused");
     expect(assessCodec("mpeg4")).toBe("refused");
 

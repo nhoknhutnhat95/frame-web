@@ -1,3 +1,4 @@
+import { idToString } from "@/server/db/serialize";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   clearTestDatabase,
@@ -22,7 +23,7 @@ import {
 } from "@/server/db/collections";
 import { createComment } from "@/server/comments/comment-service";
 import type { ProjectRole } from "@/server/db/collections";
-import { listVideos } from "@/server/videos/video-service";
+import { countProjectQueue, listVideos } from "@/server/videos/video-service";
 import { performTransition } from "@/server/workflow/workflow-service";
 import { runDeadlinePass } from "@/server/workers/review-deadline-worker";
 import { INTERNAL_REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
@@ -211,6 +212,66 @@ describe("video summaries for the project grid", () => {
     expect(summary.workflowStatus).toBe("pending_internal_review");
     expect(summary.waitingOnIds).toEqual([]);
     expect(summary.waitingOnNames).toEqual([]);
+  });
+
+  /* --- The same question asked of a whole project ------------------------ */
+
+  it("counts only what is actually in review", async () => {
+    await videoAt("draft");
+    await videoAt("internal");
+    await videoAt("changes");
+    await videoAt("client");
+    await videoAt("approved");
+
+    const counts = await countProjectQueue(project._id, {
+      userId: owner.userId,
+      projectRoles: ["project_admin"],
+    });
+
+    // Three stages make up the queue. A draft has not been sent anywhere, and
+    // approved work has left it.
+    expect(counts.inReview).toBe(3);
+  });
+
+  it("counts whose turn it is per person, out of the same queue", async () => {
+    await videoAt("internal");
+    await videoAt("changes");
+    await videoAt("client");
+
+    const asReviewer = await countProjectQueue(project._id, {
+      userId: reviewer.userId,
+      projectRoles: ["internal_reviewer"],
+    });
+    expect(asReviewer).toEqual({ inReview: 3, waitingOnViewer: 1 });
+
+    // The one that came back for changes is the uploader's to fix.
+    const asCreator = await countProjectQueue(project._id, {
+      userId: creator.userId,
+      projectRoles: ["content_creator"],
+    });
+    expect(asCreator).toEqual({ inReview: 3, waitingOnViewer: 1 });
+
+    const asClient = await countProjectQueue(project._id, {
+      userId: client.userId,
+      projectRoles: ["client_reviewer"],
+    });
+    expect(asClient).toEqual({ inReview: 3, waitingOnViewer: 1 });
+  });
+
+  it("reads the current version only, not what an older one was left at", async () => {
+    const video = await videoAt("internal");
+
+    // A new cut goes up while the old one is still marked as under review.
+    // The card is a draft again, and nobody is waiting on anything.
+    // Numbered here because `videoAt` handed back the document as it was
+    // before the transitions, and its version count is one behind.
+    await makeVersion(project, video, { uploadedBy: creator.userId, versionNumber: 2 });
+
+    const counts = await countProjectQueue(project._id, {
+      userId: reviewer.userId,
+      projectRoles: ["internal_reviewer"],
+    });
+    expect(counts).toEqual({ inReview: 0, waitingOnViewer: 0 });
   });
 
   /* --- Whose turn it is, as the header counts it ------------------------- */
@@ -655,5 +716,60 @@ describe("video summaries for the project grid", () => {
     expect(seen).toHaveLength(5);
     expect(new Set(seen).size).toBe(5);
     expect(seen).not.toContain("Bản khác");
+  });
+
+  /**
+   * Whether a card can be watched, for a master no browser plays.
+   *
+   * Processing status alone cannot say: an HEVC version is fully processed the
+   * moment its poster exists and has nothing to show until the worker has made
+   * a copy. So the summary answers a different question, and these hold each
+   * of its three answers against the state that produces it.
+   */
+  describe("playback of an HEVC version", () => {
+    async function hevcVersion(fields: Record<string, unknown>) {
+      const video = await makeVideo(project, { createdBy: creator.userId, title: "Phone clip" });
+      const version = await makeVersion(project, video, { uploadedBy: creator.userId });
+      const assets = await assetsCollection();
+      await assets.updateOne(
+        { _id: version._id },
+        {
+          $set: {
+            videoCodec: "hevc",
+            originalPlayable: false,
+            renditionStatus: "pending",
+            renditions: [],
+            ...fields,
+          },
+        },
+      );
+      const page = await listVideos({ projectId: project._id, limit: 50 });
+      return page.items.find((item) => item.id === idToString(video._id))!;
+    }
+
+    it("is preparing while the copies are still being made", async () => {
+      const item = await hevcVersion({});
+
+      expect(item.processingStatus).toBe("ready");
+      expect(item.playback).toBe("preparing");
+      expect(item.processingError).toBeNull();
+    });
+
+    it("is unplayable, with a reason, once the copies could not be made", async () => {
+      const item = await hevcVersion({ renditionStatus: "error" });
+
+      expect(item.playback).toBe("unplayable");
+      expect(item.processingError).toContain("Không dựng được bản phát được");
+    });
+
+    it("is ready the moment one copy exists", async () => {
+      const item = await hevcVersion({
+        renditionStatus: "done",
+        renditions: [{ height: 360, width: 640, byteSize: 1, storageKey: "k/rendition-360.mp4" }],
+      });
+
+      expect(item.playback).toBe("ready");
+      expect(item.processingError).toBeNull();
+    });
   });
 });

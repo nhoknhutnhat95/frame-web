@@ -117,8 +117,10 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
     status !== "archived";
 
   // A version that cannot be played has no workflow to report, and the reason
-  // it failed is the only thing worth the space.
-  if (video.processingStatus === "error" || video.processingStatus == null) {
+  // it failed is the only thing worth the space. Judged by playback rather than
+  // by processing status: a master whose copies failed to encode is fully
+  // processed and still has nothing to show.
+  if (video.playback === "unplayable") {
     return (
       <div
         className={cn(

@@ -270,3 +270,24 @@ BETTER_AUTH_SECRET=$(openssl rand -base64 32) PUBLIC_APP_URL=https://review.exam
 Media lives in the `media_data` volume — that is the one to back up. The
 transcoder mounts it writable; the deadline worker mounts it read-only, because
 it decides things and does not produce files.
+
+## Uploads no browser plays
+
+An HEVC upload — what an iPhone records by default — is accepted, kept exactly
+as uploaded, and never streamed. The transcode worker makes H.264 copies from
+it, at the clip's own height when it is smaller than the ladder, and those are
+what plays. Until the first copy exists the card says "đang dựng bản phát được"
+and the review page shows a stage saying the same, so **an HEVC upload that sits
+there is the transcode worker not running** — the symptom table above has it as
+"videos play but never at a lower resolution"; for HEVC it is "videos do not
+play at all".
+
+An installation that ran before this existed has HEVC uploads marked as refused.
+Rescue them once, after deploying:
+
+```bash
+pnpm backfill:transcodable
+```
+
+It flips each refused version to ready, makes the poster the refusal skipped,
+and queues the worker. Idempotent: a second run finds nothing left to do.

@@ -52,4 +52,44 @@ describe("planning renditions", () => {
     const heights = heightsFor(2160);
     expect(heights).toEqual([...heights].sort((a, b) => b - a));
   });
+
+  /**
+   * The rule inverts when the source itself will not play.
+   *
+   * An HEVC master is kept but never streamed, so a copy at its own height is
+   * not a wasteful re-encode — it is the only playable picture there will be.
+   */
+  describe("for a source no browser plays", () => {
+    const unplayable = (source: number) =>
+      planRenditions(source, { originalPlayable: false }).map((plan) => plan.height);
+
+    it("reaches the source height instead of stopping short of it", () => {
+      expect(unplayable(1080)).toEqual([1080, 720, 480]);
+      expect(unplayable(720)).toEqual([720, 480]);
+      expect(unplayable(480)).toEqual([480]);
+    });
+
+    it("makes one copy at its own size for a source below the whole ladder", () => {
+      // A 360p phone clip has nothing on the ladder at or below it, and still
+      // has to play. Same compression as the smallest step, since it is no
+      // bigger than one.
+      expect(unplayable(360)).toEqual([360]);
+      expect(planRenditions(360, { originalPlayable: false })[0]?.crf).toBe(
+        planRenditions(2160)[2]?.crf,
+      );
+    });
+
+    it("still never upscales", () => {
+      for (const source of [240, 361, 480, 719, 720, 1081, 1440, 2160]) {
+        for (const plan of planRenditions(source, { originalPlayable: false })) {
+          expect(plan.height).toBeLessThanOrEqual(source);
+        }
+      }
+    });
+
+    it("changes nothing for a source that plays as it is", () => {
+      expect(planRenditions(720, { originalPlayable: true })).toEqual(planRenditions(720));
+      expect(planRenditions(480, { originalPlayable: true })).toEqual([]);
+    });
+  });
 });

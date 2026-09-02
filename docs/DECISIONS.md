@@ -3144,3 +3144,67 @@ lag. `w: 1` cost 2ms. Creating a project does three writes, so it took six
 seconds while every other layer measured clean — the app, nginx, TLS, the
 network, and the connection string were each ruled out before the write concern
 was. `DEPLOY.md` carries the symptom now.
+
+## D119 — An upload no browser plays is a wait, not a refusal
+
+`compatibility.ts` opened with "nothing is transcoded on the way in, so an
+incompatible file is stored but marked `error`". That was true when it was
+written and stopped being true the day the transcode worker arrived — and
+nobody went back. So every iPhone clip, which is HEVC by default, was refused
+with instructions to re-export it, while a process one collection away could
+have made it playable in about a minute. The two halves were built at
+different times and never introduced.
+
+**Three answers where there were two.** A codec is playable, transcodable, or
+refused. Transcodable is the new middle: ffmpeg reads it, browsers do not, and
+the copies the worker makes are what gets played. HEVC is the list's only
+member for now; `prores` and `mpeg4` are the obvious next two and each is one
+line, but they are not this change.
+
+**The original is kept and never streamed.** `originalPlayable` is stored on
+the version, and every rule downstream keys off it rather than off the codec
+name — the stream routes, the plan, the player, the quality menu — so the codec
+list can grow without any of them learning a new word. Absent on old rows,
+which were all refused unless playable, so absent reads as playable.
+
+**The rendition plan inverts.** "Strictly smaller than the source" is right
+when the source plays: a copy at its own height is a wasteful re-encode. When
+it does not play, that same copy is the only playable frame there will be, so
+the ladder may reach the source height and a source below the whole ladder
+gets one copy at its own size. A 360p phone clip still has to play somewhere.
+
+**The player waits instead of failing.** With no playable source it mounts no
+video element at all — a `<video>` handed HEVC fails silently, and silent looks
+broken — and shows a stage that says what is happening, says something
+different when it has stopped happening, and swaps itself for the copy through
+the same rendition watch that already existed. "Gốc" is never on the menu for
+such a master. The card says "đang dựng bản phát được", which is not "không
+phát được", and the board keeps polling until it is.
+
+**The dialog stopped refusing first.** The client-side probe had its own
+verdict, `refused`, that greyed out the upload button — the server-side change
+alone would have fixed nothing for a file that never left the browser. It
+gained `transcode`, styled as information rather than as a warning, because a
+conversion is not a caveat to weigh.
+
+**A defect the first real test found in ten milliseconds.** The worker planned
+`[360]` correctly and the encode still produced nothing: `generateRenditions`
+re-derived its own plan from the height, without the flag, and returned before
+running ffmpeg. The plan was decided in two places and only one had been
+taught. It is decided in one now — the worker passes the plans it holds — which
+is the right fix rather than teaching the second place too.
+
+**A slip in the tooling, recorded because it will recur.** The helper that
+appends a test before a file's closing brace assumes one top-level `describe`;
+`video-status-panel.test.tsx` has two, and the block landed nested inside the
+wrong one. The typecheck caught it; nothing else would have.
+
+Existing refused uploads are rescued by `pnpm backfill:transcodable`, which
+flips the verdict, makes the poster and storyboard the error path skipped, and
+queues the worker. It is idempotent and skips a version whose file is gone.
+
+The audio rule is unchanged for a playable picture: H.264 with PCM is still
+refused, because the original is what plays for those. For a transcodable one
+the audio track is not asked about at all — the copy carries AAC whatever the
+source had. That asymmetry is deliberate and is the next thing to revisit if
+the transcodable list grows.

@@ -100,7 +100,12 @@ export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> 
     result.claimed += 1;
 
     const assetId = idToString(asset._id);
-    const plans = planRenditions(asset.height);
+    // Absent on rows from before the field existed, all of which were refused
+    // unless playable, so absent reads as playable and the plan stays strictly
+    // below the source as it always was.
+    const plans = planRenditions(asset.height, {
+      originalPlayable: asset.originalPlayable ?? true,
+    });
 
     if (plans.length === 0 || !asset.storageKey) {
       // Nothing worth making: a source already smaller than the ladder.
@@ -121,7 +126,7 @@ export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> 
       const produced = await generateRenditions({
         sourcePath: storage.resolvePath(asset.storageKey),
         outputPathFor: (height) => storage.resolvePath(keyFor(height)),
-        sourceHeight: asset.height,
+        plans,
       });
 
       if (produced.length === 0) {

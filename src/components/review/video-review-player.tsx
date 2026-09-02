@@ -10,6 +10,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { VideoStage } from "@/components/review/video-stage";
+import { CopiesPendingStage } from "@/components/review/copies-pending-stage";
 import { AudioStage } from "@/components/review/audio-stage";
 import type { TextAnchorDto } from "@/types/dto";
 import { ScriptStage } from "@/components/review/script-stage";
@@ -736,9 +737,17 @@ export function VideoReviewPlayer({
   useRenditionWatch(asset, api.renditionsUrl);
   const resume = useRef<{ timeMs: number; playing: boolean } | null>(null);
 
+  // A master no browser plays is never the default. Derived rather than stored
+  // so that when the copies arrive through the watch above, the first one is
+  // picked without an effect that would have to notice the change.
+  const largestCopy = asset.renditions[0]?.height ?? null;
+  const effectiveQuality = quality ?? (asset.originalPlayable ? null : largestCopy);
+  const hasPlayableSource = asset.originalPlayable || largestCopy != null;
+
   // Built from the base the page gave us rather than from the DTO, so a share
   // link keeps its own public endpoint and its own token.
-  const streamUrl = quality == null ? api.streamUrl : `${api.streamUrl}?height=${quality}`;
+  const streamUrl =
+    effectiveQuality == null ? api.streamUrl : `${api.streamUrl}?height=${effectiveQuality}`;
 
   function changeQuality(height: number | null) {
     const video = videoRef.current;
@@ -801,6 +810,8 @@ export function VideoReviewPlayer({
               onSelectComment={selectComment}
               canComment={canComment}
             />
+          ) : !hasPlayableSource ? (
+            <CopiesPendingStage asset={asset} />
           ) : capabilities.hasPicture ? (
             <VideoStage
               asset={asset}
@@ -857,7 +868,7 @@ export function VideoReviewPlayer({
 
           <VideoControls
             asset={asset}
-            quality={quality}
+            quality={effectiveQuality}
             onQualityChange={changeQuality}
             zoom={zoom}
             onZoomChange={changeZoom}

@@ -37,6 +37,8 @@ const IMAGE_FIXTURE = path.resolve("src/test/fixtures/sample-image.jpg");
 const PNG_FIXTURE = path.resolve("src/test/fixtures/sample-image.png");
 const AUDIO_FIXTURE = path.resolve("src/test/fixtures/sample-audio.mp3");
 const WAV_FIXTURE = path.resolve("src/test/fixtures/sample-audio.wav");
+// The 5-second sample re-encoded as HEVC, which is what an iPhone hands over.
+const HEVC_FIXTURE = path.resolve("src/test/fixtures/sample-hevc.mp4");
 
 function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -435,5 +437,31 @@ describe("upload service", () => {
     const stranger = new ObjectId().toHexString();
 
     await expect(loadSession(session.uploadId, stranger)).rejects.toMatchObject({ status: 404 });
+  });
+
+  /**
+   * The codec no browser plays and every iPhone records.
+   *
+   * Refused outright before the worker existed. Now it is kept, marked as not
+   * playable from its original, and queued — with a poster, because ffmpeg
+   * reads HEVC without help and the card should not be blank while it waits.
+   */
+  it("readies an HEVC upload for the worker instead of refusing it", async () => {
+    const asset = await uploadFile("sample-hevc.mp4", "video/mp4", await readFile(HEVC_FIXTURE));
+
+    expect(asset.status).toBe("ready");
+    expect(asset.videoCodec).toBe("hevc");
+    expect(asset.originalPlayable).toBe(false);
+    expect(asset.errorCode).toBeNull();
+
+    // Queued although the source is only 360p: below the whole ladder, a
+    // playable file would get nothing, but this one needs a copy to play at all.
+    expect(asset.renditionStatus).toBe("pending");
+    expect(asset.renditions).toEqual([]);
+
+    expect(asset.posterUrl).not.toBeNull();
+    const assets = await assetsCollection();
+    const stored = await assets.findOne({ _id: new ObjectId(asset.id) });
+    expect(await getMediaStorage().exists(stored!.posterKey!)).toBe(true);
   });
 });

@@ -100,6 +100,8 @@ export interface VideoDto {
   processingStatus: AssetStatus | null;
   /** Why processing failed, in words, when it did. */
   processingError: string | null;
+  /** Whether it can be watched right now; the DTO says why this is its own word. */
+  playback: "ready" | "preparing" | "unplayable";
   createdByName: string | null;
   /** Who uploaded it, so the delete rule can ask whether it is theirs. */
   createdById: string;
@@ -190,6 +192,51 @@ export interface ListVideosInput {
   assignedAs?: "internal" | "client";
 }
 
+/**
+ * Whether a version can be watched right now.
+ *
+ * "Ready" needs something playable: the original for most files, a rendition
+ * for a master no browser plays. Until that rendition exists the answer is
+ * "preparing", and a card that said it could not be played during that minute
+ * would be telling somebody their upload had failed when it had not.
+ */
+function playbackOf(
+  current:
+    | Pick<AssetDocument, "status" | "originalPlayable" | "renditions" | "renditionStatus">
+    | null
+    | undefined,
+): VideoDto["playback"] {
+  if (!current || current.status === "error") return "unplayable";
+  if (current.status !== "ready") return "preparing";
+  if (current.originalPlayable !== false) return "ready";
+  if ((current.renditions ?? []).length > 0) return "ready";
+  return current.renditionStatus === "error" ? "unplayable" : "preparing";
+}
+
+/** The reason a version cannot be watched, when there is one to give. */
+function processingErrorOf(
+  current:
+    | Pick<
+        AssetDocument,
+        "status" | "errorMessage" | "originalPlayable" | "renditions" | "renditionStatus"
+      >
+    | null
+    | undefined,
+): string | null {
+  if (!current) return null;
+  if (current.status === "error") return current.errorMessage ?? null;
+  // The master is unplayable and the copies could not be made: the one case
+  // where a fully processed version has nothing to show, and it needs saying.
+  if (
+    current.originalPlayable === false &&
+    (current.renditions ?? []).length === 0 &&
+    current.renditionStatus === "error"
+  ) {
+    return "Không dựng được bản phát được từ tệp này. Hãy xuất lại thành MP4 (H.264) rồi tải lên làm phiên bản mới.";
+  }
+  return null;
+}
+
 export async function listVideos(
   input: ListVideosInput,
 ): Promise<{ items: VideoDto[]; nextCursor: string | null }> {
@@ -238,7 +285,10 @@ export async function listVideos(
   // The collation goes on the whole query or none of it: the keyset filter
   // above compares titles too, and a cursor that compared them one way while
   // the sort ordered them another would skip rows at every page boundary.
-  const found = videos.find(filter).sort(sortSpec(sortField)).limit(limit + 1);
+  const found = videos
+    .find(filter)
+    .sort(sortSpec(sortField))
+    .limit(limit + 1);
   const documents = await (sortField.byName ? found.collation(NAME_COLLATION) : found).toArray();
 
   const hasMore = documents.length > limit;
@@ -426,6 +476,90 @@ function waitsOnViewer(
   return false;
 }
 
+/** What the review queue is made of: on somebody's desk, or back for changes. */
+const QUEUE_STATUSES: VideoVersionWorkflowStatus[] = [
+  "pending_internal_review",
+  "pending_client_review",
+  "internal_changes_requested",
+  "client_changes_requested",
+];
+
+export interface ProjectQueueCounts {
+  /** Cards somewhere in review, which is what the queue screen lists. */
+  inReview: number;
+  /** Of those, the ones it is this person's turn to do something about. */
+  waitingOnViewer: number;
+}
+
+/**
+ * How much of a project is in review, and how much of that is yours.
+ *
+ * Answered here rather than by the overview screen counting cards itself: the
+ * number sits on a row that opens the queue, and a row should not cost a
+ * board's worth of data to label. Two queries, both keyed, whatever the size
+ * of the project.
+ *
+ * Read from each card's current version, never from any version carrying the
+ * status: an older one keeps whatever it was left at, and counting those would
+ * queue work that was superseded weeks ago.
+ */
+export async function countProjectQueue(
+  projectId: ObjectId,
+  viewer: VideoViewer,
+): Promise<ProjectQueueCounts> {
+  const videos = await videosCollection();
+  const assets = await assetsCollection();
+
+  const cards = await videos
+    .find(
+      { projectId, lifecycleStatus: "active", currentAssetId: { $ne: null } },
+      {
+        projection: {
+          currentAssetId: 1,
+          internalReviewerIds: 1,
+          clientReviewerIds: 1,
+          createdBy: 1,
+        },
+      },
+    )
+    .toArray();
+
+  if (cards.length === 0) return { inReview: 0, waitingOnViewer: 0 };
+
+  // Cast for the same reason every other read of these fields casts: the
+  // workflow fields live on the version shape, which a plain asset row does
+  // not carry until it is one.
+  const queued = (await assets
+    .find(
+      {
+        _id: { $in: cards.flatMap((card) => (card.currentAssetId ? [card.currentAssetId] : [])) },
+        status: { $ne: "deleted" },
+        workflowStatus: { $in: QUEUE_STATUSES },
+      },
+      { projection: { workflowStatus: 1 } },
+    )
+    .toArray()) as unknown as Array<Pick<AssetVersionDocument, "_id" | "workflowStatus">>;
+
+  const statusById = new Map(
+    queued.map((asset) => [asset._id.toHexString(), asset.workflowStatus]),
+  );
+
+  let inReview = 0;
+  let waitingOnViewer = 0;
+
+  for (const card of cards) {
+    const status = card.currentAssetId
+      ? statusById.get(card.currentAssetId.toHexString())
+      : undefined;
+    if (!status) continue;
+
+    inReview += 1;
+    if (waitsOnViewer(card, status, viewer)) waitingOnViewer += 1;
+  }
+
+  return { inReview, waitingOnViewer };
+}
+
 /**
  * Loads the per-video extras in bulk: the current version, its poster and
  * status, the live review request, the names a card shows, and the count of
@@ -608,7 +742,8 @@ async function decorateVideos(
       processingStatus: current?.status ?? null,
       // The reason lives in the database and was never shown anywhere, so a
       // rejected codec looked exactly like a slow upload.
-      processingError: current?.status === "error" ? (current.errorMessage ?? null) : null,
+      processingError: processingErrorOf(current),
+      playback: playbackOf(current),
       createdByName: names.get(video.createdBy) ?? null,
       createdById: video.createdBy,
       // Every version on the line, not the filtered list above: one still

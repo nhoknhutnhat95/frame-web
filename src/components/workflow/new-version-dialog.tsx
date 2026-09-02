@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { TriangleAlert, Upload } from "lucide-react";
+import { Info, TriangleAlert, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -247,13 +247,20 @@ export function NewVersionDialog({
                 className={cn(
                   "flex items-start gap-1.5 rounded-md border px-2 py-1.5 text-xs",
                   // A refusal stops the upload; a caveat is for the person to
-                  // weigh, so it must not look like the same thing.
+                  // weigh; a conversion is just information about a wait. None
+                  // of the three may look like either of the others.
                   codecNotice.verdict === "refused"
                     ? "border-destructive/40 bg-destructive/5 text-destructive"
-                    : "border-warning/40 bg-warning/5 text-warning",
+                    : codecNotice.verdict === "transcode"
+                      ? "border-border bg-panel text-muted-foreground"
+                      : "border-warning/40 bg-warning/5 text-warning",
                 )}
               >
-                <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+                {codecNotice.verdict === "transcode" ? (
+                  <Info className="mt-px size-3.5 shrink-0" aria-hidden />
+                ) : (
+                  <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+                )}
                 <span>{codecNotice.message}</span>
               </p>
             ) : null}

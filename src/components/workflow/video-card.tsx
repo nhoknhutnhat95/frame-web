@@ -54,12 +54,7 @@ import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { DragPreview } from "@/components/workflow/drag-preview";
 import { ThumbnailScrubber } from "@/components/workflow/thumbnail-scrubber";
 import { apiFetch, messageFor } from "@/lib/api-client";
-import {
-  formatAbsoluteDate,
-  formatBytes,
-  formatDuration,
-  initialsOf,
-} from "@/lib/format";
+import { formatAbsoluteDate, formatBytes, formatDuration, initialsOf } from "@/lib/format";
 import { RelativeTime } from "@/components/common/relative-time";
 import { ASSET_COLUMNS, NotApplicable } from "@/components/workflow/asset-columns";
 import { RatingStars } from "@/components/workflow/rating-stars";
@@ -173,8 +168,11 @@ export function VideoCard({
   // poster job finish there is nothing to review, so the card says so
   // instead of opening a player that cannot start.
   const processing = video.processingStatus;
-  const isReady = processing === "ready";
-  const hasFailed = processing === "error";
+  // By whether it plays, not by whether it was processed: a processed HEVC
+  // master with no copies yet is not ready, and not broken either.
+  const isReady = video.playback === "ready";
+  const hasFailed = video.playback === "unplayable";
+  const isMakingCopies = video.playback === "preparing" && processing === "ready";
   // No version at all: the upload never got far enough to create one. Left as
   // "Processing…" this waits forever for something that is not coming.
   const isEmpty = processing == null;
@@ -596,7 +594,9 @@ export function VideoCard({
             ) : (
               <>
                 <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
-                <span className="font-medium text-muted-foreground">Đang xử lý…</span>
+                <span className="font-medium text-muted-foreground">
+                  {isMakingCopies ? "Đang dựng bản phát được…" : "Đang xử lý…"}
+                </span>
               </>
             )}
           </div>
@@ -633,6 +633,7 @@ export function VideoCard({
       )}
       data-testid="video-card"
       data-processing={processing ?? "unknown"}
+      data-playback={video.playback}
       data-kind={video.kind}
       data-video-id={video.id}
       data-approved={isApproved ? "true" : "false"}

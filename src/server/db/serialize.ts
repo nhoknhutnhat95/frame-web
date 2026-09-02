@@ -79,6 +79,7 @@ export function serializeAsset(
     videoCodec: asset.videoCodec,
     audioCodec: asset.audioCodec,
     hasAudio: asset.hasAudio,
+    originalPlayable: asset.originalPlayable ?? true,
 
     posterUrl: asset.posterKey ? `/api/assets/${id}/poster` : null,
     renditions: (asset.renditions ?? []).map((rendition) => ({
