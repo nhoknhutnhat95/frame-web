@@ -17,6 +17,7 @@ import { originalKey } from "@/server/storage/paths";
 
 const HEVC_FIXTURE = path.resolve("src/test/fixtures/sample-hevc.mp4");
 const MPEG4_FIXTURE = path.resolve("src/test/fixtures/sample-mpeg4.mp4");
+const MOV_FIXTURE = path.resolve("src/test/fixtures/sample-h264.mov");
 
 /**
  * The queue behind the encoder.
@@ -231,5 +232,24 @@ describe("the transcode queue", () => {
     expect(await runTranscodePass()).toMatchObject({ claimed: 1, encoded: 1, failed: 0 });
     const after = await reload(id);
     expect(after?.renditions?.map((rendition) => rendition.height)).toEqual([180]);
+  }, 120_000);
+
+  it("encodes from a QuickTime master into the MP4 that will play", async () => {
+    const id = new ObjectId();
+    const key = originalKey(project._id.toHexString(), id.toHexString(), "mov");
+    await getMediaStorage().writeFile(key, await readFile(MOV_FIXTURE));
+    await makeQueued({
+      _id: id,
+      height: 360,
+      width: 640,
+      safeExtension: "mov",
+      mimeType: "video/quicktime",
+      videoCodec: "h264",
+      originalPlayable: false,
+      storageKey: key,
+    });
+
+    expect(await runTranscodePass()).toMatchObject({ claimed: 1, encoded: 1, failed: 0 });
+    expect((await reload(id))?.renditions?.map((rendition) => rendition.height)).toEqual([360]);
   }, 120_000);
 });

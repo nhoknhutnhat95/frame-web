@@ -19,6 +19,8 @@ export const FIXTURE = path.resolve("src/test/fixtures/sample-5s.mp4");
 export const FIXTURE_720P = path.resolve("src/test/fixtures/sample-720p.mp4");
 /** The 5-second sample re-encoded as HEVC: what an iPhone hands over by default. */
 export const FIXTURE_HEVC = path.resolve("src/test/fixtures/sample-hevc.mp4");
+/** H.264 in a QuickTime container: the codec every browser plays, in the one they disagree on. */
+export const FIXTURE_MOV = path.resolve("src/test/fixtures/sample-h264.mov");
 export const FIXTURE_AUDIO = path.resolve("src/test/fixtures/sample-audio.mp3");
 /** JPEG, not PNG: ffprobe reports a duration for one and not the other. */
 export const FIXTURE_IMAGE = path.resolve("src/test/fixtures/sample-image.jpg");

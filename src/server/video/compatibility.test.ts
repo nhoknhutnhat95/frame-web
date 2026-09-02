@@ -88,4 +88,35 @@ describe("what a browser can play", () => {
     expect(checkCompatibility(video(null, "pcm_s16le"), "audio").playable).toBe(true);
     expect(checkCompatibility(video(null, "wmav2"), "audio").playable).toBe(false);
   });
+
+  /**
+   * The container gets the last word.
+   *
+   * ffprobe reports a .mov and an .mp4 identically, so this is the one rule
+   * that reads the extension. An iPhone writes H.264 into .mov and Firefox
+   * refuses the container, so even the codec every browser plays is kept and
+   * transcoded when it arrives in QuickTime.
+   */
+  describe("a QuickTime container", () => {
+    const mov = { container: "mov" };
+
+    it("is transcoded even when it holds H.264", () => {
+      const result = checkCompatibility(video("h264"), "video", mov);
+
+      expect(result).toMatchObject({ playable: false, transcodable: true });
+      expect(result.reason).toContain("QuickTime");
+    });
+
+    it("is transcoded when it holds HEVC, as it would be anyway", () => {
+      expect(checkCompatibility(video("hevc"), "video", mov).transcodable).toBe(true);
+    });
+
+    it("is still refused when nothing can decode what is inside", () => {
+      expect(checkCompatibility(video("wmv3"), "video", mov).transcodable).toBe(false);
+    });
+
+    it("changes nothing for an MP4", () => {
+      expect(checkCompatibility(video("h264"), "video", { container: "mp4" }).playable).toBe(true);
+    });
+  });
 });

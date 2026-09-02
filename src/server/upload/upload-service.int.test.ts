@@ -41,6 +41,8 @@ const WAV_FIXTURE = path.resolve("src/test/fixtures/sample-audio.wav");
 const HEVC_FIXTURE = path.resolve("src/test/fixtures/sample-hevc.mp4");
 // MPEG-4 Part 2 in an .mp4: what an older phone or camera wrote.
 const MPEG4_FIXTURE = path.resolve("src/test/fixtures/sample-mpeg4.mp4");
+// H.264 in QuickTime: the codec is fine, the container is what gets it transcoded.
+const MOV_FIXTURE = path.resolve("src/test/fixtures/sample-h264.mov");
 
 function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -475,5 +477,22 @@ describe("upload service", () => {
     expect(asset.originalPlayable).toBe(false);
     expect(asset.renditionStatus).toBe("pending");
     expect(asset.height).toBe(180);
+  });
+
+  it("readies a QuickTime upload for the worker even though it holds H.264", async () => {
+    const asset = await uploadFile(
+      "sample-h264.mov",
+      "video/quicktime",
+      await readFile(MOV_FIXTURE),
+    );
+
+    // Every gate on the way: the MIME table, the magic-byte agreement, the
+    // probe, and then the container rule rather than the codec verdict.
+    expect(asset.status).toBe("ready");
+    expect(asset.extension).toBe("mov");
+    expect(asset.videoCodec).toBe("h264");
+    expect(asset.originalPlayable).toBe(false);
+    expect(asset.renditionStatus).toBe("pending");
+    expect(asset.posterUrl).not.toBeNull();
   });
 });

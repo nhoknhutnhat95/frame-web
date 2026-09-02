@@ -20,10 +20,12 @@ export const MEDIA_KINDS = ["video", "audio", "image", "script"] as const;
 /**
  * Accepted formats.
  *
- * Nothing is transcoded on the way in, so this is exactly the set a browser is
- * expected to decode by itself. Anything outside it is refused at upload with
- * a message naming what is accepted, rather than stored and found unplayable
- * later by a reviewer.
+ * Mostly the set a browser decodes by itself. The exception is QuickTime: a
+ * `.mov` is accepted and always transcoded, because what an iPhone or an
+ * editor puts in one is a codec browsers disagree about even when it is
+ * H.264, and Firefox refuses the container outright. Anything outside this
+ * table is refused at upload with a message naming what is accepted, rather
+ * than stored and found unplayable later by a reviewer.
  */
 /**
  * The extensions the storage layer may write.
@@ -35,6 +37,7 @@ export const MEDIA_KINDS = ["video", "audio", "image", "script"] as const;
  */
 export type MediaExtension =
   | "mp4"
+  | "mov"
   | "webm"
   | "mp3"
   | "m4a"
@@ -57,6 +60,8 @@ export interface MediaFormat {
 export const MEDIA_FORMATS = {
   // --- Video ---------------------------------------------------------------
   "video/mp4": { kind: "video", extension: "mp4" },
+  // Kept as uploaded, never streamed: the worker makes the MP4 that plays.
+  "video/quicktime": { kind: "video", extension: "mov" },
   "video/webm": { kind: "video", extension: "webm" },
 
   // --- Audio ---------------------------------------------------------------
@@ -311,7 +316,7 @@ export const FILE_INPUT_ACCEPT = ACCEPTED_MIME_TYPES.join(",");
 
 /** Wording for the one place that has to tell somebody what was refused. */
 export const ACCEPTED_FORMATS_SENTENCE =
-  "Tải lên được kịch bản (DOCX), video (MP4, WebM), âm thanh (MP3, M4A, WAV, OGG, FLAC) và hình ảnh (JPEG, PNG, WebP, GIF, AVIF).";
+  "Tải lên được kịch bản (DOCX), video (MP4, MOV, WebM), âm thanh (MP3, M4A, WAV, OGG, FLAC) và hình ảnh (JPEG, PNG, WebP, GIF, AVIF).";
 
 /**
  * Said when somebody drops a video, a sound or a picture into an empty project.

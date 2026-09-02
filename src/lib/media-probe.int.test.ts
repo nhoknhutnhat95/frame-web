@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assessCodec, readCodecFromBytes } from "@/lib/media-probe";
+import { assessCodec, describeCodec, readCodecFromBytes } from "@/lib/media-probe";
 import { runCommand } from "@/server/video/run-command";
 
 /**
@@ -101,6 +101,18 @@ describe("reading a codec from a container", () => {
     // lightest export came back unknown and was left to the server.
     const bytes = await encode("prores.mov", ["-c:v", "prores_ks", "-profile:v", "0"]);
     expect(readCodecFromBytes(bytes)).toBe("prores");
+  }, 180_000);
+
+  it("tells the person a QuickTime file will be converted, even holding H.264", async () => {
+    // The container rule mirrored from the server. The codec alone says "ok";
+    // the .mov says there will be a wait, and the dialog must say so first.
+    const bytes = await encode("h264.mov", ["-c:v", "libx264", "-preset", "ultrafast"]);
+    const notice = await describeCodec(
+      new File([bytes.slice()], "clip.mov", { type: "video/quicktime" }),
+    );
+
+    expect(notice?.verdict).toBe("transcode");
+    expect(notice?.message).toContain("QuickTime");
   }, 180_000);
 
   it("agrees with the server about what is accepted", () => {

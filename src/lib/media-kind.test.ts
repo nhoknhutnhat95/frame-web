@@ -3,6 +3,7 @@ import {
   ACCEPTED_EXTENSIONS,
   capabilitiesOf,
   formatForExtension,
+  formatForFile,
   formatForMime,
   kindFromContentType,
   mediaElementFor,
@@ -42,6 +43,17 @@ describe("formats", () => {
     expect(formatForMime("video/x-matroska")).toBeNull();
     expect(formatForMime("application/pdf")).toBeNull();
     expect(formatForExtension("exe")).toBeNull();
+  });
+
+  it("accepts QuickTime, by MIME type or by name alone", () => {
+    // A .mov is the one container that is kept and always transcoded; the
+    // table entry is what lets it through every derived gate at once. Windows
+    // browsers report it as octet-stream, so the name has to be enough.
+    expect(formatForMime("video/quicktime")).toEqual({ kind: "video", extension: "mov" });
+    expect(
+      formatForFile({ type: "application/octet-stream", name: "IMG_0421.MOV" })?.extension,
+    ).toBe("mov");
+    expect(kindFromContentType("video/quicktime")).toBe("video");
   });
 
   it("resolves an extension back to its kind", () => {

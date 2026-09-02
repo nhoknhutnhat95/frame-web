@@ -3239,3 +3239,36 @@ question deserves its own entry.
 The ProRes fixture is not committed. A two-second Proxy-profile file is nearly
 three megabytes against eighty kilobytes for every other fixture, and the probe
 test already sets the precedent of asking ffmpeg for a file at test time.
+
+## D121 — QuickTime is accepted, and always transcoded
+
+`.mov` joins the upload table, and it is the first container with a rule of
+its own: whatever it holds, it is kept as uploaded, never streamed, and the
+worker's MP4 is what plays. D120 deferred this because the rule needed
+deciding; this is the decision.
+
+**Why the container and not the codec.** An iPhone writes H.264 into `.mov` —
+the one codec every browser plays, in the one container they disagree about.
+Chrome plays some QuickTime files and not others depending on how the atoms
+are laid out; Firefox refuses the container outright. A file that plays on the
+uploader's Mac and not on the client's laptop is exactly the failure a review
+tool exists to prevent, and no codec check can see it, because the codec is
+fine.
+
+**Why the extension carries it.** ffprobe reports a `.mov` and an `.mp4` with
+the same format string, so the container has to come from the extension the
+upload settled on. `checkCompatibility` gained an `options.container`, applied
+after the codec verdict: a decodable codec in a `.mov` becomes transcodable
+and not playable; an undecodable one stays refused. The dialog's probe mirrors
+the rule so the person hears about the wait before uploading, not from the
+card afterwards.
+
+**What the table change did on its own.** Storage extensions, the picker's
+`accept`, and the magic-byte cross-check all derive from `MEDIA_FORMATS`, and
+`file-type` already names a `.mov` as `video/quicktime`. Adding one row was
+most of the plumbing; the rule was the work.
+
+Proven at the layers the rule crosses: the verdict, a `.mov` holding H.264
+through the real upload pipeline, a real encode from a `.mov` master, the
+dialog notice, and an E2E from the picker to a playing 360p copy with no
+"Gốc" on offer. ProRes, which D120 left unreachable, now arrives.

@@ -450,7 +450,11 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     throw await failSession(ERROR_CODES.MEDIA_PROBE_FAILED, message, 422);
   }
 
-  const compatibility = checkCompatibility(metadata, kind);
+  // The container as well as the codec: ffprobe cannot tell a .mov from an
+  // .mp4, and a .mov is transcoded whatever it holds.
+  const compatibility = checkCompatibility(metadata, kind, {
+    container: assembling.safeExtension,
+  });
 
   const metadataFields = {
     durationMs: metadata.durationMs,

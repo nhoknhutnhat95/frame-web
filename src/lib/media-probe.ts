@@ -244,7 +244,17 @@ export async function describeCodec(file: File): Promise<CodecNotice | null> {
     if (verdict === "refused") {
       return {
         verdict,
-        message: `Tệp này là ${codec!.toUpperCase()}, định dạng không được hỗ trợ. Hãy chuyển sang MP4 (H.264 hoặc AV1) hay WebM (VP8, VP9 hoặc AV1) rồi tải lên.`,
+        message: `Tệp này là ${codec!.toUpperCase()}, định dạng không được hỗ trợ. Hãy chuyển sang MP4 hoặc MOV (H.264, HEVC hoặc AV1) hay WebM (VP8, VP9 hoặc AV1) rồi tải lên.`,
+      };
+    }
+    // The container's say, mirrored from the server: a QuickTime file is
+    // transcoded whatever it holds, so the person is told about the wait here
+    // rather than finding out from the card.
+    if (formatForFile(file)?.extension === "mov") {
+      return {
+        verdict: "transcode",
+        message:
+          "Tệp QuickTime (.mov) không phát ổn định trên mọi trình duyệt. Cứ tải lên: bản gốc được giữ nguyên và một bản MP4 H.264 sẽ được dựng để phát, mất chừng một phút cho mỗi hai mươi phút video.",
       };
     }
     if (verdict === "risky") {

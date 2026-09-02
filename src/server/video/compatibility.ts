@@ -50,9 +50,10 @@ function refused(reason: string): CompatibilityResult {
   return { playable: false, transcodable: false, reason };
 }
 
-export function checkCompatibility(
+/** The codec question alone, before the container gets its say. */
+function byCodec(
   metadata: Pick<MediaMetadata, "videoCodec" | "audioCodec" | "formatName">,
-  kind: MediaKind = "video",
+  kind: MediaKind,
 ): CompatibilityResult {
   if (kind === "script") {
     // Nothing to decode. Whether it can be *read* was already settled by the
@@ -88,7 +89,7 @@ export function checkCompatibility(
       };
     }
     return refused(
-      `Codec hình ${metadata.videoCodec ?? "không xác định và"} không được hỗ trợ. Hãy tải lên MP4 (H.264, HEVC hoặc AV1) hay WebM (VP8, VP9 hoặc AV1).`,
+      `Codec hình ${metadata.videoCodec ?? "không xác định và"} không được hỗ trợ. Hãy tải lên MP4 hoặc MOV (H.264, HEVC hoặc AV1) hay WebM (VP8, VP9 hoặc AV1).`,
     );
   }
 
@@ -100,4 +101,32 @@ export function checkCompatibility(
   }
 
   return PLAYABLE;
+}
+
+/**
+ * A QuickTime file is transcoded whatever it holds.
+ *
+ * ffprobe cannot tell a `.mov` from an `.mp4` — both report the same format
+ * string — so the container comes from the extension the upload settled on.
+ * It matters because the codec question is not the whole question: an iPhone
+ * writes H.264 into `.mov`, Chrome plays some of those and not others, and
+ * Firefox refuses the container outright. A file that plays on the uploader's
+ * Mac and not on the client's laptop is exactly the failure a review tool
+ * exists to prevent, so the master is kept and the worker's MP4 is what plays.
+ */
+export function checkCompatibility(
+  metadata: Pick<MediaMetadata, "videoCodec" | "audioCodec" | "formatName">,
+  kind: MediaKind = "video",
+  options: { container?: string } = {},
+): CompatibilityResult {
+  const result = byCodec(metadata, kind);
+  if (kind === "video" && options.container === "mov" && result.transcodable) {
+    return {
+      playable: false,
+      transcodable: true,
+      reason:
+        "Tệp QuickTime (.mov) không phát ổn định trên mọi trình duyệt. Bản gốc được giữ lại và một bản MP4 H.264 đang được dựng để phát.",
+    };
+  }
+  return result;
 }
