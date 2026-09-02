@@ -279,7 +279,7 @@ export function PlayerSettingsMenu({
         {canGrabFrame ? (
           <DropdownMenuItem onSelect={onDownloadStill}>
             <Download aria-hidden />
-            Tải khung hình về
+            Tải khung hình
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

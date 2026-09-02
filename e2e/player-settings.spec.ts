@@ -71,7 +71,7 @@ test("one gear holds quality, speed, guides and zoom", async ({ browser }) => {
     "Đường dẫn hướng",
     "Thu phóng",
     "Đặt khung làm ảnh đại diện",
-    "Tải khung hình về",
+    "Tải khung hình",
   ]);
 
   // Every label fits its row. The fixed width this menu once had clipped the
@@ -229,7 +229,7 @@ test("the frame can be saved, and only an editor can put it on the card", async 
   await openGear(admin.page);
   const [download] = await Promise.all([
     admin.page.waitForEvent("download", { timeout: 30_000 }),
-    admin.page.getByRole("menuitem", { name: "Tải khung hình về" }).click(),
+    admin.page.getByRole("menuitem", { name: "Tải khung hình" }).click(),
   ]);
   // Named for the video and the moment, so a folder of stills stays legible.
   expect(download.suggestedFilename()).toMatch(/sample-5s .*\.png$/);
@@ -244,6 +244,6 @@ test("the frame can be saved, and only an editor can put it on the card", async 
   await expect(reviewer.page.getByTestId("review-video")).toBeVisible({ timeout: 30_000 });
   await openGear(reviewer.page);
   const rows = await reviewer.page.getByRole("menuitem").allInnerTexts();
-  expect(rows.some((row) => row.startsWith("Tải khung hình về"))).toBe(true);
+  expect(rows.some((row) => row.startsWith("Tải khung hình"))).toBe(true);
   expect(rows.some((row) => row.startsWith("Đặt khung làm ảnh đại diện"))).toBe(false);
 });

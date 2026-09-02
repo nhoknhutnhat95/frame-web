@@ -66,7 +66,7 @@ test("an image is reviewed without a timeline", async ({ browser }) => {
   expect(rows).not.toContain("Tốc độ");
   // And nothing that lifts one moment out of something that plays: a still is
   // already the frame, and the card menu hands over the original file.
-  expect(rows).not.toContain("Tải khung hình về");
+  expect(rows).not.toContain("Tải khung hình");
   expect(rows).not.toContain("Đặt khung làm ảnh đại diện");
 });
 
@@ -134,7 +134,7 @@ test("audio keeps its timeline and loses everything about a picture", async ({ b
   // No picture: nothing to magnify, frame, or save as a still.
   expect(rows).not.toContain("Thu phóng");
   expect(rows).not.toContain("Đường dẫn hướng");
-  expect(rows).not.toContain("Tải khung hình về");
+  expect(rows).not.toContain("Tải khung hình");
   expect(rows).not.toContain("Đặt khung làm ảnh đại diện");
   await admin.page.keyboard.press("Escape");
 
