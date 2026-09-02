@@ -3199,9 +3199,13 @@ appends a test before a file's closing brace assumes one top-level `describe`;
 `video-status-panel.test.tsx` has two, and the block landed nested inside the
 wrong one. The typecheck caught it; nothing else would have.
 
-Existing refused uploads are rescued by `pnpm backfill:transcodable`, which
-flips the verdict, makes the poster and storyboard the error path skipped, and
-queues the worker. It is idempotent and skips a version whose file is gone.
+Existing refused uploads are rescued by `pnpm backfill:transcodable`. The work
+is `readyTranscodableUploads` in `src/server/migrations`, a function over a
+`Db` in the shape `merge-notification-preferences` set, so the thing that
+touches real footage runs against the test database first — flipping only the
+rows still carrying the refusal, making the poster the error path skipped,
+leaving a row with no file behind it refused, and finding nothing on a second
+run. The script is the environment, the `--limit` flag, and the summary.
 
 The audio rule is unchanged for a playable picture: H.264 with PCM is still
 refused, because the original is what plays for those. For a transcodable one
