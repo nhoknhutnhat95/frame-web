@@ -39,6 +39,17 @@ describe("what a browser can play", () => {
     expect(result.reason).toContain("đang được dựng");
   });
 
+  it("treats every codec the worker reads the same way", () => {
+    // MPEG-4 Part 2 is what an older phone wrote into an .mp4; ProRes is what
+    // an editor exports. Neither plays in a browser, both decode in ffmpeg.
+    for (const codec of ["h265", "mpeg4", "prores"]) {
+      expect(checkCompatibility(video(codec))).toMatchObject({
+        playable: false,
+        transcodable: true,
+      });
+    }
+  });
+
   it("does not ask about the audio track of a file that is being re-encoded anyway", () => {
     // PCM in an MP4 would be refused on a playable file. The rendition carries
     // AAC whatever the source had, so here it is simply not a question.

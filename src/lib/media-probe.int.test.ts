@@ -91,6 +91,18 @@ describe("reading a codec from a container", () => {
     expect(readCodecFromBytes(bytes)).toBe("hevc");
   }, 180_000);
 
+  it("reads MPEG-4 Part 2 from an MP4", async () => {
+    const bytes = await encode("mpeg4.mp4", ["-c:v", "mpeg4", "-q:v", "8", "-pix_fmt", "yuv420p"]);
+    expect(readCodecFromBytes(bytes)).toBe("mpeg4");
+  }, 180_000);
+
+  it("reads a ProRes profile the table did not use to name", async () => {
+    // Proxy is `apco`; only `apcn` and `ap4h` were listed, so an editor's
+    // lightest export came back unknown and was left to the server.
+    const bytes = await encode("prores.mov", ["-c:v", "prores_ks", "-profile:v", "0"]);
+    expect(readCodecFromBytes(bytes)).toBe("prores");
+  }, 180_000);
+
   it("agrees with the server about what is accepted", () => {
     // The dialog refuses in advance only what the server would refuse on
     // arrival, so the two must not drift apart.
@@ -106,8 +118,11 @@ describe("reading a codec from a container", () => {
     expect(assessCodec("hevc")).toBe("transcode");
     expect(assessCodec("h265")).toBe("transcode");
 
-    expect(assessCodec("prores")).toBe("refused");
-    expect(assessCodec("mpeg4")).toBe("refused");
+    expect(assessCodec("prores")).toBe("transcode");
+    expect(assessCodec("mpeg4")).toBe("transcode");
+
+    // Something still has to be refused, or the verdict has no teeth.
+    expect(assessCodec("wmv3")).toBe("refused");
 
     // Unreadable is not the same as refused: the upload proceeds and the
     // server decides.

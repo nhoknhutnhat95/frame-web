@@ -82,9 +82,12 @@ export const SUPPORTED_VIDEO_CODECS = ["h264", "avc1", "vp8", "vp9", "av1", "av0
  * play. Refusing these, which is what happened before the worker existed,
  * sent every client who filmed on a phone away to re-export.
  *
- * Both spellings, because ffprobe says `hevc` and some tooling says `h265`.
+ * Both HEVC spellings, because ffprobe says `hevc` and some tooling says
+ * `h265`. MPEG-4 Part 2 is what an older phone or camera wrote into an `.mp4`.
+ * ProRes is here for the codec's sake and is not reachable yet: it arrives in
+ * `.mov`, which the upload gate does not accept — see D120.
  */
-export const TRANSCODABLE_VIDEO_CODECS = ["hevc", "h265"] as const;
+export const TRANSCODABLE_VIDEO_CODECS = ["hevc", "h265", "prores", "mpeg4"] as const;
 
 /**
  * Accepted, but not by every viewer.

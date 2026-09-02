@@ -16,6 +16,7 @@ import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { originalKey } from "@/server/storage/paths";
 
 const HEVC_FIXTURE = path.resolve("src/test/fixtures/sample-hevc.mp4");
+const MPEG4_FIXTURE = path.resolve("src/test/fixtures/sample-mpeg4.mp4");
 
 /**
  * The queue behind the encoder.
@@ -211,4 +212,24 @@ describe("the transcode queue", () => {
     expect(await runTranscodePass()).toMatchObject({ claimed: 1, skipped: 1 });
     expect((await reload(id))?.renditions).toEqual([]);
   });
+
+  it("encodes a copy of an MPEG-4 Part 2 master the same way", async () => {
+    // The other codec that reaches the queue through an .mp4 today. 180p, so
+    // the plan is once again the source's own height and nothing else.
+    const id = new ObjectId();
+    const key = originalKey(project._id.toHexString(), id.toHexString(), "mp4");
+    await getMediaStorage().writeFile(key, await readFile(MPEG4_FIXTURE));
+    await makeQueued({
+      _id: id,
+      height: 180,
+      width: 320,
+      videoCodec: "mpeg4",
+      originalPlayable: false,
+      storageKey: key,
+    });
+
+    expect(await runTranscodePass()).toMatchObject({ claimed: 1, encoded: 1, failed: 0 });
+    const after = await reload(id);
+    expect(after?.renditions?.map((rendition) => rendition.height)).toEqual([180]);
+  }, 120_000);
 });

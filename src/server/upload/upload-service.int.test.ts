@@ -39,6 +39,8 @@ const AUDIO_FIXTURE = path.resolve("src/test/fixtures/sample-audio.mp3");
 const WAV_FIXTURE = path.resolve("src/test/fixtures/sample-audio.wav");
 // The 5-second sample re-encoded as HEVC, which is what an iPhone hands over.
 const HEVC_FIXTURE = path.resolve("src/test/fixtures/sample-hevc.mp4");
+// MPEG-4 Part 2 in an .mp4: what an older phone or camera wrote.
+const MPEG4_FIXTURE = path.resolve("src/test/fixtures/sample-mpeg4.mp4");
 
 function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -463,5 +465,15 @@ describe("upload service", () => {
     const assets = await assetsCollection();
     const stored = await assets.findOne({ _id: new ObjectId(asset.id) });
     expect(await getMediaStorage().exists(stored!.posterKey!)).toBe(true);
+  });
+
+  it("readies an MPEG-4 Part 2 upload for the worker as well", async () => {
+    const asset = await uploadFile("sample-mpeg4.mp4", "video/mp4", await readFile(MPEG4_FIXTURE));
+
+    expect(asset.status).toBe("ready");
+    expect(asset.videoCodec).toBe("mpeg4");
+    expect(asset.originalPlayable).toBe(false);
+    expect(asset.renditionStatus).toBe("pending");
+    expect(asset.height).toBe(180);
   });
 });

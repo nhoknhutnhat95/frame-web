@@ -39,8 +39,14 @@ const MP4_CODECS: Record<string, string> = {
   vp08: "vp8",
   vp09: "vp9",
   mp4v: "mpeg4",
-  ap4h: "prores",
+  // Every ProRes profile has its own sample-entry type; a Proxy export read as
+  // "unknown" would fall through to the server, which is not wrong, just late.
+  apco: "prores",
+  apcs: "prores",
   apcn: "prores",
+  apch: "prores",
+  ap4h: "prores",
+  ap4x: "prores",
 };
 
 const WEBM_CODECS: Record<string, string> = {

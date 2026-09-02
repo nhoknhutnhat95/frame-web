@@ -3157,9 +3157,9 @@ different times and never introduced.
 
 **Three answers where there were two.** A codec is playable, transcodable, or
 refused. Transcodable is the new middle: ffmpeg reads it, browsers do not, and
-the copies the worker makes are what gets played. HEVC is the list's only
-member for now; `prores` and `mpeg4` are the obvious next two and each is one
-line, but they are not this change.
+the copies the worker makes are what gets played. HEVC was the list's only
+member at first; D120 adds `prores` and `mpeg4`, and explains why only one of
+the two can actually arrive.
 
 **The original is kept and never streamed.** `originalPlayable` is stored on
 the version, and every rule downstream keys off it rather than off the codec
@@ -3212,3 +3212,30 @@ refused, because the original is what plays for those. For a transcodable one
 the audio track is not asked about at all — the copy carries AAC whatever the
 source had. That asymmetry is deliberate and is the next thing to revisit if
 the transcodable list grows.
+
+## D120 — Two more codecs, and the container that stops one of them
+
+`mpeg4` and `prores` join the transcodable list. They are not the same case,
+and saying so is the point of this entry.
+
+**MPEG-4 Part 2 works today.** It is what an older phone or camera wrote into
+an `.mp4`, the upload gate accepts `.mp4`, ffprobe reports it as `mpeg4`, and
+the worker encodes it exactly as it does HEVC. It is proven at the same three
+layers: the compatibility verdict, an upload through the real pipeline, and a
+real encode of a 180p fixture to a 180p copy.
+
+**ProRes is in the list and cannot arrive.** Nobody exports ProRes into an
+`.mp4`; it comes in `.mov`, and the upload gate accepts two video containers,
+`.mp4` and `.webm`. So the codec is recognised everywhere it can be — the
+client probe now knows every ProRes profile's sample-entry type, not just two,
+and the verdict is `transcode` — and no file will reach either until `.mov` is
+accepted. That is deliberately not done here. Accepting `.mov` is a container
+change across the format table, the magic-byte check, the storage extension
+list and the picker, and it carries a decision the codec list does not: an
+iPhone also writes H.264 into `.mov`, browsers disagree about playing it, and a
+`.mov` should therefore probably be transcoded whatever it contains. That
+question deserves its own entry.
+
+The ProRes fixture is not committed. A two-second Proxy-profile file is nearly
+three megabytes against eighty kilobytes for every other fixture, and the probe
+test already sets the precedent of asking ffmpeg for a file at test time.
