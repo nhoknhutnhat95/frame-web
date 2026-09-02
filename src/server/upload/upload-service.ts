@@ -227,7 +227,11 @@ export async function receiveChunk(input: ReceiveChunkInput): Promise<UploadSess
   const { session, index, body, declaredBytes } = input;
 
   if (index < 0 || index >= session.totalChunks) {
-    throw new AppError(ERROR_CODES.BAD_REQUEST, "Chunk index is out of range", 400);
+    throw new AppError(
+      ERROR_CODES.BAD_REQUEST,
+      "Chỉ số phần tệp nằm ngoài phạm vi của phiên tải lên.",
+      400,
+    );
   }
   if (session.status === "completed") {
     throw conflict(ERROR_CODES.UPLOAD_SESSION_STATE, "Lượt tải lên này đã hoàn tất");

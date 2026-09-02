@@ -3352,3 +3352,44 @@ different design, and at 36px per icon it works. Two English strings the
 language guard never saw — "waiting on you" and "1 of 2" — were fixed on the
 way, because the rows they live in were being rewritten; why the guard missed
 them is a separate question.
+
+## D124 — The language guard reads text nodes with holes in them, and "of" joins its list
+
+**What slipped.** Two English strings reached the screen through one gap:
+`{count} waiting on you` on the project header and `{position} of {total}`
+in the review header. Both are JSX text nodes that share their node with an
+expression. The sentence rule refuses any run of text with a brace in it, so
+one hole hid the whole node; the label rule wants a capital letter right after
+the `}`, and what follows a count is lowercase; the two string rules read
+quotes, and a text node has none. Replayed against the old sources with the
+guard's own patterns, both JSX rules returned nothing — though the word list
+already held "you".
+
+**The fifth rule.** The node between two tags with its holes blanked, read
+two ways: for a function word, as any sentence is; and, as the expression rule
+reads a label, for an undiacriticked ASCII word of six letters, which is what
+a count is followed by when there is no function word ("items waiting"). "of"
+joins the function words: "1 of 2" has nothing else in it, and unlike "in",
+"on", "to" and "at", no identifier or class name has an "of" standing on its
+own.
+
+**What the rule got wrong before it was right.** Allowing braces took away
+the accident that had protected the sentence rule from a `>` that is not a
+tag's. First the rule read every `onClick={() => …}` as a text node — 389 of
+them — until a `>` after `=` (an arrow) or after a space (a comparison) was
+ruled out. Then it read what follows a generic's `>` — `ComponentProps<typeof
+X>) { return (` — until a brace, an equals sign or a semicolon left after the
+blanking was taken for what it is: code, never copy. And it stopped at
+"worker" in the admin panel's rule-difference row, a term the app uses in both
+languages and already lists — but as a whole string, and cased; the long-word
+clause now skips a listed word wherever it stands.
+
+**What "of" found on its own.** Two more, both real: the scrubber's
+`aria-valuetext`, "00:01 of 00:05", which a screen reader says aloud — now
+"00:01 trên 00:05" — and the API's refusal of a chunk index outside its
+session, now a Vietnamese sentence like the refusals around it.
+
+Verified by mutation: each old string put back turns the guard red and names
+its file; a count followed by a plain English word does too; and with "of"
+taken out of the list, "1 of 2" passes again, which is what the word is there
+for.

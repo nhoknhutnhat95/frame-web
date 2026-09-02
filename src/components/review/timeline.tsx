@@ -153,7 +153,7 @@ export function Timeline({
         aria-valuemin={0}
         aria-valuemax={Math.round(durationMs)}
         aria-valuenow={Math.round(currentTimeMs)}
-        aria-valuetext={`${formatStandardTime(currentTimeMs)} of ${formatStandardTime(durationMs)}`}
+        aria-valuetext={`${formatStandardTime(currentTimeMs)} trên ${formatStandardTime(durationMs)}`}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}

@@ -46,12 +46,38 @@ const DEVELOPER_FACING = /[\\/]lib[\\/]env\.ts$/;
 /** JSX only lives in the first two; the label rules have nothing to say elsewhere. */
 const JSX_ROOTS = ["src/components", "src/app"];
 
-/** Words that only ever turn up in English prose. */
+/**
+ * Words that only ever turn up in English prose.
+ *
+ * The two-letter ones — "in", "on", "to", "at" — are left out on purpose:
+ * each is a syllable of some identifier or class name. "of" is the exception,
+ * added the day "1 of 2" shipped in the review header: no identifier has an
+ * "of" standing on its own, and that label had no other word in it to catch.
+ */
 const FUNCTION_WORDS =
-  /\b(?:the|this|that|your|you|and|for|with|from|are|were|will|can|not|has|have|been|when|what|which|they|their|only|into|its|does|nothing|somebody|anybody|nobody|every|each|before|after|until|about|there)\b/gi;
+  /\b(?:the|this|that|your|you|and|for|with|from|are|were|will|can|not|has|have|been|when|what|which|they|their|only|into|its|does|nothing|somebody|anybody|nobody|every|each|before|after|until|about|there|of)\b/gi;
 
 /** Text between two tags: what a reader sees without any markup around it. */
 const JSX_TEXT = />([^<>{}]{12,400})</g;
+
+/**
+ * The same, holes and all.
+ *
+ * `JSX_TEXT` refuses a brace, so one `{count}` anywhere in a node hid the
+ * whole node from the sentence rule. This reads the node regardless; the holes
+ * are blanked before the words are counted.
+ *
+ * The `>` has to be a tag's. `JSX_TEXT` never met the `>` of an arrow because
+ * what follows one — `setOpen(true)}` and the attributes after it — has a
+ * brace in it; this pattern allows braces, and read every `onClick` in the
+ * app as a text node until it was told that a `>` after `=` is an arrow and a
+ * `>` after a space is a comparison. A tag's follows a name, a quote, a brace
+ * or a slash.
+ */
+const JSX_TEXT_WITH_HOLES = /(?<![=\s])>([^<>]{2,400})</g;
+
+/** One `{…}` hole in a text node, which says nothing about the language. */
+const HOLE = /\{[^{}]*\}/g;
 
 /**
  * A quoted string long enough to be a sentence rather than a token.
@@ -73,6 +99,9 @@ const SHORT_LABEL = /[>}]\s*\n?\s*([A-Z][A-Za-z][A-Za-z0-9 ,.'’\-&()/]{1,80}?)
 /** Words that read the same in both languages, or are not words at all. */
 const SAME_IN_BOTH =
   /^(?:Video|Email|Timecode|Admin|Worker|Frame Review|Promise|Cho|Tham gia|MP4|WebM|VFR|OK|ID|URL|API)$/;
+
+/** One word of that list on its own, wherever it stands and however it is cased. */
+const SAME_WORD = new RegExp(SAME_IN_BOTH.source, "i");
 
 /**
  * Strings that are addressed to a machine rather than to a reader: keyboard
@@ -328,5 +357,57 @@ describe("the interface", () => {
     }
 
     expect(offenders, "sentences in a template literal, still in English").toEqual([]);
+  });
+
+  /**
+   * Text that shares its node with an expression.
+   *
+   * `{count} waiting on you` and `{position} of {total}` both shipped, and
+   * every rule above had a reason not to see them. The sentence rule refuses a
+   * run of text with a brace in it, so one hole hid the whole node; the label
+   * rule wants a capital letter right after the `}`, and what follows a count
+   * is lowercase; the two string rules read quotes, and a text node has none.
+   *
+   * So: the node with its holes blanked, read two ways. For a function word,
+   * as any sentence is — that is "waiting on you". And, as the expression rule
+   * reads a label, for an undiacriticked word six letters long — "items",
+   * "waiting" — which is what a count is followed by when there is no function
+   * word to find. A node with no hole is the sentence rule's, and left to it.
+   */
+  it("puts no untranslated text beside an expression either", () => {
+    const offenders: string[] = [];
+
+    for (const root of JSX_ROOTS) {
+      for (const file of filesUnder(root)) {
+        if (!file.endsWith(".tsx")) continue;
+        const source = readableParts(readFileSync(file, "utf8"));
+
+        for (const match of source.matchAll(JSX_TEXT_WITH_HOLES)) {
+          if (!match[1].includes("{")) continue;
+          // With the holes gone, what is left of `{items.map((item) => ` is
+          // an arrow, and `englishIn` already tells code from copy.
+          const text = match[1].replace(HOLE, " ").replace(/\s+/g, " ").trim();
+          if (!text || VIETNAMESE.test(text) || SAME_IN_BOTH.test(text)) continue;
+          // A generic's `>` gets in here too — `useRef<HTMLDivElement>(null);`
+          // — and what follows it is code, which has a semicolon, an arrow or
+          // a call in it; copy has none of those and is not a class list.
+          if (CODE.test(text) || looksLikeClasses(text)) continue;
+          // A brace left after the blanking means the holes did not balance:
+          // the `>` was a generic's, and what follows is a function body. An
+          // equals sign or a semicolon says the same; copy has neither.
+          if (/[{}=;]/.test(text)) continue;
+
+          const longWord = text
+            .split(/[\s\-']/)
+            .some(
+              (word) =>
+                /^[A-Za-z]{6,}$/.test(word) && !TECHNICAL.test(word) && !SAME_WORD.test(word),
+            );
+          if (englishIn(text) || longWord) offenders.push(`${file}  ${text.slice(0, 100)}`);
+        }
+      }
+    }
+
+    expect(offenders, "text beside an expression, still in English").toEqual([]);
   });
 });
