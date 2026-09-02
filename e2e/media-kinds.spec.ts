@@ -67,7 +67,7 @@ test("an image is reviewed without a timeline", async ({ browser }) => {
   // And nothing that lifts one moment out of something that plays: a still is
   // already the frame, and the card menu hands over the original file.
   expect(rows).not.toContain("Tải khung hình về");
-  expect(rows).not.toContain("Đặt khung này làm ảnh đại diện");
+  expect(rows).not.toContain("Đặt khung làm ảnh đại diện");
 });
 
 test("a drawing on an image is anchored where it was made", async ({ browser }) => {
@@ -135,7 +135,7 @@ test("audio keeps its timeline and loses everything about a picture", async ({ b
   expect(rows).not.toContain("Thu phóng");
   expect(rows).not.toContain("Đường dẫn hướng");
   expect(rows).not.toContain("Tải khung hình về");
-  expect(rows).not.toContain("Đặt khung này làm ảnh đại diện");
+  expect(rows).not.toContain("Đặt khung làm ảnh đại diện");
   await admin.page.keyboard.press("Escape");
 
   // And no drawing tool, because there is nothing to draw on.

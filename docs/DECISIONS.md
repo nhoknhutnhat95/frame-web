@@ -3272,3 +3272,25 @@ Proven at the layers the rule crosses: the verdict, a `.mov` holding H.264
 through the real upload pipeline, a real encode from a `.mov` master, the
 dialog notice, and an E2E from the picker to a playing 360p copy with no
 "Gốc" on offer. ProRes, which D120 left unreachable, now arrives.
+
+## D122 — The gear menu sizes to its longest label, and a test measures the clip
+
+The player's gear menu had a fixed width of 224px, and its content clips
+overflow for the sake of the open/close animation, so "Đặt khung này làm ảnh
+đại diện" lost its last letters at the edge. Nothing noticed, because the E2E
+read the rows with `innerText`, which returns the whole string whether or not
+all of it is painted.
+
+**Two changes, not one.** The label is now "Đặt khung làm ảnh đại diện", the
+wording that was asked for; the menu belongs to the player, so "this" frame is
+the only frame there is and the word said nothing. And the width became a
+minimum: the menu stays 224px until a label needs more, then grows instead of
+cutting.
+
+**Measured, not estimated.** The "one gear" E2E now asserts that no row has
+`scrollWidth` above its `clientWidth`. On the state that was reported — old
+label, fixed width — it fails and names that label. With the new label at the
+fixed width it passes on Chromium under Windows, so on that machine the
+shorter text alone would have done; the minimum width is insurance against the
+font on someone else's machine, and against the next label someone writes,
+and the assertion is what keeps that honest.

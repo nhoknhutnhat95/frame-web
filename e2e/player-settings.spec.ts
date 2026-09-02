@@ -70,9 +70,19 @@ test("one gear holds quality, speed, guides and zoom", async ({ browser }) => {
     "Tốc độ",
     "Đường dẫn hướng",
     "Thu phóng",
-    "Đặt khung này làm ảnh đại diện",
+    "Đặt khung làm ảnh đại diện",
     "Tải khung hình về",
   ]);
+
+  // Every label fits its row. The fixed width this menu once had clipped the
+  // longest Vietnamese label at the edge, and nothing here noticed: innerText
+  // reads the whole string whether or not all of it is painted.
+  const clipped = await admin.page
+    .getByRole("menuitem")
+    .evaluateAll((items) =>
+      items.filter((item) => item.scrollWidth > item.clientWidth).map((item) => item.textContent),
+    );
+  expect(clipped).toEqual([]);
 
   // Each row shows where it currently stands, so the menu answers before it
   // is opened any further.
@@ -225,7 +235,7 @@ test("the frame can be saved, and only an editor can put it on the card", async 
   expect(download.suggestedFilename()).toMatch(/sample-5s .*\.png$/);
 
   await openGear(admin.page);
-  await admin.page.getByRole("menuitem", { name: "Đặt khung này làm ảnh đại diện" }).click();
+  await admin.page.getByRole("menuitem", { name: "Đặt khung làm ảnh đại diện" }).click();
   await expect(admin.page.getByText("Đã đổi ảnh đại diện")).toBeVisible({ timeout: 30_000 });
 
   // A reviewer may watch and may save a still, but the card is not theirs to
@@ -235,5 +245,5 @@ test("the frame can be saved, and only an editor can put it on the card", async 
   await openGear(reviewer.page);
   const rows = await reviewer.page.getByRole("menuitem").allInnerTexts();
   expect(rows.some((row) => row.startsWith("Tải khung hình về"))).toBe(true);
-  expect(rows.some((row) => row.startsWith("Đặt khung này làm ảnh đại diện"))).toBe(false);
+  expect(rows.some((row) => row.startsWith("Đặt khung làm ảnh đại diện"))).toBe(false);
 });

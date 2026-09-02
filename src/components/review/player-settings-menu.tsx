@@ -107,7 +107,7 @@ export function PlayerSettingsMenu({
         <TooltipContent>Cài đặt</TooltipContent>
       </Tooltip>
 
-      <DropdownMenuContent align="end" side="top" className="w-56">
+      <DropdownMenuContent align="end" side="top" className="min-w-56">
         {/* --- Quality ------------------------------------------------- */}
         {capabilities.hasRenditions ? (
           <DropdownMenuSub>
@@ -272,7 +272,7 @@ export function PlayerSettingsMenu({
             ) : (
               <ImageDown aria-hidden />
             )}
-            Đặt khung này làm ảnh đại diện
+            Đặt khung làm ảnh đại diện
           </DropdownMenuItem>
         ) : null}
 
