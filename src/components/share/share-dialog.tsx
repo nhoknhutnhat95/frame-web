@@ -129,7 +129,7 @@ export function ShareDialog({ assetId }: ShareDialogProps) {
       <DialogTrigger asChild>
         <Button size="sm">
           <Share2 aria-hidden />
-          Chia sẻ
+          <span className="sr-only sm:not-sr-only">Chia sẻ</span>
         </Button>
       </DialogTrigger>
 

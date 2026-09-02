@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -141,6 +142,16 @@ export function ProjectTabs(props: ProjectTabsProps) {
     router.replace(`?${params.toString()}`, { scroll: false });
   }
 
+  // On a phone the strip scrolls sideways, so the tab a link points at has to
+  // be brought into view rather than left somewhere off to the right. The
+  // optional call is for jsdom, which has no scrollIntoView.
+  const stripRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    stripRef.current
+      ?.querySelector<HTMLElement>('[data-slot="tabs-trigger"][data-state="active"]')
+      ?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
+  }, [props.activeTab]);
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="shrink-0 border-b border-border px-4">
@@ -164,7 +175,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
                 className="flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-medium text-primary transition-colors duration-150 hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <Clock className="size-3.5" aria-hidden />
-                {waitingOnViewer} waiting on you
+                {waitingOnViewer} đang chờ bạn
               </button>
             ) : null}
 
@@ -177,31 +188,39 @@ export function ProjectTabs(props: ProjectTabsProps) {
           </div>
         </div>
 
-        <Tabs value={props.activeTab} onValueChange={selectTab}>
-          <TabsList variant="line" className="h-9 gap-4">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <TabsTrigger key={tab.key} value={tab.key} className="flex-none gap-2 px-0">
-                  <Icon aria-hidden />
-                  {tab.label}
-                  {tab.count != null && tab.count > 0 ? (
-                    <span
-                      className={cn(
-                        "rounded px-1 py-px text-[10px] font-semibold tabular-nums",
-                        tab.urgent
-                          ? "bg-primary/20 text-primary"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {tab.count}
-                    </span>
-                  ) : null}
-                </TabsTrigger>
-              );
-            })}
-          </TabsList>
-        </Tabs>
+        {/* Five tabs do not fit a phone. The strip scrolls under a thumb
+            instead of cutting the last three off. The padding below keeps the
+            active tab's underline — drawn a few pixels under its trigger —
+            inside the scroll box, where the clipping cannot reach it, and the
+            negative margin gives that space back so the header keeps its
+            height. */}
+        <div ref={stripRef} className="-mx-4 -mb-1.5 scrollbar-none overflow-x-auto px-4 pb-1.5">
+          <Tabs value={props.activeTab} onValueChange={selectTab}>
+            <TabsList variant="line" className="h-9 gap-4">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                return (
+                  <TabsTrigger key={tab.key} value={tab.key} className="flex-none gap-2 px-0">
+                    <Icon aria-hidden />
+                    {tab.label}
+                    {tab.count != null && tab.count > 0 ? (
+                      <span
+                        className={cn(
+                          "rounded px-1 py-px text-[10px] font-semibold tabular-nums",
+                          tab.urgent
+                            ? "bg-primary/20 text-primary"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {tab.count}
+                      </span>
+                    ) : null}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
+        </div>
       </header>
 
       {props.activeTab === "videos" ? (

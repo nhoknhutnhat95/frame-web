@@ -3294,3 +3294,61 @@ fixed width it passes on Chromium under Windows, so on that machine the
 shorter text alone would have done; the minimum width is insurance against the
 font on someone else's machine, and against the next label someone writes,
 and the assertion is what keeps that honest.
+
+## D123 — Every screen is measured at three widths, and what the measuring found
+
+**Why a spec and not a look.** The app was built desktop-first: a 56px rail,
+forty-odd responsive classes across twenty files, and no way of knowing what a
+phone saw short of holding one. `e2e/responsive.spec.ts` now walks every
+screen — sign-in, sign-up, an invitation, a share link, the dashboard, the
+project list, a project and each of its tabs, the review screen, admin — at
+375, 768 and 1280px, and measures three things a screenshot cannot say in
+words: whether the page scrolls sideways, which elements end outside the
+viewport with no scrollable ancestor to excuse them, and which text an
+`overflow: hidden` cuts without an ellipsis being asked for. Every assertion is
+soft, so one run reports the whole app. With `RESPONSIVE_SHOTS` set it also
+leaves a full-page screenshot per screen and width, for eyes: a layout can fit
+the numbers and still be wrong.
+
+**What the measuring itself got wrong first.** Three blind spots, each found
+by putting the numbers next to the pictures. A vertical scroller excused
+everything inside it, because CSS turns `overflow-y: auto` into
+`overflow-x: auto` as well — the very mechanism by which one row that is too
+wide lets a whole page wiggle sideways — so the check now reads the class
+list (every layout here is Tailwind) and only a declared `overflow-x-auto` or
+`overflow-auto` excuses its children, while a vertical scroller that scrolls
+sideways is reported by how many pixels. Visually hidden text is one pixel
+square and clipped on purpose. A drag ghost parked at −9999px is fixed and
+entirely out of view, so it and everything under it are skipped.
+
+**What it found at 375px, and the fixes.**
+
+- The dashboard's list cards were wider than their grid column and made the
+  main area scroll 42px sideways, pushing every badge off the right edge. Grid
+  items default to `min-width: auto`; `min-w-0` on the card lets the
+  `truncate` inside it do its job.
+- The project's five tabs ran off the end of the strip; the last three could
+  not be reached at all. The strip now scrolls sideways under a thumb, with no
+  scrollbar. Two details: the active tab's underline is drawn a few pixels
+  below its trigger and would be clipped by the scroll box, so the wrapper
+  keeps that much bottom padding and takes it back with a negative margin; and
+  a link that opens `?tab=settings` scrolls its tab into view, or the reader
+  would see a strip with nothing lit.
+- The review screen's header cut off "Kịch bản", "Thay đổi & quyết định" and
+  "Chia sẻ". The header wraps: the breadcrumb takes what is left of the first
+  row and the actions drop to a second row as one unit. Below `sm` their
+  labels give way to icons — a phone's second row is not wide enough for four
+  words per button either — with the words kept for screen readers, which is
+  also why the E2E that finds those buttons by name did not change. The
+  breadcrumb has a floor of 128px, so a tablet, where everything fit on one
+  row only by squeezing the title to "sa…", gets two rows and a readable
+  title instead. Not more: at 160px a 375px phone pushed the version pill
+  onto a row of its own.
+- The settings tab's new-tag form squeezed the name field to forty pixels. It
+  wraps now, name first.
+
+**Left as they are.** The 56px rail on a phone: a bottom bar would be a
+different design, and at 36px per icon it works. Two English strings the
+language guard never saw — "waiting on you" and "1 of 2" — were fixed on the
+way, because the rows they live in were being rewritten; why the guard missed
+them is a separate question.

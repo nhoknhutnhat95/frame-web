@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText, ListChecks } from "lucide-react";
 import { VideoReviewPlayer } from "@/components/review/video-review-player";
 import { WorkflowBar } from "@/components/workflow/workflow-bar";
 import { VersionSelector } from "@/components/workflow/version-selector";
@@ -85,7 +85,10 @@ export function VideoReviewScreen({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-3">
+      {/* One row on a desktop. On a phone the actions drop to a second row
+          rather than off the end of the first, and the breadcrumb, which has
+          no width of its own to insist on, takes what is left of the first. */}
+      <header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-1.5">
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
@@ -99,74 +102,84 @@ export function VideoReviewScreen({
           <TooltipContent>Về {projectName}</TooltipContent>
         </Tooltip>
 
-        <nav aria-label="Đường dẫn" className="flex min-w-0 items-center gap-1.5 text-sm">
+        <nav aria-label="Đường dẫn" className="flex min-w-32 flex-1 items-center gap-1.5 text-sm">
           <Link
             href={projectHref}
-            className="shrink-0 text-muted-foreground transition-colors duration-150 hover:text-foreground"
+            className="max-w-[45%] truncate text-muted-foreground transition-colors duration-150 hover:text-foreground"
           >
             {projectName}
           </Link>
           <span className="shrink-0 text-muted-foreground">/</span>
-          <span className="truncate font-medium" aria-current="page" title={video.title}>
+          <span className="min-w-0 truncate font-medium" aria-current="page" title={video.title}>
             {video.title}
           </span>
         </nav>
 
         <VersionSelector versions={versions} selectedId={selectedVersion.id} />
 
-        <div className="flex-1" />
+        {/* Everything that acts on the content, as one unit, so it wraps as
+            one. Below `sm` the labels give way to their icons: the second row
+            of a phone is not wide enough for four words per button either. */}
+        <div className="ml-auto flex items-center gap-2 whitespace-nowrap">
+          {total > 1 ? (
+            <div className="flex items-center gap-1">
+              <Link
+                href={previousHref ?? "#"}
+                aria-disabled={previousHref == null}
+                aria-label="Nội dung trước"
+                className={NAV_BUTTON}
+                onClick={(event) => previousHref == null && event.preventDefault()}
+              >
+                <ChevronLeft className="size-4" aria-hidden />
+              </Link>
+              <span className="min-w-10 text-center text-xs text-muted-foreground tabular-nums">
+                {position}/{total}
+              </span>
+              <Link
+                href={nextHref ?? "#"}
+                aria-disabled={nextHref == null}
+                aria-label="Nội dung sau"
+                className={NAV_BUTTON}
+                onClick={(event) => nextHref == null && event.preventDefault()}
+              >
+                <ChevronRight className="size-4" aria-hidden />
+              </Link>
+            </div>
+          ) : null}
 
-        {total > 1 ? (
-          <div className="flex items-center gap-1">
-            <Link
-              href={previousHref ?? "#"}
-              aria-disabled={previousHref == null}
-              aria-label="Nội dung trước"
-              className={NAV_BUTTON}
-              onClick={(event) => previousHref == null && event.preventDefault()}
-            >
-              <ChevronLeft className="size-4" aria-hidden />
-            </Link>
-            <span className="min-w-16 text-center text-xs text-muted-foreground">
-              {position} of {total}
-            </span>
-            <Link
-              href={nextHref ?? "#"}
-              aria-disabled={nextHref == null}
-              aria-label="Nội dung sau"
-              className={NAV_BUTTON}
-              onClick={(event) => nextHref == null && event.preventDefault()}
-            >
-              <ChevronRight className="size-4" aria-hidden />
-            </Link>
-          </div>
-        ) : null}
-
-        {/* Only where there is one to read. A script has no script of its
+          {/* Only where there is one to read. A script has no script of its
             own, and neither has anything uploaded before the link existed on a
             card that never carried one. */}
-        {script ? (
+          {script ? (
+            <button
+              type="button"
+              onClick={() => setShowScript((open) => !open)}
+              aria-pressed={showScript}
+              title={showScript ? "Ẩn kịch bản" : "Kịch bản"}
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <FileText className="size-3.5" aria-hidden />
+              <span className="sr-only sm:not-sr-only">
+                {showScript ? "Ẩn kịch bản" : "Kịch bản"}
+              </span>
+            </button>
+          ) : null}
+
           <button
             type="button"
-            onClick={() => setShowScript((open) => !open)}
-            aria-pressed={showScript}
+            onClick={() => setShowChanges((open) => !open)}
+            aria-pressed={showChanges}
+            title={showChanges ? "Ẩn thay đổi" : "Thay đổi & quyết định"}
             className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            <FileText className="size-3.5" aria-hidden />
-            {showScript ? "Ẩn kịch bản" : "Kịch bản"}
+            <ListChecks className="size-3.5" aria-hidden />
+            <span className="sr-only sm:not-sr-only">
+              {showChanges ? "Ẩn thay đổi" : "Thay đổi & quyết định"}
+            </span>
           </button>
-        ) : null}
 
-        <button
-          type="button"
-          onClick={() => setShowChanges((open) => !open)}
-          aria-pressed={showChanges}
-          className="rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          {showChanges ? "Ẩn thay đổi" : "Thay đổi & quyết định"}
-        </button>
-
-        {canShare ? <ShareDialog assetId={selectedVersion.id} /> : null}
+          {canShare ? <ShareDialog assetId={selectedVersion.id} /> : null}
+        </div>
       </header>
 
       <WorkflowBar

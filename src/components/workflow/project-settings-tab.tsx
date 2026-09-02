@@ -251,8 +251,8 @@ export function ProjectSettingsTab({
           vẫn giữ nguyên lịch sử.
         </p>
 
-        <div className="mb-4 flex items-end gap-2">
-          <div className="flex flex-1 flex-col gap-2">
+        <div className="mb-4 flex flex-wrap items-end gap-2">
+          <div className="flex min-w-48 flex-1 flex-col gap-2">
             <Label htmlFor="tag-name">Thẻ mới</Label>
             <Input
               id="tag-name"

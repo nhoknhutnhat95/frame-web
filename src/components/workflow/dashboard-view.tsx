@@ -120,7 +120,7 @@ export function DashboardView({ data, overview }: DashboardViewProps) {
               <section
                 key={card.key}
                 className={cn(
-                  "rounded-xl border border-border bg-panel",
+                  "min-w-0 rounded-xl border border-border bg-panel",
                   card.emphasis && items.length > 0 && "border-warning/40",
                 )}
               >
