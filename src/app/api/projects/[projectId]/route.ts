@@ -12,6 +12,7 @@ import {
   getProjectDto,
   updateProject,
 } from "@/server/projects/project-service";
+import { countProjectQueue } from "@/server/videos/video-service";
 import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, jsonOk, noContent, readJsonBody } from "@/server/http/respond";
 
@@ -27,7 +28,10 @@ export const dynamic = "force-dynamic";
 export async function GET(_request: Request, ctx: RouteContext<"/api/projects/[projectId]">) {
   try {
     const { projectId } = await ctx.params;
-    const { project, capabilities } = await requireProjectAccess(projectId, "project.view");
+    const { project, capabilities, user, projectRoles } = await requireProjectAccess(
+      projectId,
+      "project.view",
+    );
 
     const [assets, folders, members, shareLinks] = await Promise.all([
       assetsCollection(),
@@ -36,7 +40,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/projects/[p
       shareLinksCollection(),
     ]);
 
-    const [storage, folderCount, memberCount, shareLinkCount] = await Promise.all([
+    const [storage, folderCount, memberCount, shareLinkCount, queue] = await Promise.all([
       assets
         .aggregate<{ bytes: number }>([
           { $match: { projectId: project._id, status: { $ne: "deleted" } } },
@@ -60,6 +64,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/projects/[p
       members.countDocuments({ projectId: project._id, status: "active" }),
       // Revoked links are gone as far as anyone using the app is concerned.
       shareLinks.countDocuments({ projectId: project._id, revokedAt: null }),
+      // Per viewer, unlike the rest: whose turn it is depends on who is asking.
+      countProjectQueue(project._id, { userId: user.id, projectRoles }),
     ]);
 
     return jsonOk({
@@ -68,6 +74,8 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/projects/[p
       folderCount,
       memberCount,
       shareLinkCount,
+      inReviewCount: queue.inReview,
+      waitingOnViewerCount: queue.waitingOnViewer,
       // Project-wide, so they are answered once here rather than per asset: a
       // client that draws a button has to know whether this viewer may press
       // it, and a board full of cards would otherwise ask the same question a
