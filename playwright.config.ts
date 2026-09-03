@@ -37,6 +37,12 @@ export default defineConfig({
       BETTER_AUTH_URL: baseURL,
       PUBLIC_APP_URL: baseURL,
       STORAGE_ROOT: "./storage-e2e",
+      // The floor env.ts allows. Every fixture is under 100 KB except the 720p
+      // clip, and at the default 8 MiB every upload in this suite was one
+      // chunk: the code that receives a second chunk, three at a time, had no
+      // test at all when a production upload failed on exactly that. At 256 KiB
+      // the 720p clip is three chunks, and the spec that uploads it checks so.
+      UPLOAD_CHUNK_BYTES: "262144",
       // The suite signs up well over a hundred accounts inside the limiter's
       // five-minute window, and the whole run takes about that long — so as the
       // suite grew, late tests started failing at sign-up with "We could not

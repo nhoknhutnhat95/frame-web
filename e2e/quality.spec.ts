@@ -59,6 +59,22 @@ test("a worker makes smaller copies and the player can choose one", async ({ bro
   const videoId = await uploadMedia(admin.page, FIXTURE_720P);
   await waitForUploadsToSettle(admin.page);
 
+  // The suite's server takes 256 KiB chunks (playwright.config.ts), so this
+  // clip is the one upload in the suite that arrives in pieces — three, sent
+  // three at a time — and the only test of the code that receives a second
+  // chunk. A production upload once failed on exactly that, with every
+  // fixture too small for any test to notice.
+  const session = await withDb((db) =>
+    db
+      .collection("upload_sessions")
+      .find({ userId: admin.userId })
+      .sort({ _id: -1 })
+      .limit(1)
+      .next(),
+  );
+  expect(session).toMatchObject({ status: "completed", totalChunks: 3 });
+  expect([...session!.receivedChunks].sort()).toEqual([0, 1, 2]);
+
   // Playable straight away, with the encode still queued behind it.
   const beforeWorker = await withDb(async (db) => {
     const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });

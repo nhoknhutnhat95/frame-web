@@ -3393,3 +3393,28 @@ Verified by mutation: each old string put back turns the guard red and names
 its file; a count followed by a plain English word does too; and with "of"
 taken out of the list, "1 of 2" passes again, which is what the word is there
 for.
+
+## D125 — The E2E suite uploads in chunks, because a production upload failed on the second one
+
+**The report.** "Mảnh 1 thất bại với mã 404" on every video: the second
+chunk, sent alongside the first, refused with a 404 while the first was
+accepted. Read against the code, a 404 on that route can only be the session
+lookup — missing, expired, another user's — or a `findOneAndUpdate` that
+found nothing; the container and the codec never enter into it, since a
+refused format is a 422 before any chunk is sent.
+
+**What reproduction said.** A 20 MB `.MOV` through the real upload dialog
+against the current build: three chunks, sent three at a time, each 200, the
+assembly 200. The code path is sound. The 404 is the server's, and with no
+SSH the likeliest shape is a `frame-web` cluster in which one instance serves
+a build that was replaced under it — the chunks are shared round-robin, and
+whichever lands on that instance is refused.
+
+**What the report exposed anyway.** No test had ever sent a second chunk.
+Every fixture is under 100 KB except the 720p clip, and at the default 8 MiB
+every upload in the suite was one chunk: the code that receives chunk one
+while chunk zero is still landing had no coverage at all. The E2E server now
+takes 256 KiB chunks, the floor `env.ts` allows, which makes the 720p clip
+three chunks; the spec that uploads it checks the session completed with all
+three, and with the config line removed that check fails on `totalChunks`.
+No new fixture, and every upload test in the suite keeps its old shape.
