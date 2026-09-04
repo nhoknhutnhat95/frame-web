@@ -21,11 +21,27 @@ export interface RenderedRect {
   height: number;
 }
 
+/** How the picture is fitted to its box: the whole frame letterboxed, or cropped to fill. */
+export type PictureFit = "contain" | "cover";
+
 /**
- * Computes the `object-fit: contain` rectangle of a video inside its container.
+ * The rectangle a picture occupies inside its container.
+ *
+ * `contain` is `object-fit: contain`: the whole frame, letterboxed. `cover` is
+ * `object-fit: cover`: the frame scaled until it fills the box and what does
+ * not fit cropped away, so the rectangle is larger than the container and its
+ * origin is negative. The overlay has to be told which, because a drawing is
+ * mapped through this rectangle while the browser draws the picture through
+ * its own — and while the two disagreed, "Lấp đầy" put every stroke where the
+ * letterboxed picture would have been, on top of a picture that was not.
+ *
  * Falls back to filling the container when the intrinsic size is unknown.
  */
-export function computeRenderedRect(container: Size, intrinsic: Size): RenderedRect {
+export function computeRenderedRect(
+  container: Size,
+  intrinsic: Size,
+  fit: PictureFit = "contain",
+): RenderedRect {
   const containerWidth = Math.max(0, container.width);
   const containerHeight = Math.max(0, container.height);
 
@@ -38,19 +54,19 @@ export function computeRenderedRect(container: Size, intrinsic: Size): RenderedR
     return { left: 0, top: 0, width: containerWidth, height: containerHeight };
   }
 
-  const intrinsicRatio = intrinsic.width / intrinsic.height;
-  const containerRatio = containerHeight === 0 ? intrinsicRatio : containerWidth / containerHeight;
-
-  // Wider than the box -> pillarbox top/bottom is zero, bars appear left/right.
-  if (intrinsicRatio > containerRatio) {
-    const width = containerWidth;
-    const height = width / intrinsicRatio;
-    return { left: 0, top: (containerHeight - height) / 2, width, height };
-  }
-
-  const height = containerHeight;
-  const width = height * intrinsicRatio;
-  return { left: (containerWidth - width) / 2, top: 0, width, height };
+  // The smaller scale keeps the whole frame inside the box; the larger one
+  // pushes the frame over its edges. Either way the frame stays centred.
+  const scaleX = containerWidth / intrinsic.width;
+  const scaleY = containerHeight / intrinsic.height;
+  const scale = fit === "cover" ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
+  const width = intrinsic.width * scale;
+  const height = intrinsic.height * scale;
+  return {
+    left: (containerWidth - width) / 2,
+    top: (containerHeight - height) / 2,
+    width,
+    height,
+  };
 }
 
 export function clamp01(value: number): number {

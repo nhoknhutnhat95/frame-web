@@ -21,6 +21,8 @@ export const FIXTURE_720P = path.resolve("src/test/fixtures/sample-720p.mp4");
 export const FIXTURE_HEVC = path.resolve("src/test/fixtures/sample-hevc.mp4");
 /** H.264 in a QuickTime container: the codec every browser plays, in the one they disagree on. */
 export const FIXTURE_MOV = path.resolve("src/test/fixtures/sample-h264.mov");
+/** The sample with a 90° display matrix: a phone held upright, which ffprobe reports sideways. */
+export const FIXTURE_ROTATED = path.resolve("src/test/fixtures/sample-rotated.mp4");
 export const FIXTURE_AUDIO = path.resolve("src/test/fixtures/sample-audio.mp3");
 /** JPEG, not PNG: ffprobe reports a duration for one and not the other. */
 export const FIXTURE_IMAGE = path.resolve("src/test/fixtures/sample-image.jpg");

@@ -79,17 +79,40 @@ export function VideoStage({
   // ffprobe usually gives us the dimensions up front. When it could not (an
   // asset still processing, or a probe that reported no size) the element
   // reports its own once metadata loads.
-  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
+  //
+  // A measurement is tagged with the source it was taken from, and one taken
+  // from another source is ignored: a new rendition or another version is a
+  // new picture, and its first strokes must not be mapped through the old one.
+  const [measurement, setMeasurement] = useState<{
+    width: number;
+    height: number;
+    source: string;
+  } | null>(null);
+  const measured = measurement?.source === streamUrl ? measurement : null;
+  const setMeasured = (picture: { width: number; height: number }) =>
+    setMeasurement({ ...picture, source: streamUrl });
 
+  // The element's own measurement wins once it has one. It knows what it is
+  // actually showing — the frame as turned by the file's display matrix, or a
+  // rendition rather than the master — while the probe's numbers describe the
+  // stored file, and for a phone's portrait clip described it sideways: the
+  // overlay letterboxed a landscape frame over a portrait picture, and every
+  // drawing was stored against the wrong rectangle. Until metadata loads the
+  // probe stands in, and no probe at all falls back to 16:9.
   const intrinsic = useMemo(
-    () => ({
-      width: asset.width ?? measured?.width ?? 16,
-      height: asset.height ?? measured?.height ?? 9,
-    }),
+    () =>
+      measured
+        ? { width: measured.width, height: measured.height }
+        : { width: asset.width ?? 16, height: asset.height ?? 9 },
     [asset.width, asset.height, measured],
   );
 
-  const rect = useMemo(() => computeRenderedRect(size, intrinsic), [size, intrinsic]);
+  // Fill crops the picture to the box, so the overlay maps through the cropped
+  // rectangle: one projection for the picture and for the drawing on it.
+  const rect = useMemo(
+    () => computeRenderedRect(size, intrinsic, zoom.kind === "fill" ? "cover" : "contain"),
+    [size, intrinsic, zoom.kind],
+  );
 
   /**
    * A pointer position in the overlay's own coordinates.

@@ -3418,3 +3418,49 @@ takes 256 KiB chunks, the floor `env.ts` allows, which makes the 720p clip
 three chunks; the spec that uploads it checks the session completed with all
 three, and with the config line removed that check fails on `totalChunks`.
 No new fixture, and every upload test in the suite keeps its old shape.
+
+## D126 — A drawing is mapped through the picture the browser shows, in every fit and every turn
+
+**The question.** Whether a drawing made on one screen sits on the same part
+of the picture on another. Measured rather than reasoned: a rectangle drawn at
+20%/20% of the picture as the browser shows it — the element's own
+`videoWidth` and `videoHeight`, fitted the way the browser fits them — and
+read back on screen at four sizes, in fill framing, and on a phone's portrait
+clip. For an ordinary clip in the "Vừa khung" fit the answer was already yes,
+to three decimals, from 375px to 1920px. Two cases said no.
+
+**A portrait clip.** A phone held upright records a landscape frame and a
+display matrix that turns it. Every player turns it; ffprobe's `width` and
+`height` describe the frame as stored, and the probe handed those on. So the
+overlay letterboxed a landscape frame over a portrait picture, and a rectangle
+drawn at 20%/20% was stored at 36%/5% — on the same screen the round trip
+hides it, on any other the drawing wanders: 8% at 1920×1080, 36% at 375×812.
+Two fixes, because two things were wrong. The probe now reads the rotation
+from the side data (and the older `rotate` tag) and swaps the sides for a
+quarter turn, which also puts the rendition ladder and the resolution field
+right. And the stage trusts the element's measurement over the database's
+once it has one — the element knows what it is showing, turned frame or
+rendition — so rows written before this, and a rendition whose encoder turned
+the frame for real, are drawn on correctly too. A measurement is tagged with
+its source so a new rendition or version is never mapped through the old one.
+
+**Fill framing.** "Lấp đầy" draws the video with `object-fit: cover` and left
+the overlay mapping through the contain rectangle. The centre agrees in both;
+everything else drifts by the ratio between the two scales — three times, in
+a tall stage — and by a different amount on every screen. `computeRenderedRect`
+now takes the fit, and the stage passes cover while filling; the guides
+follow, since they read the same rectangle.
+
+**What is not fixed.** Drawings stored on portrait clips before this were
+stored through the wrong rectangle, and the rectangle depended on the stage
+size at the time, which was not kept. They cannot be re-projected exactly; on
+test data that is nothing, on real data it would be a note to whoever drew
+them. The probe still does not read a photograph's EXIF orientation — the
+element's own measurement covers the display, since browsers orient images
+before reporting their size.
+
+Proven by `e2e/drawing-alignment.spec.ts` at the layers the answer crosses:
+the stored numbers, the on-screen rectangle at four widths, fill at three
+stage shapes, the probe's answer for a turned fixture, and a row whose stored
+dimensions are deliberately wrong. Each fix taken out alone turns its test
+red.

@@ -42,6 +42,44 @@ describe("computeRenderedRect", () => {
       height: 400,
     });
   });
+
+  /**
+   * Cover is what "Lấp đầy" draws the picture with. The overlay used to map
+   * through contain regardless, so in a tall stage a stroke sat where the
+   * letterboxed picture would have been, on top of a picture scaled three
+   * times larger.
+   */
+  describe("in cover", () => {
+    it("scales a 16:9 video past the sides of a tall container", () => {
+      const rect = computeRenderedRect(
+        { width: 400, height: 800 },
+        { width: 1920, height: 1080 },
+        "cover",
+      );
+      expect(rect.height).toBe(800);
+      expect(rect.width).toBeCloseTo(1422.22, 2);
+      expect(rect.top).toBe(0);
+      // Centred, so what is cropped away is split between the two sides.
+      expect(rect.left).toBeCloseTo(-511.11, 2);
+    });
+
+    it("keeps the picture's centre where contain keeps it", () => {
+      const container = { width: 400, height: 800 };
+      const intrinsic = { width: 1920, height: 1080 };
+      const contain = computeRenderedRect(container, intrinsic);
+      const cover = computeRenderedRect(container, intrinsic, "cover");
+      expect(cover.left + cover.width / 2).toBeCloseTo(contain.left + contain.width / 2, 6);
+      expect(cover.top + cover.height / 2).toBeCloseTo(contain.top + contain.height / 2, 6);
+    });
+
+    it("is the same rectangle as contain when the ratios match", () => {
+      const container = { width: 1280, height: 720 };
+      const intrinsic = { width: 1920, height: 1080 };
+      expect(computeRenderedRect(container, intrinsic, "cover")).toEqual(
+        computeRenderedRect(container, intrinsic),
+      );
+    });
+  });
 });
 
 describe("coordinate mapping", () => {

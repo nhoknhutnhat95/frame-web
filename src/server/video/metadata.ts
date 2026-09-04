@@ -37,6 +37,9 @@ interface FfprobeStream {
   avg_frame_rate?: string;
   r_frame_rate?: string;
   duration?: string;
+  /** Where an older ffmpeg wrote the rotation; newer ones only fill the side data. */
+  tags?: { rotate?: string };
+  side_data_list?: Array<{ side_data_type?: string; rotation?: number }>;
 }
 
 interface FfprobeOutput {
@@ -48,6 +51,31 @@ function toMs(seconds: string | undefined): number | null {
   if (!seconds) return null;
   const value = Number(seconds);
   return Number.isFinite(value) && value > 0 ? Math.round(value * 1000) : null;
+}
+
+/**
+ * The size of the picture as it is shown, not as it is stored.
+ *
+ * A phone held upright records a landscape frame and writes a display matrix
+ * telling players to turn it. Every player does; ffprobe's `width` and
+ * `height` still describe the frame as stored. Taken as they came, a portrait
+ * clip was a 1920×1080 asset: the review overlay letterboxed it sideways and
+ * stored every drawing against the wrong rectangle, the rendition ladder was
+ * planned from the wrong height, and the resolution field read landscape. A
+ * quarter turn either way swaps the two sides; a half turn changes nothing.
+ */
+function displayedSize(stream: FfprobeStream): { width: number | null; height: number | null } {
+  const width = typeof stream.width === "number" ? stream.width : null;
+  const height = typeof stream.height === "number" ? stream.height : null;
+
+  const fromSideData = stream.side_data_list?.find(
+    (entry) => typeof entry.rotation === "number",
+  )?.rotation;
+  const fromTag = stream.tags?.rotate == null ? null : Number(stream.tags.rotate);
+  const rotation = fromSideData ?? (Number.isFinite(fromTag) ? fromTag : null);
+
+  const quarterTurn = rotation != null && Math.abs(Math.round(rotation)) % 180 === 90;
+  return quarterTurn ? { width: height, height: width } : { width, height };
 }
 
 /**
@@ -135,10 +163,12 @@ export async function probeVideo(absolutePath: string): Promise<MediaMetadata> {
   const isVariableFrameRate =
     averageFps != null && realFps != null && Math.abs(averageFps - realFps) > 0.05;
 
+  const displayed = displayedSize(video);
+
   return {
     durationMs: toMs(parsed.format?.duration) ?? toMs(video.duration),
-    width: typeof video.width === "number" ? video.width : null,
-    height: typeof video.height === "number" ? video.height : null,
+    width: displayed.width,
+    height: displayed.height,
     fps: averageFps ?? realFps,
     isVariableFrameRate,
     videoCodec: video.codec_name?.toLowerCase() ?? null,
