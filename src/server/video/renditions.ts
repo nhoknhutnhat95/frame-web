@@ -131,6 +131,18 @@ export async function generateRenditions(
       "veryfast",
       "-crf",
       String(plan.crf),
+      // Eight bits, always. An iPhone records HDR as 10-bit HEVC, and x264
+      // left to itself keeps that depth — which produces a High 10 stream no
+      // hardware decoder on a phone or in a browser can read. It does not fail
+      // cleanly either: the picture arrives as coloured stripes, because the
+      // decoder is reading ten-bit samples as eight. This is the line that
+      // makes "H.264 in MP4 whatever the source was" true.
+      //
+      // The colour of an HDR master goes flat rather than being tone-mapped;
+      // that needs zscale, which is not in every ffmpeg build, and a flat
+      // picture that plays beats a correct one that does not exist.
+      "-pix_fmt",
+      "yuv420p",
       // Every player can seek these, and the browser can start on the first one.
       "-movflags",
       "+faststart",

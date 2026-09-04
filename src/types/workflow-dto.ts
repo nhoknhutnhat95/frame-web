@@ -307,7 +307,7 @@ export interface InvitationSummaryDto {
   id: string;
   email: string;
   roles: ProjectRoleDto[];
-  status: "invited" | "expired" | "accepted" | "revoked";
+  status: "invited" | "expired" | "accepted" | "revoked" | "declined";
   expiresAt: string;
   createdAt: string;
 }

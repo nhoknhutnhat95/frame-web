@@ -167,6 +167,9 @@ const SORT_OPTIONS: Record<string, VideoSortOption> = {
   "name-asc": { field: "title", direction: 1, byName: true },
   "name-desc": { field: "title", direction: -1, byName: true },
   "created-desc": { field: "createdAt", direction: -1 },
+  // Was missing, so "oldest first" fell through to the default and came back
+  // in name order — the mobile board's "Ngày tải lên, A đến Z" changed nothing.
+  "created-asc": { field: "createdAt", direction: 1 },
 };
 
 export interface ListVideosInput {

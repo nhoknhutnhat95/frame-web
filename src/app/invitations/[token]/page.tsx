@@ -56,15 +56,23 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
   // Come back here after signing in, so the link is not spent for nothing.
   const returnTo = encodeURIComponent(`/invitations/${token}`);
 
-  if (state === "revoked" || state === "expired") {
+  if (state === "revoked" || state === "expired" || state === "declined") {
     return (
       <Shell
         icon={<Clock className="size-6 text-warning" aria-hidden />}
-        title={state === "revoked" ? "Lời mời này đã bị thu hồi" : "Lời mời này đã hết hạn"}
+        title={
+          state === "revoked"
+            ? "Lời mời này đã bị thu hồi"
+            : state === "declined"
+              ? "Lời mời này đã bị từ chối"
+              : "Lời mời này đã hết hạn"
+        }
         description={
           state === "revoked"
             ? `Lời mời vào "${detail.projectName}" đã bị thu hồi. Hãy xin một lời mời mới nếu bạn vẫn cần vào.`
-            : `Lời mời vào "${detail.projectName}" đã hết hạn lúc ${formatAbsoluteDate(detail.expiresAt)}. Hãy xin một lời mời mới.`
+            : state === "declined"
+              ? `Lời mời vào "${detail.projectName}" đã được từ chối trong ứng dụng. Hãy xin một lời mời mới nếu bạn đổi ý.`
+              : `Lời mời vào "${detail.projectName}" đã hết hạn lúc ${formatAbsoluteDate(detail.expiresAt)}. Hãy xin một lời mời mới.`
         }
       >
         <Button asChild variant="outline" className="w-full">

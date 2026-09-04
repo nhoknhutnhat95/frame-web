@@ -51,7 +51,7 @@ export interface ProjectInvitationDto {
   id: string;
   email: string;
   roles: ProjectRole[];
-  status: "invited" | "expired" | "accepted" | "revoked";
+  status: "invited" | "expired" | "accepted" | "revoked" | "declined";
   expiresAt: string;
   createdAt: string;
 }
@@ -398,9 +398,11 @@ export async function listInvitations(projectId: ObjectId): Promise<ProjectInvit
       ? "revoked"
       : invitation.acceptedAt
         ? "accepted"
-        : invitation.expiresAt.getTime() <= now
-          ? "expired"
-          : "invited",
+        : invitation.declinedAt
+          ? "declined"
+          : invitation.expiresAt.getTime() <= now
+            ? "expired"
+            : "invited",
     expiresAt: invitation.expiresAt.toISOString(),
     createdAt: invitation.createdAt.toISOString(),
   }));
@@ -458,6 +460,9 @@ export async function acceptInvitation(
   }
   if (invitation.acceptedAt) {
     throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã được dùng rồi", 410);
+  }
+  if (invitation.declinedAt) {
+    throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã bị từ chối", 410);
   }
   if (invitation.expiresAt.getTime() <= Date.now()) {
     throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã hết hạn", 410);
@@ -527,7 +532,14 @@ async function redeem(
  * people actually hit.
  */
 export type InvitationState =
-  "invalid" | "revoked" | "accepted" | "expired" | "signed_out" | "wrong_account" | "ready";
+  | "invalid"
+  | "revoked"
+  | "accepted"
+  | "declined"
+  | "expired"
+  | "signed_out"
+  | "wrong_account"
+  | "ready";
 
 export interface InvitationPreview {
   state: InvitationState;
@@ -573,6 +585,7 @@ export async function previewInvitation(
   // Order matters: a revoked or spent invitation is not worth signing in for.
   if (invitation.revokedAt) return { state: "revoked", detail };
   if (invitation.acceptedAt) return { state: "accepted", detail };
+  if (invitation.declinedAt) return { state: "declined", detail };
   if (invitation.expiresAt.getTime() <= Date.now()) return { state: "expired", detail };
   if (!viewer) return { state: "signed_out", detail };
   if (normalizeEmail(viewer.email) !== invitation.emailNormalized) {
@@ -607,6 +620,7 @@ export async function listPendingInvitationsForEmail(
       emailNormalized: normalizeEmail(email),
       acceptedAt: null,
       revokedAt: null,
+      declinedAt: null,
       expiresAt: { $gt: new Date() },
     })
     .sort({ createdAt: -1 })
@@ -670,9 +684,46 @@ export async function acceptInvitationById(input: {
   if (invitation.acceptedAt) {
     throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã được dùng rồi", 410);
   }
+  if (invitation.declinedAt) {
+    throw new AppError(ERROR_CODES.CONFLICT, "Bạn đã từ chối lời mời này", 410);
+  }
   if (invitation.expiresAt.getTime() <= Date.now()) {
     throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã hết hạn", 410);
   }
 
   return redeem(invitation, input.userId);
+}
+
+/**
+ * Turns down an invitation found in the app.
+ *
+ * The same checks as accepting, for the same reasons; a declined invitation
+ * simply stops being listed and cannot be accepted afterwards. The person who
+ * sent it can always send another.
+ */
+export async function declineInvitationById(input: {
+  invitationId: ObjectId;
+  userEmail: string;
+}): Promise<{ projectId: ObjectId }> {
+  const invitations = await projectInvitationsCollection();
+  const invitation = await invitations.findOne({ _id: input.invitationId });
+
+  if (!invitation) throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
+  if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
+    throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
+  }
+  if (invitation.acceptedAt) {
+    throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã được dùng rồi", 410);
+  }
+
+  // Revoked or expired ones are declined without complaint: the answer is the
+  // same either way, and the row is gone from the list.
+  if (!invitation.declinedAt) {
+    await invitations.updateOne(
+      { _id: invitation._id, acceptedAt: null },
+      { $set: { declinedAt: new Date() } },
+    );
+  }
+
+  return { projectId: invitation.projectId };
 }

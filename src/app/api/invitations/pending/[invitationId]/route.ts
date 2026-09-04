@@ -1,5 +1,8 @@
 import { requireSession } from "@/server/auth/session";
-import { acceptInvitationById } from "@/server/projects/project-member-service";
+import {
+  acceptInvitationById,
+  declineInvitationById,
+} from "@/server/projects/project-member-service";
 import { recordActivity } from "@/server/activity/activity-service";
 import { projectsCollection } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
@@ -49,5 +52,31 @@ export async function POST(
     });
   } catch (error) {
     return handleRouteError(error, { action: "invitation.pending.accept" });
+  }
+}
+
+/**
+ * Turns the invitation down.
+ *
+ * The row leaves the person's list and the id cannot be accepted afterwards.
+ * Nothing is written to the project's log: declining is the invitee's business,
+ * and the admin sees the invitation's status change on their own list.
+ */
+export async function DELETE(
+  _request: Request,
+  ctx: RouteContext<"/api/invitations/pending/[invitationId]">,
+) {
+  try {
+    const { invitationId } = await ctx.params;
+    const user = await requireSession();
+
+    const { projectId } = await declineInvitationById({
+      invitationId: toObjectId(invitationId, "invitation id"),
+      userEmail: user.email,
+    });
+
+    return jsonOk({ projectId: idToString(projectId) });
+  } catch (error) {
+    return handleRouteError(error, { action: "invitation.pending.decline" });
   }
 }

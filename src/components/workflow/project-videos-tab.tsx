@@ -78,6 +78,7 @@ const SORT_LABELS: Record<string, string> = {
   "name-asc": "Tên A–Z",
   "name-desc": "Tên Z–A",
   "created-desc": "Mới nhất trước",
+  "created-asc": "Cũ nhất trước",
 };
 
 const GROUP_LABEL: Record<string, string> = {

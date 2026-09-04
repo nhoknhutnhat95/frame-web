@@ -1,0 +1,365 @@
+{
+  "info": {
+    "_postman_id": "6f2a1c40-3b7e-4d19-9a52-1c0f8e7d4b31",
+    "name": "Frame Review API",
+    "description": "Bộ API cơ bản để thử bằng Apidog hoặc Postman.\n\nCÁCH DÙNG\n1. Sửa biến `baseUrl`, `email`, `password` trong tab Variables của collection.\n2. Chạy \"Đăng ký\" (lần đầu) hoặc \"Đăng nhập\" — token được lưu tự động vào biến `token`.\n3. Mọi request còn lại kế thừa Bearer {{token}} từ collection, không cần đặt header thủ công.\n\nTOKEN LẤY TỪ ĐÂU\nBetter Auth chạy với plugin `bearer`: nó trả token trong header phản hồi `set-auth-token`, không nằm trong body. Script sau khi chạy của hai request đăng nhập/đăng ký đọc đúng header đó. Trình duyệt thì vẫn dùng cookie như thường và không liên quan tới token này.\n\n\"Tạo dự án\" lưu luôn `projectId` để các request phía dưới dùng lại.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://mbcap.plusstudio.vn",
+      "type": "string",
+      "description": "Không có dấu / ở cuối."
+    },
+    { "key": "email", "value": "test@example.com", "type": "string" },
+    {
+      "key": "password",
+      "value": "Test1234!",
+      "type": "string",
+      "description": "Tối thiểu 8 ký tự."
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string",
+      "description": "Điền tự động sau khi đăng nhập."
+    },
+    {
+      "key": "projectId",
+      "value": "",
+      "type": "string",
+      "description": "Điền tự động sau khi tạo dự án."
+    }
+  ],
+  "item": [
+    {
+      "name": "Xác thực",
+      "item": [
+        {
+          "name": "Đăng ký",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const token = pm.response.headers.get('set-auth-token');",
+                  "if (token) {",
+                  "  pm.collectionVariables.set('token', token);",
+                  "  console.log('Đã lưu token.');",
+                  "} else {",
+                  "  console.log('Không thấy header set-auth-token. Phản hồi:', pm.response.text());",
+                  "}",
+                  "",
+                  "pm.test('Đăng ký thành công', function () {",
+                  "  pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Người thử API\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-up/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-up", "email"]
+            },
+            "description": "Đăng ký công khai, mật khẩu tối thiểu 8 ký tự, tự đăng nhập luôn. Giới hạn 5 lần trong 5 phút (AUTH_SIGNUP_MAX).\n\nTài khoản mới KHÔNG phải admin. Muốn có quyền admin phải bật cờ isAdmin trong database — xem docs/DEPLOY.md."
+          }
+        },
+        {
+          "name": "Đăng nhập",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const token = pm.response.headers.get('set-auth-token');",
+                  "if (token) {",
+                  "  pm.collectionVariables.set('token', token);",
+                  "  console.log('Đã lưu token.');",
+                  "} else {",
+                  "  console.log('Không thấy header set-auth-token. Phản hồi:', pm.response.text());",
+                  "}",
+                  "",
+                  "pm.test('Đăng nhập thành công', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-in/email",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-in", "email"]
+            },
+            "description": "Chạy request này trước tiên. Token nằm ở header phản hồi `set-auth-token` và được script lưu vào biến `token`.\n\nGiới hạn 8 lần trong 60 giây (AUTH_SIGNIN_MAX) — sai mật khẩu vài lần rồi bị 429 là bình thường, đợi một phút."
+          }
+        },
+        {
+          "name": "Phiên hiện tại",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/get-session",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "get-session"]
+            },
+            "description": "Kiểm token còn dùng được không. Trả về null nếu token sai hoặc hết hạn."
+          }
+        },
+        {
+          "name": "Đăng xuất",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/sign-out",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "sign-out"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hệ thống",
+      "item": [
+        {
+          "name": "Health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Không cần đăng nhập.\n\nĐọc từng trường trong `checks`, đừng chỉ nhìn mã trạng thái: chỉ `mongodb` và `storage` mới quyết định 200 hay 503. `ffprobe` và `reviewDeadlineWorker` có thể là \"error\" mà vẫn trả 200. Worker dựng bản nhẹ không có trong probe này."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dự án",
+      "item": [
+        {
+          "name": "Danh sách dự án",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects?limit=20&sort=name-asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects"],
+              "query": [
+                { "key": "limit", "value": "20" },
+                {
+                  "key": "sort",
+                  "value": "name-asc",
+                  "description": "name-asc | name-desc | updated-desc | updated-asc"
+                },
+                {
+                  "key": "status",
+                  "value": "active",
+                  "disabled": true,
+                  "description": "active | archived"
+                },
+                {
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true,
+                  "description": "nextCursor của trang trước"
+                }
+              ]
+            },
+            "description": "Phân trang bằng keyset. Trả về { items, nextCursor } — đưa `nextCursor` vào tham số `cursor` để lấy trang sau; hết trang thì nó là null.\n\nChỉ trả về những dự án tài khoản này được vào."
+          }
+        },
+        {
+          "name": "Tạo dự án",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const project = pm.response.json();",
+                  "  pm.collectionVariables.set('projectId', project.id);",
+                  "  console.log('Đã lưu projectId:', project.id);",
+                  "}",
+                  "",
+                  "pm.test('Tạo thành công', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dự án thử API\",\n  \"description\": \"Tạo từ Apidog\",\n  \"accent\": \"violet\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects"]
+            },
+            "description": "Ai đăng nhập cũng tạo được — dự án là gốc của cây nên không có gì bên trên để cấp hay giữ quyền. Người tạo thành project_admin của nó.\n\n`accent`: violet | blue | emerald | amber | rose | cyan | slate. Bỏ trống thì mặc định violet.\n\nSchema là `.strict()` — gửi thừa một trường lạ sẽ bị 400 chứ không bị bỏ qua.\n\nScript lưu `projectId` cho các request bên dưới."
+          }
+        },
+        {
+          "name": "Chi tiết dự án",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            }
+          }
+        },
+        {
+          "name": "Nội dung trong dự án",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}/videos?limit=20&sort=name-asc",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}", "videos"],
+              "query": [
+                { "key": "limit", "value": "20" },
+                {
+                  "key": "sort",
+                  "value": "name-asc",
+                  "description": "name-asc | name-desc | updated-desc | updated-asc | created-desc"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Khớp trong tiêu đề và mô tả"
+                },
+                {
+                  "key": "folderId",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Bỏ trống = mọi thư mục"
+                },
+                { "key": "cursor", "value": "", "disabled": true }
+              ]
+            },
+            "description": "Sắp theo tên là sắp theo bảng chữ cái tiếng Việt, không phân biệt hoa thường: Ánh, apple, Ăn, Bình, đá, IMG_7402, Zebra."
+          }
+        },
+        {
+          "name": "Xoá dự án",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"confirm\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/projects/{{projectId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "projects", "{{projectId}}"]
+            },
+            "description": "CẨN THẬN: xoá thật, không phải xoá mềm. Bản ghi bị xoá khỏi database VÀ file trên đĩa bị xoá theo.\n\nBắt buộc body { \"confirm\": true } — thiếu là 400."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Khác",
+      "item": [
+        {
+          "name": "Bảng điều khiển",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "dashboard"]
+            }
+          }
+        },
+        {
+          "name": "Thông báo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications?limit=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications"],
+              "query": [
+                { "key": "limit", "value": "20" },
+                {
+                  "key": "unread",
+                  "value": "1",
+                  "disabled": true,
+                  "description": "Chỉ chưa đọc. Đúng chuỗi \"1\", giá trị khác coi như tắt."
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Tìm kiếm",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/search?q=thử",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "search"],
+              "query": [{ "key": "q", "value": "thử" }]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

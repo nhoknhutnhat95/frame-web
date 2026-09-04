@@ -329,6 +329,11 @@ export interface ProjectInvitationDocument {
   expiresAt: Date;
   acceptedAt: Date | null;
   revokedAt: Date | null;
+  /**
+   * Set when the person it was sent to turned it down. Optional because older
+   * rows never had it; a missing field reads as null.
+   */
+  declinedAt?: Date | null;
   createdAt: Date;
 }
 

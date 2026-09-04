@@ -72,6 +72,11 @@ interface Scope {
   /** Of those, the ones this person administers. */
   adminProjectIds: ObjectId[];
   clientOnlyProjectIds: Set<string>;
+  /**
+   * The roles held in each project, by project id. A review nobody was named
+   * for waits on whoever holds the role, and that is decided here.
+   */
+  rolesByProject: Map<string, string[]>;
 }
 
 /**
@@ -99,6 +104,7 @@ async function resolveScope(userId: string): Promise<Scope> {
       .filter((m) => m.roles.includes("project_admin"))
       .map((m) => m.projectId),
     clientOnlyProjectIds: clientOnly,
+    rolesByProject: new Map(memberships.map((m) => [m.projectId.toHexString(), m.roles])),
   };
 }
 
@@ -183,7 +189,20 @@ async function queryVideos(scope: Scope, options: QueryOptions): Promise<Dashboa
     if (options.assignedAs && options.userId) {
       const list =
         options.assignedAs === "internal" ? video.internalReviewerIds : video.clientReviewerIds;
-      if (!list.includes(options.userId)) continue;
+      if (list.length > 0) {
+        if (!list.includes(options.userId)) continue;
+      } else {
+        // Nobody named: the stage waits on whoever holds the role, which is
+        // how the card and the project's own count read it (`waitsOnViewer`).
+        // Reading the empty list as "nobody" left an unassigned review off
+        // the very dashboard that exists to surface it.
+        const roles = scope.rolesByProject.get(video.projectId.toHexString()) ?? [];
+        const holds =
+          options.assignedAs === "internal"
+            ? roles.some((role) => role === "internal_reviewer" || role === "project_admin")
+            : roles.includes("client_reviewer");
+        if (!holds) continue;
+      }
     }
 
     const project = projectById.get(video.projectId.toHexString());
@@ -226,6 +245,7 @@ export async function getMyWorkDashboard(user: SessionUser): Promise<MyWorkDashb
     projectIds: scope.projectIds.filter((id) => !scope.clientOnlyProjectIds.has(id.toHexString())),
     adminProjectIds: scope.adminProjectIds,
     clientOnlyProjectIds: new Set(),
+    rolesByProject: scope.rolesByProject,
   };
 
   const [
