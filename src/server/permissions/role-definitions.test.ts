@@ -183,7 +183,7 @@ describe("unionProjectCapabilities", () => {
     const both = unionProjectCapabilities(["content_creator", "internal_reviewer"]);
     // From creator...
     expect(both.has("version.upload")).toBe(true);
-    // ...and from reviewer, which is what makes the self-approval guard matter.
+    // ...and from reviewer, which is how one person covers both on a small team.
     expect(both.has("review.internalDecision")).toBe(true);
   });
 

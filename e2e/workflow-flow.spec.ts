@@ -54,7 +54,9 @@ test("internal review, client review and version history", async ({ browser }) =
   // deadline of its own; what it does not have is an automatic consequence.
   await expect(creator.page.getByText(/^còn /)).toBeVisible({ timeout: 20_000 });
 
-  // The uploader may not review their own work, even on their own screen.
+  // A creator holds no reviewing role, so there is nothing to press. That
+  // it is their own upload has stopped coming into it: see the test at the
+  // foot of this file, where one person holds both roles.
   await expect(creator.page.getByRole("button", { name: "Duyệt nội bộ" })).toHaveCount(0);
 
   // --- Client must not see it yet -----------------------------------------
@@ -200,4 +202,41 @@ test("an unassigned video can still be reviewed by anyone holding the role", asy
   );
 
   await Promise.all([creator.close(), reviewer.close()]);
+});
+
+test("one person who uploads and reviews decides on their own version", async ({ browser }) => {
+  // The small-team case. A two-person rule used to stand here: whoever
+  // uploaded a version could not decide on it, whatever roles they held, and
+  // the screen said as much. On a team where the editor is also the reviewer
+  // that left the work waiting for somebody who does not exist.
+  const admin = await createActor(browser, "bothhatsadmin");
+  const solo = await createActor(browser, "bothhatssolo");
+  const projectId = await createProject(admin.page, "Both Hats");
+  await grantRoles(projectId, solo.userId, ["content_creator", "internal_reviewer"]);
+
+  await solo.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(solo.page);
+  await waitForUploadsToSettle(solo.page);
+  await solo.page.goto(reviewUrl(projectId, videoId));
+
+  await solo.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
+  let dialog = solo.page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Gửi" }).click();
+  await expect(solo.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
+
+  // The sentence that used to sit here instead of the buttons.
+  await expect(solo.page.getByText("Bạn tải bản này lên")).toHaveCount(0);
+
+  await solo.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
+  dialog = solo.page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
+  await expect(solo.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_client_review",
+    { timeout: 20_000 },
+  );
 });

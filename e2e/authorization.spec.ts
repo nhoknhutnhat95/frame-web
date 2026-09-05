@@ -270,11 +270,13 @@ test("only the creator submits, and only somebody else reviews", async ({ browse
   expect(await workflowStatus(cast.assetId)).toBe("pending_client_review");
 });
 
-test("wearing both hats does not let you sign off your own upload", async ({ browser }) => {
-  // The case the two-person rule actually exists for. A creator who holds no
-  // reviewing role is turned away by the capability check long before the
-  // workflow is asked, so testing with one proves nothing about this rule —
-  // it takes somebody who genuinely may review, reviewing their own work.
+test("wearing both hats lets you sign off your own upload", async ({ browser }) => {
+  // There was a two-person rule here: whoever uploaded a version could not
+  // decide on it, whatever else they held. It is gone, because on a small team
+  // the editor and the reviewer are the same person and the rule left them
+  // waiting for somebody who does not exist. Holding the reviewing role is now
+  // the whole question, and a creator who holds none is still turned away —
+  // asserted in the media-kinds test further down, and again below.
   const cast = await setUp(browser, "bothhats");
   await grantRoles(cast.projectId, cast.creator.userId, ["content_creator", "internal_reviewer"]);
 
@@ -285,29 +287,27 @@ test("wearing both hats does not let you sign off your own upload", async ({ bro
   const selfApprove = await post(cast.creator, `/api/versions/${cast.assetId}/internal-decision`, {
     decision: "approve",
   });
-  expect(selfApprove.status).toBe(403);
-  expect(JSON.stringify(selfApprove.json)).toContain("không duyệt được bản do chính mình tải lên");
+  expect(selfApprove.status).toBe(200);
+  expect(await workflowStatus(cast.assetId)).toBe("pending_client_review");
 
-  // Nor by requesting changes on it, which is the same signature by another
-  // name — a version that never leaves your own hands.
-  const selfReject = await post(cast.creator, `/api/versions/${cast.assetId}/internal-decision`, {
+  // Requesting changes on your own upload is the same door, and it opens too.
+  await cast.creator.page.goto(`/projects/${cast.projectId}`);
+  await uploadMedia(cast.creator.page, FIXTURE);
+  await waitForUploadsToSettle(cast.creator.page);
+  const secondVideo = await newestVideoIdFor(cast.projectId, cast.creator.userId);
+  const secondAsset = await currentAssetId(secondVideo);
+  expect(
+    (await post(cast.creator, `/api/versions/${secondAsset}/submit-internal`, {})).status,
+  ).toBe(200);
+  const selfReject = await post(cast.creator, `/api/versions/${secondAsset}/internal-decision`, {
     decision: "request_changes",
     note: "Needs work",
   });
-  expect(selfReject.status).toBe(403);
+  expect(selfReject.status).toBe(200);
+  expect(await workflowStatus(secondAsset)).toBe("internal_changes_requested");
 
-  // A stated reason does not buy it: the whole point is that two people look.
-  const withReason = await post(cast.creator, `/api/versions/${cast.assetId}/internal-decision`, {
-    decision: "approve",
-    overrideReason: "Small change, no time for a second pair of eyes",
-  });
-  expect(withReason.status).toBe(403);
-
-  // Nothing moved.
-  expect(await workflowStatus(cast.assetId)).toBe("pending_internal_review");
-
-  // A project admin has the reviewing capability outright, and is held to
-  // the same rule when the upload is theirs.
+  // A project admin holds the reviewing capability outright, so their own
+  // upload is theirs to decide on as well.
   await cast.admin.page.goto(`/projects/${cast.projectId}`);
   await uploadMedia(cast.admin.page, FIXTURE);
   await waitForUploadsToSettle(cast.admin.page);
@@ -319,20 +319,15 @@ test("wearing both hats does not let you sign off your own upload", async ({ bro
   );
   const adminSelf = await post(cast.admin, `/api/versions/${adminAsset}/internal-decision`, {
     decision: "approve",
-    overrideReason: "Approving my own upload because I am the admin",
   });
-  expect(adminSelf.status).toBe(403);
-  expect(JSON.stringify(adminSelf.json)).toContain("không duyệt được bản do chính mình tải lên");
+  expect(adminSelf.status).toBe(200);
 
-  // And somebody else can, which is what makes the refusal a rule rather than
-  // a broken route.
-  expect(
-    (
-      await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
-        decision: "approve",
-      })
-    ).status,
-  ).toBe(200);
+  // The line that is left: a viewer holds no reviewing role and never decides,
+  // whoever uploaded the version.
+  const byViewer = await post(cast.viewer, `/api/versions/${adminAsset}/internal-decision`, {
+    decision: "approve",
+  });
+  expect(byViewer.status).toBe(403);
 });
 
 test("the client stage opens to the client and to nobody else", async ({ browser }) => {
@@ -408,7 +403,8 @@ test("audio and images go through the same review as video", async ({ browser })
     const selfApprove = await post(cast.creator, `/api/versions/${assetId}/internal-decision`, {
       decision: "approve",
     });
-    expect(selfApprove.status, `${label} self-approval`).toBe(403);
+    // A creator holds no reviewing role, whoever uploaded it.
+    expect(selfApprove.status, `${label} decided by a creator`).toBe(403);
 
     const approved = await post(cast.reviewer, `/api/versions/${assetId}/internal-decision`, {
       decision: "approve",

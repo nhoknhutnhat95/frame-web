@@ -3533,3 +3533,35 @@ badge, keyed on the viewer's user id, which the screen already knew. Everyone
 opening this list is looking for themselves first — to check what they hold
 here, or to find their own line among thirty — and scanning a column of names
 for your own is a small tax paid by everyone, every time.
+
+## D129 — The two-person rule on internal review is gone
+
+**What it was.** Whoever uploaded a version could not decide on it at the
+internal stage, even holding the reviewer role, and no admin override lifted
+it. The screen said so in as many words: "Bạn tải bản này lên, nên người khác
+phải duyệt nó." It was enforced in three places — the transition policy, the
+capability the review screen draws its buttons from, and that sentence.
+
+**Why it went.** By decision: on a small team the editor and the internal
+reviewer are one person, and the rule left the work waiting for a second pair
+of eyes that does not exist. Holding `review.internalDecision` is now the whole
+question at that stage.
+
+**What still narrows it.** Assignment, which is the honest place for this. A
+video that names its internal reviewers is decided by those people and nobody
+else, so a team that wants two people on every version gets two people by
+naming somebody other than the uploader — a rule that fits the team rather than
+one imposed on every team. And the role itself: a content creator holds no
+internal decision capability and is refused exactly as before, which is what
+the remaining "still refuses" tests assert.
+
+**What was removed rather than left dead.** `SELF_APPROVAL` as a denial code,
+and `versionUploadedBy` from the policy's input, which existed only to feed
+that guard. `isUploader` stays on the capabilities DTO because it is a fact
+about the version rather than a rule, and the mobile app reads it.
+
+Six tests asserted the old rule and were rewritten rather than deleted: four in
+the policy unit tests, two in the workflow integration tests, and the
+"wearing both hats" E2E, which now walks the same route to a 200. A new E2E
+drives it from the screen, which is where the sentence was: one person uploads,
+submits, finds the notice gone and the buttons there, and approves.

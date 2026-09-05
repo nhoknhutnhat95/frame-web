@@ -39,9 +39,7 @@ export function workflowCapabilitiesFor(
         assignedReviewerIds: context.video.internalReviewerIds,
         actorUserId: context.user.id,
         isProjectAdmin: context.isProjectAdmin,
-      }) &&
-      // The person who uploaded it can never be its internal reviewer.
-      selected?.uploadedBy !== context.user.id,
+      }),
     canDecideClient:
       context.capabilities.has("review.clientDecision") &&
       mayDecideAtStage({

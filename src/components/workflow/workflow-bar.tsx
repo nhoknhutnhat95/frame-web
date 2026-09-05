@@ -64,11 +64,10 @@ function NoActions({
     if (capabilities.isViewingOldVersion) return null;
 
     if (status === "pending_internal_review") {
-      // Whether they uploaded it is the fact; holding the upload capability is
-      // merely correlated with it, and told every creator the same wrong thing.
-      return capabilities.isUploader
-        ? "Bạn tải bản này lên, nên người khác phải duyệt nó."
-        : "Đang chờ một người duyệt nội bộ.";
+      // Uploading it no longer bars you from deciding on it, so there is one
+      // reason left for the buttons to be missing here: the decision is not
+      // yours to make. Whether the version is your own does not come into it.
+      return "Đang chờ một người duyệt nội bộ.";
     }
 
     if (status === "pending_client_review") {

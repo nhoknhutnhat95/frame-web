@@ -9,9 +9,10 @@ import { mayUploadNewVersion } from "@/lib/video-versioning";
  * The approval state machine, as pure functions.
  *
  * No database access here, so every rule below is asserted directly in unit
- * tests: which transitions exist, who may attempt them, and the two guards that
- * depend on record state rather than on role — a person cannot approve their
- * own upload, and a client cannot decide before internal review has passed.
+ * tests: which transitions exist, who may attempt them, and the guards that
+ * depend on record state rather than on role — a client cannot decide before
+ * internal review has passed, and a named reviewer is the only one who
+ * decides at their stage.
  */
 
 export type WorkflowAction =
@@ -204,8 +205,6 @@ export interface TransitionCheck {
   /** Workspace owner/admin, who may override with a reason. */
   isProjectAdmin: boolean;
   actorUserId: string | null;
-  /** Who uploaded the version under review. */
-  versionUploadedBy: string;
   /** Whether this version already carries a valid internal approval. */
   hasInternalApproval: boolean;
   /**
@@ -237,7 +236,6 @@ export type TransitionVerdict =
 export type TransitionDenialCode =
   | "INVALID_STATUS"
   | "ROLE_NOT_PERMITTED"
-  | "SELF_APPROVAL"
   | "INTERNAL_APPROVAL_REQUIRED"
   | "VERSION_NOT_PLAYABLE"
   | "NOT_ASSIGNED_REVIEWER"
@@ -250,7 +248,7 @@ export const OVERRIDE_REASON_MAX = 500;
  * The single place that answers "may this actor make this transition now".
  *
  * Order matters: status is checked first so a stale request fails the same way
- * for everyone, then role, then the two state-aware guards.
+ * for everyone, then role, then the state-aware guards.
  */
 export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
   const rule = TRANSITIONS[check.action];
@@ -300,21 +298,14 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     };
   }
 
-  // A person may not sign off their own upload, even when they also hold the
-  // reviewer role. An admin override cannot lift this either: it is the whole
-  // point of a two-person check.
-  const isSelfApproval =
-    (check.action === "internal_approve" || check.action === "internal_request_changes") &&
-    check.actorUserId != null &&
-    check.actorUserId === check.versionUploadedBy;
-
-  if (isSelfApproval) {
-    return {
-      allowed: false,
-      code: "SELF_APPROVAL",
-      message: "Bạn không duyệt được bản do chính mình tải lên",
-    };
-  }
+  // There was a two-person check here: whoever uploaded a version could not
+  // decide on it, even holding the reviewer role, and no override lifted it.
+  // It is gone by decision. Holding `review.internalDecision` is now the whole
+  // question at this stage, so a small team where the editor is also the
+  // reviewer is not stuck waiting for a second pair of eyes that does not
+  // exist. What still narrows the field is assignment, below: once a video
+  // names its internal reviewers, only they decide, and naming somebody other
+  // than the uploader is how a team that wants two people gets two people.
 
   // A client decision is only meaningful once internal review has passed.
   if (

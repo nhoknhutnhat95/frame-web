@@ -7,8 +7,8 @@ import type { ProjectRole } from "@/server/db/collections";
  * read in one sitting when auditing who can do what.
  *
  * Capabilities answer "is this role allowed to attempt the action". They do not
- * answer the workflow guard questions ("is this the person who uploaded the
- * version", "has internal review happened yet") — those live in
+ * answer the workflow guard questions ("is this reviewer named on the video",
+ * "has internal review happened yet") — those live in
  * `transition-policy.ts`, because they depend on record state rather than role.
  */
 
@@ -173,9 +173,9 @@ export function capabilitiesForProjectRole(role: ProjectRole): Set<Capability> {
 
 /**
  * A user may hold several project roles at once; the effective set is their
- * union. That is what makes "creator who is also an internal reviewer" work,
- * and why self-approval has to be blocked by a separate state-aware guard
- * rather than by withholding a capability.
+ * union. That is what makes "creator who is also an internal reviewer" work:
+ * one person on a small team holds both, uploads a version and decides on it.
+ * What narrows that is assignment on the video, not the capability set.
  */
 export function unionProjectCapabilities(roles: readonly ProjectRole[]): Set<Capability> {
   const capabilities = new Set<Capability>();

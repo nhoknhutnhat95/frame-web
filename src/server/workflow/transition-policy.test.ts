@@ -29,7 +29,6 @@ function check(overrides: Partial<TransitionCheck> = {}): TransitionCheck {
     actorRoles: ["internal_reviewer"],
     isProjectAdmin: false,
     actorUserId: REVIEWER,
-    versionUploadedBy: CREATOR,
     hasInternalApproval: false,
     ...overrides,
   };
@@ -109,15 +108,22 @@ describe("evaluateTransition — role guard", () => {
   });
 });
 
-describe("evaluateTransition — self-approval guard", () => {
-  it("stops the uploader approving their own version", () => {
+describe("evaluateTransition — deciding on your own upload", () => {
+  /**
+   * There was a two-person check here: whoever uploaded a version could not
+   * decide on it, whatever else they held. It is gone by decision, because on
+   * a small team the editor and the reviewer are one person and the rule left
+   * them with nobody to hand the work to. What is left is the role, and
+   * assignment where the video names somebody.
+   */
+  it("lets the uploader approve their own version when they may review at all", () => {
     const verdict = evaluateTransition(
       check({ actorUserId: CREATOR, actorRoles: ["internal_reviewer"] }),
     );
-    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+    expect(verdict).toMatchObject({ allowed: true });
   });
 
-  it("stops the uploader requesting changes on their own version", () => {
+  it("lets the uploader request changes on their own version", () => {
     const verdict = evaluateTransition(
       check({
         action: "internal_request_changes",
@@ -125,10 +131,20 @@ describe("evaluateTransition — self-approval guard", () => {
         actorRoles: ["internal_reviewer"],
       }),
     );
-    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+    expect(verdict).toMatchObject({ allowed: true });
   });
 
-  it("stops it even when the uploader also holds every other role", () => {
+  it("still refuses the uploader who holds no reviewing role", () => {
+    // The rule that carries the weight now: deciding is the reviewer's, and a
+    // creator was never one. Nothing about the upload being theirs comes into
+    // it — this is the same refusal anybody without the role gets.
+    const verdict = evaluateTransition(
+      check({ actorUserId: CREATOR, actorRoles: ["content_creator"] }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "ROLE_NOT_PERMITTED" });
+  });
+
+  it("treats an admin's own upload like any other admin decision", () => {
     const everyRole: ProjectRole[] = [
       "project_admin",
       "content_creator",
@@ -139,26 +155,14 @@ describe("evaluateTransition — self-approval guard", () => {
     const verdict = evaluateTransition(
       check({ actorUserId: CREATOR, actorRoles: everyRole, isProjectAdmin: true }),
     );
-    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
-  });
-
-  it("cannot be lifted by an admin override", () => {
-    const verdict = evaluateTransition(
-      check({
-        actorUserId: CREATOR,
-        actorRoles: [],
-        isProjectAdmin: true,
-        overrideReason: "Restoring operations after an incident",
-      }),
-    );
-    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+    expect(verdict).toMatchObject({ allowed: true, isOverride: false });
   });
 
   it("allows a different internal reviewer", () => {
     expect(evaluateTransition(check({ actorUserId: REVIEWER }))).toMatchObject({ allowed: true });
   });
 
-  it("does not apply the guard to client decisions", () => {
+  it("keeps the client stage a separate question", () => {
     // A client reviewer who somehow uploaded is still a distinct stage.
     const verdict = evaluateTransition(
       check({
@@ -166,7 +170,6 @@ describe("evaluateTransition — self-approval guard", () => {
         currentStatus: "pending_client_review",
         actorRoles: ["client_reviewer"],
         actorUserId: CREATOR,
-        versionUploadedBy: CREATOR,
         hasInternalApproval: true,
       }),
     );
@@ -247,7 +250,6 @@ describe("evaluateTransition — admin override", () => {
         actorRoles: [],
         isProjectAdmin: true,
         actorUserId: CREATOR,
-        versionUploadedBy: CREATOR,
       }),
     );
     expect(verdict).toEqual({ allowed: true, isOverride: false });
@@ -445,12 +447,13 @@ describe("reviewer assignment", () => {
     ).toEqual({ allowed: true, isOverride: true });
   });
 
-  it("still refuses self-approval by the assigned reviewer", () => {
-    // Assignment does not lift the two-person check.
+  it("lets the named reviewer decide on a version they uploaded themselves", () => {
+    // Naming somebody is how a team that wants two people gets two people;
+    // naming the uploader is a team saying it does not need them.
     const verdict = evaluateTransition(
       check({ actorUserId: CREATOR, assignedReviewerIds: [CREATOR] }),
     );
-    expect(verdict).toMatchObject({ allowed: false, code: "SELF_APPROVAL" });
+    expect(verdict).toMatchObject({ allowed: true });
   });
 
   it("does not gate submission or reopening on assignment", () => {

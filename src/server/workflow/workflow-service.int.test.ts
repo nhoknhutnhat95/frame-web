@@ -27,12 +27,14 @@ import {
 import { autoApproveExpiredRequest, performTransition } from "@/server/workflow/workflow-service";
 import { getActiveRequest, markClientResponded } from "@/server/workflow/review-request-service";
 import { AppError } from "@/lib/errors";
+import type { ProjectRole } from "@/server/db/collections";
 
 /**
  * The two-stage workflow, end to end against a real MongoDB.
  *
- * These are the tests that hold the product rules: no self-approval, no
- * skipping internal review, exact deadlines, and exactly-once auto-approval.
+ * These are the tests that hold the product rules: who may decide at each
+ * stage, no skipping internal review, exact deadlines, and exactly-once
+ * auto-approval.
  */
 
 describe("approval workflow", () => {
@@ -106,23 +108,57 @@ describe("approval workflow", () => {
     expect(version.workflowRevision).toBe(1);
   });
 
-  it("refuses to let the uploader approve their own version", async () => {
-    const version = await submitted();
-
-    // The creator also holds the reviewer role, which is exactly the case the
-    // guard exists for.
+  it("lets the uploader decide on their own version when they hold the reviewer role", async () => {
+    // A small team, which is the case the old two-person rule left stranded:
+    // one person uploads the work and is the named internal reviewer for it.
+    const soloVideo = await makeVideo(project, {
+      createdBy: creator.userId,
+      internalReviewerIds: [creator.userId],
+      clientReviewerIds: [client.userId],
+    });
+    const draft = await makeVersion(project, soloVideo, { uploadedBy: creator.userId });
     const alsoReviewer = {
       userId: creator.userId,
-      roles: ["content_creator", "internal_reviewer"] as const,
+      roles: ["content_creator", "internal_reviewer"] as ProjectRole[],
       isProjectAdmin: false,
     };
 
+    const sent = await performTransition({
+      video: soloVideo,
+      version: draft,
+      action: "submit_internal",
+      actor: alsoReviewer,
+      clientReviewType: "standard",
+    });
+
+    const result = await performTransition({
+      video: soloVideo,
+      version: sent.version,
+      action: "internal_approve",
+      actor: alsoReviewer,
+    });
+
+    expect(result.newStatus).toBe("pending_client_review");
+
+    // Recorded as theirs, and as a decision somebody made rather than one the
+    // deadline worker made for them.
+    const decisions = await reviewDecisionsCollection();
+    const decision = await decisions.findOne({ assetId: draft._id, stage: "internal" });
+    expect(decision?.decision).toBe("approved");
+    expect(decision?.decidedBy).toBe(creator.userId);
+    expect(decision?.decisionSource).toBe("user");
+  });
+
+  it("still refuses the uploader who holds no reviewing role", async () => {
+    // What carries the weight now that the two-person rule is gone: deciding
+    // belongs to the reviewer, and a creator was never one.
+    const version = await submitted();
     await expect(
       performTransition({
         video,
         version,
         action: "internal_approve",
-        actor: { ...alsoReviewer, roles: [...alsoReviewer.roles] },
+        actor: actorOf(creator),
       }),
     ).rejects.toMatchObject({ status: 403 });
 
@@ -130,17 +166,17 @@ describe("approval workflow", () => {
     expect(unchanged.workflowStatus).toBe("pending_internal_review");
   });
 
-  it("refuses self-approval even for a workspace admin", async () => {
+  it("lets a workspace admin decide on their own upload, as an override", async () => {
     const version = await submitted();
-    await expect(
-      performTransition({
-        video,
-        version,
-        action: "internal_approve",
-        actor: { userId: creator.userId, roles: [], isProjectAdmin: true },
-        overrideReason: "The reviewer is on leave and the client is waiting",
-      }),
-    ).rejects.toMatchObject({ status: 403 });
+    const result = await performTransition({
+      video,
+      version,
+      action: "internal_approve",
+      actor: { userId: creator.userId, roles: [], isProjectAdmin: true },
+      overrideReason: "The reviewer is on leave and the client is waiting",
+    });
+
+    expect(result.newStatus).toBe("pending_client_review");
   });
 
   it("lets a different internal reviewer request changes", async () => {
