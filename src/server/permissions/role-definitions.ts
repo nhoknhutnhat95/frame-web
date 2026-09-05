@@ -72,19 +72,25 @@ export type Capability =
  * archiving tags stay an admin's, because those reach across every asset the
  * tag is on.
  */
-const BASE_VIEW: Capability[] = ["project.view", "video.view", "tag.assign"];
+const BASE_VIEW: Capability[] = [
+  "project.view",
+  "video.view",
+  "tag.assign",
+  // Everyone in the project, the client reviewer included. This one was argued
+  // twice: the roster is the team's names and addresses, and the older rule
+  // kept it from the client along with internal versions and comments. Those
+  // stay hidden. This does not, by decision: a client is a member of the
+  // project, they already read internal names on every client-visible comment,
+  // and knowing who is on the other side of a review is ordinary. Changing who
+  // is on the project remains `project.members.manage`.
+  "project.members.view",
+];
 
 const VIEWER: Capability[] = [
   ...BASE_VIEW,
   "version.viewInternal",
   "version.viewClientVisible",
   "activity.viewInternal",
-  // Everyone inside the project can see who else is in it: a reviewer deciding
-  // who to raise something with is asking an ordinary question, and the answer
-  // is not administration. It sits here rather than in BASE_VIEW so the client
-  // reviewer, who builds on BASE_VIEW alone, still does not get the internal
-  // roster — names, addresses and roles of the team on the other side.
-  "project.members.view",
 ];
 
 /**

@@ -23,9 +23,16 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
   "project.update": ["project_admin"],
   "project.archive": ["project_admin"],
   "project.delete": ["project_admin"],
-  // Everybody inside the project. Not the client reviewer: the roster is the
-  // internal team's names and addresses, and they are the other side of it.
-  "project.members.view": ["project_admin", "content_creator", "internal_reviewer", "viewer"],
+  // Everybody in the project, the client reviewer included: they are a member
+  // of it, and who else is on it is not the internal material they are kept
+  // from. Changing the roster is the next entry, and stays the admin's.
+  "project.members.view": [
+    "project_admin",
+    "content_creator",
+    "internal_reviewer",
+    "client_reviewer",
+    "viewer",
+  ],
   "project.members.manage": ["project_admin"],
   "project.settings.manage": ["project_admin"],
 
@@ -121,14 +128,14 @@ describe("project role capabilities", () => {
     }
   });
 
-  it("lets every internal role read the roster and only an admin change it", () => {
-    // The pair that used to be one capability: hiding the roster from a
-    // reviewer in order to keep it from a client cost everybody inside the
-    // project the answer to "who else is on this", which is not
-    // administration. Splitting it keeps the client out on their own terms.
+  it("lets every role read the roster and only an admin change it", () => {
+    // The pair that used to be one capability. Hiding the roster in order to
+    // hide it from the client cost everybody the answer to "who else is on
+    // this", which is not administration; the client is now told as well, and
+    // what they are kept from is asserted right below.
     for (const role of PROJECT_ROLES) {
       const capabilities = capabilitiesForProjectRole(role);
-      expect(capabilities.has("project.members.view"), role).toBe(role !== "client_reviewer");
+      expect(capabilities.has("project.members.view"), role).toBe(true);
       expect(capabilities.has("project.members.manage"), role).toBe(role === "project_admin");
     }
   });

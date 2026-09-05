@@ -3495,7 +3495,8 @@ on `BASE_VIEW` rather than on `VIEWER`. Three separate expressions of one
 deliberate decision about people outside the company, and no reason to
 reverse it while widening something else. So the capability lives in
 `VIEWER`: project admin, content creator, internal reviewer and viewer all
-hold it, the client does not, and their tab is absent rather than empty.
+hold it, the client does not, and their tab is absent rather than empty. Reversed the
+same day, by decision of the owner: see D128.
 
 **The badge.** The project header now names what the viewer holds here, every
 role of the several somebody may hold, with the role descriptions on hover.
@@ -3509,3 +3510,26 @@ rewritten rather than deleted: the permission matrix now expects every role to
 reach the endpoint and see the tab, and the settings spec, which checked that a
 creator is offered none of the administration, now checks that they are offered
 the roster and none of its controls.
+
+## D128 — The client sees the roster too, and everybody's own row is marked
+
+**The reversal, and whose it is.** D127 kept `project.members.view` out of the
+client reviewer's hands because three places in the code said to: the comment
+on the route, `CLIENT_REVIEWER` being built on `BASE_VIEW` rather than
+`VIEWER`, and a 403 asserted in `rbac-privacy-flow` under the heading "the
+internal team roster". That was the right thing to raise and the wrong thing
+to keep: the owner's answer is that a client is a member of the project, and
+who else is on it is not internal material. The capability moves to
+`BASE_VIEW`, and the privacy spec now asserts a 200 on that one endpoint with
+the reason written next to it.
+
+**What did not move.** Everything the privacy spec exists for: a client still
+cannot see a draft, its media, its comments or its activity, still cannot post
+into the internal thread, and still cannot change the roster. The line that
+was redrawn is "who is on this project", not "what is on it".
+
+**Your own row.** The list marks the reader's own line with a tint and a "Bạn"
+badge, keyed on the viewer's user id, which the screen already knew. Everyone
+opening this list is looking for themselves first — to check what they hold
+here, or to find their own line among thirty — and scanning a column of names
+for your own is a small tax paid by everyone, every time.

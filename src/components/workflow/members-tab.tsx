@@ -28,6 +28,7 @@ import { invalidateReviewerCache } from "@/components/workflow/reviewer-picker";
 import { PROJECT_ROLE_DESCRIPTIONS, PROJECT_ROLE_LABELS } from "@/lib/constants";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatAbsoluteDate, initialsOf } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type {
   InvitationSummaryDto,
   ProjectMemberSummaryDto,
@@ -57,9 +58,17 @@ interface MembersTabProps {
    * present and refused, and the page hands over no invitations to show.
    */
   canManage: boolean;
+  /** Whose row to mark as their own, so a long list has a place to start. */
+  viewerId: string | null;
 }
 
-export function MembersTab({ projectId, members, invitations, canManage }: MembersTabProps) {
+export function MembersTab({
+  projectId,
+  members,
+  invitations,
+  canManage,
+  viewerId,
+}: MembersTabProps) {
   const router = useRouter();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editing, setEditing] = useState<ProjectMemberSummaryDto | null>(null);
@@ -104,55 +113,70 @@ export function MembersTab({ projectId, members, invitations, canManage }: Membe
         </div>
 
         <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-          {members.map((member) => (
-            <div key={member.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
-                {initialsOf(member.name)}
-              </span>
+          {members.map((member) => {
+            // Everyone reads this list looking for themselves first: to check
+            // what they hold here, or to find their own line among thirty.
+            const isSelf = member.userId === viewerId;
 
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-sm font-medium">
-                  <span className="truncate">{member.name}</span>
-                  {/* No admin badge: it read "Workspace admin", a tier that
+            return (
+              <div
+                key={member.id}
+                data-self={isSelf ? "true" : undefined}
+                className={cn("flex items-center gap-3 px-4 py-3", isSelf && "bg-panel-elevated")}
+              >
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
+                  {initialsOf(member.name)}
+                </span>
+
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{member.name}</span>
+                    {isSelf ? (
+                      <Badge variant="secondary" className="text-[10px]">
+                        Bạn
+                      </Badge>
+                    ) : null}
+                    {/* No admin badge: it read "Workspace admin", a tier that
                       stopped existing, and it was drawn from
                       `roles.includes("project_admin")` — which the roles line
                       directly below already spells out. */}
-                  {member.status === "suspended" ? (
-                    <Badge variant="destructive" className="text-[10px]">
-                      Bị tạm ngưng
-                    </Badge>
-                  ) : null}
-                </p>
-                <p className="truncate text-xs text-muted-foreground">
-                  {member.email ?? "Không có email"}
-                  {member.roles.length > 0
-                    ? ` · ${member.roles.map((role) => ROLE_LABELS[role]).join(", ")}`
-                    : ""}
-                </p>
-              </div>
+                    {member.status === "suspended" ? (
+                      <Badge variant="destructive" className="text-[10px]">
+                        Bị tạm ngưng
+                      </Badge>
+                    ) : null}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {member.email ?? "Không có email"}
+                    {member.roles.length > 0
+                      ? ` · ${member.roles.map((role) => ROLE_LABELS[role]).join(", ")}`
+                      : ""}
+                  </p>
+                </div>
 
-              {canManage && member.roles.length > 0 ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    aria-label={`Thao tác với ${member.name}`}
-                  >
-                    <MoreHorizontal className="size-4" aria-hidden />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setEditing(member)}>
-                      Đổi vai trò
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem variant="destructive" onSelect={() => removeMember(member)}>
-                      <Trash2 aria-hidden />
-                      Gỡ khỏi dự án
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-            </div>
-          ))}
+                {canManage && member.roles.length > 0 ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                      aria-label={`Thao tác với ${member.name}`}
+                    >
+                      <MoreHorizontal className="size-4" aria-hidden />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setEditing(member)}>
+                        Đổi vai trò
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onSelect={() => removeMember(member)}>
+                        <Trash2 aria-hidden />
+                        Gỡ khỏi dự án
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : null}
+              </div>
+            );
+          })}
         </div>
       </section>
 

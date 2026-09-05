@@ -295,6 +295,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
           members={props.members}
           invitations={props.invitations}
           canManage={props.canManageMembers}
+          viewerId={props.viewerId}
         />
       ) : null}
 

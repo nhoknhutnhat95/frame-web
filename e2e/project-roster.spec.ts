@@ -105,18 +105,28 @@ test("the header says what the viewer is in this project", async ({ browser }) =
   await expect(badge).toContainText("Người sản xuất");
   await expect(badge).toContainText("Người duyệt nội bộ");
 
-  // A client sees their own standing and nothing else: the roster is the
-  // internal team's names and addresses, and they are the other side of it.
-  // `rbac-privacy-flow` asserts the endpoint refuses them; this is the screen.
+  // A client sees their own standing, and the roster, and nothing to change.
+  // What they are still kept from is internal versions, comments and activity,
+  // which `rbac-privacy-flow` asserts in full.
   await client.page.goto(`/projects/${projectId}`);
   await expect(client.page.getByTestId("viewer-role")).toContainText("Khách duyệt");
-  await expect(client.page.getByRole("tab", { name: /^Thành viên/ })).toHaveCount(0);
+  await openMembers(client.page, projectId);
+  await expect(client.page.getByText(admin.account.name)).toBeVisible();
+  await expect(client.page.getByRole("button", { name: /^Mời/ })).toHaveCount(0);
+});
 
-  // And asking for it by URL lands on the board rather than an empty shell.
-  await client.page.goto(`/projects/${projectId}?tab=members`);
-  await expect(client.page.getByRole("tab", { name: /^Nội dung/ })).toHaveAttribute(
-    "data-state",
-    "active",
-    { timeout: 20_000 },
-  );
+test("the roster marks the row that is the reader's own", async ({ browser }) => {
+  const admin = await createActor(browser, "selfrowadmin");
+  const member = await createActor(browser, "selfrowmember");
+  const projectId = await createProject(admin.page, "Self Row");
+  await grantRoles(projectId, member.userId, ["internal_reviewer"]);
+
+  // Two people, one marked row, and it is a different row for each of them.
+  for (const actor of [admin, member]) {
+    await openMembers(actor.page, projectId);
+    const own = actor.page.locator('[data-self="true"]');
+    await expect(own).toHaveCount(1);
+    await expect(own).toContainText(actor.account.name);
+    await expect(own.getByText("Bạn")).toBeVisible();
+  }
 });

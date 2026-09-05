@@ -130,12 +130,15 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   expect(videoPayload.status).toBe(200);
   expect(videoPayload.body.unresolvedFeedbackCount).toBe(0);
 
-  // The internal team roster.
+  // The roster, which this test used to require a 403 on. Opened to the whole
+  // project by decision: a client is a member, and who else is on the project
+  // is not the internal material the rest of this test guards. Everything
+  // above and below still refuses them, which is the line that matters.
   const membersStatus = await client.page.evaluate(
     async (url) => (await fetch(url)).status,
     `/api/projects/${projectId}/members`,
   );
-  expect(membersStatus).toBe(403);
+  expect(membersStatus).toBe(200);
 
   // --- A client cannot post into the internal thread ----------------------
   const injected = await client.page.evaluate(
