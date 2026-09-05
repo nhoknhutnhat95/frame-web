@@ -168,21 +168,31 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   await Promise.all([admin.close(), reviewer.close(), client.close(), outsider.close()]);
 });
 
-test("a creator without admin rights cannot manage members", async ({ browser }) => {
+test("a creator without admin rights reads the roster but cannot change it", async ({
+  browser,
+}) => {
   const admin = await createActor(browser, "mgadmin");
   const creator = await createActor(browser, "mgcreator");
   const projectId = await createProject(admin.page, "Member Guard");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
 
   await creator.page.goto(`/projects/${projectId}`);
-  // The tab is absent rather than present and disabled.
-  await expect(creator.page.getByRole("tab", { name: "Thành viên" })).toHaveCount(0);
+  // Reading who else is on the project is not administration, so the tab is
+  // there and the endpoint answers. What it must not carry is the ability to
+  // change any of it, which is the rest of this test.
+  await expect(creator.page.getByRole("tab", { name: /^Thành viên/ })).toHaveCount(1);
 
-  const status = await creator.page.evaluate(
-    async (url) => (await fetch(url)).status,
-    `/api/projects/${projectId}/members`,
-  );
-  expect(status).toBe(403);
+  const statuses = await creator.page.evaluate(async (id) => {
+    const read = await fetch(`/api/projects/${id}/members`);
+    const invite = await fetch(`/api/projects/${id}/invitations`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "guard@local.test", roles: ["viewer"] }),
+    });
+    return { read: read.status, invite: invite.status };
+  }, projectId);
+  expect(statuses.read).toBe(200);
+  expect(statuses.invite).toBe(403);
 
   await Promise.all([admin.close(), creator.close()]);
 });

@@ -3464,3 +3464,48 @@ the stored numbers, the on-screen rectangle at four widths, fill at three
 stage shapes, the probe's answer for a turned fixture, and a row whose stored
 dimensions are deliberately wrong. Each fix taken out alone turns its test
 red.
+
+## D127 — Reading the roster and changing it are two different permissions
+
+**What was wrong.** `project.members.manage` gated both, so anybody who was
+not a project administrator could not see who else was on the project at all:
+the tab was absent, and the endpoint answered 403. The comment on that guard
+explains why it was drawn there — "a client reviewer must not be handed the
+internal team roster" — and the guard it reached for was the only one to hand.
+The cost was paid by everyone else. A reviewer wondering who to raise
+something with, a creator checking whether the client had been added yet, and
+a viewer trying to work out who owns the project were all told the same thing:
+there is nothing here.
+
+**The split.** `project.members.view` sits in `BASE_VIEW`, so every role in the
+project holds it, and `project.members.manage` keeps what it always had:
+inviting, changing roles, removing people. The controls that alter membership
+are absent rather than present and refused, and the pending-invitation queue
+stays with the administrator — those people are not members yet, and the queue
+is a pipeline rather than a roster. The page does not even load invitations
+without the manage capability.
+
+**The client reviewer, and what changed my mind.** The first cut of this put
+the capability in `BASE_VIEW`, which every role builds on, so the client
+reviewer got the roster too — they are a member of the project, after all.
+`rbac-privacy-flow` failed, and it was right to: it asserts the endpoint
+answers a client 403, labelled "the internal team roster", and that is the
+same rule as the comment on the route and as `CLIENT_REVIEWER` being built
+on `BASE_VIEW` rather than on `VIEWER`. Three separate expressions of one
+deliberate decision about people outside the company, and no reason to
+reverse it while widening something else. So the capability lives in
+`VIEWER`: project admin, content creator, internal reviewer and viewer all
+hold it, the client does not, and their tab is absent rather than empty.
+
+**The badge.** The project header now names what the viewer holds here, every
+role of the several somebody may hold, with the role descriptions on hover.
+Until now the only way to learn what you could do in a project was to notice
+which buttons were missing, which is not a thing anybody should have to infer.
+An installation administrator sees "Quản trị dự án" for the same reason they
+can act: the context injects that role.
+
+Two tests already asserted the old rule from opposite sides, and both were
+rewritten rather than deleted: the permission matrix now expects every role to
+reach the endpoint and see the tab, and the settings spec, which checked that a
+creator is offered none of the administration, now checks that they are offered
+the roster and none of its controls.

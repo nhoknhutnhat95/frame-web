@@ -21,6 +21,7 @@ import type {
   FolderSummaryDto,
   InvitationSummaryDto,
   ProjectMemberSummaryDto,
+  ProjectRoleDto,
   TagSummaryDto,
   VideoSummaryDto,
 } from "@/types/workflow-dto";
@@ -46,7 +47,10 @@ interface ProjectScreenProps {
   activity: ActivitySummaryDto[];
   activityCursor: string | null;
   canUpload: boolean;
+  canViewMembers: boolean;
   canManageMembers: boolean;
+  /** What the viewer holds in this project, for the badge in the header. */
+  viewerRoles: ProjectRoleDto[];
   canManageTags: boolean;
   isProjectArchived: boolean;
   projectAssetCount: number;
@@ -191,7 +195,9 @@ export function ProjectScreen(props: ProjectScreenProps) {
         invitations={props.invitations}
         activity={props.activity}
         activityCursor={props.activityCursor}
+        canViewMembers={props.canViewMembers}
         canManageMembers={props.canManageMembers}
+        viewerRoles={props.viewerRoles}
         canManageTags={props.canManageTags}
         isProjectArchived={props.isProjectArchived}
         projectAssetCount={props.projectAssetCount}

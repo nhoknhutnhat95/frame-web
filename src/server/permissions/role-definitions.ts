@@ -18,6 +18,10 @@ export type Capability =
   | "project.update"
   | "project.archive"
   | "project.delete"
+  // Seeing who is on the project, and changing who is. Two capabilities and not
+  // one: knowing who else is here is part of working here at all, while adding
+  // somebody or changing what they may do is administration.
+  | "project.members.view"
   | "project.members.manage"
   | "project.settings.manage"
   // Videos and versions
@@ -75,6 +79,12 @@ const VIEWER: Capability[] = [
   "version.viewInternal",
   "version.viewClientVisible",
   "activity.viewInternal",
+  // Everyone inside the project can see who else is in it: a reviewer deciding
+  // who to raise something with is asking an ordinary question, and the answer
+  // is not administration. It sits here rather than in BASE_VIEW so the client
+  // reviewer, who builds on BASE_VIEW alone, still does not get the internal
+  // roster — names, addresses and roles of the team on the other side.
+  "project.members.view",
 ];
 
 /**

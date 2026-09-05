@@ -180,7 +180,12 @@ test("somebody who is not an admin is offered none of it", async ({ browser }) =
 
   // Not the tab, and so not the archive or the delete inside it.
   await expect(creator.page.getByRole("tab", { name: /^Thiết lập/ })).toHaveCount(0);
-  await expect(creator.page.getByRole("tab", { name: /^Thành viên/ })).toHaveCount(0);
+  // The roster next to it is not settings: everyone in the project may read
+  // who else is in it, and only the controls that change it are withheld.
+  await expect(creator.page.getByRole("tab", { name: /^Thành viên/ })).toHaveCount(1);
+  await creator.page.getByRole("tab", { name: /^Thành viên/ }).click();
+  await expect(creator.page.getByRole("heading", { name: "Thành viên" })).toBeVisible();
+  await expect(creator.page.getByRole("button", { name: /^Mời/ })).toHaveCount(0);
 
   // And the routes refuse them, which is the part that actually holds.
   const statuses = await creator.page.evaluate(async (id) => {

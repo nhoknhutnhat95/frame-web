@@ -80,6 +80,8 @@ async function statusOf(page: Page, call: Call): Promise<number> {
 }
 
 const ALL: Role[] = [...ROLES];
+/** Everyone in the project except the client, who is the other side of it. */
+const INTERNAL: Role[] = ["project_admin", "content_creator", "internal_reviewer", "viewer"];
 const WRITES: Role[] = ["project_admin", "content_creator"];
 const ADMIN: Role[] = ["project_admin"];
 
@@ -306,8 +308,11 @@ function actions(): Action[] {
     // --- Quản trị ----------------------------------------------------------
     {
       name: "list the project's members",
-      capability: "project.members.manage",
-      allowed: ADMIN,
+      // Everyone inside the project: knowing who else is here is part of
+      // working here, and changing it is the admin half. The client reviewer
+      // is not inside it — `rbac-privacy-flow` holds that line.
+      capability: "project.members.view",
+      allowed: INTERNAL,
       call: () => ({ method: "GET", url: `/api/projects/${world.projectId}/members` }),
     },
     {
@@ -483,7 +488,9 @@ test("every route enforces the matrix", async () => {
   // A tab's accessible name carries its count badge — "Members 5" — so it is
   // matched by its start rather than exactly.
   const tabs = [
-    { name: "Thành viên", match: /^Thành viên/, allowed: ADMIN },
+    // The roster is everyone inside the project's; the settings behind it are
+    // the admin's, and the client gets neither.
+    { name: "Thành viên", match: /^Thành viên/, allowed: INTERNAL },
     { name: "Thiết lập", match: /^Thiết lập/, allowed: ADMIN },
   ];
 

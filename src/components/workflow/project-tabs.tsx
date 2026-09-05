@@ -11,9 +11,12 @@ import {
   ListChecks,
   Plus,
   Settings2,
+  UserRound,
   Users,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PROJECT_ROLE_DESCRIPTIONS, PROJECT_ROLE_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProjectVideosTab } from "@/components/workflow/project-videos-tab";
@@ -28,6 +31,7 @@ import type {
   FolderSummaryDto,
   InvitationSummaryDto,
   ProjectMemberSummaryDto,
+  ProjectRoleDto,
   TagSummaryDto,
   VideoSummaryDto,
 } from "@/types/workflow-dto";
@@ -52,7 +56,11 @@ interface ProjectTabsProps {
   invitations: InvitationSummaryDto[];
   activity: ActivitySummaryDto[];
   activityCursor: string | null;
+  /** Everyone in the project; the roster is not administration. */
+  canViewMembers: boolean;
   canManageMembers: boolean;
+  /** What the viewer holds here, shown beside the project name. */
+  viewerRoles: ProjectRoleDto[];
   canManageTags: boolean;
   /** Whether the project is put away, and who may put it away or remove it. */
   isProjectArchived: boolean;
@@ -122,16 +130,20 @@ export function ProjectTabs(props: ProjectTabsProps) {
       urgent: waitingOnViewer > 0,
     },
     { key: "activity", label: "Hoạt động", icon: History },
-    ...(props.canManageMembers
-      ? ([
+    // The roster is open to everyone in the project; the settings behind it
+    // are not, so the two tabs are offered on their own terms.
+    ...(props.canViewMembers
+      ? [
           {
             key: "members" as const,
             label: "Thành viên",
             icon: Users,
             count: props.members.length,
           },
-          { key: "settings" as const, label: "Thiết lập", icon: Settings2 },
-        ] as const)
+        ]
+      : []),
+    ...(props.canManageMembers
+      ? [{ key: "settings" as const, label: "Thiết lập", icon: Settings2 }]
       : []),
   ];
 
@@ -166,6 +178,24 @@ export function ProjectTabs(props: ProjectTabsProps) {
               {props.projectName}
             </span>
           </nav>
+
+          {/* What the viewer may do here, said plainly rather than left to be
+              inferred from which buttons happen to be missing. A person can
+              hold several roles at once, so every one of them is named. */}
+          {props.viewerRoles.length > 0 ? (
+            <Badge
+              variant="outline"
+              className="gap-1"
+              data-testid="viewer-role"
+              title={props.viewerRoles
+                .map((role) => `${PROJECT_ROLE_LABELS[role]}: ${PROJECT_ROLE_DESCRIPTIONS[role]}`)
+                .join("\n")}
+            >
+              <UserRound aria-hidden />
+              <span className="sr-only">Vai trò của bạn: </span>
+              {props.viewerRoles.map((role) => PROJECT_ROLE_LABELS[role]).join(", ")}
+            </Badge>
+          ) : null}
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {waitingOnViewer > 0 ? (
@@ -259,11 +289,12 @@ export function ProjectTabs(props: ProjectTabsProps) {
         />
       ) : null}
 
-      {props.activeTab === "members" && props.canManageMembers ? (
+      {props.activeTab === "members" && props.canViewMembers ? (
         <MembersTab
           projectId={props.projectId}
           members={props.members}
           invitations={props.invitations}
+          canManage={props.canManageMembers}
         />
       ) : null}
 

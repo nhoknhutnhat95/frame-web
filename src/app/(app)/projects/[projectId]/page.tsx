@@ -45,14 +45,20 @@ export default async function ProjectPage({
   const context = await guardPage(() => requireProjectContext(projectId), { returnTo });
 
   const canManageMembers = context.capabilities.has("project.members.manage");
+  // Everyone in the project can see who else is in it; only an administrator
+  // can change that, which is why the two are asked separately from here down.
+  const canViewMembers = context.capabilities.has("project.members.view");
   // Named in the delete confirmation, so it has to be the project's real total
   // rather than the page of videos this screen happens to have loaded.
   const assetCount = await assetCountFor(context.project._id);
   const requestedTab = typeof query.tab === "string" ? (query.tab as ProjectTabKey) : "videos";
+  // A tab nobody can open falls back rather than rendering an empty shell.
+  const canOpenTab: Record<string, boolean> = {
+    members: canViewMembers,
+    settings: canManageMembers,
+  };
   const activeTab: ProjectTabKey =
-    VALID_TABS.includes(requestedTab) &&
-    // Admin-only tabs fall back rather than rendering an empty shell.
-    (canManageMembers || !["members", "settings"].includes(requestedTab))
+    VALID_TABS.includes(requestedTab) && (canOpenTab[requestedTab] ?? true)
       ? requestedTab
       : "videos";
 
@@ -118,7 +124,8 @@ export default async function ProjectPage({
           ancestorIds: folder.ancestorIds.map((id) => id.toHexString()),
         })),
       ),
-      canManageMembers ? listProjectMembers(context.project) : Promise.resolve([]),
+      canViewMembers ? listProjectMembers(context.project) : Promise.resolve([]),
+      // Not members yet, and the queue of who has been asked is administration.
       canManageMembers ? listInvitations(context.project._id) : Promise.resolve([]),
       listActivity({
         projectId: context.project._id,
@@ -147,7 +154,9 @@ export default async function ProjectPage({
       activity={activity.items}
       activityCursor={activity.nextCursor}
       canUpload={context.capabilities.has("version.upload")}
+      canViewMembers={canViewMembers}
       canManageMembers={canManageMembers}
+      viewerRoles={context.projectRoles}
       canManageTags={context.capabilities.has("tag.manage")}
       isProjectArchived={context.project.status === "archived"}
       projectAssetCount={assetCount}

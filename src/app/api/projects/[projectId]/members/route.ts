@@ -18,8 +18,9 @@ export async function GET(
   try {
     const { projectId } = await ctx.params;
     const context = await requireProjectContext(projectId);
-    // A client reviewer must not be handed the internal team roster.
-    assertCan(context, "project.members.manage");
+    // Everyone in the project may read the roster; only an administrator may
+    // change it, which the other methods on this route still require.
+    assertCan(context, "project.members.view");
     return jsonOk({ items: await listProjectMembers(context.project) });
   } catch (error) {
     return handleRouteError(error, { action: "project.member.list" });

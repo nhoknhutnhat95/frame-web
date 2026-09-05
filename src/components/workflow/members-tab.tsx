@@ -51,9 +51,15 @@ interface MembersTabProps {
   projectId: string;
   members: ProjectMemberSummaryDto[];
   invitations: InvitationSummaryDto[];
+  /**
+   * Whether the viewer may change who is in the project. Everyone sees the
+   * roster; without this the controls that alter it are absent rather than
+   * present and refused, and the page hands over no invitations to show.
+   */
+  canManage: boolean;
 }
 
-export function MembersTab({ projectId, members, invitations }: MembersTabProps) {
+export function MembersTab({ projectId, members, invitations, canManage }: MembersTabProps) {
   const router = useRouter();
   const [inviteOpen, setInviteOpen] = useState(false);
   const [editing, setEditing] = useState<ProjectMemberSummaryDto | null>(null);
@@ -89,10 +95,12 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-medium">Thành viên</h3>
-          <Button size="sm" onClick={() => setInviteOpen(true)}>
-            <UserPlus aria-hidden />
-            Mời
-          </Button>
+          {canManage ? (
+            <Button size="sm" onClick={() => setInviteOpen(true)}>
+              <UserPlus aria-hidden />
+              Mời
+            </Button>
+          ) : null}
         </div>
 
         <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
@@ -123,7 +131,7 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
                 </p>
               </div>
 
-              {member.roles.length > 0 ? (
+              {canManage && member.roles.length > 0 ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger
                     className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
@@ -148,7 +156,7 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
         </div>
       </section>
 
-      {pending.length > 0 ? (
+      {canManage && pending.length > 0 ? (
         <section>
           <h3 className="mb-3 text-sm font-medium">Lời mời đang chờ</h3>
           <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
@@ -171,12 +179,14 @@ export function MembersTab({ projectId, members, invitations }: MembersTabProps)
         </section>
       ) : null}
 
-      <InviteDialog
-        projectId={projectId}
-        open={inviteOpen}
-        onOpenChange={setInviteOpen}
-        onDone={() => router.refresh()}
-      />
+      {canManage ? (
+        <InviteDialog
+          projectId={projectId}
+          open={inviteOpen}
+          onOpenChange={setInviteOpen}
+          onDone={() => router.refresh()}
+        />
+      ) : null}
       <RolesDialog
         projectId={projectId}
         member={editing}
