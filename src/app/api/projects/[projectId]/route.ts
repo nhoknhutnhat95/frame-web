@@ -76,6 +76,11 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/projects/[p
       shareLinkCount,
       inReviewCount: queue.inReview,
       waitingOnViewerCount: queue.waitingOnViewer,
+      // What this viewer is here as, which the web reads off the server and a
+      // client over HTTP has no other way to learn. Named rather than left to
+      // be inferred from which buttons are missing, and a list because one
+      // person can hold several roles at once.
+      viewerRoles: projectRoles,
       // Project-wide, so they are answered once here rather than per asset: a
       // client that draws a button has to know whether this viewer may press
       // it, and a board full of cards would otherwise ask the same question a
@@ -94,6 +99,10 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/projects/[p
         canDeleteOwnDraft: capabilities.has("video.deleteOwnDraft"),
         canAssignTags: capabilities.has("tag.assign"),
         canManageTags: capabilities.has("tag.manage"),
+        // Reading the roster and changing it are different rights: everybody
+        // in the project may see who else is on it, the client included, and
+        // only an administrator may change who that is.
+        canViewMembers: capabilities.has("project.members.view"),
         canManageMembers: capabilities.has("project.members.manage"),
         canShare: capabilities.has("share.manage"),
         canRate: capabilities.has("video.rate"),
