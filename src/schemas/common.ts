@@ -1,11 +1,11 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 
 /** Reusable primitives for request validation at every API boundary. */
 
 export const objectIdSchema = z
   .string()
   .trim()
-  .regex(/^[0-9a-fA-F]{24}$/, "Must be a valid id");
+  .regex(/^[0-9a-fA-F]{24}$/, "Mã không hợp lệ");
 
 export const trimmedString = (max: number) => z.string().trim().max(max);
 

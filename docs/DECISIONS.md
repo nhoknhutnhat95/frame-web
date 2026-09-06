@@ -3565,3 +3565,43 @@ the policy unit tests, two in the workflow integration tests, and the
 "wearing both hats" E2E, which now walks the same route to a 200. A new E2E
 drives it from the screen, which is where the sentence was: one person uploads,
 submits, finds the notice gone and the buttons there, and approves.
+
+## D130 — The server refuses in Vietnamese, including the words nobody wrote
+
+**What was still English.** A sweep of every string the backend hands to an
+error constructor, a zod validator, a notification or an activity summary
+found eleven, of which two were on the first screen of the app: the sign-in
+form parses with zod in the browser and renders `issue.message` verbatim under
+the field, so a mistyped address answered "Enter a valid email address" and a
+short password "Use at least 8 characters". The rest were quieter — a 500's
+body, a malformed-JSON refusal, a share token, an id, a project name, two
+annotation constraints — and one belonged to the client half: the sentence
+`api-client` invents when a refusal arrives with no body to read.
+
+**The half that was not in the source at all.** Zod writes its own message
+wherever none was given, and those were English too: "Too big: expected string
+to have <=80 characters" under the name field, "Invalid email address" for
+`z.email()`. No sweep of the repository could have found them. Zod 4 ships a
+Vietnamese locale, and the configuration is read when an issue is created
+rather than when a schema is built, so it only has to run before the first
+parse. `src/schemas/zod.ts` configures it and re-exports `z`; every schema and
+every route with a schema of its own imports the validator from there, which
+is what makes "before the first parse" a fact rather than a hope.
+
+`src/lib/env.ts` keeps plain zod and its English messages on purpose: it
+refuses to start the process when the configuration is wrong, and the only
+person who ever reads that is the one deploying it.
+
+**Why the guard did not catch any of this.** Its five rules ask whether a
+string looks English — a function word, a six-letter undiacriticked word, a
+label between two tags. "Enter a valid email address" carries no word from the
+list, and none of it is JSX. So a sixth rule asks the opposite question of a
+much smaller set: a string handed to an error constructor, a zod validator, a
+notification or an activity summary is always a sentence somebody reads, so it
+must carry a Vietnamese diacritic. No word list, no sentence shape. A
+notification `title` needs two words before it counts, because a Mongo index
+is declared with `title: "text"`.
+
+The locale itself is held by `src/schemas/zod.test.ts`, which reads the
+messages back out rather than the source — the only way to test words that are
+not written anywhere.

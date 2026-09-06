@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import {
   PROJECT_ACCENTS,
   PROJECT_DESCRIPTION_MAX_LENGTH,
@@ -14,7 +14,7 @@ export const projectSortSchema = z
 
 export const createProjectSchema = z
   .object({
-    name: z.string().trim().min(1, "Name is required").max(PROJECT_NAME_MAX_LENGTH),
+    name: z.string().trim().min(1, "Nhập tên dự án").max(PROJECT_NAME_MAX_LENGTH),
     description: z.string().trim().max(PROJECT_DESCRIPTION_MAX_LENGTH).default(""),
     accent: projectAccentSchema.default("violet"),
   })

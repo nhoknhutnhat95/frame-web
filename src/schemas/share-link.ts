@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { objectIdSchema } from "@/schemas/common";
 
 export const sharePermissionSchema = z.enum(["view", "comment"]);
@@ -21,7 +21,7 @@ export const shareTokenSchema = z
   .trim()
   .min(20)
   .max(200)
-  .regex(/^[A-Za-z0-9_-]+$/, "Malformed share token");
+  .regex(/^[A-Za-z0-9_-]+$/, "Link chia sẻ không hợp lệ");
 
 export type SharePermission = z.infer<typeof sharePermissionSchema>;
 export type CreateShareLinkInput = z.infer<typeof createShareLinkSchema>;

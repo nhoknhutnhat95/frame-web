@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { objectIdSchema } from "@/schemas/common";
 
 export const uploadSessionStatusSchema = z.enum([

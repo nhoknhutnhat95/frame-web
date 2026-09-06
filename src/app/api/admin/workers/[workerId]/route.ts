@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { validationFailed } from "@/lib/errors";
 import { recordActivity } from "@/server/activity/activity-service";
 import { requireAdmin } from "@/server/admin/admin-role";

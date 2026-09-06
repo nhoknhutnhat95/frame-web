@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { requireAdmin } from "@/server/admin/admin-role";
 import { setAdmin, setPassword } from "@/server/admin/admin-service";
 import { handleRouteError, jsonOk, readJsonBody } from "@/server/http/respond";

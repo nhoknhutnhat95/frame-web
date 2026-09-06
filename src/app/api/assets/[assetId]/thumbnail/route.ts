@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { AppError, ERROR_CODES } from "@/lib/errors";
 import { assetsCollection } from "@/server/db/collections";
 import { requireAssetAccess } from "@/server/permissions/access";

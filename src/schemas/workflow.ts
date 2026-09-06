@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { objectIdSchema } from "@/schemas/common";
 import { OVERRIDE_REASON_MAX, OVERRIDE_REASON_MIN } from "@/server/workflow/transition-policy";
 

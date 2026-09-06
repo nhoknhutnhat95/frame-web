@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { requireVideoContext } from "@/server/permissions/permission-service";
 import { assertCan } from "@/server/permissions/permission-service";
 import {

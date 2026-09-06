@@ -1,16 +1,19 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 
 export const signUpSchema = z
   .object({
-    name: z.string().trim().min(1, "Nhập tên của bạn").max(80),
-    email: z.email("Enter a valid email address").trim().toLowerCase(),
-    password: z.string().min(8, "Use at least 8 characters").max(200),
+    name: z.string().trim().min(1, "Nhập tên của bạn").max(80, "Tên không quá 80 ký tự"),
+    email: z.email("Email không hợp lệ").trim().toLowerCase(),
+    password: z
+      .string()
+      .min(8, "Mật khẩu cần ít nhất 8 ký tự")
+      .max(200, "Mật khẩu không quá 200 ký tự"),
   })
   .strict();
 
 export const signInSchema = z
   .object({
-    email: z.email("Enter a valid email address").trim().toLowerCase(),
+    email: z.email("Email không hợp lệ").trim().toLowerCase(),
     password: z.string().min(1, "Nhập mật khẩu của bạn").max(200),
   })
   .strict();

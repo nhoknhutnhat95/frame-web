@@ -75,14 +75,16 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
         payload.error.details,
       );
     }
-    throw new ApiClientError("INTERNAL_ERROR", "Something went wrong", response.status);
+    // A refusal with no body of its own: a proxy timing out, or a route that
+    // fell over before it could say why. The person still gets a sentence.
+    throw new ApiClientError("INTERNAL_ERROR", "Có lỗi xảy ra. Hãy thử lại.", response.status);
   }
 
   return payload as T;
 }
 
 /** Human-readable message for a caught error, safe to render in the UI. */
-export function messageFor(error: unknown, fallback = "Something went wrong"): string {
+export function messageFor(error: unknown, fallback = "Có lỗi xảy ra. Hãy thử lại."): string {
   if (error instanceof ApiClientError) return error.message;
   if (error instanceof Error && error.message) return error.message;
   return fallback;

@@ -410,4 +410,75 @@ describe("the interface", () => {
 
     expect(offenders, "text beside an expression, still in English").toEqual([]);
   });
+
+  /**
+   * The sentences the server refuses in.
+   *
+   * Every rule above asks whether a string looks English. This one asks the
+   * opposite of a much smaller set, and that is what makes it strong: a string
+   * handed to an error constructor, a zod validator, a notification or an
+   * activity summary is always a sentence somebody reads, so it must carry a
+   * Vietnamese diacritic. Nothing about word lists or sentence shape comes
+   * into it.
+   *
+   * It exists because a whole class went unnoticed for as long as the file
+   * did: "Enter a valid email address" on the sign-in form, which renders
+   * `issue.message` straight under the field, and "Something went wrong" as
+   * the body of every 500. Neither carries a word from FUNCTION_WORDS, and
+   * neither is JSX, so five rules looked straight past them.
+   */
+  it("refuses, warns and notifies in Vietnamese", () => {
+    const STRING = String.raw`(["'\x60])((?:[^\\]|\\.)*?)\1`;
+    const SITES: Array<[string, string]> = [
+      // Both halves of the same sentence: the server's error and the one the
+      // client invents when a refusal arrives with no body to read.
+      ["an error", String.raw`new (?:AppError|ApiClientError)\(\s*[^,]+,\s*` + STRING],
+      [
+        "a refusal",
+        String.raw`\b(?:badRequest|notFound|conflict|forbidden|unauthorized|validationFailed|payloadTooLarge|rateLimited)\(\s*(?:[A-Za-z_.]+,\s*)?` +
+          STRING,
+      ],
+      ["a validator", String.raw`\.(?:email|url|uuid|guid|ip|base64|jwt|iso)\(\s*` + STRING],
+      [
+        "a validator",
+        String.raw`\.(?:min|max|length|regex|refine|superRefine|nonempty|startsWith|endsWith)\([^)]*?,\s*` +
+          STRING,
+      ],
+    ];
+    // Read by a person, but one word of it can be a key rather than a
+    // sentence — a Mongo index is declared with `title: "text"` — so these
+    // only count once there are two words to read.
+    const PROSE_SITES: Array<[string, string]> = [
+      ["a notification", String.raw`\b(?:title|body):\s*` + STRING],
+      ["an activity line", String.raw`\bsummary:\s*` + STRING],
+    ];
+
+    const offenders: string[] = [];
+
+    for (const root of ROOTS) {
+      for (const file of filesUnder(root)) {
+        if (DEVELOPER_FACING.test(file)) continue;
+        const source = readableParts(readFileSync(file, "utf8"));
+
+        for (const [what, pattern] of [...SITES, ...PROSE_SITES]) {
+          const needsTwoWords = PROSE_SITES.some(([, p]) => p === pattern);
+          for (const match of source.matchAll(new RegExp(pattern, "g"))) {
+            const text = match[2];
+            if (!text || VIETNAMESE.test(text)) continue;
+            // A template whose words all live in its holes says nothing here.
+            const bare = text.replace(INTERPOLATION, " ").trim();
+            if (!/[A-Za-z]{2}/.test(bare)) continue;
+            if (needsTwoWords && bare.split(/\s+/).filter(Boolean).length < 2) continue;
+            // Logging and comparisons are not addressed to anybody using the app.
+            const line = source.slice(0, match.index).split(NEWLINE).pop() ?? "";
+            if (NOT_COPY.test(line)) continue;
+
+            offenders.push(`${file}  ${what}: ${bare.slice(0, 80)}`);
+          }
+        }
+      }
+    }
+
+    expect(offenders, "the server still says these in English").toEqual([]);
+  });
 });

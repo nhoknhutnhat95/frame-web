@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { ANNOTATION_COLOR_VALUES, ANNOTATION_LIMITS } from "@/lib/constants";
 
 /**
@@ -6,7 +6,7 @@ import { ANNOTATION_COLOR_VALUES, ANNOTATION_LIMITS } from "@/lib/constants";
  * SVG/XML/HTML -- so nothing user-supplied is ever interpreted as markup.
  */
 
-const finiteNumber = z.number().refine(Number.isFinite, "Must be a finite number");
+const finiteNumber = z.number().refine(Number.isFinite, "Phải là một số hữu hạn");
 
 const normalizedCoordinate = finiteNumber.min(0).max(1);
 
@@ -24,7 +24,7 @@ const shapeIdSchema = z
   .string()
   .min(1)
   .max(64)
-  .regex(/^[A-Za-z0-9_-]+$/, "Shape id must be url-safe");
+  .regex(/^[A-Za-z0-9_-]+$/, "Mã hình vẽ chỉ được gồm chữ, số, gạch ngang và gạch dưới");
 
 export const freehandShapeSchema = z
   .object({

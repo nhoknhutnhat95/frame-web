@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "@/schemas/zod";
 import { COMMENT_MAX_LENGTH, GUEST_NAME_MAX_LENGTH } from "@/lib/constants";
 import { annotationSchema } from "@/schemas/annotation";
 

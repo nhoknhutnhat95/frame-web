@@ -72,7 +72,11 @@ export function handleRouteError(
   });
   return Response.json(
     {
-      error: { code: ERROR_CODES.INTERNAL_ERROR, message: "Something went wrong", details: null },
+      error: {
+        code: ERROR_CODES.INTERNAL_ERROR,
+        message: "Có lỗi xảy ra. Hãy thử lại.",
+        details: null,
+      },
     } satisfies ApiErrorBody,
     { status: 500, headers: NO_STORE },
   );
@@ -83,6 +87,6 @@ export async function readJsonBody(request: Request): Promise<unknown> {
   try {
     return await request.json();
   } catch {
-    throw new AppError(ERROR_CODES.BAD_REQUEST, "Request body must be valid JSON", 400);
+    throw new AppError(ERROR_CODES.BAD_REQUEST, "Nội dung gửi lên không phải JSON hợp lệ", 400);
   }
 }
