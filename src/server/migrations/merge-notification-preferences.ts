@@ -1,6 +1,9 @@
 import "server-only";
 import type { Db } from "mongodb";
-import { PHASE2_COLLECTION_NAMES, type NotificationPreferenceDocument } from "@/server/db/collections";
+import {
+  PHASE2_COLLECTION_NAMES,
+  type NotificationPreferenceDocument,
+} from "@/server/db/collections";
 
 /**
  * One row of notification preferences per person.

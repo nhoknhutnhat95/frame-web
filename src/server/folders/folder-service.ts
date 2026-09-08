@@ -57,9 +57,7 @@ function normaliseName(raw: string): string {
   const name = raw.replace(/\s+/g, " ").trim();
   if (!name) throw validationFailed("Thư mục cần có tên");
   if (name.length > MAX_FOLDER_NAME_LENGTH) {
-    throw validationFailed(
-      `Tên thư mục không được dài quá ${MAX_FOLDER_NAME_LENGTH} ký tự`,
-    );
+    throw validationFailed(`Tên thư mục không được dài quá ${MAX_FOLDER_NAME_LENGTH} ký tự`);
   }
   // A name is a path segment on screen; these would make it ambiguous.
   if (name === "." || name === ".." || name.includes("/") || name.includes("\\")) {
@@ -473,7 +471,11 @@ export async function breadcrumbFor(folder: FolderDocument | null): Promise<Brea
 /** Every folder in the project, flattened in the order a tree reads. */
 export async function folderTree(projectId: ObjectId): Promise<FolderDocument[]> {
   const folders = await foldersCollection();
-  const all = await folders.find({ projectId }).sort({ name: 1 }).collation(NAME_COLLATION).toArray();
+  const all = await folders
+    .find({ projectId })
+    .sort({ name: 1 })
+    .collation(NAME_COLLATION)
+    .toArray();
 
   const byParent = new Map<string, FolderDocument[]>();
   for (const folder of all) {

@@ -100,8 +100,7 @@ export function cursorFilter<T>(
  */
 export function allOf<T>(...conditions: Array<Filter<T> | null | undefined>): Filter<T> {
   const present = conditions.filter(
-    (condition): condition is Filter<T> =>
-      condition != null && Object.keys(condition).length > 0,
+    (condition): condition is Filter<T> => condition != null && Object.keys(condition).length > 0,
   );
 
   if (present.length === 0) return {};

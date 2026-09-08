@@ -144,7 +144,10 @@ export async function listProjects(input: ListProjectsInput): Promise<PaginatedD
   // Sorted by name, it is sorted in the app's alphabet — the same one the
   // asset board uses, so the two screens do not disagree about where `Ánh`
   // goes. On the whole query, because the keyset filter compares names too.
-  const found = projects.find(filter).sort(sortSpec(sortField)).limit(limit + 1);
+  const found = projects
+    .find(filter)
+    .sort(sortSpec(sortField))
+    .limit(limit + 1);
   const documents = await (sortField.byName ? found.collation(NAME_COLLATION) : found).toArray();
 
   const hasMore = documents.length > limit;

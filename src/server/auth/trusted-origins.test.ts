@@ -23,10 +23,7 @@ function configuration(overrides: Partial<OriginConfig> = {}): OriginConfig {
 
 describe("the origins the auth endpoints trust", () => {
   it("is what the app is configured with, plus the mobile scheme", () => {
-    expect(trustedOriginsFor(configuration())).toEqual([
-      "https://review.example.com",
-      "framer://",
-    ]);
+    expect(trustedOriginsFor(configuration())).toEqual(["https://review.example.com", "framer://"]);
   });
 
   /**

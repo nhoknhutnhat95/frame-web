@@ -215,13 +215,19 @@ export function WorkerPanel() {
                 <div className="flex gap-1.5">
                   <dt>Lượt gần nhất</dt>
                   <dd>
-                    <RelativeTime value={worker.lastRunAt} className="font-medium text-foreground" />
+                    <RelativeTime
+                      value={worker.lastRunAt}
+                      className="font-medium text-foreground"
+                    />
                   </dd>
                 </div>
                 <div className="flex gap-1.5">
                   <dt>Khởi động</dt>
                   <dd>
-                    <RelativeTime value={worker.startedAt} className="font-medium text-foreground" />
+                    <RelativeTime
+                      value={worker.startedAt}
+                      className="font-medium text-foreground"
+                    />
                   </dd>
                 </div>
                 {worker.intervalSeconds ? (
