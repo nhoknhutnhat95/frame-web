@@ -30,17 +30,12 @@ test.describe.configure({ mode: "serial" });
 /** There is no way into administration until somebody is already an admin. */
 async function makeAdministrator(userId: string): Promise<void> {
   await withDb(async (db) => {
-    await db
-      .collection("user")
-      .updateOne(
-        {
-          $or: [
-            { id: userId },
-            ...(ObjectId.isValid(userId) ? [{ _id: new ObjectId(userId) }] : []),
-          ],
-        },
-        { $set: { isAdmin: true } },
-      );
+    await db.collection("user").updateOne(
+      {
+        $or: [{ id: userId }, ...(ObjectId.isValid(userId) ? [{ _id: new ObjectId(userId) }] : [])],
+      },
+      { $set: { isAdmin: true } },
+    );
   });
 }
 
