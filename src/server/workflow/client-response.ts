@@ -6,6 +6,7 @@ import { idToString } from "@/server/db/serialize";
 import { recordActivity } from "@/server/activity/activity-service";
 import { notify } from "@/server/notifications/notification-service";
 import { getActiveRequest, markClientResponded } from "@/server/workflow/review-request-service";
+import { reviewersToNotify } from "@/server/workflow/stage-recipients";
 
 /**
  * Records that the client engaged with a review, which stops auto-approval.
@@ -53,7 +54,14 @@ export async function recordClientResponse(
     });
 
     await notify({
-      recipientIds: [...video.internalReviewerIds, video.createdBy],
+      recipientIds: [
+        ...(await reviewersToNotify(
+          request.projectId,
+          video.internalReviewerIds,
+          "review.internalDecision",
+        )),
+        video.createdBy,
+      ],
       projectId: request.projectId,
       videoId: request.videoId,
       assetId: request.assetId,

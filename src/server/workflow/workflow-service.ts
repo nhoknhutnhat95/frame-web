@@ -33,6 +33,7 @@ import {
   type WorkflowAction,
 } from "@/server/workflow/transition-policy";
 import { getVersion } from "@/server/videos/version-service";
+import { reviewersToNotify } from "@/server/workflow/stage-recipients";
 
 /**
  * Orchestrates workflow transitions.
@@ -254,7 +255,11 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         });
 
         await notify({
-          recipientIds: video.internalReviewerIds,
+          recipientIds: await reviewersToNotify(
+            video.projectId,
+            video.internalReviewerIds,
+            "review.internalDecision",
+          ),
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -294,7 +299,14 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         });
 
         await notify({
-          recipientIds: [updated.uploadedBy, ...video.internalReviewerIds],
+          recipientIds: [
+            updated.uploadedBy,
+            ...(await reviewersToNotify(
+              video.projectId,
+              video.internalReviewerIds,
+              "review.internalDecision",
+            )),
+          ],
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -366,7 +378,14 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         });
 
         await notify({
-          recipientIds: [...video.clientReviewerIds, updated.uploadedBy],
+          recipientIds: [
+            ...(await reviewersToNotify(
+              video.projectId,
+              video.clientReviewerIds,
+              "review.clientDecision",
+            )),
+            updated.uploadedBy,
+          ],
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
@@ -430,13 +449,20 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
         });
 
         await notify({
-          recipientIds: [updated.uploadedBy, ...video.internalReviewerIds],
+          recipientIds: [
+            updated.uploadedBy,
+            ...(await reviewersToNotify(
+              video.projectId,
+              video.internalReviewerIds,
+              "review.internalDecision",
+            )),
+          ],
           projectId: video.projectId,
           videoId: video._id,
           assetId: updated._id,
           actorId: actor.userId,
           type: approved ? "review.client_approved" : "review.client_changes_requested",
-          title: approved ? "Client approved" : "Client requested changes",
+          title: approved ? "Khách đã duyệt" : "Khách yêu cầu sửa",
           body: `${versionLabel} của "${video.title}" — ${approved ? "khách đã duyệt" : "khách yêu cầu sửa"}.`,
           href: baseHref,
           dedupeKey: `client-decision:${idToString(updated._id)}:${attemptKey}`,
@@ -482,8 +508,16 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         await notify({
           recipientIds: [
-            ...video.clientReviewerIds,
-            ...video.internalReviewerIds,
+            ...(await reviewersToNotify(
+              video.projectId,
+              video.clientReviewerIds,
+              "review.clientDecision",
+            )),
+            ...(await reviewersToNotify(
+              video.projectId,
+              video.internalReviewerIds,
+              "review.internalDecision",
+            )),
             updated.uploadedBy,
           ],
           projectId: video.projectId,

@@ -445,13 +445,16 @@ describe("the interface", () => {
           STRING,
       ],
     ];
-    // Read by a person, but one word of it can be a key rather than a
-    // sentence — a Mongo index is declared with `title: "text"` — so these
-    // only count once there are two words to read.
-    const PROSE_SITES: Array<[string, string]> = [
-      ["a notification", String.raw`\b(?:title|body):\s*` + STRING],
-      ["an activity line", String.raw`\bsummary:\s*` + STRING],
-    ];
+    // A notification's own words. Read line by line rather than as "the string
+    // after the colon", because the value is not always one: a decision that
+    // can go two ways writes `title: approved ? "..." : "..."`, and the first
+    // version of this rule looked straight past both of them.
+    //
+    // One word can be a key rather than a sentence — a Mongo index is declared
+    // with `title: "text"` — so a line here counts once it has two words to
+    // read.
+    const PROSE_LINE = /^\s*(?:title|body|summary):/;
+    const EVERY_STRING = new RegExp(STRING, "g");
 
     const offenders: string[] = [];
 
@@ -460,20 +463,33 @@ describe("the interface", () => {
         if (DEVELOPER_FACING.test(file)) continue;
         const source = readableParts(readFileSync(file, "utf8"));
 
-        for (const [what, pattern] of [...SITES, ...PROSE_SITES]) {
-          const needsTwoWords = PROSE_SITES.some(([, p]) => p === pattern);
+        /** A sentence read by a person, or something that only looks like one. */
+        const readable = (text: string, minimumWords: number) => {
+          if (VIETNAMESE.test(text)) return null;
+          // A template whose words all live in its holes says nothing here.
+          const bare = text.replace(INTERPOLATION, " ").trim();
+          if (!/[A-Za-z]{2}/.test(bare)) return null;
+          if (bare.split(/\s+/).filter(Boolean).length < minimumWords) return null;
+          return bare;
+        };
+
+        for (const [what, pattern] of SITES) {
           for (const match of source.matchAll(new RegExp(pattern, "g"))) {
-            const text = match[2];
-            if (!text || VIETNAMESE.test(text)) continue;
-            // A template whose words all live in its holes says nothing here.
-            const bare = text.replace(INTERPOLATION, " ").trim();
-            if (!/[A-Za-z]{2}/.test(bare)) continue;
-            if (needsTwoWords && bare.split(/\s+/).filter(Boolean).length < 2) continue;
+            const bare = readable(match[2] ?? "", 1);
+            if (!bare) continue;
             // Logging and comparisons are not addressed to anybody using the app.
             const line = source.slice(0, match.index).split(NEWLINE).pop() ?? "";
             if (NOT_COPY.test(line)) continue;
 
             offenders.push(`${file}  ${what}: ${bare.slice(0, 80)}`);
+          }
+        }
+
+        for (const line of source.split(NEWLINE)) {
+          if (!PROSE_LINE.test(line) || NOT_COPY.test(line)) continue;
+          for (const match of line.matchAll(EVERY_STRING)) {
+            const bare = readable(match[2] ?? "", 2);
+            if (bare) offenders.push(`${file}  a notification: ${bare.slice(0, 80)}`);
           }
         }
       }

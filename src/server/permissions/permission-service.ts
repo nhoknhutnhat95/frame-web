@@ -217,6 +217,28 @@ export async function listProjectIdsWithCapability(
 }
 
 /**
+ * The other way round: everyone in one project who may do one thing.
+ *
+ * Membership rows only, so an administrator of the installation is not counted
+ * here. They can act in every project without being written into any of them,
+ * and a notification to every admin about every submission in every project is
+ * not what that tier is for.
+ */
+export async function listMemberIdsWithCapability(
+  projectId: ObjectId,
+  capability: Capability,
+): Promise<string[]> {
+  const members = await projectMembersCollection();
+  const memberships = await members
+    .find({ projectId, status: "active" }, { projection: { userId: 1, roles: 1 } })
+    .toArray();
+
+  return memberships
+    .filter((membership) => unionProjectCapabilities(membership.roles).has(capability))
+    .map((membership) => membership.userId);
+}
+
+/**
  * Ids of the projects where the user is *only* a client reviewer. Used to strip
  * internal data out of cross-project listings such as search and activity.
  */

@@ -26,6 +26,7 @@ import {
 } from "@/server/workflow/transition-policy";
 import { recordHeartbeat } from "@/server/workers/heartbeat";
 import { isPaused } from "@/server/workers/worker-control";
+import { reviewersToNotify } from "@/server/workflow/stage-recipients";
 
 /**
  * Deadline worker.
@@ -191,7 +192,11 @@ async function sendReminder(request: ClientReviewRequestDocument, now: Date): Pr
 
   // The dedupe key is per request, so repeated passes send this exactly once.
   return notify({
-    recipientIds: video.clientReviewerIds,
+    recipientIds: await reviewersToNotify(
+      request.projectId,
+      video.clientReviewerIds,
+      "review.clientDecision",
+    ),
     projectId: request.projectId,
     videoId: request.videoId,
     assetId: request.assetId,
@@ -221,11 +226,7 @@ function loadedRules(): Record<string, number> {
   };
 }
 
-async function writeHeartbeat(
-  now: Date,
-  result: WorkerRunResult,
-  state?: "paused",
-): Promise<void> {
+async function writeHeartbeat(now: Date, result: WorkerRunResult, state?: "paused"): Promise<void> {
   await recordHeartbeat({
     workerId: WORKER_ID,
     now,

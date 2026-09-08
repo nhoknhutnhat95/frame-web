@@ -3605,3 +3605,44 @@ is declared with `title: "text"`.
 The locale itself is held by `src/schemas/zod.test.ts`, which reads the
 messages back out rather than the source — the only way to test words that are
 not written anywhere.
+
+## D131 — A notification goes to whoever may act, not only to whoever was named
+
+**The report.** Administrators saw notifications; internal reviewers and client
+reviewers saw none.
+
+**The cause, in the codebase's own words.** `video-service.ts` says of the
+reviewer lists: "An empty list is meaningful rather than missing: at the review
+stages it says the video names nobody, so anyone holding the role may act. The
+card renders that as 'any internal reviewer' instead of pretending it knows a
+name." `mayDecideAtStage` enforces exactly that, and the card says exactly
+that. The notifications did not: every recipient list was the assignment list
+itself, and an empty list is nobody. A project is created with no default
+reviewers, so until somebody sets them — which is every project until somebody
+does — a submission told the reviewers nothing, a hand-off told the client
+nothing, and the deadline reminder that a mute is not allowed to suppress went
+to no one at all. The reason an admin still saw traffic is that the other half
+of each recipient list is the uploader, and the admin is usually the one who
+uploaded.
+
+**The fix.** `reviewersToNotify` answers the same question `mayDecideAtStage`
+does: the named reviewers, or, when nobody is named, everyone in the project
+whose roles carry the capability that decides at that stage. Seven call sites
+now ask it. The capability is the deciding one rather than a
+notification-shaped one, so the people told are exactly the people who can act:
+a client reviewer is not told a version is waiting for internal review, and an
+internal reviewer is not told to sign for the client.
+
+Membership rows only. An administrator of the installation may act in every
+project without being written into any of them, and a notification to every
+admin about every submission in every project is not what that tier is for.
+
+**Found while there.** `title: approved ? "Client approved" : "Client
+requested changes"` — a notification title in English, which D130's new rule
+missed because it read the string after the colon and this one is behind a
+ternary. That rule now reads the whole line, so both branches count.
+
+**Noted, not changed.** `notification.receiveInternal` is declared, granted to
+three roles, and read by nothing. It is the capability this fix might have been
+expected to use; it is not, because it includes content creators, who cannot
+decide. Removing it is a separate piece of work.

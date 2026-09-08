@@ -18,6 +18,7 @@ import { closeMongoClient } from "@/server/db/mongodb";
 import { assetsCollection } from "@/server/db/collections";
 import {
   notificationsCollection,
+  videosCollection,
   reviewDecisionsCollection,
   reviewRequestsCollection,
   type ProjectDocument,
@@ -224,6 +225,34 @@ describe("review deadline worker", () => {
     // The clock never stopped, so the deadline still applies.
     expect(result.autoApproved).toBe(1);
     expect((await reloadVersion(version._id)).workflowStatus).toBe("approved");
+  });
+
+  it("reminds the client reviewers when the video names nobody", async () => {
+    // A reminder is the one notification that a mute cannot suppress, so a
+    // client hearing nothing before an automatic approval is the worst shape
+    // this bug took. The video naming nobody is the default state.
+    const version = await inClientReview("standard");
+    const videos = await videosCollection();
+    await videos.updateOne({ _id: video._id }, { $set: { clientReviewerIds: [] } });
+
+    // Old enough for the reminder, not old enough for the deadline.
+    const requests = await reviewRequestsCollection();
+    await requests.updateOne(
+      { assetId: version._id, status: "pending" },
+      { $set: { submittedAt: new Date(Date.now() - 21 * 60 * 60 * 1000) } },
+    );
+
+    const result = await runDeadlinePass();
+
+    expect(result.remindersSent).toBeGreaterThan(0);
+    expect(result.autoApproved).toBe(0);
+    const notifications = await notificationsCollection();
+    expect(
+      await notifications.findOne({
+        recipientId: client.userId,
+        type: "review.deadline_reminder",
+      }),
+    ).not.toBeNull();
   });
 
   it("records the client response as activity and notifies the team once", async () => {

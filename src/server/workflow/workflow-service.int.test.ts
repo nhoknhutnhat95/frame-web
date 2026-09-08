@@ -108,6 +108,92 @@ describe("approval workflow", () => {
     expect(version.workflowRevision).toBe(1);
   });
 
+  /**
+   * A video that names nobody is open to anyone holding the role, which is the
+   * state every video is in until somebody sets reviewers. The notifications
+   * were addressed to the list itself, and an empty list is nobody: on those
+   * projects a submission told the reviewers nothing at all.
+   */
+  it("tells the internal reviewers when the video names nobody", async () => {
+    const openVideo = await makeVideo(project, {
+      createdBy: creator.userId,
+      internalReviewerIds: [],
+      clientReviewerIds: [],
+    });
+    const draft = await makeVersion(project, openVideo, { uploadedBy: creator.userId });
+    await performTransition({
+      video: openVideo,
+      version: draft,
+      action: "submit_internal",
+      actor: actorOf(creator),
+      clientReviewType: "standard",
+    });
+
+    const notifications = await notificationsCollection();
+    expect(
+      await notifications.findOne({
+        recipientId: reviewer.userId,
+        assetId: draft._id,
+        type: "version.submitted_internal",
+      }),
+    ).not.toBeNull();
+
+    // Whoever cannot act at this stage is still not told about it.
+    expect(
+      await notifications.findOne({ recipientId: client.userId, assetId: draft._id }),
+    ).toBeNull();
+  });
+
+  it("tells the client reviewers when the video names nobody", async () => {
+    const openVideo = await makeVideo(project, {
+      createdBy: creator.userId,
+      internalReviewerIds: [],
+      clientReviewerIds: [],
+    });
+    const draft = await makeVersion(project, openVideo, { uploadedBy: creator.userId });
+    const sent = await performTransition({
+      video: openVideo,
+      version: draft,
+      action: "submit_internal",
+      actor: actorOf(creator),
+      clientReviewType: "standard",
+    });
+    await performTransition({
+      video: openVideo,
+      version: sent.version,
+      action: "internal_approve",
+      actor: actorOf(reviewer),
+    });
+
+    const notifications = await notificationsCollection();
+    expect(
+      await notifications.findOne({
+        recipientId: client.userId,
+        assetId: draft._id,
+        type: "review.sent_to_client",
+      }),
+    ).not.toBeNull();
+  });
+
+  it("still tells only the reviewer the video names", async () => {
+    // Naming somebody narrows the field, which is the whole point of naming
+    // them; the fallback above must not undo that.
+    const other = await addProjectMember(project, ["internal_reviewer"]);
+    const version = await submitted();
+
+    const notifications = await notificationsCollection();
+    expect(
+      await notifications.findOne({
+        recipientId: reviewer.userId,
+        assetId: version._id,
+        type: "version.submitted_internal",
+      }),
+    ).not.toBeNull();
+    expect(
+      await notifications.findOne({ recipientId: other.userId, assetId: version._id }),
+    ).toBeNull();
+  });
+
   it("lets the uploader decide on their own version when they hold the reviewer role", async () => {
     // A small team, which is the case the old two-person rule left stranded:
     // one person uploads the work and is the named internal reviewer for it.
