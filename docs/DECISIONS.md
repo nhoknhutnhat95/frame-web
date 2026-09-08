@@ -3646,3 +3646,32 @@ ternary. That rule now reads the whole line, so both branches count.
 three roles, and read by nothing. It is the capability this fix might have been
 expected to use; it is not, because it includes content creators, who cannot
 decide. Removing it is a separate piece of work.
+
+## D132 — A dialog has two ways out, and only one of them was cleaning up
+
+**The report.** Invite somebody, press "Xong", press "Mời" again: the same
+invitation link is still on screen, offered as though it were a new one.
+
+**The cause.** The reset lived in the `Dialog`'s own `onOpenChange`, which
+Radix calls when it closes itself — Escape, the overlay, the X in the corner.
+The footer button did not go through it: it called the parent's setter
+directly, so the dialog closed with nothing cleared. Closing with the X worked
+and closing with the button did not, which is why this survived: the button is
+the one people press.
+
+**Its twin, one function below.** `RolesDialog` reads "nothing ticked yet" as
+"show what this person already holds", and cleared the ticks on save but not on
+cancel. Same shape, worse outcome: start changing one person's roles, back out,
+open the next person, and the abandoned set was shown as theirs — with a Save
+button beside it that would have written it to them. Nobody reported that one;
+it came out of the mutation for the first.
+
+**The fix.** One `close` per dialog, called by the footer and by Radix's own
+handler, which does the closing and the forgetting together. The invite dialog
+also clears the roles, which neither path ever did: inviting an administrator
+left the next invitation pre-ticked as one.
+
+Both are held by E2E rather than a component test, because the defect is in
+how the dialog is closed rather than in what it renders — and each mutation
+reproduces the reported symptom exactly: the old link on reopening, and one
+person's edit on another person's dialog.

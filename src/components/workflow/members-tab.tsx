@@ -297,17 +297,30 @@ function InviteDialog({
     });
   }
 
+  /**
+   * Closing, and forgetting everything the dialog was holding.
+   *
+   * One function because there are two ways out and they do not meet: Radix
+   * calls the dialog's own `onOpenChange` when it closes itself — Escape, the
+   * overlay, the X — while the footer button set the parent's state directly
+   * and never reached it. So a dialog dismissed with "Xong" kept the link it
+   * had just shown, and pressing "Mời" again re-opened on somebody else's
+   * invitation instead of an empty form.
+   *
+   * The roles go back to the default as well. They were never cleared by
+   * either path, so inviting an administrator left the next invitation
+   * pre-ticked as one, which is a quieter version of the same bug and a worse
+   * one to ship.
+   */
+  function close() {
+    onOpenChange(false);
+    setInviteUrl(null);
+    setEmail("");
+    setRoles(new Set(["viewer"]));
+  }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        onOpenChange(next);
-        if (!next) {
-          setInviteUrl(null);
-          setEmail("");
-        }
-      }}
-    >
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Mời vào dự án này</DialogTitle>
@@ -354,7 +367,7 @@ function InviteDialog({
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={close}>
             {inviteUrl ? "Xong" : "Huỷ"}
           </Button>
           {!inviteUrl ? (
@@ -383,7 +396,10 @@ function RolesDialog({
   const [roles, setRoles] = useState<Set<ProjectRoleDto>>(new Set());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Seeded per open: the dialog content unmounts when closed.
+  // Nothing ticked yet means "show me what this person already holds". The
+  // content unmounts when the dialog closes, but this state does not, so an
+  // edit that was abandoned rather than saved has to be cleared on the way
+  // out — see `close`. Left behind, it was read as the next person's roles.
   const seeded = member ? new Set(member.roles) : new Set<ProjectRoleDto>();
   const current = roles.size > 0 ? roles : seeded;
 
@@ -406,8 +422,23 @@ function RolesDialog({
     }
   }
 
+  /**
+   * Closing, and dropping the edit rather than carrying it to somebody else.
+   *
+   * The same two ways out as the invite dialog, and the same gap between them:
+   * the footer set the parent's state directly while only Radix's own path ran
+   * anything else. Saving cleared the ticks; cancelling did not, so opening
+   * one person's roles, ticking something, backing out and opening the next
+   * person showed that abandoned set as theirs — and saving it would have
+   * written it to them.
+   */
+  function close() {
+    onOpenChange(false);
+    setRoles(new Set());
+  }
+
   return (
-    <Dialog open={member != null} onOpenChange={onOpenChange}>
+    <Dialog open={member != null} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Vai trò của {member?.name}</DialogTitle>
@@ -433,7 +464,7 @@ function RolesDialog({
         />
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={close}>
             Huỷ
           </Button>
           <Button onClick={submit} disabled={isSubmitting}>

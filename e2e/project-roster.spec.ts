@@ -130,3 +130,61 @@ test("the roster marks the row that is the reader's own", async ({ browser }) =>
     await expect(own.getByText("Bạn")).toBeVisible();
   }
 });
+
+test("the invite dialog opens empty every time", async ({ browser }) => {
+  const admin = await createActor(browser, "invitereset");
+  const projectId = await createProject(admin.page, "Invite Reset");
+  await openMembers(admin.page, projectId);
+
+  // One invitation, taken all the way to the link, on a role that is not the
+  // default so that carrying it over would show.
+  await admin.page.getByRole("button", { name: /^Mời/ }).click();
+  const dialog = admin.page.getByRole("dialog");
+  await dialog.getByLabel(/Email/i).fill("first@example.com");
+  await dialog.getByText("Quản trị dự án").click();
+  await dialog.getByRole("button", { name: /Tạo lời mời/ }).click();
+  await expect(dialog.locator("input[readonly]")).toBeVisible({ timeout: 20_000 });
+
+  // Out through the footer, which is the way somebody actually leaves: it set
+  // the parent's state directly and never reached the dialog's own handler,
+  // so nothing was forgotten.
+  await dialog.getByRole("button", { name: "Xong" }).click();
+  await expect(admin.page.getByRole("dialog")).toHaveCount(0);
+
+  await admin.page.getByRole("button", { name: /^Mời/ }).click();
+  const second = admin.page.getByRole("dialog");
+  await expect(second.locator("input[readonly]")).toHaveCount(0);
+  await expect(second.getByLabel(/Email/i)).toHaveValue("");
+
+  // And on the role it starts on rather than the one last handed out.
+  await expect(second.getByRole("checkbox").first()).not.toBeChecked();
+  await expect(second.getByRole("checkbox").last()).toBeChecked();
+});
+
+test("an abandoned role edit is not carried to the next person", async ({ browser }) => {
+  const admin = await createActor(browser, "roleseditadmin");
+  const one = await createActor(browser, "roleseditone");
+  const two = await createActor(browser, "roleseditwo");
+  const projectId = await createProject(admin.page, "Roles Edit");
+  await grantRoles(projectId, one.userId, ["viewer"]);
+  await grantRoles(projectId, two.userId, ["internal_reviewer"]);
+  await openMembers(admin.page, projectId);
+
+  // Start changing one person's roles, then back out without saving.
+  await admin.page.getByRole("button", { name: `Thao tác với ${one.account.name}` }).click();
+  await admin.page.getByRole("menuitem", { name: "Đổi vai trò" }).click();
+  const first = admin.page.getByRole("dialog");
+  await expect(first).toContainText(one.account.name);
+  await first.getByText("Quản trị dự án").click();
+  await expect(first.getByRole("checkbox").first()).toBeChecked();
+  await first.getByRole("button", { name: "Huỷ" }).click();
+  await expect(admin.page.getByRole("dialog")).toHaveCount(0);
+
+  // The next person's dialog shows their own roles, not the abandoned edit.
+  await admin.page.getByRole("button", { name: `Thao tác với ${two.account.name}` }).click();
+  await admin.page.getByRole("menuitem", { name: "Đổi vai trò" }).click();
+  const second = admin.page.getByRole("dialog");
+  await expect(second).toContainText(two.account.name);
+  await expect(second.getByRole("checkbox").first()).not.toBeChecked();
+  await expect(second.getByRole("checkbox").nth(2)).toBeChecked();
+});
