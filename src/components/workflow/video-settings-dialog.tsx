@@ -98,8 +98,27 @@ export function VideoSettingsDialog({
     }
   }
 
+  /**
+   * Closing without saving, and dropping the edit with it.
+   *
+   * This dialog stays mounted between opens — the card renders it beside the
+   * menu that opens it — so its fields are seeded once and then keep whatever
+   * was typed into them. Nothing cleared them on the way out, so a title
+   * changed and then abandoned was still there the next time the dialog
+   * opened, with "Lưu" beside it. Saving is the other way out and deliberately
+   * does not reset: what is on screen then is what was just written.
+   */
+  function cancel() {
+    onOpenChange(false);
+    setTitle(video.title);
+    setDescription(video.description);
+    setTagIds(video.tagIds);
+    setInternalReviewerIds(video.internalReviewerIds);
+    setClientReviewerIds(video.clientReviewerIds);
+  }
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : cancel())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Thông tin nội dung</DialogTitle>
@@ -164,7 +183,7 @@ export function VideoSettingsDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSaving}>
+          <Button variant="ghost" onClick={cancel} disabled={isSaving}>
             Huỷ
           </Button>
           <Button onClick={save} disabled={isSaving}>

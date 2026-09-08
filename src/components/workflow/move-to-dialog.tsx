@@ -87,14 +87,21 @@ export function MoveToDialog({
     }
   }
 
+  /**
+   * Closing, and putting the destination back where it started.
+   *
+   * The reset used to sit in Radix's own handler, which the footer button
+   * never reached: it called the parent's setter directly. So a destination
+   * picked and then abandoned was still picked the next time this opened, on
+   * whatever was being moved then — with "Chuyển" beside it.
+   */
+  function close() {
+    onOpenChange(false);
+    setDestination(currentFolderId);
+  }
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) setDestination(currentFolderId);
-        onOpenChange(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Chuyển {selection?.label ?? "các mục"}</DialogTitle>
@@ -127,7 +134,7 @@ export function MoveToDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isBusy}>
+          <Button variant="ghost" onClick={close} disabled={isBusy}>
             Huỷ
           </Button>
           <Button

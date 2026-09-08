@@ -3675,3 +3675,38 @@ Both are held by E2E rather than a component test, because the defect is in
 how the dialog is closed rather than in what it renders — and each mutation
 reproduces the reported symptom exactly: the old link on reopening, and one
 person's edit on another person's dialog.
+
+## D133 — The rest of the dialogs, read for the fault D132 fixed
+
+**The sweep.** Fifteen components render a dialog, a sheet or an alert dialog.
+Each was read for the shape behind the reported bug: state that outlives a
+close, and a footer button that closes by setting the parent's state rather
+than through the handler where the cleaning up lives. Three more had it.
+
+- **The admin password dialog.** The worst of them. A password typed for one
+  person, then abandoned through "Huỷ", was still in the field when the next
+  person's dialog opened, with "Đặt mật khẩu" enabled beside it. One click
+  from setting somebody's password to a string meant for somebody else.
+- **The video settings dialog.** No path cleared it at all, and the card keeps
+  it mounted beside the menu that opens it, so a title changed and abandoned
+  was waiting there next time under a "Lưu" button. Saving deliberately still
+  does not reset: what is on screen after a save is what was written.
+- **The move dialog.** The reset was in Radix's handler and the footer went
+  round it, so a destination picked and abandoned stayed picked — offered for
+  whatever was being moved next, beside a "Chuyển" button.
+
+**Verified clean, and why.** The project dialogs, the new-tag dialog and the
+workflow decision dialog keep their state in a component that is mounted
+inside the dialog content or rendered only while open, so Radix unmounting it
+is the reset — the project dialogs even say so in a comment. The folder and
+delete-folder dialogs hold nothing that outlives a close. The new-version
+dialog and the admin create-user dialog already funnel every exit through one
+`close`, which is the pattern the four fixes now follow. The share dialog
+keeps its permission and expiry between opens, which is a preference rather
+than somebody else's data, and clears the created token through the only exit
+it has.
+
+**Where the tests sit.** One spec, `e2e/dialog-reset.spec.ts`, because this is
+one fault with several addresses rather than three unrelated bugs. Each
+mutation reproduces its own leak exactly: the password in the next person's
+field, the abandoned title, the abandoned destination.

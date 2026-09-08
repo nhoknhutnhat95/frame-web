@@ -318,15 +318,25 @@ function PasswordDialog({ user, onClose }: { user: AdminUser | null; onClose: ()
     }
   }
 
+  /**
+   * Closing, and forgetting what was typed.
+   *
+   * This dialog stays mounted between opens, and only Radix's own path
+   * cleared it — the footer called `onClose` directly. A password typed for
+   * one person and then abandoned was still in the field when the next
+   * person's dialog opened, with "Đặt mật khẩu" enabled beside it.
+   */
+  function close() {
+    setPassword("");
+    setError(null);
+    onClose();
+  }
+
   return (
     <Dialog
       open={user != null}
       onOpenChange={(next) => {
-        if (!next) {
-          setPassword("");
-          setError(null);
-          onClose();
-        }
+        if (!next) close();
       }}
     >
       <DialogContent className="sm:max-w-md">
@@ -349,7 +359,7 @@ function PasswordDialog({ user, onClose }: { user: AdminUser | null; onClose: ()
         </div>
 
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
+          <Button variant="ghost" onClick={close}>
             Huỷ
           </Button>
           <Button onClick={() => void submit()} disabled={isSaving || password.length === 0}>
