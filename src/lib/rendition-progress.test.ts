@@ -53,6 +53,18 @@ describe("what to say about smaller copies", () => {
     expect(renditionProgress(stale, now)).toBe("stalled");
   });
 
+  it("keeps saying working for as long as a worker is encoding it", () => {
+    // A long AV1 master takes hours on a small server (D138). The server says
+    // "running" only while the worker renews its claim, so the time since it
+    // was queued is no evidence against it — this called a live encode
+    // stalled fifteen minutes in, and the page stopped watching for it.
+    const hoursAgo = asset({
+      renditionStatus: "running",
+      renditionQueuedAt: queuedAt(3 * 3_600_000),
+    });
+    expect(renditionProgress(hoursAgo, now)).toBe("working");
+  });
+
   it("still says working right up to the threshold", () => {
     expect(
       renditionProgress(asset({ renditionQueuedAt: queuedAt(STALLED_AFTER_MS - 1000) }), now),

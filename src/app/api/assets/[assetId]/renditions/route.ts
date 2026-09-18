@@ -1,5 +1,6 @@
 import { requireAssetAccess } from "@/server/permissions/access";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
+import { reportedRenditionStatus } from "@/server/video/rendition-claim";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,7 +25,9 @@ export async function GET(
     const { asset } = await requireAssetAccess(assetId, "video.view");
 
     return jsonOk({
-      renditionStatus: asset.renditionStatus ?? "done",
+      // The same reading the page was rendered with, or the two would disagree
+      // about a claim nobody is renewing and the page would refresh for ever.
+      renditionStatus: reportedRenditionStatus(asset),
       heights: (asset.renditions ?? []).map((rendition) => rendition.height),
     });
   } catch (error) {

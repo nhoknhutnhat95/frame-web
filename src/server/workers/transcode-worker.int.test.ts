@@ -13,7 +13,7 @@ import {
   workerHeartbeatsCollection,
   type ProjectDocument,
 } from "@/server/db/collections";
-import { runTranscodePass, WORKER_ID } from "@/server/workers/transcode-worker";
+import { keepEncodeAlive, runTranscodePass, WORKER_ID } from "@/server/workers/transcode-worker";
 import { renditionRules } from "@/server/video/renditions";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -25,6 +25,9 @@ const MPEG4_FIXTURE = path.resolve("src/test/fixtures/sample-mpeg4.mp4");
 const MOV_FIXTURE = path.resolve("src/test/fixtures/sample-h264.mov");
 // 1280 × 720 H.264: tall enough that the ladder makes a copy below it.
 const FIXTURE_720P = path.resolve("src/test/fixtures/sample-720p.mp4");
+// The 5-second sample as AV1 in an MP4, and as VP9 with Opus in a WebM.
+const AV1_FIXTURE = path.resolve("src/test/fixtures/sample-av1.mp4");
+const VP9_FIXTURE = path.resolve("src/test/fixtures/sample-vp9.webm");
 
 /**
  * The queue behind the encoder.
@@ -240,6 +243,120 @@ describe("the transcode queue", () => {
     const after = await reload(id);
     expect(after?.renditions?.map((rendition) => rendition.height)).toEqual([180]);
   }, 120_000);
+
+  /** A real master on disk, queued the way an upload of it would be (D138). */
+  async function queueFixture(
+    fixture: string,
+    extension: "mp4" | "webm",
+    fields: Record<string, unknown>,
+  ) {
+    const id = new ObjectId();
+    const key = originalKey(project._id.toHexString(), id.toHexString(), extension);
+    await getMediaStorage().writeFile(key, await readFile(fixture));
+    await makeQueued({
+      _id: id,
+      height: 360,
+      width: 640,
+      safeExtension: extension,
+      originalPlayable: false,
+      storageKey: key,
+      ...fields,
+    });
+    return id;
+  }
+
+  it("encodes an AV1 master into the MP4 that will play", async () => {
+    // Chrome plays the master; an iPhone before the 15 Pro does not, so it is
+    // copied like HEVC. This is ffmpeg actually decoding AV1 on this machine.
+    const id = await queueFixture(AV1_FIXTURE, "mp4", { videoCodec: "av1" });
+
+    expect(await runTranscodePass()).toMatchObject({ claimed: 1, encoded: 1, failed: 0 });
+    expect((await reload(id))?.renditions?.map((rendition) => rendition.height)).toEqual([360]);
+  }, 120_000);
+
+  it("encodes a VP9 WebM master the same way", async () => {
+    const id = await queueFixture(VP9_FIXTURE, "webm", {
+      videoCodec: "vp9",
+      audioCodec: "opus",
+      mimeType: "video/webm",
+    });
+
+    expect(await runTranscodePass()).toMatchObject({ claimed: 1, encoded: 1, failed: 0 });
+    expect((await reload(id))?.renditions?.map((rendition) => rendition.height)).toEqual([360]);
+  }, 120_000);
+
+  it("gives ffmpeg as long as the video's own length allows", async () => {
+    // Asked for no time at all, the encode is stopped and the copy called
+    // failed — which is only possible if the worker passes on what it is told,
+    // and it is told the length of this video.
+    const id = await queueFixture(HEVC_FIXTURE, "mp4", { videoCodec: "hevc", durationMs: 5000 });
+    const asked: Array<number | null> = [];
+
+    const result = await runTranscodePass(1, {
+      timeoutFor: (durationMs) => {
+        asked.push(durationMs);
+        return 1;
+      },
+    });
+
+    expect(asked).toEqual([5000]);
+    expect(result).toMatchObject({ claimed: 1, encoded: 0, failed: 1 });
+    expect((await reload(id))?.renditionStatus).toBe("error");
+  }, 120_000);
+
+  it("renews its claim while ffmpeg runs, not only when it takes the asset", async () => {
+    // A long AV1 copy outlasts the stale window; without renewal a second
+    // worker would take it back mid-encode and write over the same files.
+    const id = await queueFixture(HEVC_FIXTURE, "mp4", { videoCodec: "hevc" });
+    const claims = new Set<number>();
+    let finished = false;
+
+    const pass = runTranscodePass(1, { keepAliveMs: 25 }).finally(() => {
+      finished = true;
+    });
+    while (!finished) {
+      const row = await reload(id);
+      if (row?.renditionStatus === "running" && row.renditionClaimedAt) {
+        claims.add(row.renditionClaimedAt.getTime());
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+
+    expect(await pass).toMatchObject({ encoded: 1 });
+    expect(claims.size).toBeGreaterThan(1);
+    // Released when done, not left renewed.
+    expect((await reload(id))?.renditionClaimedAt).toBeNull();
+  }, 120_000);
+
+  it("stops renewing when told to, and never revives a released claim", async () => {
+    const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    const then = new Date(Date.now() - 10 * 60_000);
+    const running = await makeQueued({ renditionStatus: "running", renditionClaimedAt: then });
+    const released = await makeQueued({ renditionStatus: "done", renditionClaimedAt: null });
+    let beats = 0;
+
+    const stopRunning = keepEncodeAlive(
+      running,
+      async () => {
+        beats += 1;
+      },
+      20,
+    );
+    const stopReleased = keepEncodeAlive(released, async () => undefined, 20);
+    await pause(200);
+    stopRunning();
+    stopReleased();
+
+    expect((await reload(running))?.renditionClaimedAt!.getTime()).toBeGreaterThan(then.getTime());
+    expect(beats).toBeGreaterThan(0);
+    expect((await reload(released))?.renditionClaimedAt).toBeNull();
+
+    // A tick already under way may still land; after that, nothing moves.
+    await pause(100);
+    const settled = (await reload(running))?.renditionClaimedAt?.getTime();
+    await pause(200);
+    expect((await reload(running))?.renditionClaimedAt?.getTime()).toBe(settled);
+  });
 
   it("encodes from a QuickTime master into the MP4 that will play", async () => {
     const id = new ObjectId();

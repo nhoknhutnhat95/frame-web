@@ -25,11 +25,13 @@ export type RenditionProgress =
   | "ready";
 
 /**
- * How long a version may sit queued before the wait stops reading as progress.
+ * How long a version may sit queued, with no worker on it, before the wait
+ * stops reading as progress.
  *
- * Generous next to the work itself — a 27-second 1080p clip encodes in about
- * two seconds, and a twenty-three minute one in under two minutes — so this is
- * only reached when nothing is processing the queue at all.
+ * Only the queue is timed. Once a worker takes the version it reports
+ * "running" for as long as the encode lasts. A queue can still wait behind a
+ * long encode, which is why the words for this say "waiting" and "maybe"
+ * rather than "stopped".
  */
 export const STALLED_AFTER_MS = 15 * 60_000;
 
@@ -39,6 +41,12 @@ export function renditionProgress(
 ): RenditionProgress {
   if (asset.renditions.length > 0) return "ready";
   if (asset.renditionStatus === "done" || asset.renditionStatus === "error") return "none";
+
+  // A worker has it, and is renewing its claim: the server reports "running"
+  // for no other kind (see rendition-claim). That is progress however long it
+  // takes, and a long AV1 master takes hours on a small server (D138) — the
+  // wait below would have called it stalled a quarter of an hour in.
+  if (asset.renditionStatus === "running") return "working";
 
   // When it joined the queue, not when it was uploaded. A version re-queued
   // after a fix has waited since then; measuring from the upload would call it

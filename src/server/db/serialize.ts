@@ -8,6 +8,7 @@ import type {
 } from "@/server/db/collections";
 import type { AssetDto, CommentDto, ProjectDto, ShareLinkDto } from "@/types/dto";
 import { mediaKindOf } from "@/lib/media-kind";
+import { reportedRenditionStatus } from "@/server/video/rendition-claim";
 
 /**
  * Document to DTO conversion.
@@ -88,7 +89,8 @@ export function serializeAsset(
       byteSize: rendition.byteSize,
       url: `/api/assets/${id}/stream?height=${rendition.height}`,
     })),
-    renditionStatus: asset.renditionStatus ?? "done",
+    // "running" only while the worker keeps renewing its claim; see rendition-claim.
+    renditionStatus: reportedRenditionStatus(asset),
     renditionQueuedAt: asset.renditionQueuedAt ? dateToIso(asset.renditionQueuedAt) : null,
     waveform:
       asset.waveformKey && asset.waveform

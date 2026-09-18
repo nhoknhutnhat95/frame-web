@@ -27,6 +27,7 @@ export function useRenditionWatch(asset: AssetDto, statusUrl: string): void {
   // Only while something is expected. A version with no copies coming, or with
   // them already here, asks nothing at all.
   const isWaiting = renditionProgress(asset) === "working";
+  const shownStatus = asset.renditionStatus;
 
   useEffect(() => {
     if (!isWaiting) return;
@@ -39,9 +40,12 @@ export function useRenditionWatch(asset: AssetDto, statusUrl: string): void {
       try {
         const state = await apiFetch<{ renditionStatus: string; heights: number[] }>(statusUrl);
         if (stopped) return;
-        // Anything other than still-waiting is worth a re-render: copies to
-        // offer, or a finish with none, which stops the spinner honestly.
-        if (state.heights.length > 0 || state.renditionStatus !== "pending") {
+        // Copies to offer, or any change from what the page shows — a worker
+        // taking it, a finish with none, a worker that stopped renewing its
+        // claim — is worth a re-render. "Running" again is not: it used to
+        // re-render every five seconds for the whole encode, which a long
+        // copy made into hours of it (D138).
+        if (state.heights.length > 0 || state.renditionStatus !== shownStatus) {
           router.refresh();
         }
       } catch {
@@ -55,5 +59,5 @@ export function useRenditionWatch(asset: AssetDto, statusUrl: string): void {
       stopped = true;
       clearInterval(timer);
     };
-  }, [isWaiting, statusUrl, router]);
+  }, [isWaiting, shownStatus, statusUrl, router]);
 }

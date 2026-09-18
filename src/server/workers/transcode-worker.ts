@@ -1,13 +1,20 @@
 import "server-only";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import type { ObjectId } from "mongodb";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { assetsCollection, type AssetDocument } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { renditionKey } from "@/server/storage/paths";
-import { generateRenditions, planRenditions, renditionRules } from "@/server/video/renditions";
+import { CLAIM_KEEPALIVE_MS } from "@/server/video/rendition-claim";
+import {
+  encodeTimeoutMs,
+  generateRenditions,
+  planRenditions,
+  renditionRules,
+} from "@/server/video/renditions";
 import { recordHeartbeat } from "@/server/workers/heartbeat";
 import { isPaused } from "@/server/workers/worker-control";
 
@@ -24,7 +31,13 @@ import { isPaused } from "@/server/workers/worker-control";
  * must not stop the queue behind it.
  */
 
-/** Long enough for a feature-length encode; short enough to recover from a kill. */
+/**
+ * How old a claim must be before another worker may take the asset back.
+ *
+ * Short enough to recover from a kill. It no longer has to outlast an encode:
+ * a running encode renews its claim every `CLAIM_KEEPALIVE_MS`, so a claim this
+ * old belongs to a worker that stopped, however long the video.
+ */
 const STALE_CLAIM_MS = 60 * 60_000;
 
 export const WORKER_ID = "transcode-worker";
@@ -86,14 +99,53 @@ async function writeHeartbeat(
 }
 
 /**
+ * Keeps a running encode's claim, and the worker's heartbeat, fresh.
+ *
+ * Both used to be written around an encode and never during one, which was
+ * fine while ffmpeg was allowed thirty minutes. A long AV1 master copied to
+ * H.264 now runs for hours (D138): without this its claim would look abandoned
+ * after an hour, letting a second worker start the same encode over the same
+ * files, and the admin page would call a worker late for exactly as long as it
+ * was busiest. Returns the function that stops it.
+ */
+export function keepEncodeAlive(
+  assetId: ObjectId,
+  beat: () => Promise<void>,
+  everyMs: number = CLAIM_KEEPALIVE_MS,
+): () => void {
+  const timer = setInterval(() => {
+    void (async () => {
+      try {
+        const assets = await assetsCollection();
+        // Only while it is still ours to renew: a claim released or failed in
+        // the meantime is not brought back to life by a late tick.
+        await assets.updateOne(
+          { _id: assetId, renditionStatus: "running" },
+          { $set: { renditionClaimedAt: new Date() } },
+        );
+      } catch {
+        // The next tick tries again; one missed renewal is far inside the window.
+      }
+      await beat();
+    })();
+  }, everyMs);
+  return () => clearInterval(timer);
+}
+
+/**
  * Encodes up to `limit` assets. One pass; the script decides how often to run.
  *
- * `lighterCopies` defaults to `LIGHTER_COPIES`, and is a parameter only so the
- * tests can ask for either answer in one process.
+ * `lighterCopies` defaults to `LIGHTER_COPIES`, `timeoutFor` to
+ * `encodeTimeoutMs`, and `keepAliveMs` to `CLAIM_KEEPALIVE_MS`. They are
+ * parameters only so the tests can ask for another answer in one process.
  */
 export async function runTranscodePass(
   limit = 1,
-  options: { lighterCopies?: boolean } = {},
+  options: {
+    lighterCopies?: boolean;
+    timeoutFor?: (durationMs: number | null) => number;
+    keepAliveMs?: number;
+  } = {},
 ): Promise<TranscodePassResult> {
   const result: TranscodePassResult = { claimed: 0, encoded: 0, failed: 0, skipped: 0 };
   const lighterCopies = options.lighterCopies ?? env().LIGHTER_COPIES;
@@ -138,6 +190,11 @@ export async function runTranscodePass(
 
     const startedAt = Date.now();
     const keyFor = (height: number) => renditionKey(idToString(asset.projectId), assetId, height);
+    const stopKeepingAlive = keepEncodeAlive(
+      asset._id,
+      () => writeHeartbeat(result, lighterCopies),
+      options.keepAliveMs,
+    );
 
     try {
       await mkdir(path.dirname(storage.resolvePath(keyFor(plans[0].height))), { recursive: true });
@@ -146,6 +203,7 @@ export async function runTranscodePass(
         sourcePath: storage.resolvePath(asset.storageKey),
         outputPathFor: (height) => storage.resolvePath(keyFor(height)),
         plans,
+        timeoutMs: (options.timeoutFor ?? encodeTimeoutMs)(asset.durationMs ?? null),
       });
 
       if (produced.length === 0) {
@@ -191,6 +249,8 @@ export async function runTranscodePass(
         resourceId: assetId,
         message: error instanceof Error ? error.message : String(error),
       });
+    } finally {
+      stopKeepingAlive();
     }
   }
 

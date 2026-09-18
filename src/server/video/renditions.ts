@@ -49,11 +49,11 @@ const SETTINGS: Record<RenditionHeight, Omit<RenditionPlan, "height">> = {
  * detail, or a re-encode of the same frame that costs time and quality to
  * produce something no better than what is already there.
  *
- * When the source does not play in a browser — HEVC — that argument inverts. A
- * copy at the source's own height is not a pointless re-encode of a playable
- * frame; it is the only playable frame there will be. So the ladder is allowed
- * to reach the source height, and a source below every step gets one copy at
- * its own size, because a 360p phone clip still has to play somewhere.
+ * When the source is not played as it is — HEVC, AV1, a WebM — that argument
+ * inverts. A copy at the source's own height is not a pointless re-encode of a
+ * playable frame; it is the only playable frame there will be. So the ladder is
+ * allowed to reach the source height, and a source below every step gets one
+ * copy at its own size, because a 360p phone clip still has to play somewhere.
  * Nothing is ever upscaled either way.
  *
  * With the lighter copies turned off none of the ladder applies: a master that
@@ -138,6 +138,30 @@ export function renditionRules(lighterCopies: boolean): Record<string, string> {
   return { ladder: lighterCopies ? LADDER.join(", ") : "Tắt, chỉ dựng bản phát được" };
 }
 
+/** The least any encode is allowed, whatever its length: the old fixed limit, doubled. */
+export const ENCODE_TIMEOUT_FLOOR_MS = 60 * 60_000;
+
+/** For a video whose length ffprobe could not tell: long, rather than cut short. */
+export const ENCODE_TIMEOUT_UNKNOWN_MS = 6 * 60 * 60_000;
+
+/**
+ * How long one encode may run before ffmpeg is stopped and the copy called
+ * failed.
+ *
+ * Four times the video's own length. It used to be thirty minutes for
+ * anything, which a long AV1 master does not fit: a 97-minute 1080p60 file took
+ * nineteen minutes to copy on a desktop CPU, a fifth of its length, and a small
+ * server takes several times that. Four times the length leaves room for a
+ * machine twenty times slower than that desktop, and still ends an ffmpeg that
+ * has hung rather than holding the queue for ever.
+ */
+export function encodeTimeoutMs(durationMs: number | null): number {
+  if (!durationMs || !Number.isFinite(durationMs) || durationMs <= 0) {
+    return ENCODE_TIMEOUT_UNKNOWN_MS;
+  }
+  return Math.max(ENCODE_TIMEOUT_FLOOR_MS, durationMs * 4);
+}
+
 export interface GeneratedRendition {
   height: number;
   width: number;
@@ -154,7 +178,11 @@ export interface GenerateRenditionsInput {
    * disagree with the worker about whether an unplayable master gets a copy.
    */
   plans: RenditionPlan[];
-  /** Seconds before the whole run is abandoned. */
+  /**
+   * Milliseconds before the whole run is abandoned. The worker passes
+   * `encodeTimeoutMs` of the video's length; the fallback is only for callers
+   * that do not know it.
+   */
   timeoutMs?: number;
 }
 
@@ -219,7 +247,7 @@ export async function generateRenditions(
 
   try {
     await runCommand(env().FFMPEG_PATH, args, {
-      timeoutMs: input.timeoutMs ?? 30 * 60_000,
+      timeoutMs: input.timeoutMs ?? ENCODE_TIMEOUT_FLOOR_MS,
     });
   } catch (error) {
     logger.warn({

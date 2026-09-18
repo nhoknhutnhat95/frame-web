@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { LADDER, planRenditions, renditionRules } from "@/server/video/renditions";
+import {
+  ENCODE_TIMEOUT_FLOOR_MS,
+  ENCODE_TIMEOUT_UNKNOWN_MS,
+  encodeTimeoutMs,
+  LADDER,
+  planRenditions,
+  renditionRules,
+} from "@/server/video/renditions";
 
 /**
  * Which copies of a video are worth making.
@@ -183,5 +190,35 @@ describe("planning renditions", () => {
       expect(renditionRules(true)).toEqual({ ladder: LADDER.join(", ") });
       expect(renditionRules(false).ladder).not.toBe(renditionRules(true).ladder);
     });
+  });
+});
+
+/**
+ * How long an encode may run.
+ *
+ * Thirty minutes for anything used to be the limit, and a 97-minute 1080p60
+ * AV1 master took nineteen minutes to copy on a desktop CPU — on a server a few
+ * times slower the copy was stopped and called failed. It now follows the
+ * video's length (D138).
+ */
+describe("the time an encode is given", () => {
+  const minutes = (value: number) => value * 60_000;
+
+  it("is four times the video's own length", () => {
+    expect(encodeTimeoutMs(minutes(97))).toBe(minutes(388));
+    expect(encodeTimeoutMs(minutes(30))).toBe(minutes(120));
+  });
+
+  it("is never less than an hour, however short the video", () => {
+    expect(encodeTimeoutMs(5_000)).toBe(ENCODE_TIMEOUT_FLOOR_MS);
+    expect(encodeTimeoutMs(minutes(15))).toBe(ENCODE_TIMEOUT_FLOOR_MS);
+    expect(ENCODE_TIMEOUT_FLOOR_MS).toBe(minutes(60));
+  });
+
+  it("is long rather than short when the length is not known", () => {
+    for (const unknown of [null, 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(encodeTimeoutMs(unknown)).toBe(ENCODE_TIMEOUT_UNKNOWN_MS);
+    }
+    expect(ENCODE_TIMEOUT_UNKNOWN_MS).toBeGreaterThan(ENCODE_TIMEOUT_FLOOR_MS);
   });
 });
