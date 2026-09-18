@@ -3710,3 +3710,83 @@ it has.
 one fault with several addresses rather than three unrelated bugs. Each
 mutation reproduces its own leak exactly: the password in the next person's
 field, the abandoned title, the abandoned destination.
+
+## D134 — Windows Server runs the app as three services under LocalService, and stops them to build
+
+**The ask.** A deployment guide for Windows Server, now
+`docs/DEPLOY-WINDOWS.md`. DEPLOY.md's reasoning about what has to run holds
+unchanged. What changed is how the processes are kept, stopped, updated and
+permitted, and each change rests on something measured on Windows.
+
+**Services, through WinSW.** PM2 has no startup support on Windows, can only
+kill a process there — Node's `process.kill` is unconditional termination on
+Windows — and could not run the ecosystem file's workers anyway: pnpm writes
+`node_modules/.bin/tsx` as a `/bin/sh` script on Windows too. Each service runs
+`node.exe` directly, the workers as `node --conditions=react-server --import tsx
+<script>`, which is how both workers and the index script were run here. WinSW
+over NSSM because its latest stable release (v2.12.0, 2023) is newer than
+NSSM's (2014), its stop sequence is documented, and Jenkins ships with it.
+
+**Stopping.** WinSW stops a service with Ctrl+C, then ends it after 15 seconds.
+Ctrl+C sent the way WinSW sends it — attach to the child's console, generate
+the event — reached a Node process as SIGINT, which all three already handle.
+It did not reach the ffmpeg that process had started, because `run-command.ts`
+passes `windowsHide`. With the option removed, the same Ctrl+C ended ffmpeg with
+code 255, which the transcode worker records as a failed encode: for an HEVC
+upload, a video nobody can play. So `windowsHide` is load-bearing on Windows
+rather than cosmetic. With it, a stop mid-encode leaves the claim to go stale
+and be taken back.
+
+**Stop, then build.** The running web server keeps
+`next-swc.win32-x64-msvc.node` loaded, and Windows will not replace a loaded
+module. The build itself completed beside a running server, in 23 seconds, but
+`next build` deletes the previous build's chunks first — a probe file left in
+`.next/static/chunks` did not survive one — so a server kept up through a build
+serves pages that point at scripts which are gone. The workers load no native
+module (checked), and restart anyway, for DEPLOY.md's reason.
+
+**LocalService, and what it costs.** A snapshot of `.next` and the working tree
+was identical before and after a round of pages, redirects, not-founds, scripts
+and sign-ins, so the web server needs only read access to the code; modify goes
+on the media and the logs alone. Two consequences had to be designed for.
+`node_modules` files are hard links into pnpm's store, and a hard link has one
+set of permissions: pnpm's default store on the system drive is inside the
+deploying administrator's profile, which LocalService cannot read. The guide
+moves the store under `C:\apps` with `pnpm config set store-dir`, which writes
+`storeDir` to that account's global `config.yaml` — tried against an isolated
+config, not this machine's. And the root of `C:` grants every signed-in account
+modify on what is created beneath it, so without locking `C:\apps` the service
+account could rewrite scripts that an administrator runs on the next deploy.
+
+**`.env`, read by two loaders.** Next's for the web server, dotenv for the
+workers. A file written by Windows PowerShell's `Out-File` is UTF-16, and both
+read it as empty. A Windows path in double quotes gains a line break at `\n` in
+both. `$` is expanded by Next's loader and not by dotenv, so `abc$def` is two
+different values. The UTF-8 byte order mark that `Set-Content -Encoding UTF8`
+writes is harmless to both.
+
+**The proxy.** Sign-in's rate limit keys on `X-Forwarded-For`. Next fills a
+missing header with the socket's address, and Better Auth 1.6.29 reads only a
+single bare IP, so a proxy that sends nothing and IIS's default `ip:port` both
+put every user in one bucket. With the limit at three, four clients sending
+`ip:port` got 401, 401, 401, 429; four sending bare addresses got four 401s.
+Nothing else from the proxy matters: redirects are relative, and nothing reads
+the host or the scheme from a request. Caddy is the first choice because its
+defaults are already right. IIS is for servers that already run it, with
+`includePortInXForwardedFor` off and the other attributes checked against ARR's
+schema. nginx for Windows is described but not recommended: nginx calls its
+Windows build a beta.
+
+**PowerShell 5.1.** It strips the inner double quotes from DEPLOY.md's
+`mongosh --eval` argument, and drops an empty `""` argument outright, so the
+guide's commands are written for it.
+
+**Not run here.** Registering the services, IIS, ARR, Caddy and win-acme need
+a server, and the development machine is not one to register services on.
+Those steps follow their vendors' documentation, and the guide says so.
+
+**Found for Linux, not changed.** DEPLOY.md's nginx block sends no
+`X-Forwarded-For`, which by the measurement above gives every user of that
+installation one shared allowance of eight sign-ins a minute.
+`proxy_set_header X-Forwarded-For $remote_addr;` is the fix; applying it to a
+running server is the operator's call.

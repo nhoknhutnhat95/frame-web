@@ -1,6 +1,7 @@
 # Deploying
 
-Ubuntu, PM2, and a reverse proxy. The Docker path is at the end.
+Ubuntu, PM2, and a reverse proxy. The Docker path is at the end; Windows Server
+has [its own guide](DEPLOY-WINDOWS.md).
 
 ## What has to be running
 
