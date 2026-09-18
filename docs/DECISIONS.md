@@ -3790,3 +3790,40 @@ Those steps follow their vendors' documentation, and the guide says so.
 installation one shared allowance of eight sign-ins a minute.
 `proxy_set_header X-Forwarded-For $remote_addr;` is the fix; applying it to a
 running server is the operator's call.
+
+## D135 — The lighter copies can be switched off, leaving only the copy that plays
+
+**The ask.** Keep transcoding, but only to make a video watchable — no more
+lighter copies. The server is small, the videos are long, and the ladder is the
+most CPU this app spends: a 1080p upload is decoded once and encoded twice.
+
+**The switch.** `LIGHTER_COPIES`, on by default so no other installation
+changes under it. Off, `planRenditions` returns nothing for a master a browser
+plays, and exactly one copy for one it does not — any MOV, and HEVC. The upload
+reads the same answer, so a playable video is finished on arrival instead of
+queued for a worker that will do nothing with it; and a queue filled before the
+switch was turned off drains the same way, each playable row finished without
+ffmpeg being run.
+
+**The size of that one copy.** Its own, not a ladder step: nothing is being
+made smaller, only playable. The short side stops at 1080, which is the
+ladder's top and what a review screen shows. Measured on the short side because
+the ladder is not: it reads a portrait iPhone clip at 1080 × 1920 as taller than
+1080p and makes 608 × 1080, and a copy whose only job is to play the original
+should not lose half of it. Rounded down to an even height, since x264 will not
+encode 4:2:0 at an odd one and down means never a pixel above the source.
+Compression follows the ladder step of the same class.
+
+**Seen by the worker page.** The heartbeat reports the mode the worker is
+running, and the page computes the mode the web process is running; set the
+switch and restart only one of them, and the page says they disagree — the same
+guard that catches a stale deadline rule.
+
+**Tested.** The plan in unit tests, both directions and both orientations; the
+worker against real files — a playable row finished with no encode, which the
+missing source file proves, and a 720p master made into one 1280 × 720 copy
+where the ladder makes two; the upload's queue decision in a file of its own,
+because the switch comes from an environment parsed once per process. Five
+mutations — no off branch, height instead of short side, odd heights, the
+upload ignoring the switch, the heartbeat ignoring it — each turned its own test
+red. E2E runs with the default, so the ladder specs are unchanged.

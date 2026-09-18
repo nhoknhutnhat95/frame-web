@@ -250,7 +250,7 @@ exists, it is still chosen by the planner, and it quietly stops doing its job.
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Uploads fail immediately, nothing in the app's logs    | `client_max_body_size` below `UPLOAD_CHUNK_BYTES`                                                                                              |
 | Reviews never auto-approve, countdown sits at zero     | Deadline worker not running                                                                                                                    |
-| Videos play but never at a lower resolution            | Transcode worker not running, or `ffmpeg` missing                                                                                              |
+| Videos play but never at a lower resolution            | Transcode worker not running, or `ffmpeg` missing — or `LIGHTER_COPIES=false`, which asks for exactly that                                     |
 | Duplicate tags and folders can be created              | `pnpm db:indexes` never ran                                                                                                                    |
 | Names sort with capitals first, accents last           | Same — the collated indexes are missing                                                                                                        |
 | Sign-in refused on a second domain                     | That name is not in `PUBLIC_APP_URL` or `EXTRA_TRUSTED_ORIGINS`                                                                                |

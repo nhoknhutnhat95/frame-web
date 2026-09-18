@@ -1,12 +1,13 @@
 import "server-only";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { assetsCollection, type AssetDocument } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { renditionKey } from "@/server/storage/paths";
-import { generateRenditions, LADDER, planRenditions } from "@/server/video/renditions";
+import { generateRenditions, planRenditions, renditionRules } from "@/server/video/renditions";
 import { recordHeartbeat } from "@/server/workers/heartbeat";
 import { isPaused } from "@/server/workers/worker-control";
 
@@ -69,25 +70,38 @@ async function claimNext(): Promise<AssetDocument | null> {
  * outside, and the second is the one that leaves uploads on "đang xử lý"
  * indefinitely.
  */
-async function writeHeartbeat(result: TranscodePassResult, state?: "paused"): Promise<void> {
+async function writeHeartbeat(
+  result: TranscodePassResult,
+  lighterCopies: boolean,
+  state?: "paused",
+): Promise<void> {
   await recordHeartbeat({
     workerId: WORKER_ID,
     now: new Date(),
     result: state ?? (result.failed > 0 ? "partial" : "ok"),
     counters: { ...result },
-    rules: { ladder: LADDER.join(", ") },
+    rules: renditionRules(lighterCopies),
     intervalSeconds: Number(process.env.TRANSCODE_INTERVAL_SECONDS ?? 15),
   });
 }
 
-/** Encodes up to `limit` assets. One pass; the script decides how often to run. */
-export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> {
+/**
+ * Encodes up to `limit` assets. One pass; the script decides how often to run.
+ *
+ * `lighterCopies` defaults to `LIGHTER_COPIES`, and is a parameter only so the
+ * tests can ask for either answer in one process.
+ */
+export async function runTranscodePass(
+  limit = 1,
+  options: { lighterCopies?: boolean } = {},
+): Promise<TranscodePassResult> {
   const result: TranscodePassResult = { claimed: 0, encoded: 0, failed: 0, skipped: 0 };
+  const lighterCopies = options.lighterCopies ?? env().LIGHTER_COPIES;
 
   // Before anything is claimed: a paused worker that had already taken an asset
   // would hold the claim until the stale window let somebody else have it.
   if (await isPaused(WORKER_ID)) {
-    await writeHeartbeat(result, "paused");
+    await writeHeartbeat(result, lighterCopies, "paused");
     return result;
   }
 
@@ -105,10 +119,15 @@ export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> 
     // below the source as it always was.
     const plans = planRenditions(asset.height, {
       originalPlayable: asset.originalPlayable ?? true,
+      sourceWidth: asset.width,
+      lighterCopies,
     });
 
     if (plans.length === 0 || !asset.storageKey) {
-      // Nothing worth making: a source already smaller than the ladder.
+      // Nothing worth making: a source already smaller than the ladder, or one
+      // that plays as it is while the lighter copies are off. The second is
+      // how a queue filled before the switch was turned off drains — each is
+      // finished here without ffmpeg ever being run.
       await assets.updateOne(
         { _id: asset._id },
         { $set: { renditionStatus: "done", renditions: [], renditionClaimedAt: null } },
@@ -175,6 +194,6 @@ export async function runTranscodePass(limit = 1): Promise<TranscodePassResult> 
     }
   }
 
-  await writeHeartbeat(result);
+  await writeHeartbeat(result, lighterCopies);
   return result;
 }

@@ -561,10 +561,15 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
         //
         // An unplayable original changes the plan, not the mechanism: it is
         // always queued, and the plan reaches its own height so that there is
-        // at least one copy to play.
+        // at least one copy to play. With the lighter copies off, that copy is
+        // the only reason anything is queued at all.
         renditionStatus:
           capabilities.hasRenditions &&
-          planRenditions(metadata.height, { originalPlayable: compatibility.playable }).length > 0
+          planRenditions(metadata.height, {
+            originalPlayable: compatibility.playable,
+            sourceWidth: metadata.width,
+            lighterCopies: env().LIGHTER_COPIES,
+          }).length > 0
             ? "pending"
             : "done",
         originalPlayable: compatibility.playable,

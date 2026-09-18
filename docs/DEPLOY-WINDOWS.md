@@ -184,6 +184,13 @@ Next's, for the web server, and dotenv, for the workers:
   workers, and nothing reports the disagreement. The secret above never
   contains one; in a MongoDB password, write `%24` instead.
 
+**On a small server, consider `LIGHTER_COPIES=false`.** The lighter copies — a
+720p and a 480p of every 1080p upload — are the most CPU this app spends. Off,
+the worker makes a copy only of what no browser plays, any MOV and HEVC, and
+only one, at the master's own size with the short side at most 1080; a video
+that already plays is left alone and nothing is queued for it. `.env.example`
+has the details.
+
 **5. Build.**
 
 ```powershell

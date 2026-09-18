@@ -1,7 +1,8 @@
 import "server-only";
 import { workerHeartbeatsCollection } from "@/server/db/collections";
 import { listControls, type WorkerControl } from "@/server/workers/worker-control";
-import { LADDER } from "@/server/video/renditions";
+import { env } from "@/lib/env";
+import { renditionRules } from "@/server/video/renditions";
 import {
   CLIENT_REVIEW_TIMEOUT_HOURS,
   INTERNAL_REVIEW_TIMEOUT_HOURS,
@@ -99,8 +100,9 @@ const KNOWN: KnownWorker[] = [
   {
     id: TRANSCODE_WORKER_ID,
     title: "Tạo bản nhẹ",
-    description: "Dựng các bản độ phân giải thấp hơn cho video đã tải lên.",
-    rules: () => ({ ladder: LADDER.join(", ") }),
+    description:
+      "Dựng bản MP4 phát được cho video trình duyệt không phát được, và các bản độ phân giải thấp hơn khi chúng được bật.",
+    rules: () => renditionRules(env().LIGHTER_COPIES),
   },
 ];
 

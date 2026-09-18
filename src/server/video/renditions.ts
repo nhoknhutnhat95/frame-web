@@ -54,13 +54,27 @@ const SETTINGS: Record<RenditionHeight, Omit<RenditionPlan, "height">> = {
  * to reach the source height, and a source below every step gets one copy at
  * its own size, because a 360p phone clip still has to play somewhere.
  * Nothing is ever upscaled either way.
+ *
+ * With the lighter copies turned off none of the ladder applies: a master that
+ * plays gets nothing, and one that does not gets exactly one copy, made by
+ * `playableCopy`.
  */
 export function planRenditions(
   sourceHeight: number | null,
-  options: { originalPlayable?: boolean } = {},
+  options: {
+    originalPlayable?: boolean;
+    /** Needed only with the lighter copies off, to tell portrait from landscape. */
+    sourceWidth?: number | null;
+    /** `LIGHTER_COPIES`; on unless said otherwise, which is the ladder below. */
+    lighterCopies?: boolean;
+  } = {},
 ): RenditionPlan[] {
   if (!sourceHeight || !Number.isFinite(sourceHeight) || sourceHeight <= 0) return [];
   const originalPlayable = options.originalPlayable ?? true;
+
+  if (options.lighterCopies === false) {
+    return originalPlayable ? [] : [playableCopy(sourceHeight, options.sourceWidth ?? null)];
+  }
 
   const steps = LADDER.filter((height) =>
     originalPlayable ? height < sourceHeight : height <= sourceHeight,
@@ -73,6 +87,54 @@ export function planRenditions(
   }
 
   return steps;
+}
+
+/**
+ * How large the one playable copy may be, measured on its short side.
+ *
+ * The ladder's top step, and what a review screen shows. Above it an encode
+ * costs far more than a reviewer gains, which is the trade the switch that
+ * reaches this code was turned off to avoid.
+ */
+export const PLAYABLE_COPY_MAX_SHORT_SIDE = 1080;
+
+/**
+ * The single copy made when the lighter copies are off: the master's own
+ * picture in H.264, so that it plays at all.
+ *
+ * Its own size rather than a ladder step, because nothing is being made
+ * smaller, only playable — except that the short side stops at 1080. The short
+ * side, not the height: the ladder reads a portrait phone clip at 1080 × 1920 as
+ * taller than 1080p and shrinks it to 608 × 1080, and a copy whose only job is
+ * to play the original should not quietly lose half of it. Rounded down to even,
+ * because x264 will not encode 4:2:0 at an odd height, and down so that it never
+ * ends up a pixel taller than the source.
+ */
+function playableCopy(sourceHeight: number, sourceWidth: number | null): RenditionPlan {
+  const shortSide =
+    sourceWidth && Number.isFinite(sourceWidth) && sourceWidth > 0
+      ? Math.min(sourceWidth, sourceHeight)
+      : sourceHeight;
+  const scale = Math.min(1, PLAYABLE_COPY_MAX_SHORT_SIDE / shortSide);
+  const height = Math.max(2, Math.floor((sourceHeight * scale) / 2) * 2);
+
+  // Compressed like the ladder step of the same class, so a copy made here and
+  // a copy made by the ladder look alike.
+  const settled = shortSide * scale;
+  const step = LADDER.find((candidate) => candidate <= settled) ?? 480;
+  return { height, ...SETTINGS[step] };
+}
+
+/**
+ * What the worker makes, as the admin worker page compares it.
+ *
+ * Reported by the worker in its heartbeat and computed again by the web
+ * process, each from its own `LIGHTER_COPIES`. Change the setting and restart
+ * only one of them, and the page says they disagree — which is the failure it
+ * exists to catch.
+ */
+export function renditionRules(lighterCopies: boolean): Record<string, string> {
+  return { ladder: lighterCopies ? LADDER.join(", ") : "Tắt, chỉ dựng bản phát được" };
 }
 
 export interface GeneratedRendition {

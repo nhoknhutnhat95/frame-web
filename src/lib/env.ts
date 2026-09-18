@@ -50,6 +50,17 @@ const serverEnvSchema = z.object({
   FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
   FFPROBE_PATH: z.string().min(1).default("ffprobe"),
 
+  /**
+   * Whether the transcode worker makes the lighter copies at all.
+   *
+   * On, every video gets the ladder of smaller copies below its own size. Off,
+   * the worker makes one copy and only when it has to: for a master no browser
+   * plays — any MOV, and HEVC — at the master's own size, so that it plays. A
+   * video that already plays is left as it is, with nothing queued. The ladder
+   * is the most CPU this app spends, and a small server may rather not.
+   */
+  LIGHTER_COPIES: z.stringbool().default(true),
+
   PUBLIC_APP_URL: z.url(),
 
   /**

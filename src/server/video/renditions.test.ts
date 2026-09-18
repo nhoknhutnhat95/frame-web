@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planRenditions } from "@/server/video/renditions";
+import { LADDER, planRenditions, renditionRules } from "@/server/video/renditions";
 
 /**
  * Which copies of a video are worth making.
@@ -90,6 +90,98 @@ describe("planning renditions", () => {
     it("changes nothing for a source that plays as it is", () => {
       expect(planRenditions(720, { originalPlayable: true })).toEqual(planRenditions(720));
       expect(planRenditions(480, { originalPlayable: true })).toEqual([]);
+    });
+  });
+
+  /**
+   * `LIGHTER_COPIES=false`: a copy only where there would otherwise be nothing
+   * to play, and only one.
+   */
+  describe("with the lighter copies off", () => {
+    const off = (height: number | null, width: number | null, originalPlayable = false) =>
+      planRenditions(height, { originalPlayable, sourceWidth: width, lighterCopies: false });
+    const heightOf = (height: number, width: number | null) =>
+      off(height, width).map((p) => p.height);
+
+    it("makes nothing at all for a video that already plays, however large", () => {
+      for (const [height, width] of [
+        [2160, 3840],
+        [1080, 1920],
+        [720, 1280],
+        [1920, 1080],
+        [360, 640],
+      ]) {
+        expect(off(height, width, true)).toEqual([]);
+      }
+    });
+
+    it("makes one copy at the master's own size for one that does not", () => {
+      expect(heightOf(1080, 1920)).toEqual([1080]);
+      expect(heightOf(720, 1280)).toEqual([720]);
+      expect(heightOf(360, 640)).toEqual([360]);
+      // Between steps: the ladder would have made its one copy at 480.
+      expect(heightOf(600, 800)).toEqual([600]);
+    });
+
+    it("stops the short side at 1080", () => {
+      expect(heightOf(2160, 3840)).toEqual([1080]);
+      expect(heightOf(1440, 2560)).toEqual([1080]);
+    });
+
+    it("reads a portrait clip by its short side, so an iPhone's keeps its size", () => {
+      // The ladder would call 1920 tall "above 1080p" and make 608 × 1080.
+      expect(heightOf(1920, 1080)).toEqual([1920]);
+      expect(heightOf(1280, 720)).toEqual([1280]);
+      // A 4K portrait master comes down to 1080 across, 1920 tall.
+      expect(heightOf(3840, 2160)).toEqual([1920]);
+    });
+
+    it("falls back to the height when the width is not known", () => {
+      expect(heightOf(1440, null)).toEqual([1080]);
+      expect(heightOf(720, null)).toEqual([720]);
+    });
+
+    it("never goes above the source, and never lands on an odd height", () => {
+      for (const [height, width] of [
+        [1081, 1921],
+        [721, 1281],
+        [359, 641],
+        [2161, 3841],
+        [1921, 1081],
+      ]) {
+        const [plan] = off(height, width);
+        expect(plan.height).toBeLessThanOrEqual(height);
+        expect(plan.height % 2).toBe(0);
+      }
+    });
+
+    it("compresses the copy like the ladder step of its size", () => {
+      const ladder = planRenditions(2160);
+      expect(off(2160, 3840)[0]?.crf).toBe(ladder[0]?.crf);
+      expect(off(1920, 1080)[0]?.crf).toBe(ladder[0]?.crf);
+      expect(off(720, 1280)[0]?.crf).toBe(ladder[1]?.crf);
+      expect(off(360, 640)[0]?.crf).toBe(ladder[2]?.crf);
+    });
+
+    it("makes nothing without a known height, as with the ladder", () => {
+      for (const value of [null, 0, -1, Number.NaN]) {
+        expect(off(value, 1920)).toEqual([]);
+      }
+    });
+
+    it("leaves the ladder exactly as it was when the switch is on", () => {
+      for (const height of [240, 480, 720, 1080, 2160]) {
+        for (const originalPlayable of [true, false]) {
+          expect(planRenditions(height, { originalPlayable, lighterCopies: true })).toEqual(
+            planRenditions(height, { originalPlayable }),
+          );
+        }
+      }
+    });
+
+    it("tells the worker page which of the two it is running", () => {
+      expect(renditionRules(true)).toEqual({ ladder: LADDER.join(", ") });
+      expect(renditionRules(false).ladder).not.toBe(renditionRules(true).ladder);
     });
   });
 });

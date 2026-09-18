@@ -8,8 +8,13 @@ import {
   type TestOwner,
 } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
-import { assetsCollection, type ProjectDocument } from "@/server/db/collections";
-import { runTranscodePass } from "@/server/workers/transcode-worker";
+import {
+  assetsCollection,
+  workerHeartbeatsCollection,
+  type ProjectDocument,
+} from "@/server/db/collections";
+import { runTranscodePass, WORKER_ID } from "@/server/workers/transcode-worker";
+import { renditionRules } from "@/server/video/renditions";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
@@ -18,6 +23,8 @@ import { originalKey } from "@/server/storage/paths";
 const HEVC_FIXTURE = path.resolve("src/test/fixtures/sample-hevc.mp4");
 const MPEG4_FIXTURE = path.resolve("src/test/fixtures/sample-mpeg4.mp4");
 const MOV_FIXTURE = path.resolve("src/test/fixtures/sample-h264.mov");
+// 1280 × 720 H.264: tall enough that the ladder makes a copy below it.
+const FIXTURE_720P = path.resolve("src/test/fixtures/sample-720p.mp4");
 
 /**
  * The queue behind the encoder.
@@ -252,4 +259,56 @@ describe("the transcode queue", () => {
     expect(await runTranscodePass()).toMatchObject({ claimed: 1, encoded: 1, failed: 0 });
     expect((await reload(id))?.renditions?.map((rendition) => rendition.height)).toEqual([360]);
   }, 120_000);
+
+  /**
+   * `LIGHTER_COPIES=false`, asked for directly rather than through the
+   * environment, which is parsed once per process.
+   */
+  describe("with the lighter copies off", () => {
+    it("finishes a video that already plays without running ffmpeg", async () => {
+      // 1080p and playable: the ladder would make 720 and 480. The source file
+      // does not exist, so had ffmpeg been run this would end in "error" —
+      // "done" is the proof that it was not.
+      const id = await makeQueued();
+
+      const result = await runTranscodePass(1, { lighterCopies: false });
+
+      expect(result).toMatchObject({ claimed: 1, skipped: 1, encoded: 0, failed: 0 });
+      const after = await reload(id);
+      expect(after?.renditionStatus).toBe("done");
+      expect(after?.renditions).toEqual([]);
+    });
+
+    it("makes one copy at the master's own size, where the ladder makes two", async () => {
+      // A real 720p file standing in for a master no browser plays. With the
+      // ladder this is 720 and 480; here it is the one copy that plays.
+      const id = new ObjectId();
+      const key = originalKey(project._id.toHexString(), id.toHexString(), "mp4");
+      await getMediaStorage().writeFile(key, await readFile(FIXTURE_720P));
+      await makeQueued({
+        _id: id,
+        height: 720,
+        width: 1280,
+        originalPlayable: false,
+        storageKey: key,
+      });
+
+      const result = await runTranscodePass(1, { lighterCopies: false });
+
+      expect(result).toMatchObject({ claimed: 1, encoded: 1, failed: 0 });
+      const after = await reload(id);
+      expect(after?.renditionStatus).toBe("done");
+      expect(after?.renditions?.map((r) => [r.width, r.height])).toEqual([[1280, 720]]);
+      expect(await getMediaStorage().exists(after!.renditions![0].storageKey)).toBe(true);
+    }, 120_000);
+
+    it("says in its heartbeat which rules it ran, so a mismatch shows", async () => {
+      await runTranscodePass(1, { lighterCopies: false });
+      const heartbeats = await workerHeartbeatsCollection();
+      expect((await heartbeats.findOne({ _id: WORKER_ID }))?.rules).toEqual(renditionRules(false));
+
+      await runTranscodePass(1, { lighterCopies: true });
+      expect((await heartbeats.findOne({ _id: WORKER_ID }))?.rules).toEqual(renditionRules(true));
+    });
+  });
 });
