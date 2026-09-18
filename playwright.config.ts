@@ -43,6 +43,11 @@ export default defineConfig({
       // test at all when a production upload failed on exactly that. At 256 KiB
       // the 720p clip is three chunks, and the spec that uploads it checks so.
       UPLOAD_CHUNK_BYTES: "262144",
+      // The suite tests the default, lighter copies and all. Next reads a
+      // developer's own `.env` for anything not set here, and one that turns
+      // the copies off for a small server marked every playable upload "done"
+      // on arrival — the quality spec failed on a machine, not on the code.
+      LIGHTER_COPIES: "true",
       // The suite signs up well over a hundred accounts inside the limiter's
       // five-minute window, and the whole run takes about that long — so as the
       // suite grew, late tests started failing at sign-up with "We could not
