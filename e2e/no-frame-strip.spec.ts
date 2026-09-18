@@ -94,3 +94,26 @@ test("hovering a card and the timeline shows the poster and the time, and fetche
 
   expect(asked).toEqual([]);
 });
+
+test("the time stays over the bar at either end", async ({ browser }) => {
+  const admin = await createActor(browser, "hovertimeedge");
+  const projectId = await createProject(admin.page, "Hover Time Edges");
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await waitForUploadsToSettle(admin.page);
+  await admin.page.goto(reviewUrl(projectId, videoId));
+
+  const track = (await admin.page.getByRole("slider", { name: "Tua" }).boundingBox())!;
+  const time = admin.page.getByTestId("hover-time");
+
+  // Centred on the cursor, it hung half off the player at each end — over the
+  // sidebar at the start and the comment panel at the end.
+  for (const ratio of [0, 1]) {
+    await hoverTimelineAt(admin.page, ratio);
+    await expect(time).toBeVisible({ timeout: 10_000 });
+    const box = (await time.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(track.x - 1);
+    expect(box.x + box.width).toBeLessThanOrEqual(track.x + track.width + 1);
+  }
+});

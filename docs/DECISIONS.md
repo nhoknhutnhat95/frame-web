@@ -3898,7 +3898,12 @@ timeline's sprite and the card's `ThumbnailScrubber`; `probeImageSize`,
 `pnpm backfill:storyboards`.
 
 **What stays.** Hovering the timeline shows the time under the cursor, which is
-what a version without a sheet always showed, and a card shows its poster.
+what a version without a sheet always showed, and a card shows its poster. The
+time used to be centred on the cursor, and at either end of the bar it hung
+half off the player, over the sidebar or the comment panel. Now that it is the
+whole of the hover it slides by as much of its own width as the cursor is along
+the bar: centred in the middle, flush with the bar at its ends, with nothing
+measured.
 Audio keeps its waveform: it is the only thing on an audio timeline, and it is
 made in a pass of its own.
 
@@ -3917,5 +3922,7 @@ beside the poster, the fields written as null, the field kept in the DTO as
 null — each turned it red. An E2E spec uploads a video, checks that no strip
 was made and that the route answers 404, then puts a strip back on record the
 way an old version has one, sweeps the card and the timeline, and fails on any
-request for it. The old scrub-preview spec, the scrubber's unit tests and the
-storyboard's own tests went with the code.
+request for it. A second hovers both ends of the bar and fails if the time
+leaves it; put back to centring on the cursor, it went red at the start. The
+old scrub-preview spec, the scrubber's unit tests and the storyboard's own
+tests went with the code.

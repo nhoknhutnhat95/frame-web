@@ -179,13 +179,17 @@ export function Timeline({
  * The time under the cursor, above the bar.
  *
  * It used to sit beneath a frame from the storyboard; that strip is gone (see
- * D137), and this is what a version without one always showed.
+ * D137), and this is what a version without one always showed. Centred on the
+ * cursor it hung half off the player at either end, over the sidebar on one
+ * side and the comment panel on the other, so it is slid back by as much of
+ * its own width as the cursor is along the bar: centred in the middle, flush
+ * with the bar's ends at its ends, without having to measure itself.
  */
 function HoverTime({ hoverMs, leftPercent }: { hoverMs: number; leftPercent: number }) {
   return (
     <span
-      className="pointer-events-none absolute bottom-full mb-2 -translate-x-1/2 rounded border border-border bg-popover px-1.5 py-0.5 font-mono text-[10px] text-popover-foreground"
-      style={{ left: `${leftPercent}%` }}
+      className="pointer-events-none absolute bottom-full mb-2 rounded border border-border bg-popover px-1.5 py-0.5 font-mono text-[10px] whitespace-nowrap text-popover-foreground"
+      style={{ left: `${leftPercent}%`, transform: `translateX(-${leftPercent}%)` }}
       data-testid="hover-time"
       aria-hidden
     >
