@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -52,7 +53,6 @@ import {
 } from "@/components/ui/dialog";
 import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
 import { DragPreview } from "@/components/workflow/drag-preview";
-import { ThumbnailScrubber } from "@/components/workflow/thumbnail-scrubber";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatAbsoluteDate, formatBytes, formatDuration, initialsOf } from "@/lib/format";
 import { RelativeTime } from "@/components/common/relative-time";
@@ -63,12 +63,7 @@ import { KIND_ICON, KindTag } from "@/components/media/kind-icon";
 import { stageProgressFor } from "@/lib/workflow-stage";
 import { mayDeleteVideo } from "@/lib/video-deletion";
 import { versionRefusalHint } from "@/lib/video-versioning";
-import {
-  ASPECT_CLASS,
-  ASPECT_RATIO,
-  TITLE_CLAMP,
-  type BoardAppearance,
-} from "@/lib/board-appearance";
+import { ASPECT_CLASS, TITLE_CLAMP, type BoardAppearance } from "@/lib/board-appearance";
 import { cn } from "@/lib/utils";
 import type { TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
 
@@ -500,17 +495,25 @@ export function VideoCard({
           // Approved work reads as finished before anything has been read.
           isApproved && "ring-2 ring-success/60",
         )}
+        data-testid="card-thumbnail"
       >
         {video.posterUrl ? (
-          <ThumbnailScrubber
-            posterUrl={video.posterUrl}
-            // Only once it is playable: a version still processing has a
-            // poster but nothing to scrub through yet.
-            storyboard={isReady ? video.storyboard : null}
+          <Image
+            src={video.posterUrl}
             alt=""
-            cardAspect={isList ? 16 / 9 : ASPECT_RATIO[appearance.aspect]}
-            scale={appearance.scale}
-            disabled={isDragging}
+            fill
+            sizes="320px"
+            // Contained by default: a thumbnail that crops is lying about the
+            // framing, and for anything not 16:9 it crops savagely — a vertical
+            // cut would show a sliver of its middle. Cropping is available, but
+            // only because somebody asked for it.
+            className={appearance.scale === "fill" ? "object-cover" : "object-contain"}
+            loading="lazy"
+            unoptimized
+            // Chrome turns a dragged image into a file, which the page's upload
+            // dropzone then reports as a skipped upload. The card starts its own
+            // drag instead.
+            draggable={false}
           />
         ) : (
           <div className="flex size-full items-center justify-center">

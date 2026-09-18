@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   ASPECT_CLASS,
-  ASPECT_RATIO,
   DEFAULT_APPEARANCE,
   GRID_COLUMNS,
   normalizeAppearance,
@@ -66,17 +65,13 @@ describe("the class maps", () => {
     }
     for (const aspect of ["wide", "square", "portrait"] as const) {
       expect(ASPECT_CLASS[aspect]).toBeTruthy();
-      expect(ASPECT_RATIO[aspect]).toBeGreaterThan(0);
     }
     for (const lines of [1, 2] as const) expect(TITLE_CLAMP[lines]).toBeTruthy();
   });
 
-  it("orders the sizes and the shapes as the controls present them", () => {
+  it("orders the sizes as the controls present them", () => {
     const width = (value: string) => Number(/minmax\((\d+)px/.exec(value)![1]);
     expect(width(GRID_COLUMNS.s)).toBeLessThan(width(GRID_COLUMNS.m));
     expect(width(GRID_COLUMNS.m)).toBeLessThan(width(GRID_COLUMNS.l));
-
-    expect(ASPECT_RATIO.wide).toBeGreaterThan(ASPECT_RATIO.square);
-    expect(ASPECT_RATIO.square).toBeGreaterThan(ASPECT_RATIO.portrait);
   });
 });

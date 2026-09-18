@@ -28,7 +28,7 @@ async function mediaBox(page: Page) {
   const box = await page
     .getByTestId("video-card")
     .first()
-    .locator("[data-scrubbing]")
+    .getByTestId("card-thumbnail")
     .boundingBox();
   if (!box) throw new Error("no thumbnail");
   return box;

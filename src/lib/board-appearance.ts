@@ -92,9 +92,3 @@ export const TITLE_CLAMP: Record<TitleLines, string> = {
   1: "truncate",
   2: "line-clamp-2",
 };
-
-export const ASPECT_RATIO: Record<CardAspect, number> = {
-  wide: 16 / 9,
-  square: 1,
-  portrait: 9 / 16,
-};
