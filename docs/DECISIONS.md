@@ -3926,3 +3926,75 @@ request for it. A second hovers both ends of the bar and fails if the time
 leaves it; put back to centring on the cursor, it went red at the start. The
 old scrub-preview spec, the scrubber's unit tests and the storyboard's own
 tests went with the code.
+
+## D138 — Only H.264 in an MP4 is streamed as uploaded
+
+**The report.** A video would not play in the mobile app, on the phone it was
+being reviewed on. It was a download, MP4 by name and AV1 inside — 1080p at
+59.94 frames a second, 97 minutes — and the person who uploaded it took it for
+H.264.
+
+**Why it played for some and not others.** AV1 was on the list of codecs
+streamed as uploaded, because Chrome, Firefox and Edge decode it in software.
+Apple decodes it only in hardware, which means an iPhone 15 Pro or later or an
+M3 Mac; the app plays through AVPlayer, so on an older phone it had nothing to
+show, and neither did Safari on an M1 or M2. The upload dialog used to warn
+about Safari and let it through. With `LIGHTER_COPIES` off (D135) there was no
+H.264 copy of it at all; with them on there was, but the player never switched
+to it by itself.
+
+**The rule now.** H.264 in an MP4 is streamed as uploaded. Every other accepted
+video — HEVC, AV1, VP9, VP8, anything in a WebM or a QuickTime file — is kept as
+the original and played from the H.264 copy the worker makes, as HEVC already
+was. The container rule that copied every `.mov` now covers every container but
+MP4. The dialog says so before the file is sent, without promising a speed. The
+mobile app did not change: it asks for the stream without a height, and for a
+master that is not streamed the server answers with the largest copy.
+
+**The cost.** Nothing plays until the copy exists, in the browsers that would
+have played the original too. Measured with the app's own command on the
+development machine (i5-14600KF, 20 threads): the 97-minute file became a
+1080p H.264 copy in 18 minutes 45 seconds, 5.2 times faster than real time, and
+1.93 GB against the original's 1.33. A smaller server takes longer.
+
+**Long encodes.** ffmpeg had thirty minutes for any encode, which that file
+would not fit on a server a couple of times slower than the development
+machine. The limit is now four times the video's length, never under an hour,
+and six hours when the length is unknown. Three other things assumed encodes
+were short. The claim was written once and taken back after an hour, so a
+second worker could have started the same encode over the same files. The
+heartbeat was written only between encodes, so the admin page called the
+worker late for exactly as long as it was busiest. And the review page called
+any copy queued a quarter of an hour ago stalled, and stopped watching for it.
+While ffmpeg runs the worker now renews its claim and its heartbeat every
+thirty seconds; the server reports "running" only while the claim is under
+three minutes old, and a claim left by a worker that died reads as pending; the
+page trusts "running" for as long as it hears it. The watch also stopped
+re-rendering the page every five seconds for the whole of an encode.
+
+**Versions from before.** `pnpm backfill:playable-copies` puts every version
+still streamed from its original to the question an upload is asked now, and
+queues the worker for those whose answer has changed, keeping any copies they
+already have to play from meanwhile. A version a worker is encoding is left for
+the next run, and one whose file is gone is reported and left alone; a second
+run finds nothing. Until it has been run, an old AV1 version that fails in a
+browser says that uploading it again gets it a copy.
+
+**Not changed.** The thirty seconds ffprobe has at upload: the
+`MEDIA_PROBE_FAILED` seen on the server has not been diagnosed yet, and a
+longer limit helps only if it turns out to be the timeout. And H.264 that is
+10-bit or 4:2:2 is still streamed as uploaded, although phones do not decode
+that either; the rule reads the codec, not the profile.
+
+**Tested.** Unit: the verdict for each codec and container, the encode limit,
+the reported status, the progress rule and the serializer. Integration: an AV1
+and a VP9 WebM upload queued rather than streamed; real encodes of both; a pass
+handing ffmpeg the limit its video's length allows; a claim renewed during a
+real encode and released after it; a stopped renewal that stays stopped and
+never revives a released claim; and the backfill's choices. E2E: the HEVC spec
+now runs for an AV1 clip and a VP9 WebM too. Mutations — AV1 streamed again,
+the container rule back to `.mov` alone, the dialog forgetting WebM, the worker
+dropping the limit, never renewing, renewing released claims, "running" timed
+out like the queue, any running claim trusted, a limit equal to the length, the
+serializer passing the raw status, and four in the backfill — each turned its
+test red.

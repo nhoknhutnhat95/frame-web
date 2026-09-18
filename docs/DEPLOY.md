@@ -293,3 +293,18 @@ pnpm backfill:transcodable
 
 It flips each refused version to ready, makes the poster the refusal skipped,
 and queues the worker. Idempotent: a second run finds nothing left to do.
+
+An installation from before D138 streams AV1, VP9 and VP8 uploads, and anything
+in a WebM, as they arrived — which plays in Chrome and not on an iPhone before
+the 15 Pro. Queue their copies once, after deploying:
+
+```bash
+pnpm backfill:playable-copies
+```
+
+It marks each such version as not streamed and queues the worker, keeping any
+copies it already has to play from meanwhile. A version with none cannot be
+watched until the worker has made one, and a long one takes a while on a small
+server, so `--limit 5` first shows the cost. A version a worker is encoding at
+that moment is left for the next run. Idempotent: a second run finds nothing
+left to do.
