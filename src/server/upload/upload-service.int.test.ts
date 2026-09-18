@@ -43,6 +43,9 @@ const HEVC_FIXTURE = path.resolve("src/test/fixtures/sample-hevc.mp4");
 const MPEG4_FIXTURE = path.resolve("src/test/fixtures/sample-mpeg4.mp4");
 // H.264 in QuickTime: the codec is fine, the container is what gets it transcoded.
 const MOV_FIXTURE = path.resolve("src/test/fixtures/sample-h264.mov");
+// The 5-second sample as AV1 in an MP4, and as VP9 with Opus in a WebM.
+const AV1_FIXTURE = path.resolve("src/test/fixtures/sample-av1.mp4");
+const VP9_FIXTURE = path.resolve("src/test/fixtures/sample-vp9.webm");
 
 function streamOf(bytes: Uint8Array): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -502,5 +505,27 @@ describe("upload service", () => {
     expect(asset.originalPlayable).toBe(false);
     expect(asset.renditionStatus).toBe("pending");
     expect(asset.posterUrl).not.toBeNull();
+  });
+
+  it("readies an AV1 upload for the worker rather than streaming it", async () => {
+    // Chrome plays it; an iPhone before the 15 Pro does not, and that is where
+    // somebody was reviewing when this changed (D138).
+    const asset = await uploadFile("sample-av1.mp4", "video/mp4", await readFile(AV1_FIXTURE));
+
+    expect(asset.status).toBe("ready");
+    expect(asset.videoCodec).toBe("av1");
+    expect(asset.originalPlayable).toBe(false);
+    expect(asset.renditionStatus).toBe("pending");
+    expect(asset.posterUrl).not.toBeNull();
+  });
+
+  it("readies a VP9 WebM for the worker as well", async () => {
+    const asset = await uploadFile("sample-vp9.webm", "video/webm", await readFile(VP9_FIXTURE));
+
+    expect(asset.status).toBe("ready");
+    expect(asset.extension).toBe("webm");
+    expect(asset.videoCodec).toBe("vp9");
+    expect(asset.originalPlayable).toBe(false);
+    expect(asset.renditionStatus).toBe("pending");
   });
 });

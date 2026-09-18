@@ -19,13 +19,23 @@ const video = (videoCodec: string | null, audioCodec: string | null = "aac") => 
 });
 
 describe("what a browser can play", () => {
-  it("plays H.264 and the WebM codecs as they are", () => {
-    for (const codec of ["h264", "avc1", "vp8", "vp9", "av1", "av01"]) {
+  it("plays H.264 as it is", () => {
+    for (const codec of ["h264", "avc1"]) {
       expect(checkCompatibility(video(codec))).toEqual({
         playable: true,
         transcodable: true,
         reason: null,
       });
+    }
+  });
+
+  it("copies AV1, VP9 and VP8, which play in Chrome but not on every phone", () => {
+    // An AV1 master will not start on an iPhone before the 15 Pro, which is
+    // what somebody was reviewing on when this changed (D138).
+    for (const codec of ["av1", "av01", "vp9", "vp8"]) {
+      const result = checkCompatibility(video(codec), "video", { container: "mp4" });
+      expect(result).toMatchObject({ playable: false, transcodable: true });
+      expect(result.reason).toContain("đang được dựng");
     }
   });
 
@@ -117,6 +127,30 @@ describe("what a browser can play", () => {
 
     it("changes nothing for an MP4", () => {
       expect(checkCompatibility(video("h264"), "video", { container: "mp4" }).playable).toBe(true);
+    });
+  });
+
+  describe("a WebM container", () => {
+    const webm = { container: "webm" };
+
+    it("is copied for what it usually holds", () => {
+      for (const codec of ["vp8", "vp9", "av1"]) {
+        const result = checkCompatibility(video(codec, "opus"), "video", webm);
+        expect(result).toMatchObject({ playable: false, transcodable: true });
+        expect(result.reason).toContain("WebM");
+      }
+    });
+
+    it("is copied even holding H.264, as Matroska can", () => {
+      // The codec alone says "plays"; the container says not everywhere.
+      expect(checkCompatibility(video("h264"), "video", webm)).toMatchObject({
+        playable: false,
+        transcodable: true,
+      });
+    });
+
+    it("is still refused when nothing can decode what is inside", () => {
+      expect(checkCompatibility(video("wmv3"), "video", webm).transcodable).toBe(false);
     });
   });
 });

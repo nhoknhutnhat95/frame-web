@@ -66,42 +66,45 @@ export const MIME_TO_EXTENSION: Record<string, MediaExtension> = Object.fromEntr
 );
 
 /**
- * Codecs a browser plays as they are. An upload in one of these is playable
- * from its original the moment it arrives.
+ * The one codec played as it arrives, and only from an MP4 (see
+ * `checkCompatibility`).
+ *
+ * H.264 is what every browser and every phone decodes. A review tool has no
+ * say in which device a reviewer brings, so "plays as it is" has to mean
+ * "plays on all of them" — D138.
  */
-export const SUPPORTED_VIDEO_CODECS = ["h264", "avc1", "vp8", "vp9", "av1", "av01"] as const;
+export const SUPPORTED_VIDEO_CODECS = ["h264", "avc1"] as const;
 
 /**
- * Codecs accepted because the transcode worker can read them, even though no
- * browser will.
+ * Codecs accepted because the transcode worker can read them, and played from
+ * the H.264 copy it makes rather than from the original.
  *
- * HEVC is what every iPhone records by default. The original is kept exactly
- * as uploaded, the worker makes H.264 copies from it, and those are what gets
- * played — so the only cost of arriving in this list rather than the one above
- * is a wait of about a minute per twenty minutes of footage before the first
- * play. Refusing these, which is what happened before the worker existed,
+ * HEVC is what every iPhone records by default, and most browsers do not play
+ * it. AV1, VP9 and VP8 play in Chrome, Firefox and Edge but not everywhere: an
+ * AV1 master will not start on an M1 or M2 Mac or an iPhone before the 15 Pro,
+ * which is the phone somebody is reviewing on. So none of them is streamed as
+ * uploaded. The original is kept, the worker makes the copy, and that is what
+ * plays — at the cost of a wait before the first play, about a fifth of the
+ * video's length for 1080p60 AV1 on a desktop CPU and longer on a small server.
+ * Refusing these, which is what happened to HEVC before the worker existed,
  * sent every client who filmed on a phone away to re-export.
  *
  * Both HEVC spellings, because ffprobe says `hevc` and some tooling says
- * `h265`. MPEG-4 Part 2 is what an older phone or camera wrote into an `.mp4`.
- * ProRes is here for the codec's sake and is not reachable yet: it arrives in
- * `.mov`, which the upload gate does not accept — see D120.
+ * `h265`, and both AV1 ones for the same reason. MPEG-4 Part 2 is what an older
+ * phone or camera wrote into an `.mp4`. ProRes is what an editor exports, in a
+ * `.mov`, which is copied whatever it holds.
  */
-export const TRANSCODABLE_VIDEO_CODECS = ["hevc", "h265", "prores", "mpeg4"] as const;
+export const TRANSCODABLE_VIDEO_CODECS = [
+  "hevc",
+  "h265",
+  "av1",
+  "av01",
+  "vp9",
+  "vp8",
+  "prores",
+  "mpeg4",
+] as const;
 
-/**
- * Accepted, but not by every viewer.
- *
- * Chrome, Firefox and Edge decode AV1 in software. Safari only decodes it where
- * the hardware can — an M3 Mac or an iPhone 15 Pro and newer — so a reviewer on
- * an M1, an M2 or an Intel Mac gets a player that will not start. Worth
- * uploading anyway with eyes open, which is why this is a warning and not a
- * refusal.
- */
-export const RISKY_VIDEO_CODECS = ["av1", "av01"] as const;
-
-export const RISKY_CODEC_WARNING =
-  "Safari chỉ phát được AV1 trên máy Mac hoặc iPhone có hỗ trợ phần cứng. Người duyệt dùng Mac M1, M2 hay Intel sẽ không xem được.";
 /**
  * Audio codecs accepted *inside a video container*.
  *

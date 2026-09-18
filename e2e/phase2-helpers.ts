@@ -21,6 +21,10 @@ export const FIXTURE_720P = path.resolve("src/test/fixtures/sample-720p.mp4");
 export const FIXTURE_HEVC = path.resolve("src/test/fixtures/sample-hevc.mp4");
 /** H.264 in a QuickTime container: the codec every browser plays, in the one they disagree on. */
 export const FIXTURE_MOV = path.resolve("src/test/fixtures/sample-h264.mov");
+/** AV1 in an MP4: plays in Chrome, not on an iPhone before the 15 Pro, so it is copied. */
+export const FIXTURE_AV1 = path.resolve("src/test/fixtures/sample-av1.mp4");
+/** VP9 with Opus in a WebM: copied for its codec and for its container alike. */
+export const FIXTURE_VP9 = path.resolve("src/test/fixtures/sample-vp9.webm");
 /** The sample with a 90° display matrix: a phone held upright, which ffprobe reports sideways. */
 export const FIXTURE_ROTATED = path.resolve("src/test/fixtures/sample-rotated.mp4");
 export const FIXTURE_AUDIO = path.resolve("src/test/fixtures/sample-audio.mp3");

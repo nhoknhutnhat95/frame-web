@@ -115,20 +115,45 @@ describe("reading a codec from a container", () => {
     expect(notice?.message).toContain("QuickTime");
   }, 180_000);
 
+  /** A checked-in fixture as the picker would hand it over. */
+  async function picked(fixture: string, name: string, type: string): Promise<File> {
+    const bytes = await readFile(path.resolve("src/test/fixtures", fixture));
+    return new File([bytes], name, { type });
+  }
+
+  it("says nothing about H.264 in an MP4, which plays as it is", async () => {
+    expect(await describeCodec(await picked("sample-5s.mp4", "clip.mp4", "video/mp4"))).toBeNull();
+  });
+
+  it("tells the person an AV1 file will be converted", async () => {
+    // Before D138 this was a warning that Safari might not play it.
+    const notice = await describeCodec(await picked("sample-av1.mp4", "clip.mp4", "video/mp4"));
+
+    expect(notice?.verdict).toBe("transcode");
+    expect(notice?.message).toContain("AV1");
+  });
+
+  it("tells the person a WebM will be converted, whatever it holds", async () => {
+    const notice = await describeCodec(await picked("sample-vp9.webm", "clip.webm", "video/webm"));
+
+    expect(notice?.verdict).toBe("transcode");
+    expect(notice?.message).toContain("WebM");
+  });
+
   it("agrees with the server about what is accepted", () => {
     // The dialog refuses in advance only what the server would refuse on
     // arrival, so the two must not drift apart.
     expect(assessCodec("h264")).toBe("ok");
-    expect(assessCodec("vp8")).toBe("ok");
-    expect(assessCodec("vp9")).toBe("ok");
-
-    // Accepted, but not by every viewer: Safari needs hardware support.
-    expect(assessCodec("av1")).toBe("risky");
 
     // Accepted for the worker to convert, which is neither "ok" nor "refused":
     // the upload goes ahead and the person is told there will be a wait.
     expect(assessCodec("hevc")).toBe("transcode");
     expect(assessCodec("h265")).toBe("transcode");
+
+    // Played in Chrome but not on every phone, so copied as well (D138).
+    expect(assessCodec("av1")).toBe("transcode");
+    expect(assessCodec("vp9")).toBe("transcode");
+    expect(assessCodec("vp8")).toBe("transcode");
 
     expect(assessCodec("prores")).toBe("transcode");
     expect(assessCodec("mpeg4")).toBe("transcode");

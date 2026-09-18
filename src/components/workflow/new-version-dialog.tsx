@@ -246,20 +246,17 @@ export function NewVersionDialog({
                 role="alert"
                 className={cn(
                   "flex items-start gap-1.5 rounded-md border px-2 py-1.5 text-xs",
-                  // A refusal stops the upload; a caveat is for the person to
-                  // weigh; a conversion is just information about a wait. None
-                  // of the three may look like either of the others.
+                  // A refusal stops the upload; a conversion is just information
+                  // about a wait. Neither may look like the other.
                   codecNotice.verdict === "refused"
                     ? "border-destructive/40 bg-destructive/5 text-destructive"
-                    : codecNotice.verdict === "transcode"
-                      ? "border-border bg-panel text-muted-foreground"
-                      : "border-warning/40 bg-warning/5 text-warning",
+                    : "border-border bg-panel text-muted-foreground",
                 )}
               >
-                {codecNotice.verdict === "transcode" ? (
-                  <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-                ) : (
+                {codecNotice.verdict === "refused" ? (
                   <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+                ) : (
+                  <Info className="mt-px size-3.5 shrink-0" aria-hidden />
                 )}
                 <span>{codecNotice.message}</span>
               </p>

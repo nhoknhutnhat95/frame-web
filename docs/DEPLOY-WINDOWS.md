@@ -186,10 +186,10 @@ Next's, for the web server, and dotenv, for the workers:
 
 **On a small server, consider `LIGHTER_COPIES=false`.** The lighter copies — a
 720p and a 480p of every 1080p upload — are the most CPU this app spends. Off,
-the worker makes a copy only of what no browser plays, any MOV and HEVC, and
-only one, at the master's own size with the short side at most 1080; a video
-that already plays is left alone and nothing is queued for it. `.env.example`
-has the details.
+the worker makes a copy only of what is not H.264 in an MP4 — a MOV, a WebM,
+HEVC, AV1, VP9 — and only one, at the master's own size with the short side at
+most 1080; an H.264 MP4 is left alone and nothing is queued for it.
+`.env.example` has the details.
 
 **5. Build.**
 
@@ -605,12 +605,12 @@ mobile app reaches the server by that name, and a new one means a new build of
 the app.
 
 If the Linux side never ran `pnpm backfill:transcodable`, run it here once; see
-[DEPLOY.md](DEPLOY.md#uploads-no-browser-plays).
+[DEPLOY.md](DEPLOY.md#uploads-not-every-player-plays).
 
 ## Encodes that failed
 
 A failed encode is not tried again. The video keeps `renditionStatus: 'error'`
-until somebody queues it, and if its original is one no browser plays, the app
+until somebody queues it, and if its original is not H.264 in an MP4, the app
 tells its uploader to export it again — even when the file was never the
 problem. Once the cause is fixed, and the transcode worker restarted so it
 reads `.env` again:

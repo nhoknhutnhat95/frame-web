@@ -20,12 +20,12 @@ export const MEDIA_KINDS = ["video", "audio", "image", "script"] as const;
 /**
  * Accepted formats.
  *
- * Mostly the set a browser decodes by itself. The exception is QuickTime: a
- * `.mov` is accepted and always transcoded, because what an iPhone or an
- * editor puts in one is a codec browsers disagree about even when it is
- * H.264, and Firefox refuses the container outright. Anything outside this
- * table is refused at upload with a message naming what is accepted, rather
- * than stored and found unplayable later by a reviewer.
+ * Accepted is not the same as streamed. Only H.264 in an MP4 is played as it
+ * arrives; a `.mov` or a `.webm`, and an MP4 holding anything but H.264, are
+ * kept as the original and played from the H.264 copy the worker makes (D138),
+ * because each of them fails on some browser or phone a reviewer might be
+ * using. Anything outside this table is refused at upload with a message
+ * naming what is accepted, rather than stored and found unplayable later.
  */
 /**
  * The extensions the storage layer may write.
@@ -60,7 +60,8 @@ export interface MediaFormat {
 export const MEDIA_FORMATS = {
   // --- Video ---------------------------------------------------------------
   "video/mp4": { kind: "video", extension: "mp4" },
-  // Kept as uploaded, never streamed: the worker makes the MP4 that plays.
+  // These two are kept as uploaded and never streamed: the worker makes the MP4
+  // that plays.
   "video/quicktime": { kind: "video", extension: "mov" },
   "video/webm": { kind: "video", extension: "webm" },
 

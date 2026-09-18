@@ -10,9 +10,10 @@ import type { MediaMetadata } from "@/server/video/metadata";
 /**
  * What can be done with a file in this codec.
  *
- * Three answers, not two. A browser plays the original as it is; or it cannot,
- * but ffmpeg can read the file and the transcode worker will make H.264 copies
- * that every browser plays; or nothing here can decode it at all. The middle
+ * Three answers, not two. Every browser and phone plays the original as it is,
+ * which since D138 means H.264 in an MP4; or not all of them do, but ffmpeg can
+ * read the file and the transcode worker will make an H.264 copy that every one
+ * of them plays; or nothing here can decode it at all. The middle
  * answer used to be folded into the last — "nothing is transcoded on the way
  * in" was true when this was written and stopped being true when the worker
  * arrived — so every iPhone clip, which is HEVC by default, was refused with an
@@ -27,12 +28,13 @@ import type { MediaMetadata } from "@/server/video/metadata";
  */
 
 export interface CompatibilityResult {
-  /** A browser can play the original file directly. */
+  /** Every browser and phone can play the original file directly. */
   playable: boolean;
   /**
    * Something playable can be made from it. True whenever `playable` is, and
-   * also for a codec the encoder reads but browsers do not — the original is
-   * kept, the worker makes the copies, and those are what gets played.
+   * also for a codec the encoder reads but not every player does — the
+   * original is kept, the worker makes the copies, and those are what gets
+   * played.
    */
   transcodable: boolean;
   /** Why it is not playable, in the words shown to whoever uploaded it. */
@@ -85,7 +87,7 @@ function byCodec(
       return {
         playable: false,
         transcodable: true,
-        reason: `Codec hình ${metadata.videoCodec} không phát được trực tiếp trên trình duyệt. Bản gốc được giữ lại và một bản H.264 đang được dựng để phát.`,
+        reason: `Codec hình ${metadata.videoCodec} không phát được trên mọi trình duyệt và điện thoại. Bản gốc được giữ lại và một bản H.264 đang được dựng để phát.`,
       };
     }
     return refused(
@@ -103,16 +105,24 @@ function byCodec(
   return PLAYABLE;
 }
 
+/** Why a container is copied whatever it holds, for the two the gate accepts. */
+const CONTAINER_REASON: Record<string, string> = {
+  mov: "Tệp QuickTime (.mov) không phát ổn định trên mọi trình duyệt. Bản gốc được giữ lại và một bản MP4 H.264 đang được dựng để phát.",
+  webm: "Tệp WebM không phát được trên mọi trình duyệt và điện thoại. Bản gốc được giữ lại và một bản MP4 H.264 đang được dựng để phát.",
+};
+
 /**
- * A QuickTime file is transcoded whatever it holds.
+ * Only an MP4 is streamed as it is; any other container is copied whatever it
+ * holds.
  *
  * ffprobe cannot tell a `.mov` from an `.mp4` — both report the same format
  * string — so the container comes from the extension the upload settled on.
  * It matters because the codec question is not the whole question: an iPhone
  * writes H.264 into `.mov`, Chrome plays some of those and not others, and
- * Firefox refuses the container outright. A file that plays on the uploader's
- * Mac and not on the client's laptop is exactly the failure a review tool
- * exists to prevent, so the master is kept and the worker's MP4 is what plays.
+ * Firefox refuses the container outright; a WebM is not a container every
+ * phone opens, whatever is inside it. A file that plays on the uploader's Mac
+ * and not on the client's laptop is exactly the failure a review tool exists
+ * to prevent, so the master is kept and the worker's MP4 is what plays.
  */
 export function checkCompatibility(
   metadata: Pick<MediaMetadata, "videoCodec" | "audioCodec" | "formatName">,
@@ -120,12 +130,14 @@ export function checkCompatibility(
   options: { container?: string } = {},
 ): CompatibilityResult {
   const result = byCodec(metadata, kind);
-  if (kind === "video" && options.container === "mov" && result.transcodable) {
+  const container = options.container;
+  if (kind === "video" && container && container !== "mp4" && result.transcodable) {
     return {
       playable: false,
       transcodable: true,
       reason:
-        "Tệp QuickTime (.mov) không phát ổn định trên mọi trình duyệt. Bản gốc được giữ lại và một bản MP4 H.264 đang được dựng để phát.",
+        CONTAINER_REASON[container] ??
+        `Tệp .${container} không phát được trên mọi trình duyệt và điện thoại. Bản gốc được giữ lại và một bản MP4 H.264 đang được dựng để phát.`,
     };
   }
   return result;

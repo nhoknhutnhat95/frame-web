@@ -1,10 +1,11 @@
 /**
  * Reads the video codec out of a file's container, in the browser.
  *
- * The server is the authority: it runs ffprobe on the assembled file and
- * refuses anything a browser cannot play. But it only gets to do that once
- * every byte has arrived, so a 2 GB file in the wrong codec costs a full upload
- * to learn something that is written a few hundred kilobytes in.
+ * The server is the authority: it runs ffprobe on the assembled file, refuses
+ * what nothing here can decode, and has the worker copy what not every player
+ * plays. But it only gets to do that once every byte has arrived, so a 2 GB
+ * file in the wrong codec costs a full upload to learn something that is
+ * written a few hundred kilobytes in.
  *
  * This reads those few hundred kilobytes and says the same thing sooner.
  *
@@ -14,12 +15,7 @@
  * because a parser was too strict would be worse than the wait it saves.
  */
 
-import {
-  RISKY_CODEC_WARNING,
-  RISKY_VIDEO_CODECS,
-  SUPPORTED_VIDEO_CODECS,
-  TRANSCODABLE_VIDEO_CODECS,
-} from "@/lib/constants";
+import { SUPPORTED_VIDEO_CODECS, TRANSCODABLE_VIDEO_CODECS } from "@/lib/constants";
 import { formatForFile } from "@/lib/media-kind";
 
 /** How much of each end to read. `moov` sits at one or the other. */
@@ -57,12 +53,14 @@ const WEBM_CODECS: Record<string, string> = {
 };
 
 /**
- * `transcode` is accepted: the file goes up, the worker makes H.264 copies,
- * and the person is told there will be a wait before the first play. It is not
- * a caveat to weigh like `risky`, and it must not disable the button like
- * `refused` — before it existed, HEVC did exactly that.
+ * `transcode` is accepted: the file goes up, the worker makes an H.264 copy,
+ * and the person is told there will be a wait before the first play. It must
+ * not disable the button like `refused` — before it existed, HEVC did exactly
+ * that. AV1 used to have a verdict of its own, a warning that Safari might not
+ * play it; since D138 it is copied like HEVC, so there is nothing left to warn
+ * about.
  */
-export type CodecVerdict = "ok" | "risky" | "transcode" | "refused" | "unknown";
+export type CodecVerdict = "ok" | "transcode" | "refused" | "unknown";
 
 /**
  * What will happen to a file in this codec.
@@ -72,7 +70,6 @@ export type CodecVerdict = "ok" | "risky" | "transcode" | "refused" | "unknown";
  */
 export function assessCodec(codec: string | null): CodecVerdict {
   if (!codec) return "unknown";
-  if (RISKY_VIDEO_CODECS.some((risky) => codec.includes(risky))) return "risky";
   if (SUPPORTED_VIDEO_CODECS.some((supported) => codec.includes(supported))) return "ok";
   if (TRANSCODABLE_VIDEO_CODECS.some((entry) => codec.includes(entry))) return "transcode";
   return "refused";
@@ -222,6 +219,16 @@ export interface CodecNotice {
 }
 
 /**
+ * What happens next, for every file that is copied.
+ *
+ * No rate is promised. "A minute per twenty minutes of video" was measured on
+ * short HEVC clips; a 97-minute 1080p60 AV1 file took nineteen minutes on a
+ * desktop CPU, and a small server takes longer.
+ */
+const COPY_WAIT =
+  "Cứ tải lên: bản gốc được giữ nguyên và một bản MP4 H.264 sẽ được dựng để phát. Video càng dài càng phải chờ lâu.";
+
+/**
  * What to say about a file's codec, or nothing if there is nothing to say.
  *
  * Read from the file's own header the moment it is picked, so a codec the
@@ -247,23 +254,26 @@ export async function describeCodec(file: File): Promise<CodecNotice | null> {
         message: `Tệp này là ${codec!.toUpperCase()}, định dạng không được hỗ trợ. Hãy chuyển sang MP4 hoặc MOV (H.264, HEVC hoặc AV1) hay WebM (VP8, VP9 hoặc AV1) rồi tải lên.`,
       };
     }
-    // The container's say, mirrored from the server: a QuickTime file is
-    // transcoded whatever it holds, so the person is told about the wait here
+    // The container's say, mirrored from the server: anything but an MP4 is
+    // copied whatever it holds, so the person is told about the wait here
     // rather than finding out from the card.
-    if (formatForFile(file)?.extension === "mov") {
+    const extension = formatForFile(file)?.extension;
+    if (extension === "mov") {
       return {
         verdict: "transcode",
-        message:
-          "Tệp QuickTime (.mov) không phát ổn định trên mọi trình duyệt. Cứ tải lên: bản gốc được giữ nguyên và một bản MP4 H.264 sẽ được dựng để phát, mất chừng một phút cho mỗi hai mươi phút video.",
+        message: `Tệp QuickTime (.mov) không phát ổn định trên mọi trình duyệt. ${COPY_WAIT}`,
       };
     }
-    if (verdict === "risky") {
-      return { verdict, message: `Tệp này là ${codec!.toUpperCase()}. ${RISKY_CODEC_WARNING}` };
+    if (extension === "webm") {
+      return {
+        verdict: "transcode",
+        message: `Tệp WebM không phát được trên mọi trình duyệt và điện thoại. ${COPY_WAIT}`,
+      };
     }
     if (verdict === "transcode") {
       return {
         verdict,
-        message: `Tệp này là ${codec!.toUpperCase()}, trình duyệt không phát trực tiếp được. Cứ tải lên: bản gốc được giữ nguyên và một bản H.264 sẽ được dựng để phát, mất chừng một phút cho mỗi hai mươi phút video.`,
+        message: `Tệp này là ${codec!.toUpperCase()}, không phát được trên mọi trình duyệt và điện thoại. ${COPY_WAIT}`,
       };
     }
     return null;

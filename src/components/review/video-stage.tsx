@@ -10,7 +10,6 @@ import { clampPan, isZoomed, scaleOf, type Zoom } from "@/lib/player-zoom";
 import { StageGuides, type GuideMode } from "@/components/review/stage-guides";
 import { assessCodec } from "@/lib/media-probe";
 import { capabilitiesOf, mediaKindOf } from "@/lib/media-kind";
-import { RISKY_CODEC_WARNING } from "@/lib/constants";
 import type { DrawingState } from "@/hooks/use-drawing";
 import type { AnnotationShape } from "@/schemas/annotation";
 import type { AssetDto } from "@/types/dto";
@@ -307,11 +306,12 @@ export function VideoStage({
           </p>
           <p className="max-w-md text-sm text-muted-foreground">
             {asset.errorMessage ??
-              // A codec this app accepts but this device cannot decode is the
-              // likeliest cause, and the reviewer can do nothing about it
-              // except tell whoever uploaded it.
-              (assessCodec(asset.videoCodec) === "risky"
-                ? `Video này là ${asset.videoCodec?.toUpperCase()}. ${RISKY_CODEC_WARNING}`
+              // An original in a codec that is copied now but was streamed as it
+              // was when this version arrived — AV1, VP9, VP8 before D138. This
+              // device cannot decode it, and uploading it again is what gets it
+              // a copy that plays everywhere.
+              (asset.originalPlayable && assessCodec(asset.videoCodec) === "transcode"
+                ? `Video này là ${asset.videoCodec?.toUpperCase()}, trình duyệt này không phát được. Tải lại tệp làm phiên bản mới thì sẽ có bản H.264 phát được trên mọi máy.`
                 : "Tệp có thể đã bị xoá khỏi máy chủ, hoặc trình duyệt này không hỗ trợ định dạng đó.")}
           </p>
         </div>

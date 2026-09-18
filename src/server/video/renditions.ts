@@ -7,18 +7,19 @@ import { probeVideo } from "@/server/video/metadata";
 
 /**
  * Smaller copies of a video, for people who cannot stream the original — and,
- * for a master no browser plays, the only copies there are.
+ * for a master not every player plays, the only copies there are.
  *
- * Transcoding takes about a minute per twenty minutes of 1080p on one core, so
- * it never runs inside an upload — a worker picks the asset up afterwards and
- * the versions appear when they are ready. Until then the original is the only
- * thing to play, which is exactly what happened before this existed. When the
- * original is HEVC there is nothing to play until then, and the screen says so.
+ * Transcoding takes minutes, and for a long 1080p60 AV1 master a fifth of its
+ * own length on a desktop CPU, so it never runs inside an upload — a worker
+ * picks the asset up afterwards and the versions appear when they are ready.
+ * Until then an H.264 MP4 plays from its original, which is exactly what
+ * happened before this existed. Anything else — HEVC, AV1, VP9, a WebM or a
+ * QuickTime file — has nothing to play until then, and the screen says so.
  *
  * Every rendition is H.264 in MP4 whatever the source was. That is the point as
  * much as the smaller size is: an AV1 master plays in Chrome and Firefox but
- * not on a Mac without hardware support, and a reviewer should not have to care
- * what it was mastered in.
+ * not on an iPhone before the 15 Pro, and a reviewer should not have to care
+ * what it was mastered in (D138).
  */
 
 /** Heights worth making, largest first. Nothing is ever upscaled. */
