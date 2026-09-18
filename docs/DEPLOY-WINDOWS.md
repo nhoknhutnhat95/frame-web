@@ -81,7 +81,15 @@ Install these, then open a new elevated PowerShell so it sees the new `PATH`.
 - **ffmpeg**: `ffmpeg-release-essentials.zip` from gyan.dev, which includes
   libx264. Unzip it so that `C:\tools\ffmpeg\bin\ffmpeg.exe` exists. **Not**
   `winget install` in your own session: that puts it under your user profile,
-  which the services cannot read.
+  which the services cannot read. And **not an LGPL build** — BtbN's `-lgpl`
+  zips, or a copy some other program brought with it. They leave libx264 out,
+  so every encode fails while everything else about ffmpeg works. Check before
+  relying on one; this prints a line starting `V....D libx264`, or nothing:
+
+  ```powershell
+  C:\tools\ffmpeg\bin\ffmpeg.exe -hide_banner -encoders | Select-String libx264
+  ```
+
 - **WinSW v2.12.0**, the file `WinSW.NET461.exe` from its GitHub releases. It
   runs on the .NET Framework 4.8 that Windows Server 2022 already has. Version 3
   is still a prerelease.
@@ -571,6 +579,22 @@ the app.
 If the Linux side never ran `pnpm backfill:transcodable`, run it here once; see
 [DEPLOY.md](DEPLOY.md#uploads-no-browser-plays).
 
+## Encodes that failed
+
+A failed encode is not tried again. The video keeps `renditionStatus: 'error'`
+until somebody queues it, and if its original is one no browser plays, the app
+tells its uploader to export it again — even when the file was never the
+problem. Once the cause is fixed, and the transcode worker restarted so it
+reads `.env` again:
+
+```powershell
+mongosh frame_review --quiet --eval "db.assets.updateMany({renditionStatus:'error'},{`$set:{renditionStatus:'pending',renditionClaimedAt:null,renditionQueuedAt:new Date(),renditions:[]}})"
+```
+
+The worker takes them one at a time, oldest first. _Measured_: a video left at
+`error`, queued by exactly this command as Windows PowerShell 5.1 passes it on,
+came out of one pass with its 720 and 480 copies.
+
 ## Files anyone with the link can download
 
 A file in `public\` is served at the root of the site to anyone, signed in or
@@ -582,20 +606,21 @@ so neither Caddy nor IIS needs to know the file type.
 
 ## What goes wrong, and what it looks like
 
-| Symptom                                                       | Cause                                                                                                   |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Variables reported missing that are plainly in `.env`         | Saved as UTF-16, by `>` or `Out-File` in Windows PowerShell. Save it again as UTF-8                     |
-| A path read from `.env` has a line break in it                | A Windows path in double quotes. Leave it unquoted                                                      |
-| The web server and the workers disagree about a setting       | The value contains `$`                                                                                  |
-| Sign-in answers "Too many requests" to everybody              | The proxy's `X-Forwarded-For`; check it as under [Verifying](#verifying)                                |
-| Uploads fail on the first chunk: "Mảnh 1 thất bại với mã 404" | IIS's request limit is below `UPLOAD_CHUNK_BYTES`, and it answers 404.13                                |
-| A service starts and stops straight away                      | `<service>.err.log` says why; usually `.env`, or `pnpm build` has not run                               |
-| A service will not start and writes no log at all             | LocalService cannot write `C:\apps\frame-services\logs`: step 1, third line                             |
-| `EPERM` or `EACCES` on a file under `node_modules`            | pnpm's store is in somebody's profile. Step 2, then `cmd /c rmdir /s /q node_modules` and install again |
-| `pnpm install` fails with `EPERM` or `EBUSY`                  | A service is still running                                                                              |
-| Health says `ffprobe: error`, or the copies are never made    | `FFMPEG_PATH` or `FFPROBE_PATH` is wrong, or ffmpeg sits in a user profile                              |
-| `git pull` says "detected dubious ownership"                  | Another account cloned it: `git config --global --add safe.directory C:/apps/frame-review`              |
-| `pnpm build` fails fetching a font                            | No outbound HTTPS to Google Fonts                                                                       |
-| "running scripts is disabled on this system"                  | The execution policy: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or run `pnpm.cmd` instead  |
-| `sc config` fails with an error about a positional parameter  | `sc` is `Set-Content` in Windows PowerShell; type `sc.exe`                                              |
-| mongosh reports a SyntaxError for the command from DEPLOY.md  | Windows PowerShell 5.1 stripped its inner quotes; use the form above                                    |
+| Symptom                                                       | Cause                                                                                                                                                            |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Variables reported missing that are plainly in `.env`         | Saved as UTF-16, by `>` or `Out-File` in Windows PowerShell. Save it again as UTF-8                                                                              |
+| A path read from `.env` has a line break in it                | A Windows path in double quotes. Leave it unquoted                                                                                                               |
+| The web server and the workers disagree about a setting       | The value contains `$`                                                                                                                                           |
+| Sign-in answers "Too many requests" to everybody              | The proxy's `X-Forwarded-For`; check it as under [Verifying](#verifying)                                                                                         |
+| Uploads fail on the first chunk: "Mảnh 1 thất bại với mã 404" | IIS's request limit is below `UPLOAD_CHUNK_BYTES`, and it answers 404.13                                                                                         |
+| A service starts and stops straight away                      | `<service>.err.log` says why; usually `.env`, or `pnpm build` has not run                                                                                        |
+| A service will not start and writes no log at all             | LocalService cannot write `C:\apps\frame-services\logs`: step 1, third line                                                                                      |
+| `EPERM` or `EACCES` on a file under `node_modules`            | pnpm's store is in somebody's profile. Step 2, then `cmd /c rmdir /s /q node_modules` and install again                                                          |
+| `pnpm install` fails with `EPERM` or `EBUSY`                  | A service is still running                                                                                                                                       |
+| Health says `ffprobe: error`, or the copies are never made    | `FFMPEG_PATH` or `FFPROBE_PATH` is wrong, or ffmpeg sits in a user profile                                                                                       |
+| The transcode log says `Unknown encoder 'libx264'`            | An LGPL ffmpeg. Install one with libx264, point `FFMPEG_PATH` and `FFPROBE_PATH` at it, restart the three, then [queue the failures again](#encodes-that-failed) |
+| `git pull` says "detected dubious ownership"                  | Another account cloned it: `git config --global --add safe.directory C:/apps/frame-review`                                                                       |
+| `pnpm build` fails fetching a font                            | No outbound HTTPS to Google Fonts                                                                                                                                |
+| "running scripts is disabled on this system"                  | The execution policy: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or run `pnpm.cmd` instead                                                           |
+| `sc config` fails with an error about a positional parameter  | `sc` is `Set-Content` in Windows PowerShell; type `sc.exe`                                                                                                       |
+| mongosh reports a SyntaxError for the command from DEPLOY.md  | Windows PowerShell 5.1 stripped its inner quotes; use the form above                                                                                             |
