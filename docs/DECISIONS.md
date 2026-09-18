@@ -3873,3 +3873,49 @@ passed through to the real server and carried out in full, and the browser is
 then answered 524. Mutations: the old one-shot `/complete` turned the E2E spec
 red; treating every lost answer as a failure turned three unit cases red; and
 dropping the check for an ended session turned its own case red.
+
+## D137 — The frame strip is gone
+
+**The ask.** The storyboard — the strip of frames the timeline previewed under
+the cursor, and that a card's thumbnail flicked through on hover — is not
+wanted. It is removed, screens and all.
+
+**What it cost.** Every video upload cut the sheet inside `/complete`, the
+request D136 is about: one more ffmpeg pass over the whole file before the
+answer. Measured on the development machine with the app's own functions, on a
+96-minute 1080p60 file: 1.9 seconds for the AV1 original and 12.1 for the same
+video as H.264, against 0.3 for the probe and the poster together — on a
+server that has already taken more than 125 seconds over a finish that takes
+3.7 here. H.264 is the slow case because the keyframes-only pass still hands every
+packet to the decoder. `-discard nokey` on the input made the same sheet in 0.9
+seconds, which is the thing to reach for if a strip is ever wanted back.
+
+**What went.** Generation on upload, and in the migration that readies refused
+HEVC uploads; the `/api/assets/[assetId]/storyboard` route; `storyboard` on
+`AssetDto` and on the video summary; the `hasStoryboard` capability; the
+timeline's sprite and the card's `ThumbnailScrubber`; `probeImageSize`,
+`storyboardKey` and `ASPECT_RATIO`, which existed only for it; and
+`pnpm backfill:storyboards`.
+
+**What stays.** Hovering the timeline shows the time under the cursor, which is
+what a version without a sheet always showed, and a card shows its poster.
+Audio keeps its waveform: it is the only thing on an audio timeline, and it is
+made in a pass of its own.
+
+**Existing data.** Versions uploaded before this still carry `storyboardKey`
+and `storyboard`, and their sheet is still on disk beside the original. Nothing
+reads either. The file goes when the asset is deleted, because deletion removes
+the asset's whole directory, and `reconcile:storage` looks at directories, so it
+does not report them. Deleting them all now would free a few hundred kilobytes
+per video, which is not worth a script that deletes media files. The mobile app
+never read the field, so taking it out of the API changes nothing there.
+
+**Tested.** The integration test for a video upload now asserts that the
+asset's directory holds exactly the original and the poster, and that neither
+the document nor the DTO has a storyboard. Three mutations — a file written
+beside the poster, the fields written as null, the field kept in the DTO as
+null — each turned it red. An E2E spec uploads a video, checks that no strip
+was made and that the route answers 404, then puts a strip back on record the
+way an old version has one, sweeps the card and the timeline, and fails on any
+request for it. The old scrub-preview spec, the scrubber's unit tests and the
+storyboard's own tests went with the code.

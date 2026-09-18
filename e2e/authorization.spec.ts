@@ -190,7 +190,7 @@ test("a draft is invisible to the client and to outsiders", async ({ browser }) 
 
   // Every /api/assets route funnels through one guard, so the rule is checked
   // on each of them rather than trusted to hold from one sample.
-  for (const path of ["stream", "poster", "download", "comments", "storyboard", "renditions"]) {
+  for (const path of ["stream", "poster", "download", "comments", "renditions"]) {
     const asClient = await get(cast.client, `/api/assets/${cast.assetId}/${path}`);
     expect(asClient.status, `client GET ${path}`).toBe(404);
 

@@ -117,7 +117,6 @@ describe("a script and what comes after it", () => {
 
     // And none of the derived media artefacts were attempted.
     expect(asset.posterUrl).toBeNull();
-    expect(asset.storyboard).toBeNull();
     expect(asset.waveform).toBeNull();
     expect(asset.renditionStatus).toBe("done");
   });

@@ -39,12 +39,22 @@ test("hovering a card and the timeline shows the poster and the time, and fetche
   const videoId = await uploadVideo(admin.page);
   await waitForUploadsToSettle(admin.page);
 
+  // Nothing is made on the way in any more, and there is no route to ask for it.
+  const assetId = await withDb(async (db) => {
+    const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
+    const asset = await db.collection("assets").findOne({ _id: video!.currentAssetId });
+    expect(asset).not.toHaveProperty("storyboardKey");
+    expect(asset).not.toHaveProperty("storyboard");
+    return asset!._id;
+  });
+  const route = await admin.page.request.get(`/api/assets/${assetId.toHexString()}/storyboard`);
+  expect(route.status()).toBe(404);
+
   // A version uploaded before the strip went still has one on record. Nothing
   // may read it, so it is put back here and the screens must not notice.
   await withDb(async (db) => {
-    const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
     await db.collection("assets").updateOne(
-      { _id: video!.currentAssetId },
+      { _id: assetId },
       {
         $set: {
           storyboardKey: "legacy/storyboard.jpg",

@@ -6,12 +6,8 @@ import { TRANSCODABLE_VIDEO_CODECS } from "@/lib/constants";
 import { ERROR_CODES } from "@/lib/errors";
 import { COLLECTION_NAMES, type AssetDocument } from "@/server/db/collections";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
-import {
-  posterKey as buildPosterKey,
-  storyboardKey as buildStoryboardKey,
-} from "@/server/storage/paths";
+import { posterKey as buildPosterKey } from "@/server/storage/paths";
 import { generatePoster } from "@/server/video/poster";
-import { generateStoryboard } from "@/server/video/storyboard";
 
 /**
  * Readies the uploads that were refused for a codec the worker can now read.
@@ -20,8 +16,8 @@ import { generateStoryboard } from "@/server/video/storyboard";
  * and shown with instructions to re-export. Those rows are still there, the
  * files are still there, and nothing about them is wrong except the verdict.
  * This flips the verdict: the version becomes ready with `originalPlayable`
- * false, the copies are queued for the worker, and the poster and storyboard
- * the error path skipped are made now — ffmpeg reads HEVC without help.
+ * false, the copies are queued for the worker, and the poster the error path
+ * skipped is made now — ffmpeg reads HEVC without help.
  *
  * Idempotent by construction: it only looks at rows still marked with the
  * codec refusal, so a second run finds nothing. A row whose source file is
@@ -104,13 +100,6 @@ export async function readyTranscodableUploads(
         durationMs: asset.durationMs,
       });
 
-      const storyboardStorageKey = buildStoryboardKey(projectId, assetId);
-      const storyboard = await generateStoryboard({
-        sourcePath,
-        outputPath: storage.resolvePath(storyboardStorageKey),
-        durationMs: asset.durationMs,
-      });
-
       await assets.updateOne(
         { _id: asset._id },
         {
@@ -120,8 +109,6 @@ export async function readyTranscodableUploads(
             errorMessage: null,
             originalPlayable: false,
             posterKey: posterCreated ? posterStorageKey : null,
-            storyboardKey: storyboard ? storyboardStorageKey : null,
-            storyboard,
             renditionStatus: "pending",
             renditionQueuedAt: new Date(),
             renditions: [],

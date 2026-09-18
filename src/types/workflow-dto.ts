@@ -1,5 +1,5 @@
 import type { MediaKind } from "@/lib/media-kind";
-import type { AssetDto, AssetStatusDto, StoryboardDto } from "@/types/dto";
+import type { AssetDto, AssetStatusDto } from "@/types/dto";
 
 /** Wire types for the Phase 2 workflow, shared by the server and the browser. */
 
@@ -185,8 +185,6 @@ export interface VideoSummaryDto {
    */
   kind: MediaKind;
   posterUrl: string | null;
-  /** Frames for scrubbing the card's thumbnail, when the current version has them. */
-  storyboard: StoryboardDto | null;
   /** Null for anything without a timeline, which is to say for images. */
   durationMs: number | null;
   /**

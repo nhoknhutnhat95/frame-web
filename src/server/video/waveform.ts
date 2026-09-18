@@ -7,14 +7,13 @@ import { runCommand } from "@/server/video/run-command";
 /**
  * The picture of a sound, drawn across the whole of its duration.
  *
- * This is what a storyboard is for video: something on the timeline to aim at.
- * Without it, finding the moment worth commenting on in a forty-minute
- * voiceover means dragging blindly and listening, and the reviewer cannot see
- * the pause they want to talk about even though it is the most visible thing
- * in the file.
+ * Something on the timeline to aim at. Without it, finding the moment worth
+ * commenting on in a forty-minute voiceover means dragging blindly and
+ * listening, and the reviewer cannot see the pause they want to talk about even
+ * though it is the most visible thing in the file.
  *
- * Best-effort, like the poster and the storyboard. A failure leaves the version
- * without a waveform and the timeline falls back to a plain bar.
+ * Best-effort, like the poster. A failure leaves the version without a
+ * waveform and the timeline falls back to a plain bar.
  */
 
 const WAVEFORM_TIMEOUT_MS = 120_000;

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId } from "mongodb";
@@ -264,6 +264,15 @@ describe("upload service", () => {
     // The temporary chunk directory is cleaned up on success.
     const storage = getMediaStorage();
     expect(await storage.listChunks(session.uploadId)).toHaveLength(0);
+
+    // What finishing writes for a video is the file and its poster. The frame
+    // strip that used to sit beside them is gone (D137), and so are its fields.
+    const stored = await (await assetsCollection()).findOne({ _id: new ObjectId(asset.id) });
+    expect(stored).not.toHaveProperty("storyboardKey");
+    expect(stored).not.toHaveProperty("storyboard");
+    expect(asset).not.toHaveProperty("storyboard");
+    const directory = path.dirname(storage.resolvePath(stored!.storageKey!));
+    expect((await readdir(directory)).sort()).toEqual(["original.mp4", "poster.jpg"]);
   });
 
   it("readies an image, with no timeline and nothing queued to transcode", async () => {
@@ -280,9 +289,8 @@ describe("upload service", () => {
     expect(asset.fps).toBeNull();
     expect(asset.hasAudio).toBe(false);
 
-    // A picture is its own preview, so there is a poster but no frame strip.
+    // A picture is its own preview, so there is a poster and nothing more.
     expect(asset.posterUrl).not.toBeNull();
-    expect(asset.storyboard).toBeNull();
     expect(asset.waveform).toBeNull();
 
     // And the poster is a file that exists. Recording the key is not the same
@@ -323,9 +331,9 @@ describe("upload service", () => {
     expect(asset.height).toBeNull();
     expect(asset.videoCodec).toBeNull();
     expect(asset.posterUrl).toBeNull();
-    expect(asset.storyboard).toBeNull();
 
-    // What audio has instead of a frame strip, and its bytes are really there.
+    // What audio has on its timeline instead of a picture, and its bytes are
+    // really there.
     expect(asset.waveform).not.toBeNull();
     expect(asset.waveform!.width).toBeGreaterThan(0);
     expect(asset.waveform!.url).toBe(`/api/assets/${asset.id}/waveform`);

@@ -184,12 +184,10 @@ export interface MediaCapabilities {
   hasPicture: boolean;
   /** Worth a worker making smaller copies to play instead. */
   hasRenditions: boolean;
-  /** Frames along the scrubber. */
-  hasStoryboard: boolean;
   /**
-   * A waveform strip along the scrubber. The audio answer to a storyboard:
-   * without it an audio timeline is a featureless bar, and finding the moment
-   * you want to comment on means hunting by ear.
+   * A waveform strip along the scrubber. Without it an audio timeline is a
+   * featureless bar, and finding the moment you want to comment on means
+   * hunting by ear.
    */
   hasWaveform: boolean;
   /**
@@ -204,7 +202,6 @@ const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
     hasTimeline: true,
     hasPicture: true,
     hasRenditions: true,
-    hasStoryboard: true,
     hasWaveform: false,
     hasText: false,
   },
@@ -212,7 +209,6 @@ const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
     hasTimeline: true,
     hasPicture: false,
     hasRenditions: false,
-    hasStoryboard: false,
     hasWaveform: true,
     hasText: false,
   },
@@ -220,7 +216,6 @@ const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
     hasTimeline: false,
     hasPicture: true,
     hasRenditions: false,
-    hasStoryboard: false,
     hasWaveform: false,
     hasText: false,
   },
@@ -228,7 +223,6 @@ const CAPABILITIES: Record<MediaKind, MediaCapabilities> = {
     hasTimeline: false,
     hasPicture: false,
     hasRenditions: false,
-    hasStoryboard: false,
     hasWaveform: false,
     hasText: true,
   },

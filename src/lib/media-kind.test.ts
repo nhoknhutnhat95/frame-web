@@ -103,7 +103,6 @@ describe("capabilities", () => {
     const image = capabilitiesOf("image");
     expect(image.hasTimeline).toBe(false);
     expect(image.hasPicture).toBe(true);
-    expect(image.hasStoryboard).toBe(false);
     expect(image.hasWaveform).toBe(false);
   });
 
@@ -111,9 +110,8 @@ describe("capabilities", () => {
     const audio = capabilitiesOf("audio");
     expect(audio.hasTimeline).toBe(true);
     expect(audio.hasPicture).toBe(false);
-    // A waveform is what audio has instead of frames.
+    // A waveform is what audio has on its timeline instead of a picture.
     expect(audio.hasWaveform).toBe(true);
-    expect(audio.hasStoryboard).toBe(false);
   });
 
   it("only transcodes video", () => {
@@ -122,13 +120,10 @@ describe("capabilities", () => {
     expect(capabilitiesOf("image").hasRenditions).toBe(false);
   });
 
-  it("never claims both a storyboard and a waveform", () => {
+  it("only draws a waveform along a timeline", () => {
     for (const kind of MEDIA_KINDS) {
       const capabilities = capabilitiesOf(kind);
-      expect(capabilities.hasStoryboard && capabilities.hasWaveform).toBe(false);
-      // Anything with frames to strip must have a picture to strip them from.
-      if (capabilities.hasStoryboard) expect(capabilities.hasPicture).toBe(true);
-      // A scrubber preview is only meaningful where there is a timeline.
+      // A strip along the scrubber is only meaningful where there is a scrubber.
       if (capabilities.hasWaveform) expect(capabilities.hasTimeline).toBe(true);
     }
   });

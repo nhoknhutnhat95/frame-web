@@ -18,14 +18,12 @@ import { idToString, serializeAsset } from "@/server/db/serialize";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import {
   posterKey as buildPosterKey,
-  storyboardKey as buildStoryboardKey,
   waveformKey as buildWaveformKey,
 } from "@/server/storage/paths";
 import { resolveFormat, sanitizeDisplayName } from "@/server/storage/sanitize";
 import { checkCompatibility } from "@/server/video/compatibility";
 import { probeMedia } from "@/server/video/metadata";
 import { generatePoster } from "@/server/video/poster";
-import { generateStoryboard } from "@/server/video/storyboard";
 import { generateWaveform } from "@/server/video/waveform";
 import { planRenditions } from "@/server/video/renditions";
 import { extractScript } from "@/server/script/document-extract";
@@ -507,10 +505,9 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
     return serializeAsset(errored);
   }
 
-  // What gets made depends on what this is. Sound has no frame to put on a card
-  // and no frames to scrub through; a photograph has no timeline to strip and
-  // nothing worth transcoding. Each is asked for by capability rather than by
-  // kind, so a fourth kind added later inherits sensible answers.
+  // What gets made depends on what this is. Sound has no frame to put on a card;
+  // a photograph has nothing worth transcoding. Each is asked for by capability
+  // rather than by kind, so a fourth kind added later inherits sensible answers.
   const posterStorageKey = buildPosterKey(projectId, assetId);
   const posterPath = storage.resolvePath(posterStorageKey);
   await mkdir(path.dirname(posterPath), { recursive: true });
@@ -522,18 +519,9 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       })
     : false;
 
-  // The scrubber's frame strip. Best-effort in the same way the poster is: a
-  // failure costs the preview, never the upload.
-  const storyboardStorageKey = buildStoryboardKey(projectId, assetId);
-  const storyboard = capabilities.hasStoryboard
-    ? await generateStoryboard({
-        sourcePath: absolutePath,
-        outputPath: storage.resolvePath(storyboardStorageKey),
-        durationMs: metadata.durationMs,
-      })
-    : null;
-
-  // The same idea for sound: something on the timeline to aim at.
+  // No frame strip for a video's timeline: it was dropped, as D137 explains.
+  // Sound gets its waveform, because without it an audio timeline has nothing
+  // on it to aim at.
   const waveformStorageKey = buildWaveformKey(projectId, assetId);
   const waveform = capabilities.hasWaveform
     ? await generateWaveform({
@@ -548,8 +536,6 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       $set: {
         ...metadataFields,
         posterKey: posterCreated ? posterStorageKey : null,
-        storyboardKey: storyboard ? storyboardStorageKey : null,
-        storyboard,
         waveformKey: waveform ? waveformStorageKey : null,
         waveform,
         script: script ? { blocks: script.blocks, characterCount: script.characterCount } : null,

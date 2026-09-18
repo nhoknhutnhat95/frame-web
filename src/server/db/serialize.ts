@@ -90,10 +90,6 @@ export function serializeAsset(
     })),
     renditionStatus: asset.renditionStatus ?? "done",
     renditionQueuedAt: asset.renditionQueuedAt ? dateToIso(asset.renditionQueuedAt) : null,
-    storyboard:
-      asset.storyboardKey && asset.storyboard
-        ? { url: `/api/assets/${id}/storyboard`, ...asset.storyboard }
-        : null,
     waveform:
       asset.waveformKey && asset.waveform
         ? { url: `/api/assets/${id}/waveform`, ...asset.waveform }

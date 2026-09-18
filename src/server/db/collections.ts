@@ -53,11 +53,6 @@ export interface AssetDocument {
   posterKey: string | null;
 
   /**
-   * The sprite sheet of frames the scrubber previews, and the geometry needed
-   * to index into it. Optional because nothing written before this existed has
-   * one, and a version without one simply shows no preview.
-   */
-  /**
    * Transcoded copies, and where the worker that makes them has got to.
    *
    * Absent on anything uploaded before this existed, and on anything the worker
@@ -80,20 +75,14 @@ export interface AssetDocument {
     storageKey: string;
   }> | null;
 
-  storyboardKey?: string | null;
-  storyboard?: {
-    columns: number;
-    rows: number;
-    count: number;
-    intervalMs: number;
-    tileWidth: number;
-    tileHeight: number;
-  } | null;
+  // Versions uploaded before D137 also carry `storyboardKey` and `storyboard`,
+  // for the frame strip that was dropped there. Nothing reads them, and the
+  // sheet they point at goes when the asset's directory is deleted.
 
   /**
-   * The audio answer to a storyboard: one wide image of the waveform, drawn
-   * across the whole duration. Without it an audio timeline is a plain bar and
-   * the only way to find the moment worth commenting on is to listen for it.
+   * One wide image of an audio waveform, drawn across the whole duration.
+   * Without it an audio timeline is a plain bar and the only way to find the
+   * moment worth commenting on is to listen for it.
    */
   waveformKey?: string | null;
   waveform?: { width: number; height: number } | null;

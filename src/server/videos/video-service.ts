@@ -39,7 +39,6 @@ import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
 import { NO_RATING, ratingsFor, type RatingSummary } from "@/server/videos/rating-service";
-import type { StoryboardDto } from "@/types/dto";
 import type { AssetDto } from "@/types/dto";
 
 /**
@@ -86,8 +85,6 @@ export interface VideoDto {
   /** What the current version is: a video, a sound, or a picture. */
   kind: MediaKind;
   posterUrl: string | null;
-  /** Frames for scrubbing the card's thumbnail, when the current version has them. */
-  storyboard: StoryboardDto | null;
   /** Null for anything without a timeline, which is to say for images. */
   durationMs: number | null;
   /**
@@ -732,13 +729,6 @@ async function decorateVideos(
       workflowStatus: status,
       kind: current ? mediaKindOf(current) : "video",
       posterUrl: current?.posterKey ? `/api/assets/${idToString(current._id)}/poster` : null,
-      storyboard:
-        current?.storyboardKey && current.storyboard
-          ? {
-              url: `/api/assets/${idToString(current._id)}/storyboard`,
-              ...current.storyboard,
-            }
-          : null,
       durationMs: current?.durationMs ?? null,
       width: current?.width ?? null,
       height: current?.height ?? null,

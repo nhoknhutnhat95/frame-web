@@ -39,7 +39,6 @@ function cardInClientReview(overrides: Partial<VideoSummaryDto> = {}): VideoSumm
     workflowStatus: "pending_client_review",
     kind: "video",
     posterUrl: null,
-    storyboard: null,
     durationMs: 1000,
     width: 1920,
     height: 1080,

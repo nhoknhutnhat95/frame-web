@@ -82,9 +82,9 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
  * How long to keep asking a server that is still finishing a file.
  *
  * Finishing is the one slow request: the chunks are assembled and hashed, then
- * the file is probed and its poster and storyboard cut. A big file on a slow
- * server outlasts the proxy in front of it — Cloudflare stops waiting at 125
- * seconds and answers 524 — while the server carries on and finishes anyway.
+ * the file is probed and its poster cut. A big file on a slow server outlasts
+ * the proxy in front of it — Cloudflare stops waiting at 125 seconds and
+ * answers 524 — while the server carries on and finishes anyway.
  * Half an hour is far beyond any finish measured here.
  */
 const FINISH_WAIT_MS = 30 * 60_000;

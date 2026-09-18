@@ -15,7 +15,6 @@
     "test:watch": "vitest",
     "test:e2e": "next build && playwright test",
     "db:indexes": "tsx --conditions react-server scripts/create-indexes.ts",
-    "backfill:storyboards": "tsx --conditions react-server scripts/backfill-storyboards.ts",
     "backfill:transcodable": "tsx --conditions react-server scripts/backfill-transcodable.ts",
     "transcodes:once": "tsx --conditions react-server scripts/process-transcodes.ts",
     "worker:transcodes": "tsx --conditions react-server scripts/process-transcodes.ts --watch",

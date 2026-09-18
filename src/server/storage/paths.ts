@@ -72,10 +72,6 @@ export function posterKey(projectId: string, assetId: string): string {
   return `${assetDirectoryKey(projectId, assetId)}/poster.jpg`;
 }
 
-export function storyboardKey(projectId: string, assetId: string): string {
-  return `${assetDirectoryKey(projectId, assetId)}/storyboard.jpg`;
-}
-
 /**
  * The waveform strip. PNG rather than JPEG because it is drawn white on a
  * transparent background, so the screen can tint it to match either theme.

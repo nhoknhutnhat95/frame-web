@@ -5,8 +5,8 @@ import { createActor, createProject, uploadVideo, waitForUploadsToSettle } from 
  * An upload whose last answer is lost on the way back.
  *
  * Finishing an upload is one request that does the slow part — assembling the
- * file, probing it, cutting its poster and storyboard — and the proxy in front
- * does not wait for it forever. Cloudflare answers 524 after 125 seconds while
+ * file, probing it, cutting its poster — and the proxy in front does not wait
+ * for it forever. Cloudflare answers 524 after 125 seconds while
  * the server behind it carries on and finishes the upload anyway. The tray took
  * the 524 at its word: it called the upload failed and offered a retry that
  * would have sent the whole file again as a second copy, and a reload showed
