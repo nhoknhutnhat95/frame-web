@@ -23,7 +23,10 @@ async function main() {
   const apply = process.argv.includes("--apply");
   const db = await getDb();
 
-  const users = await db.collection("user").find({}, { projection: { _id: 1 } }).toArray();
+  const users = await db
+    .collection("user")
+    .find({}, { projection: { _id: 1 } })
+    .toArray();
   const ids = users.map((user) => user._id);
 
   const accounts = await db.collection("account").countDocuments({ userId: { $nin: ids } });
@@ -40,7 +43,9 @@ async function main() {
   const removedAccounts = await db.collection("account").deleteMany({ userId: { $nin: ids } });
   const removedSessions = await db.collection("session").deleteMany({ userId: { $nin: ids } });
 
-  console.log(`\nRemoved ${removedAccounts.deletedCount} accounts and ${removedSessions.deletedCount} sessions.`);
+  console.log(
+    `\nRemoved ${removedAccounts.deletedCount} accounts and ${removedSessions.deletedCount} sessions.`,
+  );
 }
 
 main()
