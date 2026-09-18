@@ -3827,3 +3827,49 @@ because the switch comes from an environment parsed once per process. Five
 mutations — no off branch, height instead of short side, odd heights, the
 upload ignoring the switch, the heartbeat ignoring it — each turned its own test
 red. E2E runs with the default, so the ladder specs are unchanged.
+
+## D136 — The upload tray waits out a gateway that stopped waiting
+
+**The report.** On the server, a large upload finished its chunks and then
+showed "Thất bại — Có lỗi xảy ra. Hãy thử lại."; the console said the
+`/complete` request got a 524. A reload showed the file there, finished.
+
+**The cause.** The public name is proxied by Cloudflare — its addresses in
+DNS, `Server: cloudflare` on every response — and 524 is Cloudflare's origin
+timeout: it stops waiting after 125 seconds, and only Enterprise can change
+that. `/complete` does the slow part of an upload in one request, assembling
+and hashing the chunks, probing the file and cutting its poster and
+storyboard. Next carries on after the client has gone, so the server finished
+the upload while the browser was told it had failed — and the retry the tray
+offered would have sent the whole file again as a second card.
+
+**Why the server took that long is not settled here.** The same file — 1.36
+GB, 96 minutes of 1080p60 AV1 — finishes in 3.7 seconds on the development
+machine, measured with the app's own functions: 1.7 to assemble, hash and
+fsync, 1.7 for the storyboard. The server took more than 125. Its disk, an
+antivirus scanning a freshly written 1.4 GB file every time a step opens it,
+or a transcode running at the same time would each account for it. The fix
+does not depend on which.
+
+**The fix, in the web client.** `finishUpload` treats a lost answer — a
+dropped connection, a 502–504, any of Cloudflare's 520–527 — as a question
+still open. It reads the session, which is the server's own record, and asks
+`/complete` again, which is safe to repeat: a completed session hands back the
+same asset, and one still at work answers 409 with `UPLOAD_SESSION_STATE`. A
+session that has ended — error, cancelled, expired — stops the wait with a
+pointer to the card, where the reason is shown. A refusal from the app itself
+is reported at once, as before. After half an hour it gives up, saying the
+server may still finish.
+
+**Why not make `/complete` asynchronous.** That is the fix that would cover the
+mobile app too, but it changes the API the app calls, the app is not changed
+from here, and a finish moved off the request needs recovering when the
+process dies halfway through it. The client-side wait needs neither, and
+fixes what was reported. The mobile app still reads a 524 as a failure.
+
+**Tested.** Eight unit cases with `fetch` scripted step by step, and an E2E
+spec that reproduces the edge exactly: every upload's first `/complete` is
+passed through to the real server and carried out in full, and the browser is
+then answered 524. Mutations: the old one-shot `/complete` turned the E2E spec
+red; treating every lost answer as a failure turned three unit cases red; and
+dropping the check for an ended session turned its own case red.

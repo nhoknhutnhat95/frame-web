@@ -1,5 +1,6 @@
 import { UPLOAD_MAX_CONCURRENT_CHUNKS, UPLOAD_MAX_RETRIES } from "@/lib/constants";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { ERROR_CODES } from "@/lib/errors";
 import { mimeTypeForFile } from "@/lib/media-kind";
 import type { AssetDto } from "@/types/dto";
 import type { UploadSessionResponse } from "@/schemas/upload";
@@ -55,6 +56,113 @@ class CancelledError extends Error {
   constructor() {
     super("Đã huỷ tải lên");
     this.name = "CancelledError";
+  }
+}
+
+/** A wait that ends early, as a cancellation, when the upload is cancelled. */
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal.aborted) {
+      reject(new CancelledError());
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new CancelledError());
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+/**
+ * How long to keep asking a server that is still finishing a file.
+ *
+ * Finishing is the one slow request: the chunks are assembled and hashed, then
+ * the file is probed and its poster and storyboard cut. A big file on a slow
+ * server outlasts the proxy in front of it — Cloudflare stops waiting at 125
+ * seconds and answers 524 — while the server carries on and finishes anyway.
+ * Half an hour is far beyond any finish measured here.
+ */
+const FINISH_WAIT_MS = 30 * 60_000;
+const FINISH_POLL_MS = 3_000;
+
+/** A gateway that gave up, rather than the app answering: 502–504, or 520–527. */
+const GATEWAY_STATUSES = new Set([502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527]);
+
+/** Where a session has stopped for good; asking again cannot change it. */
+const ENDED_STATUSES = new Set(["error", "cancelled", "expired"]);
+
+/**
+ * Whether a failed request left its question open instead of answering it.
+ *
+ * A dropped connection, or a gateway's error page, says nothing about the
+ * upload: the request may have been carried out in full behind it. A refusal
+ * from the app itself comes as JSON with a code of its own, and is an answer.
+ */
+function answerWasLost(error: unknown): boolean {
+  if (!(error instanceof ApiClientError)) return false;
+  return error.code === "NETWORK_ERROR" || GATEWAY_STATUSES.has(error.status);
+}
+
+/**
+ * Asks the server to finish an upload, and keeps asking until it has.
+ *
+ * `/complete` can be asked again safely. Once the session is completed it hands
+ * back the same asset, and while an earlier call is still at work it answers
+ * 409 with UPLOAD_SESSION_STATE. So a lost answer is followed by a look at the
+ * session — the server's own record, not a proxy's — and then by asking again,
+ * which returns the finished asset, says it is still going, or starts a finish
+ * whose first request never arrived.
+ *
+ * Before this, a 524 read as a failed upload. The tray said so and offered a
+ * retry, which would have sent the whole file again as a second copy of it,
+ * while a reload showed the first had been there all along.
+ */
+export async function finishUpload(
+  uploadId: string,
+  signal: AbortSignal,
+  timing: { waitMs?: number; pollMs?: number } = {},
+): Promise<AssetDto> {
+  const deadline = Date.now() + (timing.waitMs ?? FINISH_WAIT_MS);
+  const pollMs = timing.pollMs ?? FINISH_POLL_MS;
+
+  for (;;) {
+    try {
+      return await apiFetch<AssetDto>(`/api/uploads/${uploadId}/complete`, { method: "POST" });
+    } catch (error) {
+      if (signal.aborted) throw new CancelledError();
+      const stillFinishing =
+        error instanceof ApiClientError && error.code === ERROR_CODES.UPLOAD_SESSION_STATE;
+      if (!stillFinishing && !answerWasLost(error)) throw error;
+    }
+
+    if (Date.now() >= deadline) {
+      throw new ApiClientError(
+        ERROR_CODES.INTERNAL_ERROR,
+        "Máy chủ vẫn đang xử lý tệp này. Tải lại trang sau ít phút để xem nó.",
+        0,
+      );
+    }
+    await pause(pollMs, signal);
+
+    const session = await apiFetch<UploadSessionResponse>(`/api/uploads/${uploadId}`, {
+      signal,
+    }).catch((error: unknown) => {
+      if (signal.aborted) throw new CancelledError();
+      if (answerWasLost(error)) return null;
+      throw error;
+    });
+    if (session && ENDED_STATUSES.has(session.status)) {
+      throw new ApiClientError(
+        ERROR_CODES.UPLOAD_SESSION_STATE,
+        "Máy chủ không xử lý được tệp này. Lý do hiện trên thẻ nội dung.",
+        409,
+      );
+    }
   }
 }
 
@@ -185,9 +293,8 @@ export function startUpload({
 
       report({ phase: "finalizing", uploadedBytes: totalBytes });
 
-      const asset = await apiFetch<AssetDto>(`/api/uploads/${session.uploadId}/complete`, {
-        method: "POST",
-      });
+      // Not one request but however many it takes: see finishUpload.
+      const asset = await finishUpload(session.uploadId, controller.signal);
 
       // Every byte arrived, but the server may still have rejected the file —
       // an unplayable codec comes back as a completed request describing a

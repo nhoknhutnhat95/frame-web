@@ -442,6 +442,27 @@ location / {
 }
 ```
 
+`client_max_body_size` has to stay above `UPLOAD_CHUNK_BYTES`: raise it with
+the chunk size, or every upload fails on its first chunk with a 413.
+
+### Behind Cloudflare
+
+With the public name proxied by Cloudflare (orange cloud), three limits come
+from Cloudflare rather than from anything configured here:
+
+- **125 seconds.** Cloudflare stops waiting for a response after that and
+  answers 524; only Enterprise can raise it. The server carries on regardless,
+  so the request is done even though the browser is told otherwise. Finishing
+  a large upload on a slow server has taken longer than this, and the web
+  upload tray now waits it out (D136). The mobile app does not, and reports
+  such an upload as failed when it has in fact arrived.
+- **100 MB per request** on the Free and Pro plans. `UPLOAD_CHUNK_BYTES` is at
+  most 64 MiB, so a chunk always fits.
+- **The visitor's address** reaches the origin in `CF-Connecting-IP`. Whatever
+  stands between Cloudflare and Next must put that address, alone, in
+  `X-Forwarded-For` — its own peer is a Cloudflare edge that many visitors
+  share, and sign-in would share one allowance among them.
+
 ## The first administrator
 
 Sign up through the interface, then:
