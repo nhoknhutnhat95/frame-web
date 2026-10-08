@@ -36,9 +36,16 @@ describe("zod speaks Vietnamese", () => {
 
   it("answers the sign-in form in Vietnamese, written message or not", () => {
     // The screen that put this on the map. Each of these renders under a field.
-    expect(messageOf(signInSchema.safeParse({ email: "khong-phai-email", password: "x" }))).toBe(
-      "Email không hợp lệ",
-    );
+    // Named the way the label names it, and saying the shape: the label alone
+    // invites "tuan", and "không hợp lệ" would not say what is wrong with it.
+    for (const name of ["tuan", "tuan@congty", "khong-phai-email"]) {
+      expect(messageOf(signInSchema.safeParse({ email: name, password: "x" })), name).toBe(
+        "Tên đăng nhập phải có dạng ban@congty.com",
+      );
+    }
+    expect(
+      messageOf(signUpSchema.safeParse({ name: "A", email: "tuan", password: "d".repeat(9) })),
+    ).toBe("Tên đăng nhập phải có dạng ban@congty.com");
     expect(
       messageOf(signUpSchema.safeParse({ name: "A", email: "a@b.co", password: "ngan" })),
     ).toBe("Mật khẩu cần ít nhất 8 ký tự");

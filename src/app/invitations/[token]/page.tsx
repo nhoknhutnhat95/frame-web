@@ -101,7 +101,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
       <Shell
         icon={<UserPlus className="size-6 text-primary" aria-hidden />}
         title={`Bạn được mời vào "${detail.projectName}"`}
-        description={`Được mời${invitedBy} với vai trò ${roles}. Đăng nhập bằng ${detail.email} để tham gia — lời mời chỉ dùng được với địa chỉ đó.`}
+        description={`Được mời${invitedBy} với vai trò ${roles}. Đăng nhập bằng ${detail.email} để tham gia — lời mời chỉ dùng được với tên đăng nhập đó.`}
       >
         <div className="flex flex-col gap-2">
           <Button asChild className="w-full">
@@ -120,7 +120,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
       <Shell
         icon={<CircleAlert className="size-6 text-destructive" aria-hidden />}
         title="Lời mời này dành cho một tài khoản khác"
-        description={`Nó được gửi tới ${detail.email}. Hãy đăng nhập bằng địa chỉ đó để vào "${detail.projectName}".`}
+        description={`Nó dành cho ${detail.email}. Hãy đăng nhập bằng tên đó để vào "${detail.projectName}".`}
       >
         <Button asChild variant="outline" className="w-full">
           <Link href="/projects">Về danh sách dự án của bạn</Link>

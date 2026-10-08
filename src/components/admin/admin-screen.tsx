@@ -249,7 +249,7 @@ function CreateUserDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="admin-email">Email</Label>
+            <Label htmlFor="admin-email">Tên đăng nhập</Label>
             <Input
               id="admin-email"
               type="email"

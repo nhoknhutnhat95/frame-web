@@ -23,8 +23,15 @@ test("a signed-out deep link goes to sign-in and comes back", async ({ browser }
   await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(deepLink)}`));
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
 
+  // The field is called a login name, which invites a bare one. It is refused
+  // under the field, in words that say what one looks like.
+  await page.getByLabel("Tên đăng nhập").fill("tuan");
+  await page.getByLabel("Mật khẩu").fill(actor.account.password);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(page.getByText("Tên đăng nhập phải có dạng ban@congty.com")).toBeVisible();
+
   // Signing in returns to what they were trying to reach, not to the home page.
-  await page.getByLabel("Email").fill(actor.account.email);
+  await page.getByLabel("Tên đăng nhập").fill(actor.account.email);
   await page.getByLabel("Mật khẩu").fill(actor.account.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 

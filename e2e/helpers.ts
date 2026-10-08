@@ -21,7 +21,7 @@ export function makeAccount(prefix: string): TestAccount {
 export async function signUp(page: Page, account: TestAccount): Promise<void> {
   await page.goto("/sign-up");
   await page.getByLabel("Họ tên").fill(account.name);
-  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Tên đăng nhập").fill(account.email);
   await page.getByLabel("Mật khẩu").fill(account.password);
   await page.getByRole("button", { name: "Tạo tài khoản" }).click();
   await page.waitForURL(/\/projects/, { timeout: 30_000 });
@@ -29,7 +29,7 @@ export async function signUp(page: Page, account: TestAccount): Promise<void> {
 
 export async function signIn(page: Page, account: TestAccount): Promise<void> {
   await page.goto("/sign-in");
-  await page.getByLabel("Email").fill(account.email);
+  await page.getByLabel("Tên đăng nhập").fill(account.email);
   await page.getByLabel("Mật khẩu").fill(account.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
   await page.waitForURL(/\/projects/, { timeout: 30_000 });

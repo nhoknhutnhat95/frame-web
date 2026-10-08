@@ -57,9 +57,11 @@ describe("creating an account", () => {
     await expect(make({ password: "1" })).resolves.toBeDefined();
   });
 
-  it("refuses an email somebody already has", async () => {
+  it("refuses a login name somebody already has", async () => {
     await make();
-    await expect(make({ name: "Someone Else" })).rejects.toThrow(/đã có người dùng địa chỉ email/i);
+    await expect(make({ name: "Someone Else" })).rejects.toThrow(
+      /đã có người dùng tên đăng nhập đó/i,
+    );
   });
 
   it("grants the administrator role when asked, and lists it", async () => {

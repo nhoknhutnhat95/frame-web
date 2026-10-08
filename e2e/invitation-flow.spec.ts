@@ -25,7 +25,8 @@ test("an invited person signs up through the link and joins the project", async 
   await admin.page.getByRole("button", { name: /Mời/i }).first().click();
 
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel(/Email/i).fill(invitee.email);
+
+  await dialog.getByLabel("Tên đăng nhập").fill(invitee.email);
   await dialog
     .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
     .first()
@@ -60,8 +61,8 @@ test("an invited person signs up through the link and joins the project", async 
 
   // Filled in place rather than through the shared helper: that one navigates
   // to /sign-up itself, which would drop the ?next= carrying us back here.
-  await guest.getByLabel("Tên").fill(invitee.name);
-  await guest.getByLabel("Email").fill(invitee.email);
+  await guest.getByLabel("Họ tên").fill(invitee.name);
+  await guest.getByLabel("Tên đăng nhập").fill(invitee.email);
   await guest.getByLabel("Mật khẩu").fill(invitee.password);
   await guest.getByRole("button", { name: "Tạo tài khoản" }).click();
 
@@ -99,7 +100,7 @@ test("an invitation reaches an existing account without the link", async ({ brow
     await admin.page.getByRole("button", { name: /Mời/i }).first().click();
 
     const dialog = admin.page.getByRole("dialog");
-    await dialog.getByLabel(/Email/i).fill(email);
+    await dialog.getByLabel("Tên đăng nhập").fill(email);
     await dialog
       .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
       .first()

@@ -103,12 +103,12 @@ export function AuthForm({ mode }: AuthFormProps) {
             });
 
       if (result.error) {
-        // Deliberately generic: a precise message would confirm whether an
-        // address is registered.
+        // Deliberately generic: a precise message would confirm whether a
+        // login name is registered.
         setFormError(
           mode === "sign-up"
-            ? "Không tạo được tài khoản đó. Thử một địa chỉ email khác."
-            : "Email hoặc mật khẩu không khớp với tài khoản nào.",
+            ? "Không tạo được tài khoản đó. Thử một tên đăng nhập khác."
+            : "Tên đăng nhập hoặc mật khẩu không khớp với tài khoản nào.",
         );
         return;
       }
@@ -156,7 +156,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">Tên đăng nhập</Label>
         <Input
           id="email"
           name="email"

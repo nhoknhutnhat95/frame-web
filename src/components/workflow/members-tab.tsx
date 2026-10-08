@@ -147,7 +147,7 @@ export function MembersTab({
                     ) : null}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {member.email ?? "Không có email"}
+                    {member.email ?? "Không có tên đăng nhập"}
                     {member.roles.length > 0
                       ? ` · ${member.roles.map((role) => ROLE_LABELS[role]).join(", ")}`
                       : ""}
@@ -325,7 +325,7 @@ function InviteDialog({
         <DialogHeader>
           <DialogTitle>Mời vào dự án này</DialogTitle>
           <DialogDescription>
-            Người được mời phải đăng nhập bằng đúng email này thì mới tham gia được.
+            Người được mời phải đăng nhập bằng đúng tên này thì mới tham gia được.
           </DialogDescription>
         </DialogHeader>
 
@@ -350,7 +350,7 @@ function InviteDialog({
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="invite-email">Email</Label>
+              <Label htmlFor="invite-email">Tên đăng nhập</Label>
               <Input
                 id="invite-email"
                 type="email"

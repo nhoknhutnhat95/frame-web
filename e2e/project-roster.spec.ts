@@ -32,7 +32,7 @@ test("a reviewer sees the roster and none of the controls that change it", async
   await admin.page.goto(`/projects/${projectId}?tab=members`);
   await admin.page.getByRole("button", { name: /Mời/i }).first().click();
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel(/Email/i).fill("roster-guest@example.com");
+  await dialog.getByLabel("Tên đăng nhập").fill("roster-guest@example.com");
   await dialog
     .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
     .first()
@@ -140,7 +140,7 @@ test("the invite dialog opens empty every time", async ({ browser }) => {
   // default so that carrying it over would show.
   await admin.page.getByRole("button", { name: /^Mời/ }).click();
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel(/Email/i).fill("first@example.com");
+  await dialog.getByLabel("Tên đăng nhập").fill("first@example.com");
   await dialog.getByText("Quản trị dự án").click();
   await dialog.getByRole("button", { name: /Tạo lời mời/ }).click();
   await expect(dialog.locator("input[readonly]")).toBeVisible({ timeout: 20_000 });
@@ -154,7 +154,7 @@ test("the invite dialog opens empty every time", async ({ browser }) => {
   await admin.page.getByRole("button", { name: /^Mời/ }).click();
   const second = admin.page.getByRole("dialog");
   await expect(second.locator("input[readonly]")).toHaveCount(0);
-  await expect(second.getByLabel(/Email/i)).toHaveValue("");
+  await expect(second.getByLabel("Tên đăng nhập")).toHaveValue("");
 
   // And on the role it starts on rather than the one last handed out.
   await expect(second.getByRole("checkbox").first()).not.toBeChecked();

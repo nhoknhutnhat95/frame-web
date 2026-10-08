@@ -55,10 +55,11 @@ test("an administrator creates an account that can sign in", async ({ browser })
 
   const dialog = admin.page.getByRole("dialog");
   await dialog.getByLabel("Họ tên").fill("Made By Admin");
-  await dialog.getByLabel("Email").fill(email);
   // Three characters, which sign-up would refuse. An administrator handing
   // somebody their first password is a different act from choosing your own.
   await dialog.getByLabel("Mật khẩu", { exact: true }).fill("111");
+
+  await dialog.getByLabel("Tên đăng nhập").fill(email);
   await dialog.getByRole("button", { name: "Tạo" }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 

@@ -24,6 +24,7 @@ import {
 import { idToString } from "@/server/db/serialize";
 import { resolveUserNames } from "@/server/db/users";
 import { PROJECT_ROLES } from "@/server/permissions/role-definitions";
+import { LOGIN_NAME_SHAPE } from "@/schemas/auth";
 
 /**
  * Project membership and invitations.
@@ -349,7 +350,7 @@ export async function createInvitation(input: {
 }): Promise<CreateInvitationResult> {
   const roles = assertValidRoles(input.roles);
   const emailNormalized = normalizeEmail(input.email);
-  if (!emailNormalized.includes("@")) throw validationFailed("Nhập một địa chỉ email hợp lệ");
+  if (!emailNormalized.includes("@")) throw validationFailed(LOGIN_NAME_SHAPE);
 
   const invitations = await projectInvitationsCollection();
   const token = generateInvitationToken();
@@ -468,7 +469,7 @@ export async function acceptInvitation(
     throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã hết hạn", 410);
   }
   if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
-    throw forbidden("Lời mời này được gửi tới một địa chỉ email khác");
+    throw forbidden("Lời mời này dành cho một tên đăng nhập khác");
   }
 
   return redeem(invitation, input.userId);
