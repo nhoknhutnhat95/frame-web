@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { clearTestDatabase, ensureTestDatabase } from "@/test/helpers/db";
-import { closeMongoClient } from "@/server/db/mongodb";
+import { closeMongoClient, getDb } from "@/server/db/mongodb";
 import { authUsersCollection } from "@/server/db/collections";
 import { getAuth } from "@/server/auth/auth";
+import { giveAccountsLoginNames } from "@/server/migrations/login-names";
 
 /**
  * Signing up and signing in by login name, through Better Auth itself.
@@ -98,6 +99,38 @@ describe("signing in", () => {
       const signedIn = await auth.api.signInUsername({ body: { username, password: PASSWORD } });
       expect(signedIn?.user.id, username).toBe(created.user.id);
     }
+  });
+
+  it("still lets an older account in by the address it was made with", async () => {
+    // Made the way accounts were before login names: an address and no name.
+    const auth = await getAuth();
+    const context = await auth.$context;
+    const legacy = await context.internalAdapter.createUser({
+      name: "Người Cũ",
+      email: "cu@congty.com",
+      emailVerified: true,
+    });
+    await context.internalAdapter.createAccount({
+      userId: String(legacy.id),
+      providerId: "credential",
+      accountId: String(legacy.id),
+      password: await context.password.hash(PASSWORD),
+    });
+
+    await giveAccountsLoginNames(await getDb());
+
+    // The name it was given works...
+    const byName = await auth.api.signInUsername({
+      body: { username: "cu", password: PASSWORD },
+    });
+    expect(byName?.user.id).toBe(String(legacy.id));
+
+    // ...and so does what its owner has saved in their browser.
+    const byAddress = await auth.api.signInEmail({
+      body: { email: "cu@congty.com", password: PASSWORD },
+    });
+    expect(byAddress.user.id).toBe(String(legacy.id));
+    expect(byAddress.user).toMatchObject({ username: "cu" });
   });
 });
 

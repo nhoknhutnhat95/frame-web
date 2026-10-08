@@ -133,7 +133,7 @@ missing, so A–Z quietly falls back to byte order. It also runs the migrations
 that have to precede an index, which is why it is a step rather than a
 convenience.
 
-It is idempotent and prints what it created — 54 lines at the time of writing.
+It is idempotent and prints what it created — 56 lines at the time of writing.
 It is also the best smoke test at this point: it loads `.env` through `env.ts`,
 which fails fast and names every variable that is missing or malformed, and
 then it connects. If this passes, the configuration and the database are both
@@ -259,6 +259,32 @@ exists, it is still chosen by the planner, and it quietly stops doing its job.
 | Screen and worker disagree about a deadline            | Worker not restarted after a deploy — see the admin worker page                                                                                |
 | Workers report "never seen" and their logs are empty   | PM2 is loading the `tsx` shim as JavaScript. It needs `exec_mode: "fork"` and `interpreter: "none"`, both of which `ecosystem.config.cjs` sets |
 | Every write takes about two seconds, reads are instant | The replica set is acknowledging majority writes only on its heartbeat. Compare `w:1` against `w:majority` directly before blaming the app     |
+
+## Accounts from before login names
+
+An account signs in with a login name — `tuan`, `ngoc.anh` — not an address.
+An installation that ran before that has accounts keyed on the address they
+signed up with, and `pnpm db:indexes` names them the first time it runs on the
+new build: each gets the part of its address before the `@`, the older account
+keeping the name where two would share it. It prints what it did, once:
+
+```text
+Gave a login name to 3 account(s) made before there were any:
+  tuan    was tuan@congty.vn  (Tuấn A)
+  tuan2   was tuan@khach.vn  (Tuấn B)
+  ngoc    was ngoc@congty.vn  (Ngọc)
+  The old address still signs each of them in.
+```
+
+Keep that output, or read the names off the admin area's user list afterwards.
+Nobody is locked out in the meantime: the address somebody has saved in their
+browser goes on working at sign-in, for those accounts only. Everything on
+screen calls them by the new name, and it is the name to type to invite them.
+
+Invitations were made out to an address too. One whose address had an account
+now waits for that account under its new name. An open one whose address had
+none is revoked, because the name its invitee will pick cannot be known —
+invite those people again, by login name.
 
 ## Docker instead
 

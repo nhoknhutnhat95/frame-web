@@ -3,6 +3,7 @@ import type { Collection, CreateIndexesOptions, Db, Document, IndexSpecification
 import { COLLECTION_NAMES, PHASE2_COLLECTION_NAMES } from "@/server/db/collections";
 import { NAME_COLLATION } from "@/server/db/collation";
 import { getDb } from "@/server/db/mongodb";
+import { giveAccountsLoginNames, type LoginNamesReport } from "@/server/migrations/login-names";
 import { mergeDuplicatePreferences } from "@/server/migrations/merge-notification-preferences";
 
 /** Mongo's way of saying an index of this name already exists, defined differently. */
@@ -55,7 +56,13 @@ async function retireIndex(collection: Collection<Document>, name: string): Prom
  * Index definitions, applied by `pnpm db:indexes` and by the seed script.
  * `createIndex` is idempotent, so running this repeatedly is safe.
  */
-export async function createIndexes(database?: Db): Promise<string[]> {
+export async function createIndexes(
+  database?: Db,
+  options: {
+    /** Told which accounts were named by this run, so a script can say so. */
+    onLoginNames?: (report: LoginNamesReport) => void;
+  } = {},
+): Promise<string[]> {
   const db = database ?? (await getDb());
   const created: string[] = [];
 
@@ -135,6 +142,33 @@ export async function createIndexes(database?: Db): Promise<string[]> {
     projectMembers.createIndex({ projectId: 1, roles: 1 }),
   );
 
+  // An account is known by its login name, and so is who an invitation is for.
+  // Accounts and invitations from before that are given one first: the unique
+  // index cannot be built over accounts that share a name, and an account with
+  // none is one nobody can invite. Better Auth checks a new name against the
+  // collection before it writes, which two sign-ups at once can both pass; the
+  // index is what makes the second of them fail.
+  //
+  // Partial, because a row with no name at all is not a duplicate of another:
+  // fixtures write such rows, and the migration has just removed every real one.
+  await record("login_names.migrate", async () => {
+    const report = await giveAccountsLoginNames(db);
+    options.onLoginNames?.(report);
+    return String(report.named.length);
+  });
+  const accounts = db.collection(COLLECTION_NAMES.authUsers);
+  await record("user.username", () =>
+    replaceIndex(
+      accounts,
+      { username: 1 },
+      {
+        name: "user_username",
+        unique: true,
+        partialFilterExpression: { username: { $type: "string" } },
+      },
+    ),
+  );
+
   const invitations = db.collection(PHASE2_COLLECTION_NAMES.projectInvitations);
   await record("project_invitations.tokenHash", () =>
     invitations.createIndex({ tokenHash: 1 }, { unique: true }),
@@ -142,8 +176,11 @@ export async function createIndexes(database?: Db): Promise<string[]> {
   await record("project_invitations.byProject", () =>
     invitations.createIndex({ projectId: 1, createdAt: -1 }),
   );
-  await record("project_invitations.byEmail", () =>
-    invitations.createIndex({ emailNormalized: 1, projectId: 1 }),
+  // Keyed on the address an invitation used to be made out to, a field the
+  // migration above has just removed from every row.
+  await retireIndex(invitations, "emailNormalized_1_projectId_1");
+  await record("project_invitations.byUsername", () =>
+    invitations.createIndex({ username: 1, projectId: 1 }),
   );
 
   const videos = db.collection(PHASE2_COLLECTION_NAMES.videos);

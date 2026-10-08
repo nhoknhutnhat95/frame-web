@@ -542,6 +542,11 @@ All three restart every time, for the reason
 [DEPLOY.md](DEPLOY.md#every-deployment-after) gives: a worker keeps the code it
 started with.
 
+**The first deployment with login names** names every existing account when
+`pnpm db:indexes` runs, and prints the names it gave — once. Read
+[Accounts from before login names](DEPLOY.md#accounts-from-before-login-names)
+before that deployment: the output is what tells you what to tell people.
+
 **An encode in progress** is abandoned by the stop, not failed. Ctrl+C reaches
 the worker but not the ffmpeg it started, so the video is left claimed rather
 than marked broken, and the worker takes it back once the claim goes stale —

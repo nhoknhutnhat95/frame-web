@@ -4055,3 +4055,115 @@ invitation's refusal in their old words, either route refusing in its schema
 again, and the invitation button waiting for an `@` — each turned its test
 red. No label was put back as a mutation: the specs find the fields by it, the
 sign-up helper every spec starts with among them, so nothing could pass.
+
+## D140 — An account signs in with a login name, not an address
+
+**The ask.** D139 changed what the field is called and kept an address under
+it. The answer to that was that an address is still misread — as something
+that has to be real, has to be somebody's, has to be reachable — and that the
+thing should simply be a login name. So it is one now, and most of what D139
+says did not change no longer holds.
+
+**What an account is known by.** `username` on the Better Auth user, written by
+its username plugin and read everywhere an account is named: the session, the
+account menu, the administrator's list, the member list, the audit log. Two to
+thirty of unaccented letters, digits, dot, underscore and hyphen, stored
+lowered, so `Tuan` and `tuan` are one account. Unaccented on purpose: a name
+with a diacritic can be typed two ways that look identical and compare unequal,
+and the person locked out by that cannot see why. One function decides,
+`isLoginName`, and the sign-up form, the two services that make or invite a
+name and the plugin's own check at the door all call it. A name one of them
+let through and another refused would be an account nobody can get into.
+
+**The address that is left.** Better Auth's user has a required, unique
+`email`, and its sign-up checks the shape of one. Every new account gets
+`<uuid>@login.invalid`: random, so it says nothing about the account and never
+collides, under a top-level domain reserved for names that must not resolve.
+A hook on `/sign-up/email` writes it over whatever the request carried and
+refuses a request with no login name, so neither a real address nor a nameless
+account can be made through the API. Nothing of ours reads it back and no
+screen shows it; Better Auth's own session response still carries it, as it
+carries the rest of the user.
+
+**Signing in.** `/sign-in/username`, and the form asks only that something was
+typed: a name that does not exist is told so in the words a wrong password
+gets. One exception is kept on purpose. A login name cannot contain an `@`, so
+a value that does can only be the address an older account was made with, and
+the form sends it to `/sign-in/email`, which still answers. Without that, the
+first thing the new build would do is refuse everybody whose browser has the
+old address saved — the administrator included, who would then have no way in
+to find out what their login name had become.
+
+**Not the holder's to change.** The plugin lets a signed-in account take a new
+name through `/update-user`. Invitations are made out to a name and the audit
+log calls accounts by one, so the same hook refuses it.
+
+**Invitations.** Made out to a login name, in a field called `username`. The
+name may be nobody's yet, as an address could be: the invitation waits and the
+account that signs up under it finds it. That is the trust there always was —
+addresses were never verified, so whoever signed up under one got what was
+sent to it.
+
+**Installations that already have people in them.** `pnpm db:indexes` runs a
+migration before it builds the unique index on the name, because the index
+cannot be built over accounts that share one and an account with none cannot
+be invited. Each existing account gets the part of its address before the `@`;
+where two would share it the older keeps it and the newer gets a number. The
+address is left in place, which is what the exception above signs in with. An
+invitation whose address was an account's is made out to that account's new
+name. One whose address was nobody's is not guessed at — the guess would hand
+it to whoever happens to hold that name — so it keeps the address as written,
+which no account can have, and is revoked if it was still open. The script
+prints every name it gave, once; a second run finds nothing.
+
+**What callers see.** `username` where the API said `email`: the
+administrator's user list and create request, the member and invitation lists,
+the invitation request and preview. `DEMO_EMAIL` is `DEMO_LOGIN`. The mobile
+app was left alone, as asked. It posts to `/sign-in/email` after its own check
+for an address, so it goes on signing in the accounts made before this and
+cannot sign in one made after, and its member list reads a field that is no
+longer sent.
+
+**Not done.** Changing a login name. There is no screen for it, as there was
+none for changing an address; a name the migration numbered can be changed
+only in the database until there is. And a session cached in its cookie across
+the deployment carries no name for up to five minutes: it is shown blank and
+matches no invitation, which is the reason an empty name is never compared.
+
+**Tested.** Unit: what is and is not a login name, that it is lowered, that the
+sentence refusing one states every part of the rule, and the two forms'
+schemas. Integration, through `auth.api` so that the hooks and handlers are
+Better Auth's own: sign-up by name; the address in the request thrown away;
+sign-up refused with no name or with an address for one; a taken name refused
+whatever the capitals; sign-in by name; every name the rule allows taken at the
+door; an older account signed in by its new name and by its old address; a
+rename refused while a change of display name still goes through. The
+administrator's service: an account that signs in through the endpoint, its
+placeholder address, the refusals, the list. Invitations: the refusals, the
+lowering, and an account with no name offered nothing, even by a row made out
+to nothing. The migration: the names, a shared name, a name already taken, the
+fallbacks, a second run, the unique index built over the result and refusing a
+duplicate, and each of the three things that can happen to an invitation. The
+script itself was run twice over a throwaway database of old-style accounts: it
+named them and printed the names, and said nothing the second time. E2E: every
+spec signs up and signs in by name; a wrong name and a wrong password get the
+same words; capitals do not matter; the sign-up form refuses an address; an old
+address signs its account in and the menu inside shows the name and not the
+address; the administrator's dialog and the invitation dialog refuse an address
+and say what a name is.
+
+Mutations — a name allowed an `@`, or one letter, or kept as typed; sign-up
+keeping the address it was sent, or not asking for a name; an account allowed
+to rename itself; the administrator's service giving an address made from the
+name, or not checking the name is free, or not checking its shape; the list
+answering with the address; an invitation made out to anything; two empty names
+counted a match; an account with no name asked what was waiting for it; the
+migration guessing a name for an invitation nobody owned, leaving one open,
+letting the newer account keep a shared name, forgetting names already taken,
+replacing the old address, following the spelling instead of the account,
+leaving the old field behind; the index not unique; index creation skipping the
+migration; the plus-tag dropped; and the form no longer taking an old address —
+each turned a test red. One did not at first: with the plugin's own validator
+in place of ours every test still passed, because none used a hyphen or a
+two-letter name at the door. A test that does was added, and it catches that
+and the plugin's own minimum length.
