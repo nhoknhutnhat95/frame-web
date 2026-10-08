@@ -3998,3 +3998,60 @@ dropping the limit, never renewing, renewing released claims, "running" timed
 out like the queue, any running claim trusted, a limit equal to the length, the
 serializer passing the raw status, and four in the backfill — each turned its
 test red.
+
+## D139 — What you sign in with is called a login name
+
+**The ask.** Say "tên đăng nhập" instead of "Email" on the sign-in form, on the
+form an administrator makes an account with, and wherever else the interface
+names the same thing.
+
+**Why it reads right.** Nothing here sends mail: an invitation is a link
+somebody copies, and a password is one an administrator hands over. So to the
+people using the app the address was never somewhere to be reached, only what
+they type to get in — and on an installation where an administrator makes
+every account, it is whatever the administrator made up.
+
+**What changed.** The label on sign-in and sign-up, in the administrator's
+new-user dialog, and in the invitation dialog. And the sentences that named the
+field: both failures on the sign-in form, the invitation dialog's description,
+the two states of the invitation page that tell you which account to use, the
+member row with nothing to show, and the server's three refusals.
+
+**What did not.** It is still an address. Better Auth keys an account on one
+and refuses anything else at `/sign-in/email`, an invitation finds its account
+by it, and the field is `email` in the API, in the database and in the mobile
+app, which signs in through the same endpoints and still labels it "Email" —
+that repository was not touched. A name with no `@` in it would be a different
+piece of work: Better Auth's username plugin, sign-in in both apps, and
+invitations keyed on something else.
+
+**The trap a label sets.** "Tên đăng nhập" invites `tuan`, and `tuan` is
+refused. Under the old label the reason was obvious; under the new one it has
+to be said, so every refusal of a malformed name is now one sentence,
+`LOGIN_NAME_SHAPE` — "Tên đăng nhập phải có dạng ban@congty.com" — rather than
+a name called invalid. Two paths never got as far as saying it. The new-user
+route and the invitation route refused a malformed address in their schemas,
+and a schema's refusal reaches a dialog as "Dữ liệu không hợp lệ"; and the
+invitation dialog kept its button dead until an `@` had been typed, with
+nothing to say why. Both routes now pass the name through and the services
+judge it, by the schema sign-in itself uses, and the button wakes as soon as
+anything is typed. That is also tighter than the services were on their own:
+they asked only for an `@`, so `tuan@congty` — which sign-in refuses — could be
+invited, and made into an account nobody could get into, by anything that
+reached them without the route. The new-user dialog shows the shape as a
+placeholder, as the other two forms already did.
+
+**Tested.** Unit: the sign-in and sign-up schemas refuse `tuan`, `tuan@congty`
+and a string that is no address in that one sentence. Integration: the
+administrator's service refuses a bare name, one with no domain ending and an
+empty one, and makes no account; takes a name however it was typed; and calls
+the conflict a login name. The invitation service refuses the same and stores
+no invitation. E2E: every spec finds the three fields by the new label; sign-in
+shows the sentence under its field; the new-user dialog shows it and keeps what
+was typed; the invitation dialog shows it and makes no link. Mutations — the
+sentence back to "không hợp lệ", either service asking only for an `@`, the
+administrator's service keeping the name as typed, the conflict and the
+invitation's refusal in their old words, either route refusing in its schema
+again, and the invitation button waiting for an `@` — each turned its test
+red. No label was put back as a mutation: the specs find the fields by it, the
+sign-up helper every spec starts with among them, so nothing could pass.

@@ -255,6 +255,7 @@ function CreateUserDialog({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              placeholder="ten@congty.com"
               maxLength={320}
             />
           </div>

@@ -64,6 +64,23 @@ describe("creating an account", () => {
     );
   });
 
+  it("refuses a login name sign-in would refuse, and says what one looks like", async () => {
+    // The form calls it "tên đăng nhập", which invites a bare name. Sign-in
+    // takes an address and nothing else, so an account made under "tuan" would
+    // be one nobody could get into.
+    for (const email of ["tuan", "tuan@congty", ""]) {
+      await expect(make({ email }), email).rejects.toThrow(
+        "Tên đăng nhập phải có dạng ban@congty.com",
+      );
+    }
+    expect(await (await authUsersCollection()).countDocuments()).toBe(0);
+  });
+
+  it("takes a login name however it was typed", async () => {
+    const user = await make({ email: "  Ada@Example.TEST " });
+    expect(user.email).toBe("ada@example.test");
+  });
+
   it("grants the administrator role when asked, and lists it", async () => {
     const user = await make({ isAdmin: true });
     expect(await isAdmin(user.id)).toBe(true);

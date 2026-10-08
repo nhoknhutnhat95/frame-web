@@ -64,6 +64,18 @@ describe("project invitations", () => {
       invitedBy: owner.userId,
     });
 
+  /* --- Who can be invited ------------------------------------------------ */
+
+  it("refuses a login name nobody could sign in with", async () => {
+    // The dialog calls it "tên đăng nhập" and sends whatever was typed. An
+    // invitation is matched to the name its invitee signs in with, and sign-in
+    // takes an address — so one made out to "tuan" could never be accepted.
+    for (const name of ["tuan", "tuan@congty", " "]) {
+      await expect(invite(name), name).rejects.toThrow("Tên đăng nhập phải có dạng ban@congty.com");
+    }
+    expect(await (await projectInvitationsCollection()).countDocuments()).toBe(0);
+  });
+
   /* --- What the link shows before it is redeemed ------------------------- */
 
   it("describes a live invitation to a signed-out visitor", async () => {

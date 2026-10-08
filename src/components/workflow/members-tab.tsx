@@ -371,7 +371,7 @@ function InviteDialog({
             {inviteUrl ? "Xong" : "Huỷ"}
           </Button>
           {!inviteUrl ? (
-            <Button onClick={submit} disabled={isSubmitting || !email.includes("@")}>
+            <Button onClick={submit} disabled={isSubmitting || email.trim().length === 0}>
               {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               Tạo lời mời
             </Button>

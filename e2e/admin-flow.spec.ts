@@ -59,6 +59,15 @@ test("an administrator creates an account that can sign in", async ({ browser })
   // somebody their first password is a different act from choosing your own.
   await dialog.getByLabel("Mật khẩu", { exact: true }).fill("111");
 
+  // A bare name is what the label invites and what sign-in would never take.
+  // The dialog says what one looks like, and keeps what was typed.
+  await dialog.getByLabel("Tên đăng nhập").fill("tuan");
+  await dialog.getByRole("button", { name: "Tạo" }).click();
+  await expect(dialog.getByText("Tên đăng nhập phải có dạng ban@congty.com")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(dialog.getByLabel("Họ tên")).toHaveValue("Made By Admin");
+
   await dialog.getByLabel("Tên đăng nhập").fill(email);
   await dialog.getByRole("button", { name: "Tạo" }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });

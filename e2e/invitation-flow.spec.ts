@@ -26,6 +26,16 @@ test("an invited person signs up through the link and joins the project", async 
 
   const dialog = admin.page.getByRole("dialog");
 
+  // A bare name is what the label invites, and nobody could sign in with one
+  // to accept. The refusal says what a login name looks like, and no link is
+  // made for it.
+  await dialog.getByLabel("Tên đăng nhập").fill("tuan");
+  await dialog.getByRole("button", { name: "Tạo lời mời" }).click();
+  await expect(admin.page.getByText("Tên đăng nhập phải có dạng ban@congty.com")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(dialog.locator("input[readonly]")).toHaveCount(0);
+
   await dialog.getByLabel("Tên đăng nhập").fill(invitee.email);
   await dialog
     .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })

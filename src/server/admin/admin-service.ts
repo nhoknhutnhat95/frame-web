@@ -6,7 +6,7 @@ import { conflict, ERROR_CODES, notFound, validationFailed } from "@/lib/errors"
 import { userFilter } from "@/server/admin/admin-role";
 import { logger } from "@/lib/logger";
 import { recordActivity } from "@/server/activity/activity-service";
-import { LOGIN_NAME_SHAPE } from "@/schemas/auth";
+import { LOGIN_NAME_SHAPE, loginNameSchema } from "@/schemas/auth";
 
 /**
  * Administration of the installation, as opposed to of a project.
@@ -79,7 +79,9 @@ export async function createUser(input: CreateUserInput): Promise<AdminUser> {
   const email = input.email.trim().toLowerCase();
   const name = input.name.trim();
 
-  if (!email.includes("@")) throw validationFailed(LOGIN_NAME_SHAPE);
+  // The same rule sign-in holds a name to, or the account could be made and
+  // never signed in to.
+  if (!loginNameSchema.safeParse(email).success) throw validationFailed(LOGIN_NAME_SHAPE);
   if (name.length === 0) throw validationFailed("Cần có tên");
   if (input.password.length === 0) throw validationFailed("Cần có mật khẩu");
 

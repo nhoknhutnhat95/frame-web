@@ -24,7 +24,7 @@ import {
 import { idToString } from "@/server/db/serialize";
 import { resolveUserNames } from "@/server/db/users";
 import { PROJECT_ROLES } from "@/server/permissions/role-definitions";
-import { LOGIN_NAME_SHAPE } from "@/schemas/auth";
+import { LOGIN_NAME_SHAPE, loginNameSchema } from "@/schemas/auth";
 
 /**
  * Project membership and invitations.
@@ -350,7 +350,11 @@ export async function createInvitation(input: {
 }): Promise<CreateInvitationResult> {
   const roles = assertValidRoles(input.roles);
   const emailNormalized = normalizeEmail(input.email);
-  if (!emailNormalized.includes("@")) throw validationFailed(LOGIN_NAME_SHAPE);
+  // The rule sign-in holds a name to: an invitation to a name nobody can sign
+  // in with is one nobody can accept.
+  if (!loginNameSchema.safeParse(emailNormalized).success) {
+    throw validationFailed(LOGIN_NAME_SHAPE);
+  }
 
   const invitations = await projectInvitationsCollection();
   const token = generateInvitationToken();
