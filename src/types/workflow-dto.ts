@@ -294,7 +294,7 @@ export interface ProjectMemberSummaryDto {
   id: string;
   userId: string;
   name: string;
-  email: string | null;
+  username: string | null;
   roles: ProjectRoleDto[];
   status: "active" | "suspended";
   isProjectAdmin: boolean;
@@ -303,7 +303,7 @@ export interface ProjectMemberSummaryDto {
 
 export interface InvitationSummaryDto {
   id: string;
-  email: string;
+  username: string;
   roles: ProjectRoleDto[];
   status: "invited" | "expired" | "accepted" | "revoked" | "declined";
   expiresAt: string;

@@ -36,23 +36,21 @@ describe("zod speaks Vietnamese", () => {
 
   it("answers the sign-in form in Vietnamese, written message or not", () => {
     // The screen that put this on the map. Each of these renders under a field.
-    // Named the way the label names it, and saying the shape: the label alone
-    // invites "tuan", and "không hợp lệ" would not say what is wrong with it.
-    for (const name of ["tuan", "tuan@congty", "khong-phai-email"]) {
-      expect(messageOf(signInSchema.safeParse({ email: name, password: "x" })), name).toBe(
-        "Tên đăng nhập phải có dạng ban@congty.com",
-      );
-    }
+    expect(messageOf(signInSchema.safeParse({ username: "  ", password: "x" }))).toBe(
+      "Nhập tên đăng nhập",
+    );
+    // Says the shape rather than "không hợp lệ": what is wrong with an address
+    // in this field is not something the person typing it can guess.
     expect(
-      messageOf(signUpSchema.safeParse({ name: "A", email: "tuan", password: "d".repeat(9) })),
-    ).toBe("Tên đăng nhập phải có dạng ban@congty.com");
+      messageOf(signUpSchema.safeParse({ name: "A", username: "a@b.co", password: "d".repeat(9) })),
+    ).toMatch(/^Tên đăng nhập dài 2–30 ký tự/);
     expect(
-      messageOf(signUpSchema.safeParse({ name: "A", email: "a@b.co", password: "ngan" })),
+      messageOf(signUpSchema.safeParse({ name: "A", username: "tuan", password: "ngan" })),
     ).toBe("Mật khẩu cần ít nhất 8 ký tự");
 
     // The one nobody wrote a message for until the locale existed.
     const tooLong = messageOf(
-      signUpSchema.safeParse({ name: "n".repeat(200), email: "a@b.co", password: "d".repeat(9) }),
+      signUpSchema.safeParse({ name: "n".repeat(200), username: "tuan", password: "d".repeat(9) }),
     );
     expect(tooLong, tooLong).toMatch(VIETNAMESE);
   });

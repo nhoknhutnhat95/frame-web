@@ -180,7 +180,7 @@ export const createInvitationSchema = z
   .object({
     // Its shape is the service's to judge, so the refusal can say what a login
     // name has to look like instead of "Dữ liệu không hợp lệ".
-    email: z.string().max(320),
+    username: z.string().max(320),
     roles: z.array(projectRoleSchema).min(1).max(5),
   })
   .strict();

@@ -20,7 +20,7 @@ const createUserSchema = z.object({
   // Its shape is the service's to judge: a refusal from here reaches the
   // dialog as "Dữ liệu không hợp lệ", which does not say what a login name has
   // to look like.
-  email: z.string().max(320),
+  username: z.string().max(320),
   // No minimum. An administrator handing somebody their first password is not
   // the same act as a person choosing their own, and the installation this was
   // built for wanted short ones.

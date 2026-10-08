@@ -31,7 +31,7 @@ export async function POST(
     const { projectId } = await acceptInvitationById({
       invitationId: toObjectId(invitationId, "invitation id"),
       userId: user.id,
-      userEmail: user.email,
+      username: user.username,
     });
 
     const projects = await projectsCollection();
@@ -72,7 +72,7 @@ export async function DELETE(
 
     const { projectId } = await declineInvitationById({
       invitationId: toObjectId(invitationId, "invitation id"),
-      userEmail: user.email,
+      username: user.username,
     });
 
     return jsonOk({ projectId: idToString(projectId) });

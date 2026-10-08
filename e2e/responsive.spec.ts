@@ -162,7 +162,7 @@ async function prepare(browser: Browser, prefix: string) {
   await admin.page.goto(`/projects/${projectId}?tab=members`);
   await admin.page.getByRole("button", { name: /Mời/i }).first().click();
   const invite = admin.page.getByRole("dialog");
-  await invite.getByLabel("Tên đăng nhập").fill(`${prefix}-guest@example.com`);
+  await invite.getByLabel("Tên đăng nhập").fill(`${prefix}-guest`);
   await invite
     .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
     .first()

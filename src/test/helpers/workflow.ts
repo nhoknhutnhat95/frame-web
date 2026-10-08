@@ -147,7 +147,13 @@ export async function nameUser(userId: string, name: string): Promise<void> {
   await users.updateOne(
     { _id: ObjectId.createFromHexString(userId) } as never,
     {
-      $set: { name, email: `${name.toLowerCase()}@example.test`, emailVerified: true },
+      $set: {
+        name,
+        // Unique per account, as a real one's is: two actors may share a name.
+        username: `${name.toLowerCase().replace(/[^a-z0-9]/g, "")}-${userId.slice(-6)}`,
+        email: `${userId}@login.invalid`,
+        emailVerified: true,
+      },
       $setOnInsert: { createdAt: new Date() },
     },
     { upsert: true },

@@ -54,8 +54,8 @@ Added in Phase 2:
   a link you can send.
 - **Dashboards, activity and notifications** — role-aware queues, an append-only
   activity log per project, and in-app notifications with an unread count.
-- **Invitations and membership** — invite by email, assign several roles, and
-  suspend or remove a member.
+- **Invitations and membership** — invite by login name, assign several roles,
+  and suspend or remove a member.
 
 ### Not in this version
 
@@ -73,7 +73,7 @@ multi-user cursors, no nested folders, no SSO, no email delivery. See
 | Language   | TypeScript 5.9, strict                         |
 | Styling    | Tailwind CSS v4, shadcn/ui, dark-first tokens  |
 | Database   | MongoDB 7.x driver, official `mongodb` package |
-| Auth       | Better Auth, email + password, MongoDB adapter |
+| Auth       | Better Auth, login name + password, MongoDB    |
 | Validation | Zod 4 at every boundary                        |
 | Media      | ffmpeg / ffprobe, invoked with argument arrays |
 | Tests      | Vitest (unit + integration), Playwright (E2E)  |
@@ -129,17 +129,16 @@ review process out, because most of it only means anything between people:
 pnpm seed:demo
 ```
 
-| Account                  | Role              | What they can do                         |
-| ------------------------ | ----------------- | ---------------------------------------- |
-| `owner@demo.test`        | workspace owner   | Everything, including deleting projects  |
-| `admin@demo.test`        | workspace admin   | Members, roles, tags, overrides          |
-| `projectadmin@demo.test` | project admin     | The same, but in this project only       |
-| `creator@demo.test`      | content creator   | Uploads and submits; cannot approve      |
-| `creator2@demo.test`     | content creator   | A second creator                         |
-| `reviewer@demo.test`     | internal reviewer | Approves internally, or asks for changes |
-| `reviewer2@demo.test`    | internal reviewer | A second reviewer                        |
-| `client@demo.test`       | client reviewer   | Sees only what passed internal review    |
-| `viewer@demo.test`       | viewer            | Reads internal work, comments on nothing |
+| Login name     | Role              | What they can do                                       |
+| -------------- | ----------------- | ------------------------------------------------------ |
+| `admin`        | administrator     | Accounts, the audit log, the workers, and this project |
+| `projectadmin` | project admin     | Members, roles, tags, overrides — in this project only |
+| `creator`      | content creator   | Uploads and submits; cannot approve                    |
+| `creator2`     | content creator   | A second creator                                       |
+| `reviewer`     | internal reviewer | Approves internally, or asks for changes               |
+| `reviewer2`    | internal reviewer | A second reviewer                                      |
+| `client`       | client reviewer   | Sees only what passed internal review                  |
+| `viewer`       | viewer            | Reads internal work, comments on nothing               |
 
 The password is `1` for all of them. It is set by hashing it directly rather
 than through sign-up, which enforces a minimum length — fine for a throwaway
@@ -171,7 +170,7 @@ pnpm worker:review-deadlines
 ```
 
 Open <http://localhost:3000>. Sign up, or sign in with the seeded account
-(`demo@local.test` / `Demo1234!` by default).
+(`demo` / `Demo1234!` by default).
 
 Upgrading a database created by the MVP? See
 [Migrating an MVP database](#12-migrating-an-mvp-database) before signing in.
@@ -200,7 +199,7 @@ Upgrading a database created by the MVP? See
 | `MOBILE_APP_SCHEME`                               | no       | `framer://`            | Deep-link scheme the React Native app sends as its Origin                               |
 | `REVIEW_DEADLINE_INTERVAL_SECONDS`                | no       | `45`                   | How often the worker sweeps. Operational only — it does not change the 24h/5h deadlines |
 | `AUTH_SIGNIN_MAX` / `AUTH_SIGNUP_MAX`             | no       | `8` / `5`              | Auth attempts per window. Raise only for automated test runs                            |
-| `DEMO_EMAIL` / `DEMO_PASSWORD` / `DEMO_USER_NAME` | no       | see `.env.example`     | Seed account                                                                            |
+| `DEMO_LOGIN` / `DEMO_PASSWORD` / `DEMO_USER_NAME` | no       | see `.env.example`     | Seed account: its login name, password and display name                                 |
 
 `src/lib/env.ts` parses these with Zod and fails fast on boot when a required
 value is missing or malformed. Never commit `.env`, secrets or media.
@@ -294,7 +293,7 @@ malformed input.
 
 ## 9. Auth and permissions
 
-Better Auth handles email/password sign-up, sign-in and sessions, with
+Better Auth handles sign-up, sign-in and sessions by login name and password, with
 `HttpOnly` cookies, `SameSite=Lax`, `Secure` in production, and rate limiting on
 the sign-in and sign-up endpoints. The first sign-up creates a personal
 workspace and a `workspace_owner` membership.

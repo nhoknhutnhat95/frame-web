@@ -18,7 +18,7 @@ import {
   acceptInvitation,
   acceptInvitationById,
   createInvitation,
-  listPendingInvitationsForEmail,
+  listPendingInvitationsFor,
   previewInvitation,
   revokeInvitation,
 } from "@/server/projects/project-member-service";
@@ -34,7 +34,7 @@ import { AppError } from "@/lib/errors";
  * naming one that is not theirs.
  */
 
-const INVITEE = "invitee@example.test";
+const INVITEE = "invitee";
 
 describe("project invitations", () => {
   let owner: TestOwner;
@@ -56,24 +56,60 @@ describe("project invitations", () => {
     await nameUser(owner.userId, "Ada Admin");
   });
 
-  const invite = (email = INVITEE) =>
+  const invite = (username = INVITEE) =>
     createInvitation({
       project,
-      email,
+      username,
       roles: ["content_creator"],
       invitedBy: owner.userId,
     });
 
   /* --- Who can be invited ------------------------------------------------ */
 
-  it("refuses a login name nobody could sign in with", async () => {
-    // The dialog calls it "tên đăng nhập" and sends whatever was typed. An
-    // invitation is matched to the name its invitee signs in with, and sign-in
-    // takes an address — so one made out to "tuan" could never be accepted.
-    for (const name of ["tuan", "tuan@congty", " "]) {
-      await expect(invite(name), name).rejects.toThrow("Tên đăng nhập phải có dạng ban@congty.com");
+  it("refuses a name no account could have", async () => {
+    // An address above all: that is what an invitation used to be made out to,
+    // and no account's login name can be one, so nobody could ever accept it.
+    for (const name of ["invitee@example.test", "a", "tuấn", "tuan anh", " "]) {
+      await expect(invite(name), name).rejects.toThrow(/^Tên đăng nhập dài 2–30 ký tự/);
     }
     expect(await (await projectInvitationsCollection()).countDocuments()).toBe(0);
+  });
+
+  it("makes the invitation out to the name lowered, however it was typed", async () => {
+    const { invitation } = await invite("  Ngoc.Anh_01 ");
+    expect(invitation.username).toBe("ngoc.anh_01");
+    expect(await listPendingInvitationsFor("NGOC.ANH_01")).toHaveLength(1);
+  });
+
+  it("offers nothing to an account with no login name", async () => {
+    // A session cached across the arrival of login names carries none for a
+    // few minutes. An empty name must match nothing — least of all an
+    // invitation, which is a grant.
+    const { token, invitation } = await invite();
+
+    expect(await listPendingInvitationsFor("")).toEqual([]);
+    expect((await previewInvitation(token, { id: "user-a", username: "" })).state).toBe(
+      "wrong_account",
+    );
+    await expect(acceptInvitation({ token, userId: "user-a", username: "" })).rejects.toMatchObject(
+      { status: 403 },
+    );
+    await expect(
+      acceptInvitationById({ invitationId: invitation._id, userId: "user-a", username: "" }),
+    ).rejects.toMatchObject({ status: 404 });
+
+    // Not even a row made out to nothing, which nothing here would write: two
+    // empty names are equal, and that must not be read as a match.
+    const invitations = await projectInvitationsCollection();
+    const blank = { ...invitation, _id: new ObjectId(), tokenHash: "blank", username: "" };
+    await invitations.insertOne(blank);
+
+    expect(await listPendingInvitationsFor("")).toEqual([]);
+    await expect(
+      acceptInvitationById({ invitationId: blank._id, userId: "user-a", username: "" }),
+    ).rejects.toMatchObject({ status: 404 });
+    const members = await projectMembersCollection();
+    expect(await members.findOne({ projectId: project._id, userId: "user-a" })).toBeNull();
   });
 
   /* --- What the link shows before it is redeemed ------------------------- */
@@ -83,8 +119,8 @@ describe("project invitations", () => {
     const preview = await previewInvitation(token, null);
 
     expect(preview.state).toBe("signed_out");
-    // The address has to be named, or you cannot tell which account to use.
-    expect(preview.detail?.email).toBe(INVITEE);
+    // The login name has to be given, or you cannot tell which account to use.
+    expect(preview.detail?.username).toBe(INVITEE);
     expect(preview.detail?.roles).toEqual(["content_creator"]);
     expect(preview.detail?.invitedByName).toBe("Ada Admin");
   });
@@ -93,19 +129,19 @@ describe("project invitations", () => {
     const { token } = await invite();
     const preview = await previewInvitation(token, {
       id: "someone-else",
-      email: "other@example.test",
+      username: "other",
     });
 
     expect(preview.state).toBe("wrong_account");
-    // Still describes the invitation, so they know which address to use.
-    expect(preview.detail?.email).toBe(INVITEE);
+    // Still describes the invitation, so they know which account to use.
+    expect(preview.detail?.username).toBe(INVITEE);
   });
 
-  it("is ready for the account it was sent to, whatever the casing", async () => {
+  it("is ready for the account it is made out to, whatever the casing", async () => {
     const { token } = await invite();
     const preview = await previewInvitation(token, {
       id: "user-1",
-      email: "  INVITEE@Example.TEST ",
+      username: "  INVITEE ",
     });
 
     expect(preview.state).toBe("ready");
@@ -117,11 +153,11 @@ describe("project invitations", () => {
   });
 
   it("distinguishes revoked, expired and already used", async () => {
-    const revoked = await invite("revoked@example.test");
+    const revoked = await invite("revoked");
     await revokeInvitation(project._id, revoked.invitation._id, owner.userId);
     expect((await previewInvitation(revoked.token, null)).state).toBe("revoked");
 
-    const expired = await invite("expired@example.test");
+    const expired = await invite("expired");
     const invitations = await projectInvitationsCollection();
     await invitations.updateOne(
       { _id: expired.invitation._id },
@@ -129,21 +165,21 @@ describe("project invitations", () => {
     );
     expect((await previewInvitation(expired.token, null)).state).toBe("expired");
 
-    const used = await invite("used@example.test");
+    const used = await invite("used");
     await acceptInvitation({
       token: used.token,
       userId: "user-used",
-      userEmail: "used@example.test",
+      username: "used",
     });
     expect((await previewInvitation(used.token, null)).state).toBe("accepted");
   });
 
   /* --- The in-app list --------------------------------------------------- */
 
-  it("lists what is waiting for an address", async () => {
+  it("lists what is waiting for a login name", async () => {
     await invite();
 
-    const pending = await listPendingInvitationsForEmail(INVITEE);
+    const pending = await listPendingInvitationsFor(INVITEE);
     expect(pending).toHaveLength(1);
     expect(pending[0]).toMatchObject({
       projectName: project.name,
@@ -153,14 +189,14 @@ describe("project invitations", () => {
   });
 
   it("finds an invitation sent before the account existed", async () => {
-    // Keyed on the address, not on an account id, precisely for this case.
-    await invite("later@example.test");
-    expect(await listPendingInvitationsForEmail("later@example.test")).toHaveLength(1);
+    // Keyed on the name, not on an account id, precisely for this case.
+    await invite("later");
+    expect(await listPendingInvitationsFor("later")).toHaveLength(1);
   });
 
   it("never lists somebody else's invitation", async () => {
     await invite();
-    expect(await listPendingInvitationsForEmail("nobody@example.test")).toEqual([]);
+    expect(await listPendingInvitationsFor("nobody")).toEqual([]);
   });
 
   it("omits revoked, expired and spent invitations", async () => {
@@ -175,20 +211,20 @@ describe("project invitations", () => {
     );
 
     const used = await invite();
-    await acceptInvitation({ token: used.token, userId: "user-a", userEmail: INVITEE });
+    await acceptInvitation({ token: used.token, userId: "user-a", username: INVITEE });
 
-    expect(await listPendingInvitationsForEmail(INVITEE)).toEqual([]);
+    expect(await listPendingInvitationsFor(INVITEE)).toEqual([]);
   });
 
   /* --- Accepting from inside the app ------------------------------------- */
 
-  it("joins the project and the workspace when the address matches", async () => {
+  it("joins the project when the login name matches", async () => {
     const { invitation } = await invite();
 
     const result = await acceptInvitationById({
       invitationId: invitation._id,
       userId: "user-a",
-      userEmail: INVITEE,
+      username: INVITEE,
     });
     expect(result.projectId).toEqual(project._id);
 
@@ -201,7 +237,7 @@ describe("project invitations", () => {
     // person in a workspace, because the project sat inside one.
   });
 
-  it("refuses an id whose address is not the caller's, as if it did not exist", async () => {
+  it("refuses an id made out to somebody else, as if it did not exist", async () => {
     // An id is not a secret. Answering differently would confirm it is real.
     const { invitation } = await invite();
 
@@ -209,7 +245,7 @@ describe("project invitations", () => {
       acceptInvitationById({
         invitationId: invitation._id,
         userId: "intruder",
-        userEmail: "intruder@example.test",
+        username: "intruder",
       }),
     ).rejects.toMatchObject({ status: 404 });
 
@@ -222,7 +258,7 @@ describe("project invitations", () => {
       acceptInvitationById({
         invitationId: new ObjectId(),
         userId: "user-a",
-        userEmail: INVITEE,
+        username: INVITEE,
       }),
     ).rejects.toMatchObject({ status: 404 });
   });
@@ -234,7 +270,7 @@ describe("project invitations", () => {
       acceptInvitationById({
         invitationId: revoked.invitation._id,
         userId: "user-a",
-        userEmail: INVITEE,
+        username: INVITEE,
       }),
     ).rejects.toBeInstanceOf(AppError);
 
@@ -242,31 +278,31 @@ describe("project invitations", () => {
     await acceptInvitationById({
       invitationId: used.invitation._id,
       userId: "user-a",
-      userEmail: INVITEE,
+      username: INVITEE,
     });
     await expect(
       acceptInvitationById({
         invitationId: used.invitation._id,
         userId: "user-b",
-        userEmail: INVITEE,
+        username: INVITEE,
       }),
     ).rejects.toBeInstanceOf(AppError);
   });
 
   it("grants the same thing by link and from inside the app", async () => {
     // Two doors onto one grant: they must not drift apart.
-    const byLink = await invite("link@example.test");
+    const byLink = await invite("link");
     await acceptInvitation({
       token: byLink.token,
       userId: "user-link",
-      userEmail: "link@example.test",
+      username: "link",
     });
 
-    const inApp = await invite("app@example.test");
+    const inApp = await invite("app");
     await acceptInvitationById({
       invitationId: inApp.invitation._id,
       userId: "user-app",
-      userEmail: "app@example.test",
+      username: "app",
     });
 
     const members = await projectMembersCollection();

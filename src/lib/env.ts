@@ -96,7 +96,7 @@ const serverEnvSchema = z.object({
   AUTH_SIGNIN_MAX: z.coerce.number().int().min(1).max(1000).default(8),
   AUTH_SIGNUP_MAX: z.coerce.number().int().min(1).max(1000).default(5),
 
-  DEMO_EMAIL: z.email().default("demo@local.test"),
+  DEMO_LOGIN: z.string().min(2).max(30).default("demo"),
   DEMO_PASSWORD: z.string().min(8).default("Demo1234!"),
   DEMO_USER_NAME: z.string().min(1).default("Demo User"),
 });

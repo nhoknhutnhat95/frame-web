@@ -147,8 +147,8 @@ export async function createActor(browser: Browser, prefix: string): Promise<Act
   await signUp(page, account);
 
   const userId = await withDb(async (db) => {
-    const user = await db.collection("user").findOne({ email: account.email });
-    if (!user) throw new Error(`User ${account.email} not found after sign-up`);
+    const user = await db.collection("user").findOne({ username: account.username });
+    if (!user) throw new Error(`User ${account.username} not found after sign-up`);
     return String(user._id);
   });
 

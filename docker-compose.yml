@@ -95,7 +95,7 @@ services:
 
       COMMENT_POLL_INTERVAL_MS: ${COMMENT_POLL_INTERVAL_MS:-10000}
 
-      DEMO_EMAIL: ${DEMO_EMAIL:-demo@local.test}
+      DEMO_LOGIN: ${DEMO_LOGIN:-demo}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo1234!}
       DEMO_USER_NAME: ${DEMO_USER_NAME:-Demo User}
     volumes:

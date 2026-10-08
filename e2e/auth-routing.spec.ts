@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createActor } from "./phase2-helpers";
+import { createActor, withDb } from "./phase2-helpers";
 
 /**
  * Where the app sends you when a page will not load.
@@ -23,15 +23,22 @@ test("a signed-out deep link goes to sign-in and comes back", async ({ browser }
   await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(deepLink)}`));
   await expect(page.getByRole("heading", { name: "Đăng nhập" })).toBeVisible();
 
-  // The field is called a login name, which invites a bare one. It is refused
-  // under the field, in words that say what one looks like.
-  await page.getByLabel("Tên đăng nhập").fill("tuan");
+  // A name nobody has is told so in the words a wrong password gets, so the
+  // form cannot be used to find out which names exist.
+  await page.getByLabel("Tên đăng nhập").fill("khong-co-ai");
   await page.getByLabel("Mật khẩu").fill(actor.account.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
-  await expect(page.getByText("Tên đăng nhập phải có dạng ban@congty.com")).toBeVisible();
+  const refusal = page.getByText("Tên đăng nhập hoặc mật khẩu không khớp với tài khoản nào.");
+  await expect(refusal).toBeVisible({ timeout: 20_000 });
+
+  await page.getByLabel("Tên đăng nhập").fill(actor.account.username);
+  await page.getByLabel("Mật khẩu").fill("khong-phai-mat-khau");
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(refusal).toBeVisible({ timeout: 20_000 });
 
   // Signing in returns to what they were trying to reach, not to the home page.
-  await page.getByLabel("Tên đăng nhập").fill(actor.account.email);
+  // Typed with capitals, as a name often is.
+  await page.getByLabel("Tên đăng nhập").fill(actor.account.username.toUpperCase());
   await page.getByLabel("Mật khẩu").fill(actor.account.password);
   await page.getByRole("button", { name: "Đăng nhập" }).click();
 
@@ -39,6 +46,56 @@ test("a signed-out deep link goes to sign-in and comes back", async ({ browser }
   await expect(page.getByRole("heading", { name: "Việc của tôi" })).toBeVisible({
     timeout: 20_000,
   });
+
+  await guest.close();
+});
+
+test("signing up asks for a login name, and says what one is", async ({ browser }) => {
+  const guest = await browser.newContext();
+  const page = await guest.newPage();
+  await page.goto("/sign-up");
+
+  // An address is what this field used to take.
+  await page.getByLabel("Họ tên").fill("Người Mới");
+  await page.getByLabel("Tên đăng nhập").fill("nguoi.moi@congty.com");
+  await page.getByLabel("Mật khẩu").fill("Test1234!");
+  await page.getByRole("button", { name: "Tạo tài khoản" }).click();
+
+  await expect(page.getByText(/^Tên đăng nhập dài 2–30 ký tự/)).toBeVisible();
+  await expect(page).toHaveURL(/\/sign-up/);
+
+  await guest.close();
+});
+
+test("an account from before login names still signs in by its old address", async ({
+  browser,
+}) => {
+  const actor = await createActor(browser, "legacy");
+  await actor.close();
+
+  // What such an account holds: the address its owner typed, where a newer
+  // account has a placeholder nobody knows.
+  const address = `legacy-${Date.now().toString(36)}@local.test`;
+  await withDb((db) =>
+    db
+      .collection("user")
+      .updateOne({ username: actor.account.username }, { $set: { email: address } }),
+  );
+
+  const guest = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const page = await guest.newPage();
+  await page.goto("/sign-in");
+
+  // Their browser has it saved and will go on filling it in.
+  await page.getByLabel("Tên đăng nhập").fill(address);
+  await page.getByLabel("Mật khẩu").fill(actor.account.password);
+  await page.getByRole("button", { name: "Đăng nhập" }).click();
+  await page.waitForURL(/\/projects/, { timeout: 30_000 });
+
+  // Inside, the account is called by its login name and nothing else.
+  await page.getByRole("button", { name: `Menu tài khoản của ${actor.account.name}` }).click();
+  await expect(page.getByRole("menu").getByText(actor.account.username)).toBeVisible();
+  await expect(page.getByText(address)).toHaveCount(0);
 
   await guest.close();
 });

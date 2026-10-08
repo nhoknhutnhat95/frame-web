@@ -167,10 +167,11 @@ application's logs to explain it.
 
 ## The first administrator
 
-Sign up through the interface, then promote that account by hand:
+Sign up through the interface, then promote that account by hand, by the
+login name it signed up with:
 
 ```bash
-mongosh frame_review --eval 'db.user.updateOne({email:"you@example.com"},{$set:{isAdmin:true}})'
+mongosh frame_review --eval 'db.user.updateOne({username:"you"},{$set:{isAdmin:true}})'
 ```
 
 The collection is `user`, singular — `COLLECTION_NAMES.authUsers` in

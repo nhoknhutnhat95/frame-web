@@ -190,7 +190,7 @@ test("a creator without admin rights reads the roster but cannot change it", asy
     const invite = await fetch(`/api/projects/${id}/invitations`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email: "guard@local.test", roles: ["viewer"] }),
+      body: JSON.stringify({ username: "guard", roles: ["viewer"] }),
     });
     return { read: read.status, invite: invite.status };
   }, projectId);

@@ -24,14 +24,14 @@ import {
 import { idToString } from "@/server/db/serialize";
 import { resolveUserNames } from "@/server/db/users";
 import { PROJECT_ROLES } from "@/server/permissions/role-definitions";
-import { LOGIN_NAME_SHAPE, loginNameSchema } from "@/schemas/auth";
+import { LOGIN_NAME_SHAPE, isLoginName, normalizeLoginName } from "@/schemas/auth";
 
 /**
  * Project membership and invitations.
  *
  * Invitation tokens are handled exactly like share tokens: 32 random bytes,
  * only the SHA-256 stored, compared in constant time, never logged. Accepting
- * one requires the signed-in account to match the invited address, so a
+ * one requires the signed-in account to be the one it is made out to, so a
  * forwarded link cannot be redeemed by someone else.
  */
 
@@ -41,7 +41,8 @@ export interface ProjectMemberDto {
   id: string;
   userId: string;
   name: string;
-  email: string | null;
+  /** What they sign in with; null only for an account that has none yet. */
+  username: string | null;
   roles: ProjectRole[];
   status: "active" | "suspended";
   isProjectAdmin: boolean;
@@ -50,15 +51,25 @@ export interface ProjectMemberDto {
 
 export interface ProjectInvitationDto {
   id: string;
-  email: string;
+  /** The login name it is made out to. */
+  username: string;
   roles: ProjectRole[];
   status: "invited" | "expired" | "accepted" | "revoked" | "declined";
   expiresAt: string;
   createdAt: string;
 }
 
-export function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
+/**
+ * Whether an invitation made out to `invited` is this account's.
+ *
+ * An account with no login name matches nothing. It should not happen — every
+ * account is given one — but the session of somebody signed in across the
+ * arrival of login names carries none for a few minutes, and an empty name
+ * must never be the thing two sides agree on.
+ */
+function isInvitedAccount(invited: string, username: string): boolean {
+  const own = normalizeLoginName(username);
+  return own.length > 0 && own === invited;
 }
 
 export function generateInvitationToken(): string {
@@ -125,21 +136,21 @@ export async function listProjectMembers(project: ProjectDocument): Promise<Proj
   const allIds = [...new Set(documents.map((member) => member.userId))];
   const names = await resolveUserNames(allIds);
 
-  const emails = new Map<string, string>();
+  const usernames = new Map<string, string>();
   const objectIds = allIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
   const userDocs = await users
     .find({ $or: [{ id: { $in: allIds } }, { _id: { $in: objectIds } }] })
     .toArray();
   for (const user of userDocs) {
     const key = user.id ?? String(user._id);
-    if (user.email) emails.set(key, user.email);
+    if (user.username) usernames.set(key, user.username);
   }
 
   return documents.map((member) => ({
     id: idToString(member._id),
     userId: member.userId,
     name: names.get(member.userId) ?? "Unknown user",
-    email: emails.get(member.userId) ?? null,
+    username: usernames.get(member.userId) ?? null,
     roles: member.roles,
     status: member.status,
     isProjectAdmin: member.roles.includes("project_admin"),
@@ -344,17 +355,15 @@ export interface CreateInvitationResult {
 
 export async function createInvitation(input: {
   project: ProjectDocument;
-  email: string;
+  username: string;
   roles: ProjectRole[];
   invitedBy: string;
 }): Promise<CreateInvitationResult> {
   const roles = assertValidRoles(input.roles);
-  const emailNormalized = normalizeEmail(input.email);
-  // The rule sign-in holds a name to: an invitation to a name nobody can sign
-  // in with is one nobody can accept.
-  if (!loginNameSchema.safeParse(emailNormalized).success) {
-    throw validationFailed(LOGIN_NAME_SHAPE);
-  }
+  const username = normalizeLoginName(input.username);
+  // The rule an account's own name is held to: an invitation made out to a
+  // name nobody can have is one nobody can accept.
+  if (!isLoginName(username)) throw validationFailed(LOGIN_NAME_SHAPE);
 
   const invitations = await projectInvitationsCollection();
   const token = generateInvitationToken();
@@ -363,7 +372,7 @@ export async function createInvitation(input: {
   const document: ProjectInvitationDocument = {
     _id: new ObjectId(),
     projectId: input.project._id,
-    emailNormalized,
+    username,
     roles,
     tokenHash: hashInvitationToken(token),
     invitedBy: input.invitedBy,
@@ -375,7 +384,7 @@ export async function createInvitation(input: {
 
   await invitations.insertOne(document);
 
-  // Logs the invitation id, never the token or the full address.
+  // Logs the invitation id, never the token or who it is for.
   logger.info({
     action: "project.invitation.create",
     resourceId: idToString(document._id),
@@ -397,7 +406,7 @@ export async function listInvitations(projectId: ObjectId): Promise<ProjectInvit
   const now = Date.now();
   return documents.map((invitation) => ({
     id: idToString(invitation._id),
-    email: invitation.emailNormalized,
+    username: invitation.username,
     roles: invitation.roles,
     status: invitation.revokedAt
       ? "revoked"
@@ -419,8 +428,8 @@ export async function revokeInvitation(
   actorId: string,
 ): Promise<ProjectInvitationDocument> {
   const invitations = await projectInvitationsCollection();
-  // Returned rather than matched, so the caller can name the address it was
-  // sent to: nothing else records who an invitation was for once it is gone.
+  // Returned rather than matched, so the caller can name who it was made out
+  // to: nothing else records who an invitation was for once it is gone.
   const revoked = await invitations.findOneAndUpdate(
     { _id: invitationId, projectId, acceptedAt: null, revokedAt: null },
     { $set: { revokedAt: new Date() } },
@@ -440,13 +449,13 @@ export async function revokeInvitation(
 export interface AcceptInvitationInput {
   token: string;
   userId: string;
-  userEmail: string;
+  username: string;
 }
 
 /**
  * Redeems an invitation.
  *
- * The signed-in account must match the invited address, so forwarding the link
+ * The signed-in account must be the one it is made out to, so forwarding the link
  * does not transfer the invitation. Accepting also creates the workspace
  * membership, because project access implies belonging to the workspace — but
  * only as a plain member, never as an admin.
@@ -472,7 +481,7 @@ export async function acceptInvitation(
   if (invitation.expiresAt.getTime() <= Date.now()) {
     throw new AppError(ERROR_CODES.CONFLICT, "Lời mời này đã hết hạn", 410);
   }
-  if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
+  if (!isInvitedAccount(invitation.username, input.username)) {
     throw forbidden("Lời mời này dành cho một tên đăng nhập khác");
   }
 
@@ -550,7 +559,7 @@ export interface InvitationPreview {
   state: InvitationState;
   /** Present for every state except `invalid`. */
   detail: {
-    email: string;
+    username: string;
     roles: ProjectRole[];
     expiresAt: string;
     projectId: string;
@@ -561,7 +570,7 @@ export interface InvitationPreview {
 
 export async function previewInvitation(
   token: string,
-  viewer: { id: string; email: string } | null,
+  viewer: { id: string; username: string } | null,
 ): Promise<InvitationPreview> {
   const invitations = await projectInvitationsCollection();
   const invitation = await invitations.findOne({ tokenHash: hashInvitationToken(token) });
@@ -579,7 +588,7 @@ export async function previewInvitation(
 
   const names = await resolveUserNames([invitation.invitedBy]);
   const detail = {
-    email: invitation.emailNormalized,
+    username: invitation.username,
     roles: invitation.roles,
     expiresAt: invitation.expiresAt.toISOString(),
     projectId: idToString(project._id),
@@ -593,7 +602,7 @@ export async function previewInvitation(
   if (invitation.declinedAt) return { state: "declined", detail };
   if (invitation.expiresAt.getTime() <= Date.now()) return { state: "expired", detail };
   if (!viewer) return { state: "signed_out", detail };
-  if (normalizeEmail(viewer.email) !== invitation.emailNormalized) {
+  if (!isInvitedAccount(invitation.username, viewer.username)) {
     return { state: "wrong_account", detail };
   }
 
@@ -610,19 +619,21 @@ export interface PendingInvitationDto {
 }
 
 /**
- * Invitations waiting for this address, newest first.
+ * Invitations waiting for this login name, newest first.
  *
- * Keyed on the email rather than on an account id, because the invitation is
- * addressed to an address: someone invited before they signed up must still
- * find it waiting once they do.
+ * Keyed on the name rather than on an account id, because the invitation is
+ * made out to a name: someone invited before they signed up must still find it
+ * waiting once they do.
  */
-export async function listPendingInvitationsForEmail(
-  email: string,
-): Promise<PendingInvitationDto[]> {
+export async function listPendingInvitationsFor(username: string): Promise<PendingInvitationDto[]> {
+  const own = normalizeLoginName(username);
+  // See `isInvitedAccount`: no name, no invitations.
+  if (!own) return [];
+
   const invitations = await projectInvitationsCollection();
   const rows = await invitations
     .find({
-      emailNormalized: normalizeEmail(email),
+      username: own,
       acceptedAt: null,
       revokedAt: null,
       declinedAt: null,
@@ -665,20 +676,20 @@ export async function listPendingInvitationsForEmail(
  *
  * Only the SHA-256 of the token is stored, so an in-app path cannot present the
  * token back — it has to work from the invitation's own id. Every guard from
- * {@link acceptInvitation} still applies, above all that the signed-in address
- * matches the invited one: an id is not a secret, and being able to name one
- * must not be enough to join.
+ * {@link acceptInvitation} still applies, above all that the signed-in account
+ * is the invited one: an id is not a secret, and being able to name one must
+ * not be enough to join.
  */
 export async function acceptInvitationById(input: {
   invitationId: ObjectId;
   userId: string;
-  userEmail: string;
+  username: string;
 }): Promise<{ projectId: ObjectId }> {
   const invitations = await projectInvitationsCollection();
   const invitation = await invitations.findOne({ _id: input.invitationId });
 
   if (!invitation) throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
-  if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
+  if (!isInvitedAccount(invitation.username, input.username)) {
     // Deliberately the same answer as a missing one: naming somebody else's
     // invitation id should not confirm that it exists.
     throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
@@ -708,13 +719,13 @@ export async function acceptInvitationById(input: {
  */
 export async function declineInvitationById(input: {
   invitationId: ObjectId;
-  userEmail: string;
+  username: string;
 }): Promise<{ projectId: ObjectId }> {
   const invitations = await projectInvitationsCollection();
   const invitation = await invitations.findOne({ _id: input.invitationId });
 
   if (!invitation) throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
-  if (normalizeEmail(input.userEmail) !== invitation.emailNormalized) {
+  if (!isInvitedAccount(invitation.username, input.username)) {
     throw notFound(ERROR_CODES.NOT_FOUND, "Lời mời này không hợp lệ");
   }
   if (invitation.acceptedAt) {

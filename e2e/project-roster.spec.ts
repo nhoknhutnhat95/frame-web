@@ -32,7 +32,7 @@ test("a reviewer sees the roster and none of the controls that change it", async
   await admin.page.goto(`/projects/${projectId}?tab=members`);
   await admin.page.getByRole("button", { name: /Mời/i }).first().click();
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel("Tên đăng nhập").fill("roster-guest@example.com");
+  await dialog.getByLabel("Tên đăng nhập").fill("roster-guest");
   await dialog
     .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
     .first()
@@ -55,7 +55,7 @@ test("a reviewer sees the roster and none of the controls that change it", async
 
   // The invitation queue is the administrator's pipeline, not the roster.
   await expect(reviewer.page.getByText("Lời mời đang chờ")).toHaveCount(0);
-  await expect(reviewer.page.getByText("roster-guest@example.com")).toHaveCount(0);
+  await expect(reviewer.page.getByText("roster-guest")).toHaveCount(0);
 
   // And the settings tab, which is administration, is still not offered.
   const tabs = await reviewer.page.getByRole("tab").allInnerTexts();
@@ -140,7 +140,7 @@ test("the invite dialog opens empty every time", async ({ browser }) => {
   // default so that carrying it over would show.
   await admin.page.getByRole("button", { name: /^Mời/ }).click();
   const dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel("Tên đăng nhập").fill("first@example.com");
+  await dialog.getByLabel("Tên đăng nhập").fill("first-guest");
   await dialog.getByText("Quản trị dự án").click();
   await dialog.getByRole("button", { name: /Tạo lời mời/ }).click();
   await expect(dialog.locator("input[readonly]")).toBeVisible({ timeout: 20_000 });

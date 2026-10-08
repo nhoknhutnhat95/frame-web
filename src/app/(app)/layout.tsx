@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <AppShell
-      user={{ name: user.name, email: user.email }}
+      user={{ name: user.name, username: user.username }}
       uploadTargets={uploadTargets.items}
       canAdminister={administers}
     >

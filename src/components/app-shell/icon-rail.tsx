@@ -64,7 +64,7 @@ function RailItem({ label, icon: Icon, onClick, href, isActive }: RailItemProps)
 }
 
 interface IconRailProps {
-  user: { name: string; email: string };
+  user: { name: string; username: string };
   homeHref: string;
   dashboardHref: string;
   /** Administration of the installation: absent for everybody else. */
@@ -116,7 +116,7 @@ export function IconRail({
       <HelpDialog />
 
       <div className="mt-2">
-        <AccountMenu name={user.name} email={user.email} />
+        <AccountMenu name={user.name} username={user.username} />
       </div>
     </nav>
   );

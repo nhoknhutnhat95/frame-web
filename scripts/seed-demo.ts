@@ -21,6 +21,7 @@ import {
   type VideoDocument,
 } from "@/server/db/collections";
 import { getAuth } from "@/server/auth/auth";
+import { placeholderAddress } from "@/server/auth/placeholder-address";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { originalKey, posterKey } from "@/server/storage/paths";
 import { probeVideo } from "@/server/video/metadata";
@@ -60,7 +61,8 @@ const RESET = process.argv.includes("--reset");
 interface SeedAccount {
   key: string;
   name: string;
-  email: string;
+  /** What the account signs in with. */
+  username: string;
   projectRoles: ProjectRole[];
   /** The installation's administrator. Exactly one of these in the cast. */
   administersInstallation?: boolean;
@@ -77,7 +79,7 @@ const ACCOUNTS: SeedAccount[] = [
   {
     key: "admin",
     name: "Adam Admin",
-    email: "admin@demo.test",
+    username: "admin",
     projectRoles: ["project_admin"],
     // The only role that is not a project role: creating accounts and reading
     // the audit log happen outside every project, so no project role grants
@@ -89,55 +91,55 @@ const ACCOUNTS: SeedAccount[] = [
   {
     key: "projectadmin",
     name: "Petra Project",
-    email: "projectadmin@demo.test",
+    username: "projectadmin",
     projectRoles: ["project_admin"],
     summary: "Admin of this project only, nothing outside it",
   },
   {
     key: "creator",
     name: "Chris Creator",
-    email: "creator@demo.test",
+    username: "creator",
     projectRoles: ["content_creator"],
     summary: "Uploads versions and submits them; cannot approve",
   },
   {
     key: "creator2",
     name: "Cass Cutter",
-    email: "creator2@demo.test",
+    username: "creator2",
     projectRoles: ["content_creator"],
     summary: "A second creator, so uploads have more than one author",
   },
   {
     key: "reviewer",
     name: "Ivan Internal",
-    email: "reviewer@demo.test",
+    username: "reviewer",
     projectRoles: ["internal_reviewer"],
     summary: "Approves internally, or sends it back for changes",
   },
   {
     key: "reviewer2",
     name: "Priya Second",
-    email: "reviewer2@demo.test",
+    username: "reviewer2",
     projectRoles: ["internal_reviewer"],
     summary: "A second internal reviewer",
   },
   {
     key: "client",
     name: "Clara Client",
-    email: "client@demo.test",
+    username: "client",
     projectRoles: ["client_reviewer"],
     summary: "Sees only what passed internal review; never internal comments",
   },
   {
     key: "viewer",
     name: "Vera Viewer",
-    email: "viewer@demo.test",
+    username: "viewer",
     projectRoles: ["viewer"],
     summary: "Reads everything internal, comments on nothing",
   },
 ];
 
-type Cast = Record<string, { id: string; name: string; email: string }>;
+type Cast = Record<string, { id: string; name: string; username: string }>;
 
 /* --- Accounts ------------------------------------------------------------ */
 
@@ -153,17 +155,22 @@ async function ensureAccount(seed: SeedAccount): Promise<{ id: string; created: 
   const auth = await getAuth();
   const context = await auth.$context;
 
-  const existing = await context.internalAdapter.findUserByEmail(seed.email);
+  const users = await authUsersCollection();
+  const existing = await users.findOne({ username: seed.username });
   const hash = await context.password.hash(PASSWORD);
 
   if (existing) {
-    await context.internalAdapter.updatePassword(String(existing.user.id), hash);
-    return { id: String(existing.user.id), created: false };
+    const id = existing.id ?? String(existing._id);
+    await context.internalAdapter.updatePassword(id, hash);
+    return { id, created: false };
   }
 
   const user = await context.internalAdapter.createUser({
     name: seed.name,
-    email: seed.email,
+    username: seed.username,
+    displayUsername: seed.username,
+    // Nobody's: Better Auth will not make an account without an address.
+    email: placeholderAddress(),
     emailVerified: true,
   });
 
@@ -584,7 +591,7 @@ async function main() {
   let created = 0;
   for (const seed of ACCOUNTS) {
     const { id, created: isNew } = await ensureAccount(seed);
-    cast[seed.key] = { id, name: seed.name, email: seed.email };
+    cast[seed.key] = { id, name: seed.name, username: seed.username };
     if (isNew) created += 1;
   }
   console.log(`Accounts: ${created} created, ${ACCOUNTS.length - created} already existed.`);
@@ -594,8 +601,8 @@ async function main() {
   const users = await authUsersCollection();
   await users.updateMany({}, { $set: { isAdmin: false } });
   for (const seed of ACCOUNTS.filter((account) => account.administersInstallation)) {
-    await users.updateOne({ email: seed.email }, { $set: { isAdmin: true } });
-    console.log(`Administrator: ${seed.email}`);
+    await users.updateOne({ username: seed.username }, { $set: { isAdmin: true } });
+    console.log(`Administrator: ${seed.username}`);
   }
 
   // --- Project and membership --------------------------------------------
@@ -692,13 +699,13 @@ async function main() {
 
   // --- Report -------------------------------------------------------------
   const appUrl = env().PUBLIC_APP_URL;
-  const width = Math.max(...ACCOUNTS.map((a) => a.email.length));
+  const width = Math.max(...ACCOUNTS.map((a) => a.username.length));
 
   console.log("");
   console.log(`Sign in at ${appUrl}/sign-in — the password is "${PASSWORD}" for every account.`);
   console.log("");
   for (const seed of ACCOUNTS) {
-    console.log(`  ${seed.email.padEnd(width)}  ${seed.projectRoles.join(", ")}`);
+    console.log(`  ${seed.username.padEnd(width)}  ${seed.projectRoles.join(", ")}`);
     console.log(`  ${" ".repeat(width)}  ${seed.summary}`);
   }
   console.log("");

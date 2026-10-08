@@ -21,7 +21,7 @@ export default async function InvitationPage({ params }: PageProps<"/invitations
   const session = await getSessionUser();
   const preview = await previewInvitation(
     token,
-    session ? { id: session.id, email: session.email } : null,
+    session ? { id: session.id, username: session.username } : null,
   );
 
   return (
@@ -101,7 +101,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
       <Shell
         icon={<UserPlus className="size-6 text-primary" aria-hidden />}
         title={`Bạn được mời vào "${detail.projectName}"`}
-        description={`Được mời${invitedBy} với vai trò ${roles}. Đăng nhập bằng ${detail.email} để tham gia — lời mời chỉ dùng được với tên đăng nhập đó.`}
+        description={`Được mời${invitedBy} với vai trò ${roles}. Đăng nhập bằng tên ${detail.username} để tham gia — lời mời chỉ dùng được với tên đăng nhập đó.`}
       >
         <div className="flex flex-col gap-2">
           <Button asChild className="w-full">
@@ -120,7 +120,7 @@ function Body({ preview, token }: { preview: InvitationPreview; token: string })
       <Shell
         icon={<CircleAlert className="size-6 text-destructive" aria-hidden />}
         title="Lời mời này dành cho một tài khoản khác"
-        description={`Nó dành cho ${detail.email}. Hãy đăng nhập bằng tên đó để vào "${detail.projectName}".`}
+        description={`Nó dành cho tên đăng nhập ${detail.username}. Hãy đăng nhập bằng tên đó để vào "${detail.projectName}".`}
       >
         <Button asChild variant="outline" className="w-full">
           <Link href="/projects">Về danh sách dự án của bạn</Link>

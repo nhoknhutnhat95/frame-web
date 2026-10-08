@@ -4,7 +4,7 @@ import { ProjectDashboard } from "@/components/projects/project-dashboard";
 import { listAccessibleProjectIds } from "@/server/permissions/permission-service";
 import { guardPage } from "@/server/http/page-guard";
 import { listProjects } from "@/server/projects/project-service";
-import { listPendingInvitationsForEmail } from "@/server/projects/project-member-service";
+import { listPendingInvitationsFor } from "@/server/projects/project-member-service";
 import { projectSortSchema, projectStatusSchema } from "@/schemas/project";
 
 export const metadata: Metadata = { title: "Dự án" };
@@ -30,7 +30,7 @@ export default async function ProjectsPage({ searchParams }: PageProps<"/project
 
   // Invitations follow the person: one to a project they cannot see yet still
   // has to be reachable from the only page they can.
-  const invitations = await listPendingInvitationsForEmail(user.email);
+  const invitations = await listPendingInvitationsFor(user.username);
 
   return (
     <ProjectDashboard

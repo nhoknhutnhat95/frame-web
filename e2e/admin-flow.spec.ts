@@ -50,7 +50,7 @@ test("an administrator creates an account that can sign in", async ({ browser })
   await admin.page.goto("/admin");
   await expect(admin.page.getByTestId("admin-screen")).toBeVisible({ timeout: 20_000 });
 
-  const email = `made-${Date.now()}@local.test`;
+  const username = `made-${Date.now().toString(36)}`;
   await admin.page.getByRole("button", { name: "Người dùng mới" }).click();
 
   const dialog = admin.page.getByRole("dialog");
@@ -59,34 +59,36 @@ test("an administrator creates an account that can sign in", async ({ browser })
   // somebody their first password is a different act from choosing your own.
   await dialog.getByLabel("Mật khẩu", { exact: true }).fill("111");
 
-  // A bare name is what the label invites and what sign-in would never take.
-  // The dialog says what one looks like, and keeps what was typed.
-  await dialog.getByLabel("Tên đăng nhập").fill("tuan");
+  // An address is what this field used to take, and is not a login name. The
+  // dialog says what one is, and keeps what was typed.
+  await dialog.getByLabel("Tên đăng nhập").fill("made@local.test");
   await dialog.getByRole("button", { name: "Tạo" }).click();
-  await expect(dialog.getByText("Tên đăng nhập phải có dạng ban@congty.com")).toBeVisible({
-    timeout: 20_000,
-  });
+  await expect(dialog.getByText(/^Tên đăng nhập dài 2–30 ký tự/)).toBeVisible({ timeout: 20_000 });
   await expect(dialog.getByLabel("Họ tên")).toHaveValue("Made By Admin");
 
-  await dialog.getByLabel("Tên đăng nhập").fill(email);
+  // Typed with capitals, as a name often is. It is one account either way.
+  await dialog.getByLabel("Tên đăng nhập").fill(username.toUpperCase());
   await dialog.getByRole("button", { name: "Tạo" }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
-  await expect(admin.page.getByTestId("admin-user-row").filter({ hasText: email })).toHaveCount(1, {
-    timeout: 20_000,
-  });
+  await expect(admin.page.getByTestId("admin-user-row").filter({ hasText: username })).toHaveCount(
+    1,
+    {
+      timeout: 20_000,
+    },
+  );
 
   // The account is real, which is the only thing worth asserting about it.
   const guest = await browser.newContext();
   const page = await guest.newPage();
-  await signIn(page, { name: "Made By Admin", email, password: "111" });
+  await signIn(page, { name: "Made By Admin", username, password: "111" });
   await expect(page).toHaveURL(/\/projects/, { timeout: 20_000 });
   await guest.close();
 
   // And making it is on the record, in the log only an administrator reads.
   await admin.page.goto("/admin");
   await admin.page.getByRole("button", { name: /^Nhật ký kiểm toán/ }).click();
-  await expect(admin.page.getByTestId("audit-row").filter({ hasText: email })).toHaveCount(1, {
+  await expect(admin.page.getByTestId("audit-row").filter({ hasText: username })).toHaveCount(1, {
     timeout: 20_000,
   });
 });

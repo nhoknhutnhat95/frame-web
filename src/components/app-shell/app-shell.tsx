@@ -22,7 +22,7 @@ export function useShell(): ShellActions {
 }
 
 interface AppShellProps {
-  user: { name: string; email: string };
+  user: { name: string; username: string };
   /** Projects usable as upload targets; empty hides the rail upload action. */
   uploadTargets: ProjectDto[];
   /** Administers the installation, so the rail offers the way in. */

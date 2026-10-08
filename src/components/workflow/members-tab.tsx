@@ -147,7 +147,7 @@ export function MembersTab({
                     ) : null}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {member.email ?? "Không có tên đăng nhập"}
+                    {member.username ?? "Không có tên đăng nhập"}
                     {member.roles.length > 0
                       ? ` · ${member.roles.map((role) => ROLE_LABELS[role]).join(", ")}`
                       : ""}
@@ -188,7 +188,7 @@ export function MembersTab({
               <div key={invitation.id} className="flex items-center gap-3 px-4 py-3">
                 <Mail className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm">{invitation.email}</p>
+                  <p className="truncate text-sm">{invitation.username}</p>
                   <p className="text-xs text-muted-foreground">
                     {invitation.roles.map((role) => ROLE_LABELS[role]).join(", ")} · hết hạn{" "}
                     {formatAbsoluteDate(invitation.expiresAt)}
@@ -261,7 +261,7 @@ function InviteDialog({
   onOpenChange: (open: boolean) => void;
   onDone: () => void;
 }) {
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [roles, setRoles] = useState<Set<ProjectRoleDto>>(new Set(["viewer"]));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [inviteUrl, setInviteUrl] = useState<string | null>(null);
@@ -271,9 +271,9 @@ function InviteDialog({
     try {
       const created = await apiFetch<{ url: string }>(`/api/projects/${projectId}/invitations`, {
         method: "POST",
-        body: { email: email.trim(), roles: [...roles] },
+        body: { username: username.trim(), roles: [...roles] },
       });
-      // Email delivery is out of scope, so the link is handed over directly.
+      // Nothing here sends it, so the link is handed over directly.
       setInviteUrl(created.url);
       onDone();
     } catch (error) {
@@ -315,7 +315,7 @@ function InviteDialog({
   function close() {
     onOpenChange(false);
     setInviteUrl(null);
-    setEmail("");
+    setUsername("");
     setRoles(new Set(["viewer"]));
   }
 
@@ -325,7 +325,8 @@ function InviteDialog({
         <DialogHeader>
           <DialogTitle>Mời vào dự án này</DialogTitle>
           <DialogDescription>
-            Người được mời phải đăng nhập bằng đúng tên này thì mới tham gia được.
+            Người được mời phải đăng nhập bằng đúng tên này thì mới tham gia được. Họ chưa có tài
+            khoản cũng mời được: lời mời chờ sẵn cho tới khi tên đó được tạo.
           </DialogDescription>
         </DialogHeader>
 
@@ -350,13 +351,16 @@ function InviteDialog({
         ) : (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-              <Label htmlFor="invite-email">Tên đăng nhập</Label>
+              <Label htmlFor="invite-username">Tên đăng nhập</Label>
               <Input
-                id="invite-email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="khach@congty.com"
+                id="invite-username"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                placeholder="Ví dụ: khach01"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
               />
             </div>
             <fieldset>
@@ -371,7 +375,7 @@ function InviteDialog({
             {inviteUrl ? "Xong" : "Huỷ"}
           </Button>
           {!inviteUrl ? (
-            <Button onClick={submit} disabled={isSubmitting || email.trim().length === 0}>
+            <Button onClick={submit} disabled={isSubmitting || username.trim().length === 0}>
               {isSubmitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               Tạo lời mời
             </Button>

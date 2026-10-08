@@ -30,14 +30,42 @@ describe("creating an account", () => {
   const make = (over: Partial<Parameters<typeof createUser>[0]> = {}) =>
     createUser({
       name: "Ada Lovelace",
-      email: "ada@example.test",
+      username: "ada",
       password: "111",
       isAdmin: false,
       createdBy: "somebody",
       ...over,
     });
 
-  it("makes one that can actually sign in", async () => {
+  it("makes one that signs in by its login name", async () => {
+    const user = await make();
+    const auth = await getAuth();
+
+    // Through the endpoint the sign-in form calls, not a look at the row: the
+    // account is only real if that lets it in.
+    const signedIn = await auth.api.signInUsername({
+      body: { username: "ada", password: "111" },
+    });
+    expect(signedIn?.user.id).toBe(user.id);
+    expect(signedIn?.token).toBeTruthy();
+
+    await expect(
+      auth.api.signInUsername({ body: { username: "ada", password: "wrong" } }),
+    ).rejects.toThrow();
+  });
+
+  it("gives it an address that is nobody's, and never the login name", async () => {
+    const user = await make();
+    const record = await (await authUsersCollection()).findOne({ username: "ada" });
+
+    // Better Auth will not make an account without one. It is a placeholder:
+    // reserved, random, and not derived from anything about the account.
+    expect(record?.email).toMatch(/^[0-9a-f-]{36}@login\.invalid$/);
+    expect(record?.email).not.toContain("ada");
+    expect(user).not.toHaveProperty("email");
+  });
+
+  it("hashes the password the way sign-in reads it", async () => {
     const user = await make();
     const context = await (await getAuth()).$context;
 
@@ -64,21 +92,33 @@ describe("creating an account", () => {
     );
   });
 
-  it("refuses a login name sign-in would refuse, and says what one looks like", async () => {
-    // The form calls it "tên đăng nhập", which invites a bare name. Sign-in
-    // takes an address and nothing else, so an account made under "tuan" would
-    // be one nobody could get into.
-    for (const email of ["tuan", "tuan@congty", ""]) {
-      await expect(make({ email }), email).rejects.toThrow(
-        "Tên đăng nhập phải có dạng ban@congty.com",
-      );
+  it("refuses a name that is not a login name, and says what one looks like", async () => {
+    // An address above all: that is what this field used to take, and an
+    // account made under one now could not be signed in to by name.
+    for (const username of ["ada@example.test", "a", "tuấn", "tuan anh", "x".repeat(31), ""]) {
+      await expect(make({ username }), username).rejects.toThrow(/^Tên đăng nhập dài 2–30 ký tự/);
     }
     expect(await (await authUsersCollection()).countDocuments()).toBe(0);
   });
 
-  it("takes a login name however it was typed", async () => {
-    const user = await make({ email: "  Ada@Example.TEST " });
-    expect(user.email).toBe("ada@example.test");
+  it("takes a login name however it was typed, and keeps it lowered", async () => {
+    const user = await make({ username: "  Ngoc.Anh_01 " });
+    expect(user.username).toBe("ngoc.anh_01");
+
+    // One account whatever the capitals, at the door and in the list.
+    const auth = await getAuth();
+    const signedIn = await auth.api.signInUsername({
+      body: { username: "NGOC.anh_01", password: "111" },
+    });
+    expect(signedIn?.user.id).toBe(user.id);
+    await expect(make({ username: "NGOC.ANH_01" })).rejects.toThrow(/đã có người dùng/i);
+  });
+
+  it("lists an account by its login name", async () => {
+    await make();
+    const [listed] = await listUsers();
+    expect(listed.username).toBe("ada");
+    expect(listed).not.toHaveProperty("email");
   });
 
   it("grants the administrator role when asked, and lists it", async () => {
@@ -94,14 +134,14 @@ describe("the administrator role", () => {
   async function twoAdmins() {
     const first = await createUser({
       name: "First",
-      email: "first@example.test",
+      username: "first",
       password: "111",
       isAdmin: true,
       createdBy: "setup",
     });
     const second = await createUser({
       name: "Second",
-      email: "second@example.test",
+      username: "second",
       password: "111",
       isAdmin: true,
       createdBy: "setup",
@@ -112,7 +152,7 @@ describe("the administrator role", () => {
   it("refuses to remove the last one", async () => {
     const only = await createUser({
       name: "Only",
-      email: "only@example.test",
+      username: "only",
       password: "111",
       isAdmin: true,
       createdBy: "setup",
@@ -135,7 +175,7 @@ describe("the administrator role", () => {
   it("says no for somebody who was never one", async () => {
     const plain = await createUser({
       name: "Plain",
-      email: "plain@example.test",
+      username: "plain",
       password: "111",
       isAdmin: false,
       createdBy: "setup",
@@ -150,7 +190,7 @@ describe("setting a password", () => {
   it("replaces the old one", async () => {
     const user = await createUser({
       name: "Reset Me",
-      email: "reset@example.test",
+      username: "reset",
       password: "111",
       isAdmin: false,
       createdBy: "setup",
@@ -169,7 +209,7 @@ describe("setting a password", () => {
   it("records nothing of the password itself", async () => {
     const user = await createUser({
       name: "Quiet",
-      email: "quiet@example.test",
+      username: "quiet",
       password: "111",
       isAdmin: false,
       createdBy: "setup",
@@ -177,7 +217,7 @@ describe("setting a password", () => {
     await setPassword(user.id, "hunter2", "setup");
 
     const users = await authUsersCollection();
-    const record = await users.findOne({ email: "quiet@example.test" });
+    const record = await users.findOne({ username: "quiet" });
     expect(JSON.stringify(record)).not.toContain("hunter2");
   });
 });

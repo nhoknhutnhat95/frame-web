@@ -44,7 +44,7 @@ async function main() {
       await context.internalAdapter.updatePassword(id, hash);
       changed += 1;
     } catch (error) {
-      console.error(`  could not set the password for ${record.email ?? id}:`, error);
+      console.error(`  could not set the password for ${record.username ?? id}:`, error);
     }
   }
   console.log(`Password set to "${PASSWORD}" on ${changed} of ${records.length} accounts.`);
@@ -56,7 +56,7 @@ async function main() {
   if (admins === 0) {
     const first = records[0];
     await users.updateOne({ _id: first._id }, { $set: { isAdmin: true, updatedAt: new Date() } });
-    console.log(`No administrator existed, so ${first.email ?? first._id} is now one.`);
+    console.log(`No administrator existed, so ${first.username ?? first._id} is now one.`);
   } else {
     console.log(`Administrators: ${admins}. Left alone.`);
   }

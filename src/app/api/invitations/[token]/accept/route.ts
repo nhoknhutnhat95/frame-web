@@ -42,7 +42,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/invitations
     const { projectId } = await acceptInvitation({
       token,
       userId: user.id,
-      userEmail: user.email,
+      username: user.username,
     });
 
     const projects = await projectsCollection();

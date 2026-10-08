@@ -51,7 +51,7 @@ export async function assertReviewersAreMembers(
 /**
  * The pickable reviewers for a project, by role.
  *
- * Deliberately narrower than the member roster: no email, no role list, no
+ * Deliberately narrower than the member roster: no login name, no role list, no
  * invitations. A content creator needs to know who can review their video
  * without being handed the project's address book.
  */

@@ -7,7 +7,12 @@ import { getAuth } from "@/server/auth/auth";
 export interface SessionUser {
   id: string;
   name: string;
-  email: string;
+  /**
+   * The login name, lowered. Empty for the few minutes after login names
+   * arrive in which a session cached in its cookie has not been read back from
+   * the account yet; nothing is ever matched against an empty one.
+   */
+  username: string;
   image: string | null;
 }
 
@@ -25,7 +30,7 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   return {
     id: String(session.user.id),
     name: session.user.name ?? "",
-    email: session.user.email ?? "",
+    username: session.user.username ?? "",
     image: session.user.image ?? null,
   };
 });

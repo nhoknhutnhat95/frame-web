@@ -18,11 +18,11 @@ import { cn } from "@/lib/utils";
 
 interface AccountMenuProps {
   name: string;
-  email: string;
+  username: string;
   className?: string;
 }
 
-export function AccountMenu({ name, email, className }: AccountMenuProps) {
+export function AccountMenu({ name, username, className }: AccountMenuProps) {
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
@@ -43,9 +43,9 @@ export function AccountMenu({ name, email, className }: AccountMenuProps) {
               "hover:bg-primary-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none",
               className,
             )}
-            aria-label={`Menu tài khoản của ${name || email}`}
+            aria-label={`Menu tài khoản của ${name || username}`}
           >
-            {initialsOf(name || email)}
+            {initialsOf(name || username)}
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="right">Tài khoản</TooltipContent>
@@ -54,7 +54,7 @@ export function AccountMenu({ name, email, className }: AccountMenuProps) {
       <DropdownMenuContent align="end" side="right" className="w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
           <span className="truncate text-sm font-medium">{name || "Tài khoản"}</span>
-          <span className="truncate text-xs font-normal text-muted-foreground">{email}</span>
+          <span className="truncate text-xs font-normal text-muted-foreground">{username}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled>

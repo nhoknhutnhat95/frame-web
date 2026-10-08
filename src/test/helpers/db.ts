@@ -50,7 +50,7 @@ export async function clearTestDatabase(): Promise<void> {
   await Promise.all(
     [
       // Better Auth's own, because a test that creates accounts leaves them
-      // behind otherwise and the next one collides on the email address.
+      // behind otherwise and the next one collides on the login name.
       "user",
       "account",
       "session",

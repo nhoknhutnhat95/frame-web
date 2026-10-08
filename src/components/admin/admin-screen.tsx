@@ -20,6 +20,7 @@ import { WorkerPanel } from "@/components/admin/worker-panel";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
+import { LOGIN_NAME_MAX } from "@/schemas/auth";
 import type { AdminUser } from "@/server/admin/admin-service";
 import type { ActivityDto } from "@/server/activity/activity-service";
 
@@ -124,7 +125,7 @@ export function AdminScreen({
                     ) : null}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {user.email}
+                    {user.username}
                     {user.memberships.length > 0
                       ? ` · ở ${user.memberships.length} dự án`
                       : " · chưa ở dự án nào"}
@@ -195,7 +196,7 @@ function CreateUserDialog({
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [makeAdmin, setMakeAdmin] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -203,7 +204,7 @@ function CreateUserDialog({
 
   function close() {
     setName("");
-    setEmail("");
+    setUsername("");
     setPassword("");
     setMakeAdmin(false);
     setError(null);
@@ -216,9 +217,9 @@ function CreateUserDialog({
     try {
       await apiFetch("/api/admin/users", {
         method: "POST",
-        body: { name, email, password, isAdmin: makeAdmin },
+        body: { name, username, password, isAdmin: makeAdmin },
       });
-      toast.success(`${email} đã đăng nhập được`);
+      toast.success(`${username.trim().toLowerCase()} đã đăng nhập được`);
       close();
       router.refresh();
     } catch (caught) {
@@ -249,15 +250,21 @@ function CreateUserDialog({
             />
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="admin-email">Tên đăng nhập</Label>
+            <Label htmlFor="admin-username">Tên đăng nhập</Label>
             <Input
-              id="admin-email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="ten@congty.com"
-              maxLength={320}
+              id="admin-username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Ví dụ: nguyenvana"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={LOGIN_NAME_MAX}
             />
+            <p className="text-xs text-muted-foreground">
+              Họ gõ đúng tên này để đăng nhập. Chữ không dấu, số, dấu chấm, gạch dưới, gạch nối.
+            </p>
           </div>
           <div className="flex flex-col gap-2">
             <Label htmlFor="admin-password">Mật khẩu</Label>

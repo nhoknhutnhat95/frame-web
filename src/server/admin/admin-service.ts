@@ -6,7 +6,8 @@ import { conflict, ERROR_CODES, notFound, validationFailed } from "@/lib/errors"
 import { userFilter } from "@/server/admin/admin-role";
 import { logger } from "@/lib/logger";
 import { recordActivity } from "@/server/activity/activity-service";
-import { LOGIN_NAME_SHAPE, loginNameSchema } from "@/schemas/auth";
+import { placeholderAddress } from "@/server/auth/placeholder-address";
+import { LOGIN_NAME_SHAPE, isLoginName, normalizeLoginName } from "@/schemas/auth";
 
 /**
  * Administration of the installation, as opposed to of a project.
@@ -19,7 +20,8 @@ import { LOGIN_NAME_SHAPE, loginNameSchema } from "@/schemas/auth";
 export interface AdminUser {
   id: string;
   name: string;
-  email: string;
+  /** What they sign in with. */
+  username: string;
   isAdmin: boolean;
   createdAt: string | null;
   /** Which projects they are in, and as what. */
@@ -52,7 +54,7 @@ export async function listUsers(): Promise<AdminUser[]> {
   return records.map((record) => ({
     id: idOf(record),
     name: record.name ?? "Unnamed",
-    email: record.email ?? "",
+    username: record.username ?? "",
     isAdmin: record.isAdmin === true,
     createdAt: record.createdAt?.toISOString() ?? null,
     memberships: byUser.get(idOf(record)) ?? [],
@@ -61,7 +63,7 @@ export async function listUsers(): Promise<AdminUser[]> {
 
 export interface CreateUserInput {
   name: string;
-  email: string;
+  username: string;
   password: string;
   isAdmin: boolean;
   createdBy: string;
@@ -76,23 +78,26 @@ export interface CreateUserInput {
  * for a person creating their own.
  */
 export async function createUser(input: CreateUserInput): Promise<AdminUser> {
-  const email = input.email.trim().toLowerCase();
+  const username = normalizeLoginName(input.username);
   const name = input.name.trim();
 
-  // The same rule sign-in holds a name to, or the account could be made and
-  // never signed in to.
-  if (!loginNameSchema.safeParse(email).success) throw validationFailed(LOGIN_NAME_SHAPE);
+  // The rule sign-in holds a name to, or the account could be made and never
+  // signed in to.
+  if (!isLoginName(username)) throw validationFailed(LOGIN_NAME_SHAPE);
   if (name.length === 0) throw validationFailed("Cần có tên");
   if (input.password.length === 0) throw validationFailed("Cần có mật khẩu");
 
-  const context = await (await getAuth()).$context;
-  if (await context.internalAdapter.findUserByEmail(email)) {
+  const users = await authUsersCollection();
+  if (await users.findOne({ username }, { projection: { _id: 1 } })) {
     throw conflict(ERROR_CODES.CONFLICT, "Đã có người dùng tên đăng nhập đó");
   }
 
+  const context = await (await getAuth()).$context;
   const created = await context.internalAdapter.createUser({
     name,
-    email,
+    username,
+    displayUsername: username,
+    email: placeholderAddress(),
     emailVerified: true,
   });
   const userId = String(created.id);
@@ -113,13 +118,13 @@ export async function createUser(input: CreateUserInput): Promise<AdminUser> {
     action: "user.created",
     entityType: "member",
     entityId: userId,
-    summary: `Tạo tài khoản ${email}${input.isAdmin ? " với quyền quản trị" : ""}`,
+    summary: `Tạo tài khoản ${username}${input.isAdmin ? " với quyền quản trị" : ""}`,
   });
 
   return {
     id: userId,
     name,
-    email,
+    username,
     isAdmin: input.isAdmin,
     createdAt: new Date().toISOString(),
     memberships: [],
@@ -163,8 +168,8 @@ export async function setAdmin(userId: string, next: boolean, actorId: string): 
     entityType: "member",
     entityId: userId,
     summary: next
-      ? `Cho ${record.email ?? userId} quyền quản trị`
-      : `Gỡ quyền quản trị của ${record.email ?? userId}`,
+      ? `Cho ${record.username ?? userId} quyền quản trị`
+      : `Gỡ quyền quản trị của ${record.username ?? userId}`,
   });
 }
 
@@ -180,7 +185,7 @@ export async function setPassword(
   // Read before the change so the log can name the account rather than an id
   // the reader would have to go and look up.
   const users = await authUsersCollection();
-  const record = await users.findOne(userFilter(userId), { projection: { email: 1 } });
+  const record = await users.findOne(userFilter(userId), { projection: { username: 1 } });
 
   const hash = await context.password.hash(password);
   await context.internalAdapter.updatePassword(userId, hash);
@@ -193,6 +198,6 @@ export async function setPassword(
     entityType: "member",
     entityId: userId,
     // The password itself is never written anywhere but the hash.
-    summary: `Đặt mật khẩu mới cho ${record?.email ?? userId}`,
+    summary: `Đặt mật khẩu mới cho ${record?.username ?? userId}`,
   });
 }

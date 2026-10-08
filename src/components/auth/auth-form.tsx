@@ -17,7 +17,7 @@ interface AuthFormProps {
   mode: Mode;
 }
 
-type FieldErrors = Partial<Record<"name" | "email" | "password", string>>;
+type FieldErrors = Partial<Record<"name" | "username" | "password", string>>;
 
 const COPY = {
   "sign-in": {
@@ -51,6 +51,19 @@ export function safeRedirect(value: string | null): string {
   return value;
 }
 
+/**
+ * What an account made before login names used to be asked for.
+ *
+ * Those accounts were given a login name when names arrived, and everything on
+ * screen calls them by it — but the browser that saved the old address will go
+ * on filling it in, and the person who learnt it will go on typing it. A login
+ * name cannot contain an `@`, so one in the field can only be that address, and
+ * it is still taken.
+ */
+function isLegacyAddress(value: string): boolean {
+  return value.includes("@");
+}
+
 export function AuthForm({ mode }: AuthFormProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -68,20 +81,20 @@ export function AuthForm({ mode }: AuthFormProps) {
     const formData = new FormData(event.currentTarget);
     const raw = {
       name: String(formData.get("name") ?? ""),
-      email: String(formData.get("email") ?? ""),
+      username: String(formData.get("username") ?? ""),
       password: String(formData.get("password") ?? ""),
     };
 
     const schema = mode === "sign-up" ? signUpSchema : signInSchema;
     const parsed = schema.safeParse(
-      mode === "sign-up" ? raw : { email: raw.email, password: raw.password },
+      mode === "sign-up" ? raw : { username: raw.username, password: raw.password },
     );
 
     if (!parsed.success) {
       const errors: FieldErrors = {};
       for (const issue of parsed.error.issues) {
         const key = issue.path[0];
-        if (key === "name" || key === "email" || key === "password") {
+        if (key === "name" || key === "username" || key === "password") {
           errors[key] ??= issue.message;
         }
       }
@@ -89,18 +102,22 @@ export function AuthForm({ mode }: AuthFormProps) {
       return;
     }
 
+    const { username, password } = parsed.data;
+
     startTransition(async () => {
       const result =
         mode === "sign-up"
           ? await authClient.signUp.email({
               name: raw.name.trim(),
-              email: parsed.data.email,
-              password: parsed.data.password,
+              username,
+              password,
+              // Better Auth's sign-up still asks for an address. Nobody here has
+              // one, and whatever is sent is replaced on the server.
+              email: "",
             })
-          : await authClient.signIn.email({
-              email: parsed.data.email,
-              password: parsed.data.password,
-            });
+          : isLegacyAddress(username)
+            ? await authClient.signIn.email({ email: username.toLowerCase(), password })
+            : await authClient.signIn.username({ username, password });
 
       if (result.error) {
         // Deliberately generic: a precise message would confirm whether a
@@ -156,21 +173,23 @@ export function AuthForm({ mode }: AuthFormProps) {
       ) : null}
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="email">Tên đăng nhập</Label>
+        <Label htmlFor="username">Tên đăng nhập</Label>
         <Input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          placeholder="ban@congty.com"
-          aria-invalid={Boolean(fieldErrors.email)}
-          aria-describedby={fieldErrors.email ? "email-error" : undefined}
+          id="username"
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder={mode === "sign-up" ? "Ví dụ: nguyenvana" : "Tên đăng nhập của bạn"}
+          aria-invalid={Boolean(fieldErrors.username)}
+          aria-describedby={fieldErrors.username ? "username-error" : undefined}
           disabled={isPending}
           required
         />
-        {fieldErrors.email ? (
-          <p id="email-error" className="text-xs text-destructive">
-            {fieldErrors.email}
+        {fieldErrors.username ? (
+          <p id="username-error" className="text-xs text-destructive">
+            {fieldErrors.username}
           </p>
         ) : null}
       </div>

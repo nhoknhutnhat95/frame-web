@@ -31,7 +31,7 @@ export async function DELETE(
       action: "member.removed",
       entityType: "member",
       entityId: invitationId,
-      summary: `Thu hồi lời mời gửi tới ${revoked.emailNormalized} cho "${context.project.name}"`,
+      summary: `Thu hồi lời mời dành cho ${revoked.username} vào "${context.project.name}"`,
     });
 
     return noContent();

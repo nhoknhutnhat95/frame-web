@@ -26,17 +26,17 @@ test("an invited person signs up through the link and joins the project", async 
 
   const dialog = admin.page.getByRole("dialog");
 
-  // A bare name is what the label invites, and nobody could sign in with one
-  // to accept. The refusal says what a login name looks like, and no link is
-  // made for it.
-  await dialog.getByLabel("Tên đăng nhập").fill("tuan");
+  // An address is what an invitation used to be made out to, and no account
+  // can have one for a login name, so nobody could accept. The refusal says
+  // what a login name is, and no link is made for it.
+  await dialog.getByLabel("Tên đăng nhập").fill("khach@congty.com");
   await dialog.getByRole("button", { name: "Tạo lời mời" }).click();
-  await expect(admin.page.getByText("Tên đăng nhập phải có dạng ban@congty.com")).toBeVisible({
+  await expect(admin.page.getByText(/^Tên đăng nhập dài 2–30 ký tự/)).toBeVisible({
     timeout: 20_000,
   });
   await expect(dialog.locator("input[readonly]")).toHaveCount(0);
 
-  await dialog.getByLabel("Tên đăng nhập").fill(invitee.email);
+  await dialog.getByLabel("Tên đăng nhập").fill(invitee.username);
   await dialog
     .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
     .first()
@@ -55,8 +55,8 @@ test("an invited person signs up through the link and joins the project", async 
   await expect(guest.getByRole("heading", { name: /Bạn được mời/ })).toBeVisible({
     timeout: 20_000,
   });
-  // It has to name the address, or you cannot know which account to use.
-  await expect(guest.getByText(invitee.email)).toBeVisible();
+  // It has to give the login name, or you cannot know which account to use.
+  await expect(guest.getByText(invitee.username)).toBeVisible();
 
   // --- Signed in as somebody else, it says so -----------------------------
   await bystander.page.goto(inviteUrl);
@@ -72,7 +72,7 @@ test("an invited person signs up through the link and joins the project", async 
   // Filled in place rather than through the shared helper: that one navigates
   // to /sign-up itself, which would drop the ?next= carrying us back here.
   await guest.getByLabel("Họ tên").fill(invitee.name);
-  await guest.getByLabel("Tên đăng nhập").fill(invitee.email);
+  await guest.getByLabel("Tên đăng nhập").fill(invitee.username);
   await guest.getByLabel("Mật khẩu").fill(invitee.password);
   await guest.getByRole("button", { name: "Tạo tài khoản" }).click();
 
@@ -104,13 +104,13 @@ test("an invitation reaches an existing account without the link", async ({ brow
   const invitee = await createActor(browser, "bannerinvitee");
   const projectId = await createProject(admin.page, "Banner Flow");
 
-  /** Invites an address to the given project and waits for the link to appear. */
-  async function invite(project: string, email: string) {
+  /** Invites a login name to the given project and waits for the link to appear. */
+  async function invite(project: string, username: string) {
     await admin.page.goto(`/projects/${project}?tab=members`);
     await admin.page.getByRole("button", { name: /Mời/i }).first().click();
 
     const dialog = admin.page.getByRole("dialog");
-    await dialog.getByLabel("Tên đăng nhập").fill(email);
+    await dialog.getByLabel("Tên đăng nhập").fill(username);
     await dialog
       .getByRole("button", { name: /Tạo lời mời|Mời|Tạo/i })
       .first()
@@ -120,7 +120,7 @@ test("an invitation reaches an existing account without the link", async ({ brow
   }
 
   // --- Invited into a project they do not belong to yet --------------------
-  await invite(projectId, invitee.account.email);
+  await invite(projectId, invitee.account.username);
 
   // The banner is what makes this reachable at all: every other route into a
   // project needs membership, and this invitation is the thing that grants it.
@@ -146,7 +146,7 @@ test("an invitation reaches an existing account without the link", async ({ brow
   // --- Invited again, now that they are in the workspace -------------------
   // This is the case the bell can carry, so it should.
   const second = await createProject(admin.page, "Second Project");
-  await invite(second, invitee.account.email);
+  await invite(second, invitee.account.username);
 
   await invitee.page.goto(`/projects`);
   await expect(invitee.page.getByRole("button", { name: /Thông báo, \d+ chưa đọc/ })).toBeVisible({

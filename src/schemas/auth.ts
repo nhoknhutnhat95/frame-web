@@ -1,23 +1,46 @@
 import { z } from "@/schemas/zod";
 
 /**
- * What a login name has to look like, said wherever one is refused.
+ * The name an account signs in with.
  *
- * The interface calls the thing a person signs in with "tên đăng nhập". It is
- * still an address underneath — Better Auth keys an account on one, and an
- * invitation finds its account by it — but no mail is ever sent to it, so to
- * the people using the app it is only ever the name they type to get in. The
- * label alone would invite "tuan", which is refused; this says the shape rather
- * than calling the name invalid.
+ * Not an address. Nothing here sends mail, so an address was only ever
+ * something to type, and it read as a thing that had to be real: somewhere to
+ * be reached, belonging to one person, ending in a domain. A login name is
+ * whatever the account was given — `tuan`, `ngoc.anh`, `khach-01`.
+ *
+ * ASCII on purpose. A name with a diacritic in it can be typed two ways that
+ * look identical and compare unequal, and the person locked out by that cannot
+ * see why.
+ *
+ * Case is not part of it: `Tuan` and `tuan` are one account, stored lowered.
  */
-export const LOGIN_NAME_SHAPE = "Tên đăng nhập phải có dạng ban@congty.com";
+export const LOGIN_NAME_MIN = 2;
+export const LOGIN_NAME_MAX = 30;
 
-export const loginNameSchema = z.email(LOGIN_NAME_SHAPE).trim().toLowerCase();
+const LOGIN_NAME = /^[a-z0-9._-]+$/i;
+
+/** Said wherever a login name is refused for its shape. */
+export const LOGIN_NAME_SHAPE =
+  "Tên đăng nhập dài 2–30 ký tự, chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới và gạch nối";
+
+export function normalizeLoginName(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+export function isLoginName(value: string): boolean {
+  return value.length >= LOGIN_NAME_MIN && value.length <= LOGIN_NAME_MAX && LOGIN_NAME.test(value);
+}
+
+export const loginNameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .refine(isLoginName, LOGIN_NAME_SHAPE);
 
 export const signUpSchema = z
   .object({
     name: z.string().trim().min(1, "Nhập tên của bạn").max(80, "Tên không quá 80 ký tự"),
-    email: loginNameSchema,
+    username: loginNameSchema,
     password: z
       .string()
       .min(8, "Mật khẩu cần ít nhất 8 ký tự")
@@ -25,9 +48,17 @@ export const signUpSchema = z
   })
   .strict();
 
+/**
+ * Signing in asks only that something was typed.
+ *
+ * The shape is a rule about making a name, not about having one. An account
+ * from before login names existed is still let in by the address it was made
+ * with, and a name that is merely wrong is told so in the words a wrong
+ * password gets, not corrected on its punctuation.
+ */
 export const signInSchema = z
   .object({
-    email: loginNameSchema,
+    username: z.string().trim().min(1, "Nhập tên đăng nhập").max(320),
     password: z.string().min(1, "Nhập mật khẩu của bạn").max(200),
   })
   .strict();

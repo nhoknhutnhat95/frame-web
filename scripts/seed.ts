@@ -6,7 +6,12 @@ import { ObjectId } from "mongodb";
 import { env } from "@/lib/env";
 import { createIndexes } from "@/server/db/indexes";
 import { closeMongoClient } from "@/server/db/mongodb";
-import { assetsCollection, projectsCollection, videosCollection } from "@/server/db/collections";
+import {
+  assetsCollection,
+  authUsersCollection,
+  projectsCollection,
+  videosCollection,
+} from "@/server/db/collections";
 import { getAuth } from "@/server/auth/auth";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { originalKey, posterKey } from "@/server/storage/paths";
@@ -37,20 +42,23 @@ async function ensureDemoUser() {
     await auth.api.signUpEmail({
       body: {
         name: config.DEMO_USER_NAME,
-        email: config.DEMO_EMAIL,
+        username: config.DEMO_LOGIN,
         password: config.DEMO_PASSWORD,
+        // Sign-up still asks for an address; the server replaces whatever it
+        // is given with a placeholder. See `placeholderAddress`.
+        email: "",
       },
     });
-    console.log(`Created demo user ${config.DEMO_EMAIL}`);
+    console.log(`Created demo user ${config.DEMO_LOGIN}`);
   } catch {
     // Already exists, which is the normal case on a re-run.
-    console.log(`Demo user ${config.DEMO_EMAIL} already exists`);
+    console.log(`Demo user ${config.DEMO_LOGIN} already exists`);
   }
 
-  const context = await auth.$context;
-  const user = await context.internalAdapter.findUserByEmail(config.DEMO_EMAIL);
+  const users = await authUsersCollection();
+  const user = await users.findOne({ username: config.DEMO_LOGIN.trim().toLowerCase() });
   if (!user) throw new Error("Could not resolve the demo user after sign-up");
-  return { id: String(user.user.id), name: user.user.name, email: user.user.email };
+  return { id: user.id ?? String(user._id), name: user.name ?? config.DEMO_USER_NAME };
 }
 
 /** Renders a 5-second test pattern with a tone; returns null without ffmpeg. */
@@ -214,7 +222,7 @@ async function main() {
 
   console.log("");
   console.log("Seed complete. Sign in with:");
-  console.log(`  Email:    ${env().DEMO_EMAIL}`);
+  console.log(`  Login:    ${env().DEMO_LOGIN}`);
   console.log(`  Password: ${env().DEMO_PASSWORD}`);
 
   await closeMongoClient();

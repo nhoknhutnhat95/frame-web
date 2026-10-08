@@ -465,10 +465,10 @@ from Cloudflare rather than from anything configured here:
 
 ## The first administrator
 
-Sign up through the interface, then:
+Sign up through the interface, then, with the login name it signed up with:
 
 ```powershell
-mongosh frame_review --eval "db.user.updateOne({email:'you@example.com'},{`$set:{isAdmin:true}})"
+mongosh frame_review --eval "db.user.updateOne({username:'you'},{`$set:{isAdmin:true}})"
 ```
 
 The backtick stops PowerShell from reading `$set` as one of its own variables.

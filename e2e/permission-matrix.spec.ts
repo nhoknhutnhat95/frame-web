@@ -319,7 +319,7 @@ function actions(): Action[] {
       call: () => ({
         method: "POST",
         url: `/api/projects/${world.projectId}/invitations`,
-        body: { email: `invited-${Date.now()}@local.test`, roles: ["viewer"] },
+        body: { username: `invited-${Date.now().toString(36)}`, roles: ["viewer"] },
       }),
     },
     {

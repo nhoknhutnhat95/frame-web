@@ -240,6 +240,17 @@ export interface AuthUserDocument {
   _id: ObjectId | string;
   id?: string;
   name?: string;
+  /**
+   * What the account signs in with, and what every screen calls it by.
+   * Lowered. Written by Better Auth's username plugin, or by the migration
+   * that named the accounts made before it.
+   */
+  username?: string;
+  /**
+   * Not an address anybody has. A placeholder on every account made since
+   * login names; on an older one, the address it was made with, which sign-in
+   * still accepts. Never shown.
+   */
   email?: string;
   image?: string | null;
   /**
@@ -310,7 +321,11 @@ export interface ProjectMemberDocument {
 export interface ProjectInvitationDocument {
   _id: ObjectId;
   projectId: ObjectId;
-  emailNormalized: string;
+  /**
+   * The login name it is made out to, lowered. It may be nobody's yet: an
+   * invitation can be sent ahead of the account.
+   */
+  username: string;
   roles: ProjectRole[];
   /** Only the SHA-256 of the invite token is stored, never the token itself. */
   tokenHash: string;

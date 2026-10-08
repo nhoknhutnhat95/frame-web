@@ -5,7 +5,7 @@ import { createInvitation, listInvitations } from "@/server/projects/project-mem
 import { recordActivity } from "@/server/activity/activity-service";
 import { namedRoles } from "@/server/activity/wording";
 import { notify } from "@/server/notifications/notification-service";
-import { findUserIdByEmail } from "@/server/db/users";
+import { findUserIdByUsername } from "@/server/db/users";
 import { idToString } from "@/server/db/serialize";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
@@ -39,7 +39,7 @@ export async function POST(
 
     const { invitation, token } = await createInvitation({
       project: context.project,
-      email: input.email,
+      username: input.username,
       roles: input.roles,
       invitedBy: context.user.id,
     });
@@ -50,17 +50,18 @@ export async function POST(
       action: "member.invited",
       entityType: "member",
       entityId: idToString(invitation._id),
-      // The address is the only thing anybody knows about an invited person,
-      // and it is exactly what the reader needs to recognise the invitation.
-      summary: `Mời ${input.email} vào "${context.project.name}" với vai trò ${namedRoles(input.roles)}`,
-      // The address is deliberately not logged in full.
+      // The login name is the only thing anybody knows about an invited
+      // person, and it is exactly what the reader needs to recognise the
+      // invitation.
+      summary: `Mời ${invitation.username} vào "${context.project.name}" với vai trò ${namedRoles(input.roles)}`,
+      // The name is deliberately kept out of the structured log.
       metadata: { roles: input.roles.join(",") },
     });
 
     // Nothing leaves the server, so the only way an invitee learns about this
-    // is the link or the app itself. When the address already has an account,
+    // is the link or the app itself. When the name already has an account,
     // tell them in the app: they may never be sent the link at all.
-    const existingUserId = await findUserIdByEmail(invitation.emailNormalized);
+    const existingUserId = await findUserIdByUsername(invitation.username);
     if (existingUserId) {
       await notify({
         recipientIds: [existingUserId],
@@ -77,11 +78,11 @@ export async function POST(
       });
     }
 
-    // The link is returned once, for the admin to pass on. Email delivery is
-    // out of scope for Phase 2.
+    // The link is returned once, for the admin to pass on: nothing here
+    // sends it for them.
     return jsonCreated({
       id: idToString(invitation._id),
-      email: invitation.emailNormalized,
+      username: invitation.username,
       roles: invitation.roles,
       expiresAt: invitation.expiresAt.toISOString(),
       url: `${env().PUBLIC_APP_URL.replace(/\/+$/, "")}/invitations/${token}`,

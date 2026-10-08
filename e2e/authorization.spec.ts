@@ -351,7 +351,7 @@ test("the client stage opens to the client and to nobody else", async ({ browser
     const attempt = await post(actor, `/api/versions/${cast.assetId}/client-decision`, {
       decision: "approve",
     });
-    expect(attempt.status, `${actor.account.email} client-decision`).toBe(403);
+    expect(attempt.status, `${actor.account.username} client-decision`).toBe(403);
   }
 
   const decided = await post(cast.client, `/api/versions/${cast.assetId}/client-decision`, {
@@ -365,7 +365,7 @@ test("the client stage opens to the client and to nobody else", async ({ browser
     const attempt = await post(actor, `/api/versions/${cast.assetId}/reopen`, {
       reason: "Changed our minds about the ending",
     });
-    expect([403, 404], `${actor.account.email} reopen`).toContain(attempt.status);
+    expect([403, 404], `${actor.account.username} reopen`).toContain(attempt.status);
   }
 
   const noReason = await post(cast.admin, `/api/versions/${cast.assetId}/reopen`, {

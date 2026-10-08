@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
  *
  * Deliberately separate from `/members`: assigning a reviewer is a creator
  * action, but reading the member roster is not. This returns ids and display
- * names only — no email, no role list, no invitations — and `video.updateMetadata`
+ * names only — no login name, no role list, no invitations — and `video.updateMetadata`
  * keeps client reviewers and plain viewers out.
  */
 export async function GET(

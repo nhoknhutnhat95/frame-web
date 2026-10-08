@@ -1,6 +1,7 @@
 import "server-only";
 import { ObjectId } from "mongodb";
 import { authUsersCollection } from "@/server/db/collections";
+import { normalizeLoginName } from "@/schemas/auth";
 
 /**
  * Display-name lookup for Better Auth users.
@@ -20,14 +21,14 @@ export async function resolveUserNames(userIds: string[]): Promise<Map<string, s
   const documents = await users
     .find(
       { $or: [{ id: { $in: unique } }, { _id: { $in: objectIds } }] },
-      { projection: { id: 1, name: 1, email: 1 } },
+      { projection: { id: 1, name: 1, username: 1 } },
     )
     .toArray();
 
   const names = new Map<string, string>();
   for (const user of documents) {
     const key = user.id ?? String(user._id);
-    names.set(key, user.name || user.email || "Unknown user");
+    names.set(key, user.name || user.username || "Unknown user");
   }
   return names;
 }
@@ -46,18 +47,18 @@ export async function displayNameFor(userId: string): Promise<string> {
 }
 
 /**
- * The account id behind an email address, if one exists.
+ * The account id behind a login name, if one exists.
  *
- * Invitations are addressed to an email, which may belong to nobody yet. That
- * is the whole reason a notification cannot be the only way in: there is no
- * account to notify until they sign up.
+ * Invitations are made out to a login name, which may belong to nobody yet.
+ * That is the whole reason a notification cannot be the only way in: there is
+ * no account to notify until they sign up.
  */
-export async function findUserIdByEmail(email: string): Promise<string | null> {
-  const normalized = email.trim().toLowerCase();
+export async function findUserIdByUsername(username: string): Promise<string | null> {
+  const normalized = normalizeLoginName(username);
   if (!normalized) return null;
 
   const users = await authUsersCollection();
-  const user = await users.findOne({ email: normalized }, { projection: { id: 1, _id: 1 } });
+  const user = await users.findOne({ username: normalized }, { projection: { id: 1, _id: 1 } });
   if (!user) return null;
 
   return user.id ?? String(user._id);
