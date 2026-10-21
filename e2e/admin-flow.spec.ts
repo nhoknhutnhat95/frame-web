@@ -124,13 +124,9 @@ test("the worker page says when one is alive and enforcing an old rule", async (
           lastRunAt: new Date(),
           lastResult: "ok",
           counters: { scanned: 0, autoApproved: 0, failed: 0 },
-          rules: {
-            internalStandardHours: 24,
-            // What internal review was before urgent shortened it.
-            internalUrgentHours: 24,
-            clientStandardHours: 24,
-            clientUrgentHours: 5,
-          },
+          // A day a stage: what a worker started before the three days would
+          // be enforcing if it had been built with the single rule.
+          rules: { reviewHours: 24 },
           intervalSeconds: 45,
           startedAt: new Date(Date.now() - 3_600_000),
         },
@@ -147,7 +143,7 @@ test("the worker page says when one is alive and enforcing an old rule", async (
   const stale = admin.page.getByTestId("worker-stale-rules");
   await expect(stale).toBeVisible({ timeout: 20_000 });
   await expect(stale).toContainText("luật cũ");
-  await expect(stale).toContainText("Nội bộ · gấp");
+  await expect(stale).toContainText("Hạn mỗi vòng duyệt");
   await expect(stale).toContainText("worker 24");
 });
 
@@ -174,12 +170,7 @@ test("an administrator can stop a worker acting, and is told what that means", a
           lastRunAt: new Date(),
           lastResult: "ok",
           counters: { scanned: 0 },
-          rules: {
-            internalStandardHours: 24,
-            internalUrgentHours: 5,
-            clientStandardHours: 24,
-            clientUrgentHours: 5,
-          },
+          rules: { reviewHours: 72 },
           intervalSeconds: 45,
           startedAt: new Date(),
         },

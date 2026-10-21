@@ -245,7 +245,7 @@ function actions(): Action[] {
       call: () => ({
         method: "POST",
         url: `/api/versions/${world.assetId}/submit-internal`,
-        body: { clientReviewType: "standard" },
+        body: {},
       }),
     },
     {
@@ -416,7 +416,7 @@ test.beforeAll(async ({ browser }) => {
   await statusOf(admin.page, {
     method: "POST",
     url: `/api/versions/${world.assetId}/submit-internal`,
-    body: { clientReviewType: "standard" },
+    body: {},
   });
   await statusOf(actors.get("internal_reviewer")!.page, {
     method: "POST",

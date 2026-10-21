@@ -5,10 +5,7 @@ import { workerControlsCollection, workerHeartbeatsCollection } from "@/server/d
 import { listWorkerStatus } from "@/server/workers/worker-status";
 import { setPaused } from "@/server/workers/worker-control";
 import { runDeadlinePass } from "@/server/workers/review-deadline-worker";
-import {
-  CLIENT_REVIEW_TIMEOUT_HOURS,
-  INTERNAL_REVIEW_TIMEOUT_HOURS,
-} from "@/server/workflow/transition-policy";
+import { REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
 
 /**
  * What the admin page is able to say about a worker.
@@ -25,12 +22,7 @@ const NOW = new Date("2026-08-28T09:00:00.000Z");
 
 /** The rules a worker started on this build would report. */
 function currentRules() {
-  return {
-    internalStandardHours: INTERNAL_REVIEW_TIMEOUT_HOURS.standard,
-    internalUrgentHours: INTERNAL_REVIEW_TIMEOUT_HOURS.urgent,
-    clientStandardHours: CLIENT_REVIEW_TIMEOUT_HOURS.standard,
-    clientUrgentHours: CLIENT_REVIEW_TIMEOUT_HOURS.urgent,
-  };
+  return { reviewHours: REVIEW_TIMEOUT_HOURS };
 }
 
 async function beat(overrides: Record<string, unknown> = {}) {
@@ -122,18 +114,14 @@ describe("what the admin page can say about a worker", () => {
    * enforcing a rule the app has since changed.
    */
   it("says so when a running worker is enforcing an old rule", async () => {
-    await beat({ rules: { ...currentRules(), internalUrgentHours: 24 } });
+    await beat({ rules: { ...currentRules(), reviewHours: 24 } });
 
     const worker = await deadlineWorker();
     expect(worker.state).toBe("running");
     expect(worker.lastResult).toBe("ok");
     expect(worker.rules.matches).toBe(false);
     expect(worker.rules.differences).toEqual([
-      {
-        rule: "internalUrgentHours",
-        worker: String(24),
-        server: String(INTERNAL_REVIEW_TIMEOUT_HOURS.urgent),
-      },
+      { rule: "reviewHours", worker: String(24), server: String(REVIEW_TIMEOUT_HOURS) },
     ]);
   });
 
@@ -143,18 +131,21 @@ describe("what the admin page can say about a worker", () => {
    * before the rule existed would look current.
    */
   it("counts a rule the worker never reported as a difference", async () => {
-    const withoutOne: Record<string, number> = { ...currentRules() };
-    delete withoutOne.internalUrgentHours;
-    await beat({ rules: withoutOne });
+    // What a worker started before the single pace reports: the four rules of
+    // the two paces, and not the one rule there is now.
+    await beat({
+      rules: {
+        internalStandardHours: 24,
+        internalUrgentHours: 5,
+        clientStandardHours: 24,
+        clientUrgentHours: 5,
+      },
+    });
 
     const worker = await deadlineWorker();
     expect(worker.rules.matches).toBe(false);
     expect(worker.rules.differences).toEqual([
-      {
-        rule: "internalUrgentHours",
-        worker: "—",
-        server: String(INTERNAL_REVIEW_TIMEOUT_HOURS.urgent),
-      },
+      { rule: "reviewHours", worker: "—", server: String(REVIEW_TIMEOUT_HOURS) },
     ]);
   });
 

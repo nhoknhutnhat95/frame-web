@@ -30,7 +30,6 @@ export const createUploadSessionSchema = z
     /** Required when adding a version to an existing video. */
     changeSummary: z.string().trim().max(1000).default(""),
     basedOnAssetId: objectIdSchema.optional(),
-    clientReviewType: z.enum(["standard", "urgent"]).default("standard"),
     fileName: z.string().trim().min(1).max(255),
     mimeType: z.string().trim().min(1).max(120).toLowerCase(),
     byteSize: z.number().int().positive(),

@@ -57,7 +57,6 @@ function cardInClientReview(overrides: Partial<VideoSummaryDto> = {}): VideoSumm
     rating: { average: null, count: 0, mine: null },
     unresolvedFeedbackCount: 0,
     isAutoApproved: false,
-    reviewPriority: "urgent",
     reviewClock: {
       stage: "client",
       dueAt: DUE_AT,
@@ -110,38 +109,19 @@ describe("the server's pass over a card", () => {
 });
 
 describe("the pace on a card", () => {
-  it("is marked while the work is still in flight", () => {
-    const markup = renderToStaticMarkup(<VideoStatusPanel video={cardInClientReview()} />);
-    expect(markup).toContain("Gấp");
-  });
-
   /**
-   * A draft has no clock — nothing has been submitted, so nothing is counting —
-   * and that is exactly when saying it is urgent is worth something.
+   * Every review has the same three days, so there is no pace to mark. A card
+   * used to carry "Gấp" from the moment it was uploaded.
    */
-  it("is marked on a draft, which has no deadline to show instead", () => {
-    const markup = renderToStaticMarkup(
-      <VideoStatusPanel
-        video={cardInClientReview({ workflowStatus: "draft", reviewClock: null })}
-      />,
-    );
-
-    expect(markup).toContain("Gấp");
-    expect(markup).not.toContain("còn ");
-  });
-
-  it("is gone once it is approved, where it would read as a problem", () => {
-    const markup = renderToStaticMarkup(
-      <VideoStatusPanel
-        video={cardInClientReview({
-          workflowStatus: "approved",
-          reviewClock: null,
-          approvedVersionNumber: 1,
-        })}
-      />,
-    );
-
-    expect(markup).not.toContain("Gấp");
+  it("is not marked at any stage, there being only one", () => {
+    for (const card of [
+      cardInClientReview(),
+      cardInClientReview({ workflowStatus: "draft", reviewClock: null }),
+    ]) {
+      const markup = renderToStaticMarkup(<VideoStatusPanel video={card} />);
+      expect(markup).not.toContain("Gấp");
+      expect(markup).not.toContain('data-testid="review-priority"');
+    }
   });
 });
 

@@ -58,7 +58,6 @@ export interface CreateSessionInput {
   videoId?: ObjectId;
   basedOnAssetId?: ObjectId | null;
   changeSummary?: string;
-  clientReviewType?: "standard" | "urgent";
 }
 
 function serializeSession(session: UploadSessionDocument): UploadSessionResponse {
@@ -175,7 +174,6 @@ export async function createUploadSession(
     videoId: input.videoId ?? null,
     basedOnAssetId: input.basedOnAssetId ?? null,
     changeSummary: input.changeSummary ?? "",
-    clientReviewType: input.clientReviewType ?? "standard",
   };
   await sessions.insertOne(session);
 
@@ -642,7 +640,6 @@ async function linkVersion(session: UploadSessionDocument, assetId: ObjectId): P
       video,
       basedOnAssetId: session.basedOnAssetId ?? null,
       changeSummary: session.changeSummary ?? "",
-      clientReviewType: session.clientReviewType ?? "standard",
       userId: session.userId,
     });
   } catch (error) {

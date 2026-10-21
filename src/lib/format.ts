@@ -109,6 +109,17 @@ export function formatRemaining(ms: number): string {
   return `còn ${minutes}p`;
 }
 
+/**
+ * How long a review was given, in the unit a person would say it in.
+ *
+ * Read from the hours a review recorded when it began rather than from today's
+ * rule, so a review started under an older rule is described by the one it is
+ * actually running against.
+ */
+export function formatReviewWindow(hours: number): string {
+  return hours % 24 === 0 ? `${hours / 24} ngày` : `${hours} giờ`;
+}
+
 export function shortHash(hash: string | null | undefined, length = 12): string {
   if (!hash) return "Chưa tính";
   return hash.length <= length ? hash : `${hash.slice(0, length)}…`;

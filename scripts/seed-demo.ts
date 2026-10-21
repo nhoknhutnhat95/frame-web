@@ -320,7 +320,6 @@ interface VideoPlan {
   tags: string[];
   /** How far through the workflow to drive it. */
   stage: "draft" | "internal" | "changes" | "client" | "approved";
-  clientReviewType: "standard" | "urgent";
   /** Which demo folder it lands in. Absent means the project root. */
   folder?: string;
 }
@@ -342,7 +341,6 @@ const PLAN: VideoPlan[] = [
     uploader: "creator",
     tags: ["Hero"],
     stage: "client",
-    clientReviewType: "standard",
   },
   {
     title: "Social cutdown 15s",
@@ -350,7 +348,6 @@ const PLAN: VideoPlan[] = [
     uploader: "creator2",
     tags: ["Cutdown", "Social"],
     stage: "internal",
-    clientReviewType: "urgent",
   },
   {
     title: "Product close-ups",
@@ -359,7 +356,6 @@ const PLAN: VideoPlan[] = [
     uploader: "creator",
     tags: ["Cutdown"],
     stage: "changes",
-    clientReviewType: "standard",
   },
   {
     title: "Title sequence",
@@ -368,7 +364,6 @@ const PLAN: VideoPlan[] = [
     uploader: "creator2",
     tags: [],
     stage: "draft",
-    clientReviewType: "standard",
   },
   {
     title: "Launch teaser",
@@ -376,7 +371,6 @@ const PLAN: VideoPlan[] = [
     uploader: "creator",
     tags: ["Hero", "Social"],
     stage: "approved",
-    clientReviewType: "urgent",
   },
 ];
 
@@ -447,7 +441,6 @@ async function seedVideo(
     video,
     basedOnAssetId: null,
     changeSummary: "First cut for review",
-    clientReviewType: plan.clientReviewType,
     userId: uploader.id,
   });
 
@@ -460,7 +453,6 @@ async function seedVideo(
     version: await reloadVersion(assetId),
     action: "submit_internal",
     actor: actorFor(uploader.id, creatorRoles),
-    clientReviewType: plan.clientReviewType,
   });
 
   if (plan.stage === "internal") {
@@ -507,7 +499,7 @@ async function seedVideo(
       annotation: null,
       viewer: viewerFor(["content_creator"], uploader.id),
     });
-    return `${plan.title}: with the client, ${plan.clientReviewType} deadline`;
+    return `${plan.title}: with the client`;
   }
 
   // --- The client approves -----------------------------------------------

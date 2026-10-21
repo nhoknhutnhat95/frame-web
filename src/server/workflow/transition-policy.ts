@@ -1,9 +1,6 @@
-import type {
-  ClientReviewRequestType,
-  ProjectRole,
-  VideoVersionWorkflowStatus,
-} from "@/server/db/collections";
+import type { ProjectRole, VideoVersionWorkflowStatus } from "@/server/db/collections";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
+import { REVIEW_TIMEOUT_HOURS } from "@/lib/review-window";
 
 /**
  * The approval state machine, as pure functions.
@@ -25,39 +22,8 @@ export type WorkflowAction =
   | "auto_approve_internal"
   | "reopen";
 
-export const CLIENT_REVIEW_TIMEOUT_HOURS: Record<ClientReviewRequestType, number> = {
-  standard: 24,
-  urgent: 5,
-};
-
-/**
- * How long internal review is given before it passes on its own.
- *
- * Passing it approves the version internally and hands it to the client, the
- * same as a reviewer clicking approve — after which the client's own deadline
- * starts and can approve it again with nobody having looked. That is the point
- * of the rule, and the cost of it: an unattended version can reach the client
- * and then be approved outright without a person opening it.
- *
- * The same two paces as the client stage. It was a flat 24 hours, which made
- * "urgent" mean a short deadline bolted onto the end of a long one: an urgent
- * asset could sit a full day waiting for an internal decision before its five
- * hours with the client even began.
- */
-export const INTERNAL_REVIEW_TIMEOUT_HOURS: Record<ClientReviewRequestType, number> = {
-  standard: 24,
-  urgent: 5,
-};
-
-/**
- * The shortest internal review anybody can be given.
- *
- * The worker sweeps on one query and cannot ask each row for its own deadline
- * first, so it widens the net to this and then measures each candidate exactly.
- */
-export const SHORTEST_INTERNAL_REVIEW_HOURS = Math.min(
-  ...Object.values(INTERNAL_REVIEW_TIMEOUT_HOURS),
-);
+// Three days a stage, with nothing to choose; see `review-window` (D142).
+export { REVIEW_TIMEOUT_HOURS };
 
 /** Just enough of a version to work out when its internal review runs out. */
 export interface InternalReviewTiming {
@@ -69,30 +35,20 @@ export interface InternalReviewTiming {
 /**
  * When a version's internal review reads as late, or null if none is running.
  *
- * The hours are read from the version rather than from the table above, so a
+ * The hours are read from the version rather than from the rule above, so a
  * change to the policy cannot move a deadline that is already counting — the
  * client's request has snapshotted its own hours for the same reason since it
- * was written. A version submitted before the pace was recorded ran under the
- * flat 24 hours, and that is the deadline it keeps.
+ * was written. A version with no hours recorded is read as running under
+ * today's rule.
  */
 export function internalDueAtOf(version: InternalReviewTiming): Date | null {
   if (!version.internalSubmittedAt) return null;
-  const hours = version.internalTimeoutHours ?? INTERNAL_REVIEW_TIMEOUT_HOURS.standard;
+  const hours = version.internalTimeoutHours ?? REVIEW_TIMEOUT_HOURS;
   return new Date(version.internalSubmittedAt.getTime() + hours * 60 * 60 * 1000);
 }
 
-export const CLIENT_REVIEW_TYPE_LABELS: Record<ClientReviewRequestType, string> = {
-  standard: "Tiêu chuẩn · 24g",
-  urgent: "Gấp · 5g",
-};
-
-/** Hours before the deadline at which the reminder is sent. */
-export const CLIENT_REVIEW_REMINDER_HOURS: Record<ClientReviewRequestType, number> = {
-  standard: 4,
-  urgent: 1,
-};
-
-export const DEFAULT_CLIENT_REVIEW_TYPE: ClientReviewRequestType = "standard";
+/** Hours before the client's deadline at which they are reminded. */
+export const CLIENT_REVIEW_REMINDER_HOURS = 4;
 
 interface TransitionRule {
   from: readonly VideoVersionWorkflowStatus[];
@@ -376,15 +332,17 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
  * count, which is what the product rule says. A business-hours calendar is
  * explicitly out of scope.
  */
-export function computeDueAt(submittedAt: Date, requestType: ClientReviewRequestType): Date {
-  const hours = CLIENT_REVIEW_TIMEOUT_HOURS[requestType];
-  return new Date(submittedAt.getTime() + hours * 60 * 60 * 1000);
+export function computeDueAt(submittedAt: Date): Date {
+  return new Date(submittedAt.getTime() + REVIEW_TIMEOUT_HOURS * 60 * 60 * 1000);
 }
 
-export function computeReminderAt(submittedAt: Date, requestType: ClientReviewRequestType): Date {
-  const dueAt = computeDueAt(submittedAt, requestType);
-  const lead = CLIENT_REVIEW_REMINDER_HOURS[requestType] * 60 * 60 * 1000;
-  return new Date(dueAt.getTime() - lead);
+/**
+ * When the client is reminded: a fixed lead before the deadline the request
+ * already holds, rather than one worked out again from when it was sent, so
+ * the reminder follows the deadline even if the rule has moved since.
+ */
+export function computeReminderAt(dueAt: Date): Date {
+  return new Date(dueAt.getTime() - CLIENT_REVIEW_REMINDER_HOURS * 60 * 60 * 1000);
 }
 
 export function isOverdue(dueAt: Date, now: Date): boolean {

@@ -9,7 +9,7 @@ import { handleRouteError, jsonOk, readJsonBody } from "@/server/http/respond";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Sends a draft into internal review, carrying the chosen client review type. */
+/** Sends a draft into internal review. */
 export async function POST(
   request: Request,
   ctx: RouteContext<"/api/versions/[assetId]/submit-internal">,
@@ -39,7 +39,6 @@ export async function POST(
         roles: access.projectRoles,
         isProjectAdmin: access.isProjectAdmin,
       },
-      clientReviewType: input.clientReviewType,
       expectedRevision: input.expectedRevision,
     });
 

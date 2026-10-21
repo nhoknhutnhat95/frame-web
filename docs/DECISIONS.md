@@ -4241,3 +4241,57 @@ a script; and, in a build each, the route's old refusal, the file judged after
 the card exists, a batch of scripts only, the dialog insisting on a script, a
 card with no script heading a group of its own, the dialog dropping the script
 it was given — each turned a test red.
+
+## D142 — Three days a review, with nothing to choose
+
+**The ask.** Automatic approval defaults to three days, and nobody should have
+to pick a deadline.
+
+**What it was.** Two paces, standard and urgent — 24 hours and 5 — chosen in
+the upload dialog, again when sending a version to internal review, and again
+by the reviewer approving it on to the client. D102 put the choice on the card
+from upload, D104 made it shorten both stages, and the board could group by it.
+
+**What it is now.** `REVIEW_TIMEOUT_HOURS`, 72, for each stage: internal review
+passes on its own three days after it begins, and the client's three days after
+that. Asked which stage the three days meant, the answer was each, so an
+unattended version is approved about six days after its internal review began.
+The hours are still written onto the version at submission and onto the
+client's request when it opens, so a later change to the rule cannot move a
+review that is already counting; the reminder is timed from the deadline the
+request holds, four hours before it, as the standard pace had it.
+
+**What went.** The pace itself, rather than a choice with one answer left in
+it: the type, the request's `requestType`, the version's
+`requestedClientReviewType`, the session's `clientReviewType`, the card's
+`reviewPriority`, the "Gấp" mark on a card, the board's grouping by priority,
+the dashboard's urgent count, and the field in all three dialogs that asked for
+it. The upload dialog says the rule in a sentence instead. Notifications and the
+review screen name the window from the hours the request recorded — "3 ngày" —
+so one opened under an older rule would say its own.
+
+**The worker page.** The deadline worker reports one rule, `reviewHours`. A
+worker still running the old code reports the four rules of the two paces and
+not this one, which the page shows as a difference — the case it exists for.
+
+**Not kept for anyone.** The installation's database is being cleared, so
+nothing reads old rows. The mobile app sends a pace when it submits and groups
+its board by `reviewPriority`; neither is there now, and it was not changed.
+
+**Tested.** The policy: three days, the reminder from the deadline, the
+internal deadline from the hours the version recorded and today's rule when it
+recorded none, both stages the same. The workflow: the client's request records
+72 hours and a deadline three days on, the version records its hours at
+submission, the hand-off notification names "3 ngày". The worker: a review an
+hour past its three days is taken and one an hour short is not, the lag is
+measured against the deadline, the reminder goes inside the four hours. The
+worker page: a different value and the four old rules both read as stale. The
+card: the clock three days out at either stage, and no pace marked. E2E: the
+three dialogs ask nothing about a deadline, the upload dialog says it, the
+client's request stores 72 hours, the worker page names the rule. Mutations —
+a day a stage, no hours recorded on the version, the request recording other
+hours than the rule, a reminder at the deadline, the internal deadline ignoring
+recorded hours, the worker reporting old rules, the window always said in hours
+— each turned a test red. One did not: dropping the internal sweep's cutoff
+changes nothing anybody can see, because each candidate is measured against its
+own deadline afterwards; the cutoff only keeps the query small.

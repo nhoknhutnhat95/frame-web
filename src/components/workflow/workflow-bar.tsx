@@ -15,24 +15,12 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
-import {
-  InternalReviewClock,
-  ReviewDeadline,
-  REQUEST_TYPE_LABEL,
-} from "@/components/workflow/review-deadline";
+import { InternalReviewClock, ReviewDeadline } from "@/components/workflow/review-deadline";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type {
   ClientReviewRequestSummaryDto,
-  ClientReviewTypeDto,
   VersionSummaryDto,
   WorkflowCapabilitiesDto,
   WorkflowStatusDto,
@@ -244,14 +232,12 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
           const base = `/api/versions/${version.id}`;
           if (pending.kind === "submit") {
             void run(`${base}/submit-internal`, {
-              clientReviewType: payload.clientReviewType ?? "standard",
               expectedRevision: version.workflowRevision,
             });
           } else if (pending.kind === "internal") {
             void run(`${base}/internal-decision`, {
               decision: pending.decision,
               note: payload.note || undefined,
-              clientReviewType: payload.clientReviewType,
               expectedRevision: version.workflowRevision,
             });
           } else if (pending.kind === "client") {
@@ -274,7 +260,6 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
 
 interface DialogPayload {
   note: string;
-  clientReviewType?: ClientReviewTypeDto;
 }
 
 interface WorkflowDialogProps {
@@ -296,17 +281,9 @@ function WorkflowDialog({
   onConfirm,
 }: WorkflowDialogProps) {
   const [note, setNote] = useState("");
-  // Seeded from the creator choice, so approving does not silently reset an
-  // urgent request back to standard.
-  const [reviewType, setReviewType] = useState<ClientReviewTypeDto>(
-    version.requestedClientReviewType ?? "standard",
-  );
   const [error, setError] = useState<string | null>(null);
 
   if (!pending) return null;
-
-  // Captured after the guard so the narrowing survives into the callbacks.
-  const action = pending;
 
   const isRequestChanges =
     (pending.kind === "internal" || pending.kind === "client") &&
@@ -319,7 +296,7 @@ function WorkflowDialog({
       case "submit":
         return {
           title: "Gửi duyệt nội bộ",
-          description: `v${version.versionNumber} của "${videoTitle}" sẽ tới tay những người duyệt nội bộ. Chọn thời hạn cho mỗi vòng duyệt.`,
+          description: `v${version.versionNumber} của "${videoTitle}" sẽ tới tay những người duyệt nội bộ. Mỗi vòng duyệt có 3 ngày, quá hạn mà không ai quyết thì tự duyệt và chuyển tiếp.`,
           confirm: "Gửi",
         };
       case "internal":
@@ -362,11 +339,7 @@ function WorkflowDialog({
       return;
     }
     setError(null);
-    onConfirm({
-      note: note.trim(),
-      clientReviewType:
-        action.kind === "submit" || action.kind === "internal" ? reviewType : undefined,
-    });
+    onConfirm({ note: note.trim() });
   }
 
   return (
@@ -378,33 +351,10 @@ function WorkflowDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
-          {pending.kind === "submit" ||
-          (pending.kind === "internal" && pending.decision === "approve") ? (
-            <div className="flex flex-col gap-2">
-              {/* At submit this sets both stages; approving internal review is
-                  already past the first, so there only the client's is left to
-                  choose. */}
-              <Label htmlFor="review-type">
-                {pending.kind === "submit" ? "Hạn duyệt" : "Hạn khách duyệt"}
-              </Label>
-              <Select
-                value={reviewType}
-                onValueChange={(value) => setReviewType(value as ClientReviewTypeDto)}
-              >
-                <SelectTrigger id="review-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="standard">{REQUEST_TYPE_LABEL.standard}</SelectItem>
-                  <SelectItem value="urgent">{REQUEST_TYPE_LABEL.urgent}</SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                {pending.kind === "submit"
-                  ? "Mỗi vòng duyệt được chừng này thời gian — nội bộ trước, rồi tới khách. Vòng nào quá hạn mà không ai quyết thì tự duyệt và chuyển tiếp."
-                  : "Nếu khách không trả lời trước hạn, bản này sẽ tự động được duyệt."}
-              </p>
-            </div>
+          {pending.kind === "internal" && pending.decision === "approve" ? (
+            <p className="text-xs text-muted-foreground">
+              Khách có 3 ngày. Nếu khách không trả lời trước hạn, bản này sẽ tự động được duyệt.
+            </p>
           ) : null}
 
           {(requiresNote || pending.kind !== "submit") && !isReopen ? (

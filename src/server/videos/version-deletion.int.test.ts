@@ -262,7 +262,6 @@ describe("deleting a version", () => {
       videoId: video._id,
       assetId: v2._id,
       requestNumber: 1,
-      requestType: "standard",
       timeoutHours: 48,
       status: "pending",
       requestedBy: creator.userId,

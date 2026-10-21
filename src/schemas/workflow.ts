@@ -10,8 +10,6 @@ import { OVERRIDE_REASON_MAX, OVERRIDE_REASON_MIN } from "@/server/workflow/tran
  * The only concurrency token it may send is the revision it last saw.
  */
 
-export const clientReviewTypeSchema = z.enum(["standard", "urgent"]);
-
 export const projectRoleSchema = z.enum([
   "project_admin",
   "content_creator",
@@ -26,7 +24,6 @@ const expectedRevision = z.number().int().min(0).optional();
 
 export const submitInternalSchema = z
   .object({
-    clientReviewType: clientReviewTypeSchema.default("standard"),
     expectedRevision,
   })
   .strict();
@@ -35,8 +32,6 @@ export const internalDecisionSchema = z
   .object({
     decision: z.enum(["approve", "request_changes"]),
     note: decisionNote,
-    /** Lets an approver change the request type before the client sees it. */
-    clientReviewType: clientReviewTypeSchema.optional(),
     overrideReason: overrideReason.optional(),
     expectedRevision,
   })
@@ -71,7 +66,6 @@ export const reopenSchema = z
 
 export const reissueRequestSchema = z
   .object({
-    requestType: clientReviewTypeSchema,
     reason: overrideReason,
   })
   .strict();

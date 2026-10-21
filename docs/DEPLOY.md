@@ -15,8 +15,8 @@ Four things, and the last two are the ones that get forgotten.
 | **The transcode worker**       | Builds the smaller copies of an upload. Runs `ffmpeg`.                                    |
 
 The two workers are not optional and they are not background niceties. The
-review timeouts are a **product rule** — a Standard request approves itself
-after 24 hours and an Urgent one after 5 — and the countdown on the screen is a
+review timeouts are a **product rule** — each review passes on its own after
+three days, internal and then the client's — and the countdown on the screen is a
 drawing of that rule, not the thing itself. With no worker awake, the card
 counts down to zero and stays there. Nothing errors, and the board looks
 correct.

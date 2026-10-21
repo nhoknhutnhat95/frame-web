@@ -3,7 +3,7 @@
 import { AlarmClock, TriangleAlert } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useNow } from "@/hooks/use-now";
-import { formatAbsoluteDate, formatRemaining } from "@/lib/format";
+import { formatAbsoluteDate, formatRemaining, formatReviewWindow } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ClientReviewRequestSummaryDto } from "@/types/workflow-dto";
 
@@ -14,11 +14,6 @@ import type { ClientReviewRequestSummaryDto } from "@/types/workflow-dto";
  * decided by the server against `dueAt`, and every decision request re-reads
  * server state, so a fast or slow browser clock cannot change the outcome.
  */
-
-export const REQUEST_TYPE_LABEL: Record<"standard" | "urgent", string> = {
-  standard: "Tiêu chuẩn · 24g",
-  urgent: "Gấp · 5g",
-};
 
 interface ReviewDeadlineProps {
   request: ClientReviewRequestSummaryDto;
@@ -39,20 +34,16 @@ export function ReviewDeadline({
   const remaining = now == null ? request.msRemaining : new Date(request.dueAt).getTime() - now;
 
   const isPast = remaining <= 0;
-  const isUrgent = request.requestType === "urgent";
   const hasResponded = request.firstClientResponseAt != null;
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={cn(
-            "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
-            isUrgent ? "bg-destructive/15 text-destructive" : "bg-primary/15 text-primary",
-          )}
-        >
+        {/* How long the client was given — the hours this request recorded,
+            which every request does, rather than a pace somebody picked. */}
+        <span className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-1.5 py-0.5 text-[11px] font-medium text-primary">
           <AlarmClock className="size-3" aria-hidden />
-          {REQUEST_TYPE_LABEL[request.requestType]}
+          {formatReviewWindow(request.timeoutHours)}
         </span>
 
         <Tooltip>

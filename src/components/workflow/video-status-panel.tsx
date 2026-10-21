@@ -1,9 +1,8 @@
 "use client";
 
-import { AlarmClock, Check, MessageSquare, Sparkles, TriangleAlert, User, Zap } from "lucide-react";
+import { AlarmClock, Check, MessageSquare, Sparkles, TriangleAlert, User } from "lucide-react";
 import { WorkflowStageTrack } from "@/components/workflow/workflow-stage-track";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
-import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { useNow } from "@/hooks/use-now";
 import { formatAbsoluteDate, formatRemaining } from "@/lib/format";
 import { stageProgressFor } from "@/lib/workflow-stage";
@@ -40,7 +39,7 @@ const STAGE_CONSEQUENCE: Record<ReviewClock["stage"], string> = {
 };
 
 /** Live countdown to whichever review deadline is running. */
-function Countdown({ clock, urgent }: { clock: ReviewClock; urgent: boolean }) {
+function Countdown({ clock }: { clock: ReviewClock }) {
   const now = useNow();
   // Before there is a browser clock to read — on the server, and again on the
   // first pass of hydration — what the server had left is the honest number,
@@ -76,11 +75,7 @@ function Countdown({ clock, urgent }: { clock: ReviewClock; urgent: boolean }) {
     <span
       className={cn(
         "flex shrink-0 items-center gap-1 text-[11px] font-medium tabular-nums",
-        isOverdue || isSoon
-          ? "text-destructive"
-          : urgent
-            ? "text-warning"
-            : "text-muted-foreground",
+        isOverdue || isSoon ? "text-destructive" : "text-muted-foreground",
       )}
       title={due}
       data-testid="review-countdown"
@@ -106,15 +101,6 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
   const progress = stageProgressFor(status);
 
   const isWaitingOnViewer = video.isWaitingOnViewer;
-
-  // Only while it is still in flight. Once a version is approved, superseded or
-  // archived the pace it was reviewed at decides nothing more, and a red mark
-  // left on a finished card reads as a problem with it.
-  const isUrgent =
-    video.reviewPriority === "urgent" &&
-    status !== "approved" &&
-    status !== "superseded" &&
-    status !== "archived";
 
   // A version that cannot be played has no workflow to report, and the reason
   // it failed is the only thing worth the space. Judged by playback rather than
@@ -162,23 +148,8 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
         )}
 
         <span className="flex shrink-0 items-center gap-1.5">
-          {/* The pace, which a card carries from the moment it is uploaded —
-              including while it is still a draft with no clock running. That
-              is the point of showing it there: while it is a draft is when
-              there is still time to do something about it. */}
-          {isUrgent ? (
-            <span
-              className="flex items-center gap-0.5 rounded bg-destructive/15 px-1 py-0.5 text-[10px] font-medium text-destructive"
-              title={REQUEST_TYPE_LABEL.urgent}
-              data-testid="review-priority"
-            >
-              <Zap className="size-2.5" aria-hidden />
-              Gấp
-            </span>
-          ) : null}
-
           {video.reviewClock ? (
-            <Countdown clock={video.reviewClock} urgent={isUrgent} />
+            <Countdown clock={video.reviewClock} />
           ) : progress.isComplete && video.approvedVersionNumber != null ? (
             <span className="flex items-center gap-1 font-mono text-[11px] text-success">
               <Check className="size-3" aria-hidden />v{video.approvedVersionNumber}

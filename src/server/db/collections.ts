@@ -170,7 +170,6 @@ export interface UploadSessionDocument {
   videoId?: ObjectId | null;
   basedOnAssetId?: ObjectId | null;
   changeSummary?: string;
-  clientReviewType?: ClientReviewRequestType;
 }
 
 export type CommentVisibility = "project" | "public";
@@ -426,13 +425,9 @@ export interface VideoVersionFields {
   clientApprovedAt: Date | null;
   clientApprovedBy: string | null;
   activeClientReviewRequestId: ObjectId | null;
-  /** Request type chosen at submit time, applied when internal approval sends it on. */
-  requestedClientReviewType: ClientReviewRequestType | null;
 }
 
 export type AssetVersionDocument = AssetDocument & VideoVersionFields;
-
-export type ClientReviewRequestType = "standard" | "urgent";
 
 export type ClientReviewRequestStatus =
   "pending" | "responded" | "approved" | "changes_requested" | "auto_approved" | "cancelled";
@@ -444,7 +439,6 @@ export interface ClientReviewRequestDocument {
   assetId: ObjectId;
   requestNumber: number;
 
-  requestType: ClientReviewRequestType;
   /** Snapshot of the rule at submit time, so history survives a policy change. */
   timeoutHours: number;
   status: ClientReviewRequestStatus;

@@ -33,7 +33,6 @@ export interface DashboardVideoSummary {
   updatedAt: string;
   /** Present when the version is waiting on a client review. */
   dueAt: string | null;
-  requestType: "standard" | "urgent" | null;
   isOverdue: boolean;
 }
 
@@ -53,7 +52,6 @@ export interface AdminOverview {
   videosByStatus: Record<string, number>;
   stuckInInternalReview: number;
   stuckInClientReview: number;
-  clientReviewPending: { standard: number; urgent: number };
   clientReviewDueSoon: number;
   clientReviewOverdue: number;
   changesRequested: number;
@@ -223,7 +221,6 @@ async function queryVideos(scope: Scope, options: QueryOptions): Promise<Dashboa
       posterUrl: version.posterKey ? `/api/assets/${idToString(version._id)}/poster` : null,
       updatedAt: version.updatedAt.toISOString(),
       dueAt: request?.dueAt.toISOString() ?? null,
-      requestType: request?.requestType ?? null,
       isOverdue: request ? request.status === "pending" && request.dueAt.getTime() <= now : false,
     });
 
@@ -333,7 +330,7 @@ export async function getAdminOverview(user: SessionUser): Promise<AdminOverview
   const dueSoon = new Date(now.getTime() + DUE_SOON_MS);
   const stuckBefore = new Date(now.getTime() - STUCK_MS);
 
-  const [projectCounts, statusCounts, pendingByType, decisionCounts] = await Promise.all([
+  const [projectCounts, statusCounts, decisionCounts] = await Promise.all([
     projects
       .aggregate<{ _id: string; count: number }>([
         { $match: scopedProjects },
@@ -344,12 +341,6 @@ export async function getAdminOverview(user: SessionUser): Promise<AdminOverview
       .aggregate<{ _id: string; count: number }>([
         { $match: { ...scoped, workflowStatus: { $exists: true }, status: { $ne: "deleted" } } },
         { $group: { _id: "$workflowStatus", count: { $sum: 1 } } },
-      ])
-      .toArray(),
-    requests
-      .aggregate<{ _id: string; count: number }>([
-        { $match: { ...scoped, status: "pending" } },
-        { $group: { _id: "$requestType", count: { $sum: 1 } } },
       ])
       .toArray(),
     decisions
@@ -386,7 +377,6 @@ export async function getAdminOverview(user: SessionUser): Promise<AdminOverview
 
   const byProjectStatus = Object.fromEntries(projectCounts.map((e) => [e._id, e.count]));
   const byWorkflow = Object.fromEntries(statusCounts.map((e) => [e._id, e.count]));
-  const byRequestType = Object.fromEntries(pendingByType.map((e) => [e._id, e.count]));
 
   const sumDecisions = (decision: string, windows: string[]) =>
     decisionCounts
@@ -403,10 +393,6 @@ export async function getAdminOverview(user: SessionUser): Promise<AdminOverview
     videosByStatus: byWorkflow,
     stuckInInternalReview: stuckInternal,
     stuckInClientReview: stuckClient,
-    clientReviewPending: {
-      standard: byRequestType.standard ?? 0,
-      urgent: byRequestType.urgent ?? 0,
-    },
     clientReviewDueSoon: dueSoonCount,
     clientReviewOverdue: overdueCount,
     changesRequested: changesCount,

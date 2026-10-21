@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatAbsoluteDate } from "@/lib/format";
+import { formatAbsoluteDate, formatReviewWindow } from "@/lib/format";
 
 /**
  * Which zone a date is written in.
@@ -38,5 +38,17 @@ describe("an absolute date", () => {
 
   it("says so rather than guessing when there is no date", () => {
     expect(formatAbsoluteDate("not a date")).toBe("Không rõ");
+  });
+});
+
+describe("how long a review was given", () => {
+  it("is said in days when it is whole days, as the three days are", () => {
+    expect(formatReviewWindow(72)).toBe("3 ngày");
+    expect(formatReviewWindow(24)).toBe("1 ngày");
+  });
+
+  it("is said in hours otherwise, as a review from an older rule may have been", () => {
+    expect(formatReviewWindow(5)).toBe("5 giờ");
+    expect(formatReviewWindow(36)).toBe("36 giờ");
   });
 });

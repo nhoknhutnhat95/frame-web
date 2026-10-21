@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
-import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +38,6 @@ export interface DashboardSummary {
   posterUrl: string | null;
   updatedAt: string;
   dueAt: string | null;
-  requestType: "standard" | "urgent" | null;
   isOverdue: boolean;
 }
 
@@ -59,7 +57,6 @@ export interface AdminOverviewData {
   videosByStatus: Record<string, number>;
   stuckInInternalReview: number;
   stuckInClientReview: number;
-  clientReviewPending: { standard: number; urgent: number };
   clientReviewDueSoon: number;
   clientReviewOverdue: number;
   changesRequested: number;
@@ -159,18 +156,12 @@ export function DashboardView({ data, overview }: DashboardViewProps) {
                           </span>
                         </span>
 
-                        {item.dueAt && item.requestType ? (
-                          <span
-                            className={cn(
-                              "shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium",
-                              item.isOverdue
-                                ? "bg-destructive/15 text-destructive"
-                                : item.requestType === "urgent"
-                                  ? "bg-destructive/10 text-destructive"
-                                  : "bg-primary/15 text-primary",
-                            )}
-                          >
-                            {item.isOverdue ? "Quá hạn" : REQUEST_TYPE_LABEL[item.requestType]}
+                        {/* Every review runs for the same three days, so the
+                            chip that named the pace says only what matters
+                            now: that this one has run out. */}
+                        {item.isOverdue ? (
+                          <span className="shrink-0 rounded bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                            Quá hạn
                           </span>
                         ) : (
                           <WorkflowStatusBadge status={item.workflowStatus} />
@@ -204,7 +195,6 @@ function AdminOverview({ overview }: { overview: AdminOverviewData }) {
       value: overview.clientReviewOverdue,
       tone: overview.clientReviewOverdue > 0 ? "danger" : undefined,
     },
-    { label: "Gấp đang chờ", value: overview.clientReviewPending.urgent },
     { label: "Đã duyệt (7 ngày)", value: overview.approvedLast7Days },
     { label: "Tự động duyệt (7 ngày)", value: overview.autoApprovedLast7Days },
     {

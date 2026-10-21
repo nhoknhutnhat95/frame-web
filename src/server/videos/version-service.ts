@@ -7,7 +7,6 @@ import {
   videosCollection,
   type AssetDocument,
   type AssetVersionDocument,
-  type ClientReviewRequestType,
   type FeedbackResolutionValue,
   type VideoDocument,
 } from "@/server/db/collections";
@@ -95,7 +94,6 @@ export interface AttachVersionInput {
   versionNumber: number;
   basedOnAssetId: ObjectId | null;
   changeSummary: string;
-  clientReviewType: ClientReviewRequestType | null;
 }
 
 /** Writes the version fields onto a freshly uploaded asset. */
@@ -119,7 +117,6 @@ export async function attachVersionFields(input: AttachVersionInput): Promise<vo
         clientApprovedAt: null,
         clientApprovedBy: null,
         activeClientReviewRequestId: null,
-        requestedClientReviewType: input.clientReviewType,
         updatedAt: new Date(),
       },
     },

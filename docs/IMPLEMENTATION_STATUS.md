@@ -68,7 +68,7 @@ Legend: ✅ done and verified · ⚠️ built but not executed here · ⬜ not s
 | A client reviewer never sees draft or internal-only data                                               | ✅ page, versions API, comments API, stream and poster; asserted on raw payloads in E2E |
 | A creator cannot internally approve their own upload                                                   | ✅ policy, no admin override                                                            |
 | Client approval identifies the approved version                                                        | ✅ `approvedAssetId`                                                                    |
-| Exactly two request types: Standard 24h, Urgent 5h                                                     | ✅                                                                                      |
+| One deadline, three days a stage, with nothing to choose (D142; was Standard 24h / Urgent 5h)          | ✅                                                                                      |
 | The deadline is computed in server UTC from the hand-off, and shown                                    | ✅ absolute time + countdown                                                            |
 | A valid client comment or decision before the deadline counts as a response                            | ✅ assigned client reviewer only                                                        |
 | An expired request auto-approves exactly once                                                          | ✅ atomic claim; asserted under a second pass                                           |

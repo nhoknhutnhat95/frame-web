@@ -5,7 +5,6 @@ import {
   projectMembersCollection,
   videosCollection,
   type AssetVersionDocument,
-  type ClientReviewRequestType,
   type ProjectDocument,
   type ProjectRole,
   type VideoDocument,
@@ -86,7 +85,6 @@ export async function makeVersion(
     versionNumber?: number;
     workflowStatus?: VideoVersionWorkflowStatus;
     basedOnAssetId?: ObjectId | null;
-    requestedClientReviewType?: ClientReviewRequestType | null;
   },
 ): Promise<AssetVersionDocument> {
   const asset = await makeAsset(project, options.uploadedBy);
@@ -109,7 +107,6 @@ export async function makeVersion(
     clientApprovedAt: null,
     clientApprovedBy: null,
     activeClientReviewRequestId: null,
-    requestedClientReviewType: options.requestedClientReviewType ?? null,
   };
 
   await assets.updateOne({ _id: asset._id }, { $set: versionFields });

@@ -18,12 +18,7 @@ import {
   autoApproveExpiredInternalReview,
   autoApproveExpiredRequest,
 } from "@/server/workflow/workflow-service";
-import {
-  CLIENT_REVIEW_TIMEOUT_HOURS,
-  CLIENT_REVIEW_TYPE_LABELS,
-  INTERNAL_REVIEW_TIMEOUT_HOURS,
-  internalDueAtOf,
-} from "@/server/workflow/transition-policy";
+import { REVIEW_TIMEOUT_HOURS, internalDueAtOf } from "@/server/workflow/transition-policy";
 import { recordHeartbeat } from "@/server/workers/heartbeat";
 import { isPaused } from "@/server/workers/worker-control";
 import { reviewersToNotify } from "@/server/workflow/stage-recipients";
@@ -202,7 +197,7 @@ async function sendReminder(request: ClientReviewRequestDocument, now: Date): Pr
     assetId: request.assetId,
     actorId: null,
     type: "review.deadline_reminder",
-    title: `Sắp hết hạn duyệt — ${CLIENT_REVIEW_TYPE_LABELS[request.requestType]}`,
+    title: "Sắp hết hạn duyệt",
     body: `"${video.title}" sẽ được tự duyệt sau khoảng ${hoursLeft.toFixed(1)} giờ nữa nếu không có phản hồi.`,
     href: `/videos/${idToString(request.videoId)}?version=${idToString(request.assetId)}`,
     dedupeKey: `reminder:${idToString(request._id)}`,
@@ -218,12 +213,7 @@ async function sendReminder(request: ClientReviewRequestDocument, now: Date): Pr
  * matching the server's, a version goes past its deadline and nothing happens.
  */
 function loadedRules(): Record<string, number> {
-  return {
-    internalStandardHours: INTERNAL_REVIEW_TIMEOUT_HOURS.standard,
-    internalUrgentHours: INTERNAL_REVIEW_TIMEOUT_HOURS.urgent,
-    clientStandardHours: CLIENT_REVIEW_TIMEOUT_HOURS.standard,
-    clientUrgentHours: CLIENT_REVIEW_TIMEOUT_HOURS.urgent,
-  };
+  return { reviewHours: REVIEW_TIMEOUT_HOURS };
 }
 
 async function writeHeartbeat(now: Date, result: WorkerRunResult, state?: "paused"): Promise<void> {

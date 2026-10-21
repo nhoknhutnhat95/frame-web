@@ -101,8 +101,9 @@ test("internal review, client review and version history", async ({ browser }) =
   await uploadDialog
     .getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ })
     .fill("Trimmed the opening as requested");
-  await uploadDialog.getByLabel("Hạn duyệt").click();
-  await creator.page.getByRole("option", { name: /Gấp/ }).click();
+  // Said, not asked: every review has the same three days.
+  await expect(uploadDialog.getByTestId("review-window-note")).toContainText("3 ngày");
+  await expect(uploadDialog.getByLabel("Hạn duyệt")).toHaveCount(0);
   await uploadDialog.getByRole("button", { name: "Tải lên" }).click();
 
   await waitForUploadsToSettle(creator.page);

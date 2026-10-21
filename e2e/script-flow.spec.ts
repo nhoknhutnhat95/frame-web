@@ -359,8 +359,6 @@ test("closing the dialog leaves nothing behind for the next person", async ({ br
   await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE_SCRIPT);
   await dialog.getByLabel("Tiêu đề").fill("A title nobody else should see");
   await dialog.getByLabel("Ghi chú (không bắt buộc)").fill("Notes nobody else should see");
-  await dialog.getByLabel("Hạn duyệt").click();
-  await admin.page.getByRole("option", { name: /Gấp/ }).click();
   await dialog.getByRole("button", { name: "Huỷ" }).click();
   await expect(dialog).toBeHidden();
 
@@ -368,9 +366,6 @@ test("closing the dialog leaves nothing behind for the next person", async ({ br
   await expect(dialog.getByRole("button", { name: /Chọn một tệp/ })).toBeVisible();
   await expect(dialog.getByLabel("Tiêu đề")).toHaveValue("");
   await expect(dialog.getByLabel("Ghi chú (không bắt buộc)")).toHaveValue("");
-  // An urgent deadline chosen once must not become the default for everything
-  // after it.
-  await expect(dialog.getByLabel("Hạn duyệt")).not.toContainText("Gấp");
 
   // And the same file can be chosen again: the input element keeps its own
   // value, so a reset that only cleared React state left it unable to fire.

@@ -13,8 +13,6 @@ export type WorkflowStatusDto =
   | "superseded"
   | "archived";
 
-export type ClientReviewTypeDto = "standard" | "urgent";
-
 export type ProjectRoleDto =
   "project_admin" | "content_creator" | "internal_reviewer" | "client_reviewer" | "viewer";
 
@@ -36,13 +34,11 @@ export interface VersionSummaryDto extends AssetDto {
   internalDueAt: string | null;
   internalApprovedAt: string | null;
   clientSubmittedAt: string | null;
-  requestedClientReviewType: ClientReviewTypeDto | null;
 }
 
 export interface ClientReviewRequestSummaryDto {
   id: string;
   requestNumber: number;
-  requestType: ClientReviewTypeDto;
   timeoutHours: number;
   status:
     "pending" | "responded" | "approved" | "changes_requested" | "auto_approved" | "cancelled";
@@ -240,12 +236,6 @@ export interface VideoSummaryDto {
   unresolvedFeedbackCount: number;
   /** Set when the approval came from the deadline worker, not from a person. */
   isAutoApproved: boolean;
-  /**
-   * The pace this is being reviewed at, chosen when the version was uploaded
-   * or submitted. Carried on every card, including a draft nobody has
-   * submitted: it is what the deadline will be once somebody does.
-   */
-  reviewPriority: ClientReviewTypeDto;
   /**
    * The deadline the stage it is at is running against, whichever stage that
    * is, and null when it is at none.

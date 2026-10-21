@@ -26,7 +26,7 @@ import type { ProjectRole } from "@/server/db/collections";
 import { countProjectQueue, listVideos } from "@/server/videos/video-service";
 import { performTransition } from "@/server/workflow/workflow-service";
 import { runDeadlinePass } from "@/server/workers/review-deadline-worker";
-import { INTERNAL_REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
+import { REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
 
 /**
  * What a project card is built from.
@@ -89,7 +89,6 @@ describe("video summaries for the project grid", () => {
       version,
       action: "submit_internal",
       actor: actorOf(creator),
-      clientReviewType: "urgent",
     });
     if (stage === "internal") return video;
 
@@ -375,10 +374,10 @@ describe("video summaries for the project grid", () => {
     expect(summary.reviewClock?.isOverdue).toBe(false);
     expect(summary.reviewClock?.hasResponded).toBe(false);
 
-    // Urgent is five hours, so the deadline is ahead of us and inside a day.
+    // Three days from the hand-off a moment ago.
     const remaining = new Date(summary.reviewClock!.dueAt).getTime() - Date.now();
-    expect(remaining).toBeGreaterThan(4 * 60 * 60 * 1000);
-    expect(remaining).toBeLessThan(6 * 60 * 60 * 1000);
+    expect(remaining).toBeGreaterThan(71 * 60 * 60 * 1000);
+    expect(remaining).toBeLessThan(73 * 60 * 60 * 1000);
   });
 
   /**
@@ -393,14 +392,11 @@ describe("video summaries for the project grid", () => {
     expect(summary.reviewClock?.stage).toBe("internal");
     expect(summary.reviewClock?.isOverdue).toBe(false);
 
-    // `videoAt` submits urgent, and urgent now shortens this stage too — it was
-    // a flat day here, which left an urgent asset waiting one before its five
-    // hours with the client began.
-    const hours = INTERNAL_REVIEW_TIMEOUT_HOURS.urgent;
+    // Three days from submission, which `videoAt` did a moment ago.
+    const hours = REVIEW_TIMEOUT_HOURS;
     const remaining = new Date(summary.reviewClock!.dueAt).getTime() - Date.now();
     expect(remaining).toBeGreaterThan((hours - 1) * 60 * 60 * 1000);
     expect(remaining).toBeLessThan((hours + 1) * 60 * 60 * 1000);
-    expect(hours).toBeLessThan(INTERNAL_REVIEW_TIMEOUT_HOURS.standard);
   });
 
   /**
@@ -441,26 +437,6 @@ describe("video summaries for the project grid", () => {
     for (const title of ["Video draft", "Video changes", "Video approved"]) {
       expect((await summaryFor(title)).reviewClock, title).toBeNull();
     }
-  });
-
-  /* --- The pace it is reviewed at ---------------------------------------- */
-
-  /**
-   * Carried from the moment of upload, at every stage, because that is what
-   * makes it something a board can be grouped by. A field that only existed
-   * while the work was with the client would empty the urgent group exactly
-   * when the urgency still mattered.
-   */
-  it("carries the pace at every stage, including before anything is submitted", async () => {
-    await videoAt("draft");
-    await videoAt("internal");
-    await videoAt("client");
-
-    // `videoAt` submits urgent; a draft was never submitted, so it holds
-    // whatever the upload asked for, and this one asked for nothing.
-    expect((await summaryFor("Video draft")).reviewPriority).toBe("standard");
-    expect((await summaryFor("Video internal")).reviewPriority).toBe("urgent");
-    expect((await summaryFor("Video client")).reviewPriority).toBe("urgent");
   });
 
   /* --- The open-feedback count ------------------------------------------- */

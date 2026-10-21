@@ -76,20 +76,19 @@ describe("approval workflow", () => {
     isProjectAdmin: false,
   });
 
-  async function submitted(requestType: "standard" | "urgent" = "standard") {
+  async function submitted() {
     const version = await makeVersion(project, video, { uploadedBy: creator.userId });
     const result = await performTransition({
       video,
       version,
       action: "submit_internal",
       actor: actorOf(creator),
-      clientReviewType: requestType,
     });
     return result.version;
   }
 
-  async function inClientReview(requestType: "standard" | "urgent" = "standard") {
-    const version = await submitted(requestType);
+  async function inClientReview() {
+    const version = await submitted();
     const result = await performTransition({
       video,
       version,
@@ -126,7 +125,6 @@ describe("approval workflow", () => {
       version: draft,
       action: "submit_internal",
       actor: actorOf(creator),
-      clientReviewType: "standard",
     });
 
     const notifications = await notificationsCollection();
@@ -156,7 +154,6 @@ describe("approval workflow", () => {
       version: draft,
       action: "submit_internal",
       actor: actorOf(creator),
-      clientReviewType: "standard",
     });
     await performTransition({
       video: openVideo,
@@ -214,7 +211,6 @@ describe("approval workflow", () => {
       version: draft,
       action: "submit_internal",
       actor: alsoReviewer,
-      clientReviewType: "standard",
     });
 
     const result = await performTransition({
@@ -299,27 +295,26 @@ describe("approval workflow", () => {
   /* --- Client stage ------------------------------------------------------ */
 
   it("creates a client review request when internal review passes", async () => {
-    const version = await inClientReview("standard");
+    const version = await inClientReview();
     expect(version.workflowStatus).toBe("pending_client_review");
 
     const request = await getActiveRequest(version._id);
     expect(request).not.toBeNull();
     expect(request!.status).toBe("pending");
-    expect(request!.requestType).toBe("standard");
-    expect(request!.timeoutHours).toBe(24);
+    expect(request!.timeoutHours).toBe(72);
 
-    // The deadline is exactly 24 hours after the hand-off.
+    // The deadline is exactly three days after the hand-off.
     const elapsed = request!.dueAt.getTime() - request!.submittedAt.getTime();
-    expect(elapsed).toBe(24 * 60 * 60 * 1000);
+    expect(elapsed).toBe(72 * 60 * 60 * 1000);
   });
 
-  it("uses a 5 hour deadline for an urgent request", async () => {
-    const version = await inClientReview("urgent");
-    const request = await getActiveRequest(version._id);
+  it("gives the internal review the same three days, written on the version", async () => {
+    const version = await submitted();
 
-    expect(request!.requestType).toBe("urgent");
-    expect(request!.timeoutHours).toBe(5);
-    expect(request!.dueAt.getTime() - request!.submittedAt.getTime()).toBe(5 * 60 * 60 * 1000);
+    // Recorded rather than read from the rule each time, so a change to the
+    // rule cannot move a review that is already counting.
+    expect(version.internalTimeoutHours).toBe(72);
+    expect(version.internalSubmittedAt).toBeInstanceOf(Date);
   });
 
   it("records the approved version when the client approves", async () => {
@@ -436,7 +431,7 @@ describe("approval workflow", () => {
   /* --- Auto-approval ----------------------------------------------------- */
 
   it("auto-approves a request that passed its deadline with no response", async () => {
-    const version = await inClientReview("urgent");
+    const version = await inClientReview();
     const request = await getActiveRequest(version._id);
 
     // Move the deadline into the past rather than waiting five hours.
@@ -464,7 +459,7 @@ describe("approval workflow", () => {
   });
 
   it("auto-approves exactly once when the worker runs twice", async () => {
-    const version = await inClientReview("urgent");
+    const version = await inClientReview();
     const request = await getActiveRequest(version._id);
     const requests = await reviewRequestsCollection();
     await requests.updateOne(
@@ -499,7 +494,7 @@ describe("approval workflow", () => {
   });
 
   it("does not auto-approve once the client has responded", async () => {
-    const version = await inClientReview("urgent");
+    const version = await inClientReview();
     const request = await getActiveRequest(version._id);
 
     // The client comments before the deadline, which stops the clock.
@@ -548,7 +543,7 @@ describe("approval workflow", () => {
   });
 
   it("refuses to auto-approve a request that is not yet due", async () => {
-    const version = await inClientReview("standard");
+    const version = await inClientReview();
     const request = await getActiveRequest(version._id);
 
     const outcome = await autoApproveExpiredRequest(request!._id, version._id, new Date());
@@ -561,13 +556,12 @@ describe("approval workflow", () => {
   /* --- Side effects ------------------------------------------------------ */
 
   it("writes activity and notifications for the hand-off to the client", async () => {
-    const version = await inClientReview("urgent");
+    const version = await inClientReview();
 
     const activity = await activityLogsCollection();
     const sent = await activity.findOne({ assetId: version._id, action: "review.sent_to_client" });
     expect(sent).not.toBeNull();
-    expect(sent!.metadata.requestType).toBe("urgent");
-    expect(sent!.metadata.timeoutHours).toBe(5);
+    expect(sent!.metadata.timeoutHours).toBe(72);
     // The client is allowed to see this one.
     expect(sent!.clientVisible).toBe(true);
 
@@ -577,7 +571,8 @@ describe("approval workflow", () => {
       type: "review.sent_to_client",
     });
     expect(clientNotification).not.toBeNull();
-    expect(clientNotification!.title).toContain("Gấp");
+    // Names the window the client has, read from the request.
+    expect(clientNotification!.title).toBe("Cần bạn duyệt — hạn 3 ngày");
   });
 
   it("does not notify the actor about their own action", async () => {

@@ -3,10 +3,7 @@ import { workerHeartbeatsCollection } from "@/server/db/collections";
 import { listControls, type WorkerControl } from "@/server/workers/worker-control";
 import { env } from "@/lib/env";
 import { renditionRules } from "@/server/video/renditions";
-import {
-  CLIENT_REVIEW_TIMEOUT_HOURS,
-  INTERNAL_REVIEW_TIMEOUT_HOURS,
-} from "@/server/workflow/transition-policy";
+import { REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
 import { WORKER_ID as DEADLINE_WORKER_ID } from "@/server/workers/review-deadline-worker";
 import { WORKER_ID as TRANSCODE_WORKER_ID } from "@/server/workers/transcode-worker";
 
@@ -90,12 +87,10 @@ const KNOWN: KnownWorker[] = [
     title: "Hạn duyệt",
     description:
       "Tự duyệt những vòng đã quá hạn, gửi nhắc trước hạn của khách, và dọn các yêu cầu lệch trạng thái.",
-    rules: () => ({
-      internalStandardHours: INTERNAL_REVIEW_TIMEOUT_HOURS.standard,
-      internalUrgentHours: INTERNAL_REVIEW_TIMEOUT_HOURS.urgent,
-      clientStandardHours: CLIENT_REVIEW_TIMEOUT_HOURS.standard,
-      clientUrgentHours: CLIENT_REVIEW_TIMEOUT_HOURS.urgent,
-    }),
+    // One pace for both stages. A worker still running the two paces reports
+    // their four names and not this one, which reads as a difference — the
+    // point of the comparison.
+    rules: () => ({ reviewHours: REVIEW_TIMEOUT_HOURS }),
   },
   {
     id: TRANSCODE_WORKER_ID,

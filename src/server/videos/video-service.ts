@@ -6,7 +6,7 @@ import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
 import { deleteRemoves } from "@/lib/video-deletion";
-import { DEFAULT_CLIENT_REVIEW_TYPE, internalDueAtOf } from "@/server/workflow/transition-policy";
+import { internalDueAtOf } from "@/server/workflow/transition-policy";
 import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
 import type { ProjectRole } from "@/server/db/collections";
 import {
@@ -116,8 +116,6 @@ export interface VideoDto {
   unresolvedFeedbackCount: number;
   /** Set when the approval came from the deadline worker, not from a person. */
   isAutoApproved: boolean;
-  /** The pace it is reviewed at, which is what an urgent board groups on. */
-  reviewPriority: "standard" | "urgent";
   /** The deadline the current stage runs against, of either stage. */
   reviewClock: {
     stage: "internal" | "client";
@@ -748,12 +746,6 @@ async function decorateVideos(
       clientReviewerIds: video.clientReviewerIds,
       unresolvedFeedbackCount: current ? (openByAsset.get(current._id.toHexString()) ?? 0) : 0,
       isAutoApproved: status === "approved" && request?.status === "auto_approved",
-      // What was asked for on the version itself, which is set at upload and
-      // may be changed at submit. The live request is the fallback rather than
-      // the source: it only exists once the work reaches the client, and the
-      // pace matters most before that.
-      reviewPriority:
-        current?.requestedClientReviewType ?? request?.requestType ?? DEFAULT_CLIENT_REVIEW_TYPE,
       reviewClock: reviewClockFor(current, status, request, now),
       approvedByName: approved?.clientApprovedBy
         ? (names.get(approved.clientApprovedBy) ?? "Unknown user")
@@ -992,8 +984,6 @@ export interface VersionDto extends AssetDto {
   internalDueAt: string | null;
   internalApprovedAt: string | null;
   clientSubmittedAt: string | null;
-  /** Chosen at submit time; the approver sees it and may change it. */
-  requestedClientReviewType: "standard" | "urgent" | null;
 }
 
 export function serializeVersion(
@@ -1015,6 +1005,5 @@ export function serializeVersion(
     internalDueAt: internalDueAtOf(version)?.toISOString() ?? null,
     internalApprovedAt: version.internalApprovedAt?.toISOString() ?? null,
     clientSubmittedAt: version.clientSubmittedAt?.toISOString() ?? null,
-    requestedClientReviewType: version.requestedClientReviewType ?? null,
   };
 }

@@ -14,11 +14,12 @@ import {
 import { ObjectId } from "mongodb";
 
 /**
- * Flow 5 from the spec: Standard/Urgent deadlines and automatic approval.
+ * Flow 5 from the spec: the review deadline and automatic approval.
  *
- * The worker is invoked directly rather than waiting five hours; the deadline
- * is moved into the past, which is exactly the state the worker would find on
- * its own after the timeout elapsed.
+ * Every review has three days, with nothing to choose (D142). The worker is
+ * invoked directly rather than waiting them out; the deadline is moved into the
+ * past, which is exactly the state the worker would find on its own after the
+ * time elapsed.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -36,12 +37,11 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
   const videoId = await uploadVideo(admin.page);
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
-  // Submit as Urgent, so the stored timeout is 5 hours.
+  // Nothing to choose about the deadline on the way.
   await admin.page.goto(reviewUrl(projectId, videoId));
   await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
   let dialog = admin.page.getByRole("dialog");
-  await dialog.getByLabel("Hạn duyệt").click();
-  await admin.page.getByRole("option", { name: /Gấp/ }).click();
+  await expect(dialog.getByLabel("Hạn duyệt")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
@@ -59,13 +59,12 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
     { timeout: 20_000 },
   );
 
-  // The stored deadline is exactly five hours after the hand-off.
+  // The stored deadline is exactly three days after the hand-off.
   const request = await withDb(async (db) =>
     db.collection("review_requests").findOne({ videoId: ObjectId.createFromHexString(videoId) }),
   );
-  expect(request?.requestType).toBe("urgent");
-  expect(request?.timeoutHours).toBe(5);
-  expect(request!.dueAt.getTime() - request!.submittedAt.getTime()).toBe(5 * 60 * 60 * 1000);
+  expect(request?.timeoutHours).toBe(72);
+  expect(request!.dueAt.getTime() - request!.submittedAt.getTime()).toBe(72 * 60 * 60 * 1000);
 
   // The client is warned before it happens.
   await client.page.goto(reviewUrl(projectId, videoId));

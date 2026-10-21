@@ -5,7 +5,6 @@ import {
   assetsCollection,
   videosCollection,
   type AssetVersionDocument,
-  type ClientReviewRequestType,
   type ProjectDocument,
   type VideoDocument,
 } from "@/server/db/collections";
@@ -130,7 +129,6 @@ export interface ClaimVersionInput {
   video: VideoDocument;
   basedOnAssetId: ObjectId | null;
   changeSummary: string;
-  clientReviewType: ClientReviewRequestType;
   userId: string;
 }
 
@@ -151,7 +149,6 @@ export async function claimAssetAsVersion(input: ClaimVersionInput): Promise<voi
     changeSummary:
       input.changeSummary.trim() ||
       (versionNumber === 1 ? "Phiên bản đầu tiên" : `Phiên bản ${versionNumber}`),
-    clientReviewType: input.clientReviewType,
   });
 
   await promoteToCurrentVersion(input.video, input.assetId, input.video.currentAssetId);

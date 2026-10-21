@@ -21,8 +21,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { describeCodec, type CodecNotice } from "@/lib/media-probe";
+import { formatReviewWindow } from "@/lib/format";
+import { REVIEW_TIMEOUT_HOURS } from "@/lib/review-window";
 import { FILE_INPUT_ACCEPT, formatForFile } from "@/lib/media-kind";
 import { nextVersionNumber } from "@/lib/version-lines";
 import { KIND_ICON } from "@/components/media/kind-icon";
@@ -30,7 +31,7 @@ import { workflowStatusLabel } from "@/components/workflow/workflow-status-badge
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
 import { TagPicker } from "@/components/workflow/tag-picker";
-import type { ClientReviewTypeDto, TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
+import type { TagSummaryDto, VideoSummaryDto } from "@/types/workflow-dto";
 
 /**
  * Starts an upload: either a brand new video, or a new version of an existing
@@ -103,7 +104,6 @@ export function NewVersionDialog({
   const [title, setTitle] = useState(initialFile ? stripExtension(initialFile.name) : "");
   const [changeSummary, setChangeSummary] = useState("");
   const [tagIds, setTagIds] = useState<string[]>([]);
-  const [reviewType, setReviewType] = useState<ClientReviewTypeDto>("standard");
   const [error, setError] = useState<string | null>(null);
   // The neutral upload glyph until something is chosen, and again for a file
   // the app does not recognise — which is also the file the server is about to
@@ -144,11 +144,9 @@ export function NewVersionDialog({
     setTagIds([]);
     setVideoId(initialVideoId ?? "");
     setError(null);
-    // Both of these outlived the file they were about: a codec warning from
-    // the last pick sat over a dialog with nothing in it, and an urgent
-    // deadline chosen once became the default for everything after.
+    // It outlived the file it was about: a codec warning from the last pick sat
+    // over a dialog with nothing in it.
     setCodecNotice(null);
-    setReviewType("standard");
     // The element keeps its own value, and React state cannot clear it.
     // Left set, choosing the *same* file again fires no change event, so the
     // dialog stayed empty and the Upload button refused a file the person had
@@ -185,7 +183,6 @@ export function NewVersionDialog({
       // form's to set.
       tagIds: isNewVersion ? undefined : tagIds,
       changeSummary: changeSummary.trim(),
-      clientReviewType: reviewType,
     });
 
     close();
@@ -364,25 +361,12 @@ export function NewVersionDialog({
             />
           </div>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="version-review-type">Hạn duyệt</Label>
-            <Select
-              value={reviewType}
-              onValueChange={(value) => setReviewType(value as ClientReviewTypeDto)}
-            >
-              <SelectTrigger id="version-review-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="standard">{REQUEST_TYPE_LABEL.standard}</SelectItem>
-                <SelectItem value="urgent">{REQUEST_TYPE_LABEL.urgent}</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              Sau khi gửi đi, mỗi vòng duyệt được chừng này thời gian — nội bộ trước, rồi tới khách.
-              Vòng nào quá hạn mà không ai quyết thì tự duyệt và chuyển tiếp.
-            </p>
-          </div>
+          {/* Said rather than asked. There used to be a choice here — standard
+              or urgent — and every review now has the same three days. */}
+          <p className="text-xs text-muted-foreground" data-testid="review-window-note">
+            Mỗi vòng duyệt có {formatReviewWindow(REVIEW_TIMEOUT_HOURS)} — nội bộ trước, rồi tới
+            khách. Vòng nào quá hạn mà không ai quyết thì tự duyệt và chuyển tiếp.
+          </p>
 
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
         </div>

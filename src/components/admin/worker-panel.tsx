@@ -55,10 +55,7 @@ const COUNTER_LABEL: Record<string, string> = {
 
 /** The rule names, likewise. */
 const RULE_LABEL: Record<string, string> = {
-  internalStandardHours: "Nội bộ · tiêu chuẩn (giờ)",
-  internalUrgentHours: "Nội bộ · gấp (giờ)",
-  clientStandardHours: "Khách · tiêu chuẩn (giờ)",
-  clientUrgentHours: "Khách · gấp (giờ)",
+  reviewHours: "Hạn mỗi vòng duyệt (giờ)",
   ladder: "Các mức độ phân giải",
 };
 

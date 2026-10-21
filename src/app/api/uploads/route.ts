@@ -53,7 +53,6 @@ export async function POST(request: Request) {
           ? new ObjectId(input.basedOnAssetId)
           : (target.basedOn?._id ?? null),
       changeSummary: input.changeSummary,
-      clientReviewType: input.clientReviewType,
     });
 
     return jsonCreated({ ...session, videoId: target.video._id.toHexString() });

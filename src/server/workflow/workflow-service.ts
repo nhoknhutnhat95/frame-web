@@ -7,7 +7,6 @@ import {
   videosCollection,
   type AssetVersionDocument,
   type ClientReviewRequestDocument,
-  type ClientReviewRequestType,
   type ProjectRole,
   type VideoDocument,
   type VideoVersionWorkflowStatus,
@@ -23,10 +22,9 @@ import {
   getActiveRequest,
   releaseAutoApprovalClaim,
 } from "@/server/workflow/review-request-service";
+import { formatReviewWindow } from "@/lib/format";
 import {
-  CLIENT_REVIEW_TYPE_LABELS,
-  DEFAULT_CLIENT_REVIEW_TYPE,
-  INTERNAL_REVIEW_TIMEOUT_HOURS,
+  REVIEW_TIMEOUT_HOURS,
   evaluateTransition,
   transitionTarget,
   WORKFLOW_STATUS_LABELS,
@@ -65,8 +63,6 @@ export interface TransitionInput {
   overrideReason?: string | null;
   /** Optimistic-concurrency token from the client. */
   expectedRevision?: number;
-  /** Chosen when submitting for internal review, applied at internal approval. */
-  clientReviewType?: ClientReviewRequestType;
   /**
    * The already-claimed request, supplied by the deadline worker. Auto-approval
    * claims the request before transitioning, which takes it out of the active
@@ -162,14 +158,9 @@ export async function performTransition(input: TransitionInput): Promise<Transit
   const extra: Record<string, unknown> = {};
   if (action === "submit_internal") {
     extra.internalSubmittedAt = now;
-    if (input.clientReviewType) extra.requestedClientReviewType = input.clientReviewType;
-
-    // The pace now decides both deadlines, so the hours are written down here
-    // the way the client's request writes down its own: once a review is
-    // counting, changing the policy must not move it.
-    const pace =
-      input.clientReviewType ?? version.requestedClientReviewType ?? DEFAULT_CLIENT_REVIEW_TYPE;
-    extra.internalTimeoutHours = INTERNAL_REVIEW_TIMEOUT_HOURS[pace];
+    // Written down here the way the client's request writes down its own: once
+    // a review is counting, changing the policy must not move it.
+    extra.internalTimeoutHours = REVIEW_TIMEOUT_HOURS;
   }
   if (action === "internal_approve" || action === "auto_approve_internal") {
     extra.internalApprovedAt = now;
@@ -249,7 +240,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           summary: `Gửi ${versionLabel} của "${video.title}" đi duyệt nội bộ`,
           metadata: {
             versionNumber: updated.versionNumber,
-            clientReviewType: updated.requestedClientReviewType ?? DEFAULT_CLIENT_REVIEW_TYPE,
+            timeoutHours: updated.internalTimeoutHours ?? REVIEW_TIMEOUT_HOURS,
           },
           dedupeKey: `submit:${idToString(updated._id)}:${attemptKey}`,
         });
@@ -338,16 +329,12 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         // Internal approval is what hands the version to the client, so this is
         // where the deadline starts.
-        const requestType =
-          input.clientReviewType ?? updated.requestedClientReviewType ?? DEFAULT_CLIENT_REVIEW_TYPE;
-
         const existing = await getActiveRequest(updated._id);
         const request =
           existing ??
           (await createClientReviewRequest({
             video,
             version: updated,
-            requestType,
             requestedBy: actor.userId ?? "system",
             submittedAt: now,
           }));
@@ -369,7 +356,6 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           summary: `Duyệt nội bộ ${versionLabel} của "${video.title}" và gửi cho khách`,
           metadata: {
             versionNumber: updated.versionNumber,
-            requestType: request.requestType,
             timeoutHours: request.timeoutHours,
             dueAt: request.dueAt.toISOString(),
           },
@@ -391,7 +377,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           assetId: updated._id,
           actorId: actor.userId,
           type: "review.sent_to_client",
-          title: `Cần bạn duyệt — ${CLIENT_REVIEW_TYPE_LABELS[request.requestType]}`,
+          title: `Cần bạn duyệt — hạn ${formatReviewWindow(request.timeoutHours)}`,
           body: `${versionLabel} của "${video.title}" đã sẵn sàng để bạn duyệt. Nếu không có phản hồi trước ${request.dueAt.toISOString()} thì nó sẽ tự động được duyệt.`,
           href: baseHref,
           dedupeKey: `sent-to-client:${idToString(updated._id)}:${attemptKey}`,
@@ -498,7 +484,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           summary: `Tự động duyệt ${versionLabel} của "${video.title}" vì khách không trả lời`,
           metadata: {
             versionNumber: updated.versionNumber,
-            requestType: request?.requestType ?? null,
+            timeoutHours: request?.timeoutHours ?? null,
             dueAt: request?.dueAt.toISOString() ?? null,
             delayMs: request ? now.getTime() - request.dueAt.getTime() : null,
           },

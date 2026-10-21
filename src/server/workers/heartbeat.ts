@@ -36,8 +36,8 @@ export interface HeartbeatInput {
   /**
    * The product rules this process is enforcing.
    *
-   * Values, not names: `internalUrgentHours: 5` is comparable across processes,
-   * where "the urgent rule" is not.
+   * Values, not names: `reviewHours: 72` is comparable across processes, where
+   * "the review rule" is not.
    */
   rules: Record<string, number | string>;
   /** How often the loop wakes, so a gap can be told from a stall. */

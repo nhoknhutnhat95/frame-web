@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canCreateNewVersionFrom,
-  CLIENT_REVIEW_TIMEOUT_HOURS,
-  INTERNAL_REVIEW_TIMEOUT_HOURS,
+  REVIEW_TIMEOUT_HOURS,
   allowedFromStatuses,
   internalDueAtOf,
   computeDueAt,
@@ -321,38 +320,37 @@ describe("evaluateTransition — system actor", () => {
 describe("deadline arithmetic", () => {
   const submittedAt = new Date("2026-03-10T09:00:00.000Z");
 
-  it("uses 24 hours for a standard request", () => {
-    expect(CLIENT_REVIEW_TIMEOUT_HOURS.standard).toBe(24);
-    expect(computeDueAt(submittedAt, "standard").toISOString()).toBe("2026-03-11T09:00:00.000Z");
-  });
-
-  it("uses 5 hours for an urgent request", () => {
-    expect(CLIENT_REVIEW_TIMEOUT_HOURS.urgent).toBe(5);
-    expect(computeDueAt(submittedAt, "urgent").toISOString()).toBe("2026-03-10T14:00:00.000Z");
+  it("gives every review three days, with nothing to choose", () => {
+    expect(REVIEW_TIMEOUT_HOURS).toBe(72);
+    expect(computeDueAt(submittedAt).toISOString()).toBe("2026-03-13T09:00:00.000Z");
   });
 
   it("counts elapsed time across a weekend", () => {
-    // Friday evening plus 24 hours is Saturday evening, not Monday morning.
+    // Friday evening plus three days is Monday evening, not Wednesday.
     const friday = new Date("2026-03-13T18:00:00.000Z");
-    expect(computeDueAt(friday, "standard").toISOString()).toBe("2026-03-14T18:00:00.000Z");
+    expect(computeDueAt(friday).toISOString()).toBe("2026-03-16T18:00:00.000Z");
   });
 
   it("is unaffected by a DST boundary, because it is pure elapsed UTC", () => {
     // 29 March 2026 is a European DST change; elapsed hours must not shift.
     const beforeDst = new Date("2026-03-29T00:30:00.000Z");
-    const due = computeDueAt(beforeDst, "standard");
-    expect(due.getTime() - beforeDst.getTime()).toBe(24 * 60 * 60 * 1000);
+    const due = computeDueAt(beforeDst);
+    expect(due.getTime() - beforeDst.getTime()).toBe(72 * 60 * 60 * 1000);
   });
 
-  it("computes the reminder lead time per request type", () => {
-    expect(computeReminderAt(submittedAt, "standard").toISOString()).toBe(
+  it("reminds four hours before the deadline the request holds", () => {
+    // From the deadline itself, not from the submission plus today's rule: a
+    // request made under an older rule is reminded against the deadline it has.
+    expect(computeReminderAt(new Date("2026-03-13T09:00:00.000Z")).toISOString()).toBe(
+      "2026-03-13T05:00:00.000Z",
+    );
+    expect(computeReminderAt(new Date("2026-03-11T09:00:00.000Z")).toISOString()).toBe(
       "2026-03-11T05:00:00.000Z",
     );
-    expect(computeReminderAt(submittedAt, "urgent").toISOString()).toBe("2026-03-10T13:00:00.000Z");
   });
 
   it("treats the exact deadline as due", () => {
-    const dueAt = computeDueAt(submittedAt, "urgent");
+    const dueAt = computeDueAt(submittedAt);
     expect(isOverdue(dueAt, dueAt)).toBe(true);
     expect(isOverdue(dueAt, new Date(dueAt.getTime() - 1))).toBe(false);
     expect(isOverdue(dueAt, new Date(dueAt.getTime() + 1))).toBe(true);
@@ -591,44 +589,38 @@ describe("who may decide at a stage", () => {
 describe("the internal review deadline", () => {
   const submitted = new Date("2026-01-01T09:00:00.000Z");
 
-  it("counts the window the review was given, from submission", () => {
+  it("counts the window the review recorded, from submission", () => {
+    expect(
+      internalDueAtOf({ internalSubmittedAt: submitted, internalTimeoutHours: 72 })?.toISOString(),
+    ).toBe("2026-01-04T09:00:00.000Z");
+
+    // The hours on the version, not today's rule: a review that began under an
+    // older one keeps the deadline it was given.
     expect(
       internalDueAtOf({ internalSubmittedAt: submitted, internalTimeoutHours: 24 })?.toISOString(),
     ).toBe("2026-01-02T09:00:00.000Z");
-
-    // Urgent shortens this stage too. It used to be a flat day here whatever
-    // was asked for, which made urgent a five-hour deadline waiting behind a
-    // twenty-four hour one.
-    expect(
-      internalDueAtOf({ internalSubmittedAt: submitted, internalTimeoutHours: 5 })?.toISOString(),
-    ).toBe("2026-01-01T14:00:00.000Z");
   });
 
-  /**
-   * Everything submitted before the pace reached this stage carries no hours,
-   * and was counting against a flat day when it was submitted. Reading those
-   * rows as anything else would move a deadline that is already running.
-   */
-  it("reads a version submitted before the pace was recorded as the old fixed day", () => {
+  it("reads a version that recorded no hours as running under today's rule", () => {
     expect(internalDueAtOf({ internalSubmittedAt: submitted })?.toISOString()).toBe(
-      "2026-01-02T09:00:00.000Z",
+      "2026-01-04T09:00:00.000Z",
     );
     expect(
       internalDueAtOf({
         internalSubmittedAt: submitted,
         internalTimeoutHours: null,
       })?.toISOString(),
-    ).toBe("2026-01-02T09:00:00.000Z");
+    ).toBe("2026-01-04T09:00:00.000Z");
   });
 
   it("is nothing at all until the version is submitted", () => {
-    expect(internalDueAtOf({ internalSubmittedAt: null, internalTimeoutHours: 5 })).toBeNull();
+    expect(internalDueAtOf({ internalSubmittedAt: null, internalTimeoutHours: 72 })).toBeNull();
   });
 
-  it("gives each pace the same window at both stages", () => {
-    // One number per pace, read the same way on both sides of the workflow, so
-    // "urgent" means one thing rather than two.
-    expect(INTERNAL_REVIEW_TIMEOUT_HOURS).toEqual(CLIENT_REVIEW_TIMEOUT_HOURS);
+  it("gives the internal stage the same three days as the client's", () => {
+    // One rule read on both sides of the workflow.
+    const internal = internalDueAtOf({ internalSubmittedAt: submitted });
+    expect(internal?.getTime()).toBe(computeDueAt(submitted).getTime());
   });
 
   it("hands the version to the client when it passes", () => {

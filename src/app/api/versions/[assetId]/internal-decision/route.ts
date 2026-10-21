@@ -45,7 +45,6 @@ export async function POST(
       },
       note: input.note ?? null,
       overrideReason: input.overrideReason ?? null,
-      clientReviewType: input.clientReviewType,
       expectedRevision: input.expectedRevision,
     });
 

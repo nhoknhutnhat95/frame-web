@@ -47,9 +47,9 @@ Added in Phase 2:
   internal reviewer, client reviewer, viewer. A client reviewer is a first-class
   role, not a restricted viewer: they never receive internal versions, internal
   comments or internal activity.
-- **Deadlines and automatic approval** — a client review is Standard (24 hours)
-  or Urgent (5 hours). If the client neither comments nor decides in time, a
-  worker approves the version and records that the system did it.
+- **Deadlines and automatic approval** — each review, internal and then the
+  client's, has three days. If nobody decides in time, a worker passes the
+  version on and records that the system did it.
 - **Tags, filter, group and sort** — all held in the URL, so a filtered view is
   a link you can send.
 - **Dashboards, activity and notifications** — role-aware queues, an append-only
@@ -179,27 +179,27 @@ Upgrading a database created by the MVP? See
 
 ## 5. Environment variables
 
-| Variable                                          | Required | Default                | Purpose                                                                                 |
-| ------------------------------------------------- | -------- | ---------------------- | --------------------------------------------------------------------------------------- |
-| `NODE_ENV`                                        | no       | `development`          | Standard Node environment                                                               |
-| `NEXT_PUBLIC_APP_NAME`                            | no       | `Frame Review`         | Product name in the UI                                                                  |
-| `MONGODB_URI`                                     | **yes**  | —                      | MongoDB connection string                                                               |
-| `MONGODB_DB`                                      | no       | `frame_review`         | Database name                                                                           |
-| `BETTER_AUTH_SECRET`                              | **yes**  | —                      | Session signing key, 16+ characters                                                     |
-| `BETTER_AUTH_URL`                                 | **yes**  | —                      | Origin the auth endpoints are served from                                               |
-| `PUBLIC_APP_URL`                                  | **yes**  | —                      | Origin used to build share links                                                        |
-| `STORAGE_ROOT`                                    | no       | `./storage`            | Media root; must be outside `public/`                                                   |
-| `MAX_UPLOAD_BYTES`                                | no       | `5368709120`           | Per-file upload limit (5 GB)                                                            |
-| `UPLOAD_CHUNK_BYTES`                              | no       | `8388608`              | Chunk size (8 MiB)                                                                      |
-| `UPLOAD_SESSION_TTL_HOURS`                        | no       | `24`                   | How long a resumable upload lives                                                       |
-| `ALLOWED_VIDEO_MIME`                              | no       | `video/mp4,video/webm` | Accepted upload types                                                                   |
-| `FFMPEG_PATH`                                     | no       | `ffmpeg`               | ffmpeg binary                                                                           |
-| `FFPROBE_PATH`                                    | no       | `ffprobe`              | ffprobe binary                                                                          |
-| `COMMENT_POLL_INTERVAL_MS`                        | no       | `10000`                | Comment refresh interval                                                                |
-| `MOBILE_APP_SCHEME`                               | no       | `framer://`            | Deep-link scheme the React Native app sends as its Origin                               |
-| `REVIEW_DEADLINE_INTERVAL_SECONDS`                | no       | `45`                   | How often the worker sweeps. Operational only — it does not change the 24h/5h deadlines |
-| `AUTH_SIGNIN_MAX` / `AUTH_SIGNUP_MAX`             | no       | `8` / `5`              | Auth attempts per window. Raise only for automated test runs                            |
-| `DEMO_LOGIN` / `DEMO_PASSWORD` / `DEMO_USER_NAME` | no       | see `.env.example`     | Seed account: its login name, password and display name                                 |
+| Variable                                          | Required | Default                | Purpose                                                                                    |
+| ------------------------------------------------- | -------- | ---------------------- | ------------------------------------------------------------------------------------------ |
+| `NODE_ENV`                                        | no       | `development`          | Standard Node environment                                                                  |
+| `NEXT_PUBLIC_APP_NAME`                            | no       | `Frame Review`         | Product name in the UI                                                                     |
+| `MONGODB_URI`                                     | **yes**  | —                      | MongoDB connection string                                                                  |
+| `MONGODB_DB`                                      | no       | `frame_review`         | Database name                                                                              |
+| `BETTER_AUTH_SECRET`                              | **yes**  | —                      | Session signing key, 16+ characters                                                        |
+| `BETTER_AUTH_URL`                                 | **yes**  | —                      | Origin the auth endpoints are served from                                                  |
+| `PUBLIC_APP_URL`                                  | **yes**  | —                      | Origin used to build share links                                                           |
+| `STORAGE_ROOT`                                    | no       | `./storage`            | Media root; must be outside `public/`                                                      |
+| `MAX_UPLOAD_BYTES`                                | no       | `5368709120`           | Per-file upload limit (5 GB)                                                               |
+| `UPLOAD_CHUNK_BYTES`                              | no       | `8388608`              | Chunk size (8 MiB)                                                                         |
+| `UPLOAD_SESSION_TTL_HOURS`                        | no       | `24`                   | How long a resumable upload lives                                                          |
+| `ALLOWED_VIDEO_MIME`                              | no       | `video/mp4,video/webm` | Accepted upload types                                                                      |
+| `FFMPEG_PATH`                                     | no       | `ffmpeg`               | ffmpeg binary                                                                              |
+| `FFPROBE_PATH`                                    | no       | `ffprobe`              | ffprobe binary                                                                             |
+| `COMMENT_POLL_INTERVAL_MS`                        | no       | `10000`                | Comment refresh interval                                                                   |
+| `MOBILE_APP_SCHEME`                               | no       | `framer://`            | Deep-link scheme the React Native app sends as its Origin                                  |
+| `REVIEW_DEADLINE_INTERVAL_SECONDS`                | no       | `45`                   | How often the worker sweeps. Operational only — it does not change the three-day deadlines |
+| `AUTH_SIGNIN_MAX` / `AUTH_SIGNUP_MAX`             | no       | `8` / `5`              | Auth attempts per window. Raise only for automated test runs                               |
+| `DEMO_LOGIN` / `DEMO_PASSWORD` / `DEMO_USER_NAME` | no       | see `.env.example`     | Seed account: its login name, password and display name                                    |
 
 `src/lib/env.ts` parses these with Zod and fails fast on boot when a required
 value is missing or malformed. Never commit `.env`, secrets or media.
@@ -392,13 +392,10 @@ for permissions the viewer does not have.
 
 ## 11. Deadlines and the worker
 
-When internal review passes, a client review request opens with a type chosen at
-submission:
-
-| Type     | Window   | Reminder                    |
-| -------- | -------- | --------------------------- |
-| Standard | 24 hours | 4 hours before the deadline |
-| Urgent   | 5 hours  | 1 hour before the deadline  |
+Each review has three days, with nothing to choose. Internal review counts from
+the moment a version is submitted; when it passes, a client review request opens
+and the client's three days start. The client is reminded four hours before
+their deadline.
 
 The client is considered to have responded when an **assigned** client reviewer
 comments in the client thread, approves, or requests changes — before the
@@ -406,8 +403,9 @@ deadline. Opening the link, watching, or a comment from anyone else does not
 count. The first such action atomically flips the request to `responded` and
 cancels automatic approval; the version stays in client review until they decide.
 
-If the deadline passes with no response, the worker approves the version and
-records the decision with `source: "system"`. The screen says **Auto-approved**,
+If the client's deadline passes with no response, the worker approves the
+version and records the decision with `source: "system"`; if internal review's
+does, it approves internally and hands the version to the client. The screen says **Auto-approved**,
 not "Approved" — an approval nobody looked at is not the same event.
 
 ```bash
@@ -421,7 +419,7 @@ notification. A pass also sends due reminders, reconciles versions left in
 `pending_client_review` with no live request, and writes a heartbeat that
 `/api/health` reports as `ok`, `stale` or `unknown`.
 
-**This service is required, not optional.** The 24h/5h windows are a product
+**This service is required, not optional.** The three-day windows are a product
 rule. Without the worker running, an unanswered request simply never resolves.
 
 ---
@@ -475,8 +473,8 @@ pnpm validate    # lint + typecheck + test + build
   draw → resize → verify the annotation is still on the same part of the
   picture; share → guest comment → revoke; internal review → client review →
   versioning across four signed-in browsers; RBAC and privacy, checking the raw
-  payloads rather than the rendered page; and Standard/Urgent auto-approval,
-  which runs the real worker script as a subprocess against the same database.
+  payloads rather than the rendered page; and three-day auto-approval, which
+  runs the real worker script as a subprocess against the same database.
 
 Integration tests read `.env.test` if present. The E2E suite builds and starts
 the app on port 3100 against `frame_review_e2e` and `./storage-e2e`, so it never
@@ -504,7 +502,7 @@ logic and it is the one the tests exercise. Without it, automatic approval never
 happens; see [Deadlines and the worker](#11-deadlines-and-the-worker).
 
 Tune the sweep with `REVIEW_DEADLINE_INTERVAL_SECONDS` (default 45). It does not
-change the 24h/5h deadlines, only how late an approval may land.
+change the three-day deadlines, only how late an approval may land.
 
 The app is on <http://localhost:3000>. Two named volumes hold the state:
 
@@ -568,7 +566,7 @@ For a fresh database, `pnpm db:indexes` from the host against the same
   reviewer finishes that stage. Quorum, multi-reviewer voting and parallel
   approval are out of scope.
 - **Deadlines ignore the calendar.** Evenings, weekends and holidays all count
-  toward the 24h and 5h windows, as specified. There is no business-hours mode.
+  toward the three days. There is no business-hours mode.
 - **The worker is a single sweeper.** It is safe to run several copies — claims
   are atomic — but there is no queue, so a very large backlog is processed in
   interval-sized batches.

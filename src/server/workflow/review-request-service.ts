@@ -7,13 +7,11 @@ import {
   reviewRequestsCollection,
   type AssetVersionDocument,
   type ClientReviewRequestDocument,
-  type ClientReviewRequestType,
   type VideoDocument,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import {
-  CLIENT_REVIEW_TIMEOUT_HOURS,
-  SHORTEST_INTERNAL_REVIEW_HOURS,
+  REVIEW_TIMEOUT_HOURS,
   computeDueAt,
   computeReminderAt,
   internalDueAtOf,
@@ -22,8 +20,8 @@ import {
 /**
  * Client review requests.
  *
- * Each hand-off to the client creates its own request row holding the type, the
- * absolute deadline and the response state. The deadline is never re-derived
+ * Each hand-off to the client creates its own request row holding the hours it
+ * was given, the absolute deadline and the response state. The deadline is never re-derived
  * from `updatedAt`: it is written once, at submit time, from the server clock,
  * and stays immutable so history cannot drift.
  */
@@ -31,7 +29,6 @@ import {
 export interface CreateReviewRequestInput {
   video: VideoDocument;
   version: AssetVersionDocument;
-  requestType: ClientReviewRequestType;
   requestedBy: string;
   submittedAt: Date;
 }
@@ -49,7 +46,7 @@ export async function createClientReviewRequest(
     .toArray();
   const requestNumber = (previous[0]?.requestNumber ?? 0) + 1;
 
-  const timeoutHours = CLIENT_REVIEW_TIMEOUT_HOURS[input.requestType];
+  const timeoutHours = REVIEW_TIMEOUT_HOURS;
   const document: ClientReviewRequestDocument = {
     _id: new ObjectId(),
     projectId: input.video.projectId,
@@ -57,14 +54,13 @@ export async function createClientReviewRequest(
     assetId: input.version._id,
     requestNumber,
 
-    requestType: input.requestType,
     // Snapshot of today's rule; a future policy change must not rewrite history.
     timeoutHours,
     status: "pending",
 
     requestedBy: input.requestedBy,
     submittedAt: input.submittedAt,
-    dueAt: computeDueAt(input.submittedAt, input.requestType),
+    dueAt: computeDueAt(input.submittedAt),
     firstClientResponseAt: null,
     completedAt: null,
     autoApprovedAt: null,
@@ -84,7 +80,6 @@ export async function createClientReviewRequest(
     action: "review.request.create",
     resourceId: idToString(document._id),
     userId: input.requestedBy,
-    requestType: input.requestType,
     timeoutHours,
   });
 
@@ -253,11 +248,11 @@ export async function findDueInternalReviews(
   limit = 50,
 ): Promise<AssetVersionDocument[]> {
   const assets = await assetsCollection();
-  // Two paces means no single cutoff separates the due from the rest, so the
-  // query casts as wide as the shortest of them and each candidate is then
-  // measured against its own deadline. Oldest first, so a long queue drains in
-  // the order things were submitted rather than at random.
-  const cutoff = new Date(now.getTime() - SHORTEST_INTERNAL_REVIEW_HOURS * 60 * 60 * 1000);
+  // Each version carries the hours it was given, so the query casts as wide as
+  // today's rule and each candidate is then measured against its own deadline.
+  // Oldest first, so a long queue drains in the order things were submitted
+  // rather than at random.
+  const cutoff = new Date(now.getTime() - REVIEW_TIMEOUT_HOURS * 60 * 60 * 1000);
 
   const candidates = (await assets
     .find({
@@ -301,9 +296,7 @@ export async function findRequestsNeedingReminder(
     .limit(limit * 4)
     .toArray();
 
-  return candidates
-    .filter((request) => computeReminderAt(request.submittedAt, request.requestType) <= now)
-    .slice(0, limit);
+  return candidates.filter((request) => computeReminderAt(request.dueAt) <= now).slice(0, limit);
 }
 
 /**
@@ -357,7 +350,6 @@ export async function cancelStaleRequest(requestId: ObjectId, reason: string): P
 export interface ClientReviewRequestDto {
   id: string;
   requestNumber: number;
-  requestType: ClientReviewRequestType;
   timeoutHours: number;
   status: ClientReviewRequestDocument["status"];
   submittedAt: string;
@@ -376,7 +368,6 @@ export function serializeReviewRequest(
   return {
     id: idToString(request._id),
     requestNumber: request.requestNumber,
-    requestType: request.requestType,
     timeoutHours: request.timeoutHours,
     status: request.status,
     submittedAt: request.submittedAt.toISOString(),

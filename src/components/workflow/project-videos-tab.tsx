@@ -45,12 +45,10 @@ import {
   type BoardDragPayload,
 } from "@/lib/board-drag";
 import { EmptyState } from "@/components/common/empty-state";
-import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { workflowStatusLabel } from "@/components/workflow/workflow-status-badge";
 import { AssetTableHeader } from "@/components/workflow/asset-columns";
 import { cn } from "@/lib/utils";
 import type {
-  ClientReviewTypeDto,
   FolderCrumbDto,
   FolderOptionDto,
   FolderSummaryDto,
@@ -99,21 +97,7 @@ const GROUP_LABEL: Record<string, string> = {
   none: "Không nhóm",
   tag: "Theo thẻ",
   status: "Theo trạng thái",
-  priority: "Theo độ ưu tiên",
 };
-
-/**
- * The two review paces, urgent first.
- *
- * Fixed order rather than sorted, because the whole reason to group on this is
- * to put the short deadlines at the top of the page. The labels are the ones
- * the upload dialog offers, so the heading names the same thing that was
- * chosen there.
- */
-const PRIORITY_GROUPS: Array<{ key: ClientReviewTypeDto; label: string }> = [
-  { key: "urgent", label: REQUEST_TYPE_LABEL.urgent },
-  { key: "standard", label: REQUEST_TYPE_LABEL.standard },
-];
 
 const STATUS_OPTIONS: WorkflowStatusDto[] = [
   "draft",
@@ -311,17 +295,6 @@ export function ProjectVideosTab({
       return byTag.filter((group) => group.videos.length > 0);
     }
 
-    if (groupBy === "priority") {
-      // Every asset has a pace — it is chosen at upload and defaults to
-      // standard — so unlike tags there is no third bucket for the ones that
-      // have none, and unlike status a card lands in exactly one.
-      return PRIORITY_GROUPS.map((group) => ({
-        key: group.key,
-        label: group.label,
-        videos: videos.filter((video) => video.reviewPriority === group.key),
-      })).filter((group) => group.videos.length > 0);
-    }
-
     if (groupBy === "status") {
       return STATUS_OPTIONS.map((status) => ({
         key: status,
@@ -506,7 +479,6 @@ export function ProjectVideosTab({
                 ["none", "Không nhóm"],
                 ["tag", "Nhóm theo thẻ"],
                 ["status", "Nhóm theo trạng thái"],
-                ["priority", "Nhóm theo độ ưu tiên"],
               ] as const
             ).map(([value, label]) => (
               <DropdownMenuItem key={value} onSelect={() => setParams({ groupBy: value })}>

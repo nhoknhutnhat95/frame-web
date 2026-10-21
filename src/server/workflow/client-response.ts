@@ -48,7 +48,7 @@ export async function recordClientResponse(
       entityType: "review",
       entityId: idToString(request._id),
       summary: `Khách đã trả lời về "${video.title}", nên việc tự động duyệt tạm dừng`,
-      metadata: { requestType: request.requestType },
+      metadata: { timeoutHours: request.timeoutHours },
       dedupeKey: `client-response:${idToString(request._id)}`,
       clientVisible: true,
     });

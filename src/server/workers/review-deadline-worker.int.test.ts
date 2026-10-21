@@ -26,8 +26,7 @@ import {
 } from "@/server/db/collections";
 import { performTransition } from "@/server/workflow/workflow-service";
 import { getActiveRequest } from "@/server/workflow/review-request-service";
-import { INTERNAL_REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
-import type { ClientReviewRequestType } from "@/server/db/collections";
+import { REVIEW_TIMEOUT_HOURS } from "@/server/workflow/transition-policy";
 import { recordClientResponse } from "@/server/workflow/client-response";
 import { getWorkerHealth, runDeadlinePass } from "@/server/workers/review-deadline-worker";
 
@@ -79,14 +78,13 @@ describe("review deadline worker", () => {
   });
 
   /** Drives a fresh version all the way to client review. */
-  async function inClientReview(requestType: "standard" | "urgent" = "urgent") {
+  async function inClientReview() {
     const version = await makeVersion(project, video, { uploadedBy: creator.userId });
     const submitted = await performTransition({
       video,
       version,
       action: "submit_internal",
       actor: actorOf(creator),
-      clientReviewType: requestType,
     });
     const approved = await performTransition({
       video,
@@ -97,15 +95,9 @@ describe("review deadline worker", () => {
     return approved.version;
   }
 
-  /**
-   * A version in internal review, submitted this many hours ago.
-   *
-   * The hours are the dial: a pace decides how long the review gets, so the
-   * same age is late for one and perfectly fine for the other.
-   */
+  /** A version in internal review, submitted this many hours ago. */
   async function inInternalReview(
     hoursAgo: number,
-    pace: ClientReviewRequestType = "standard",
     /**
      * Which card it goes on. Its own when two are wanted at once: a version
      * number is unique per card, so two of them cannot both be v1.
@@ -118,7 +110,6 @@ describe("review deadline worker", () => {
       version,
       action: "submit_internal",
       actor: actorOf(creator),
-      clientReviewType: pace,
     });
 
     const assets = await assetsCollection();
@@ -131,7 +122,7 @@ describe("review deadline worker", () => {
 
   /** A version sitting in internal review, submitted long enough ago to be late. */
   async function inOverdueInternalReview() {
-    return inInternalReview(INTERNAL_REVIEW_TIMEOUT_HOURS.standard + 1);
+    return inInternalReview(REVIEW_TIMEOUT_HOURS + 1);
   }
 
   /** Moves a request's deadline into the past and returns the updated row. */
@@ -183,7 +174,7 @@ describe("review deadline worker", () => {
   });
 
   it("catches up on a request that fell due while it was not running", async () => {
-    const version = await inClientReview("standard");
+    const version = await inClientReview();
     // Two days past due: the worker works from stored deadlines, so downtime
     // simply means it is handled on the next pass.
     await makeOverdue(version._id, 2 * 24 * 60 * 60 * 1000);
@@ -231,15 +222,16 @@ describe("review deadline worker", () => {
     // A reminder is the one notification that a mute cannot suppress, so a
     // client hearing nothing before an automatic approval is the worst shape
     // this bug took. The video naming nobody is the default state.
-    const version = await inClientReview("standard");
+    const version = await inClientReview();
     const videos = await videosCollection();
     await videos.updateOne({ _id: video._id }, { $set: { clientReviewerIds: [] } });
 
-    // Old enough for the reminder, not old enough for the deadline.
+    // Inside the four hours before the deadline, and not past it. The reminder
+    // is timed from the deadline the request holds.
     const requests = await reviewRequestsCollection();
     await requests.updateOne(
       { assetId: version._id, status: "pending" },
-      { $set: { submittedAt: new Date(Date.now() - 21 * 60 * 60 * 1000) } },
+      { $set: { dueAt: new Date(Date.now() + 3 * 60 * 60 * 1000) } },
     );
 
     const result = await runDeadlinePass();
@@ -273,7 +265,7 @@ describe("review deadline worker", () => {
   });
 
   it("does not touch a request that is not yet due", async () => {
-    const version = await inClientReview("standard");
+    const version = await inClientReview();
     const result = await runDeadlinePass();
 
     expect(result.autoApproved).toBe(0);
@@ -368,47 +360,34 @@ describe("review deadline worker", () => {
     });
 
     /**
-     * The whole point of shortening this stage: at six hours old the urgent one
-     * is late and the standard one has most of a day left, and one sweep has to
-     * tell them apart. The sweep runs a single query with one cutoff, so this
-     * is also what proves that query does not simply take everything it finds.
+     * Three days, measured from submission. One sweep runs a single query with
+     * one cutoff, so a review a little past it and one a little short of it,
+     * side by side, is what proves the query does not simply take everything.
      */
-    it("tells two paces of the same age apart", async () => {
+    it("takes a review once its three days are up, and not before", async () => {
       const otherCard = await makeVideo(project, {
         createdBy: creator.userId,
         internalReviewerIds: [reviewer.userId],
         clientReviewerIds: [client.userId],
       });
 
-      const urgent = await inInternalReview(6, "urgent");
-      const standard = await inInternalReview(6, "standard", otherCard);
+      const late = await inInternalReview(73);
+      const early = await inInternalReview(71, otherCard);
 
       const result = await runDeadlinePass();
 
       expect(result.internalAutoApproved).toBe(1);
-      expect((await reloadVersion(urgent._id)).workflowStatus).toBe("pending_client_review");
-      expect((await reloadVersion(standard._id)).workflowStatus).toBe("pending_internal_review");
+      expect((await reloadVersion(late._id)).workflowStatus).toBe("pending_client_review");
+      expect((await reloadVersion(early._id)).workflowStatus).toBe("pending_internal_review");
     });
 
-    it("gives an urgent review its five hours before taking it", async () => {
-      await inInternalReview(4, "urgent");
-
-      const result = await runDeadlinePass();
-      expect(result.internalAutoApproved).toBe(0);
-    });
-
-    /**
-     * The lag is what the health check watches, so it measures the worker being
-     * late rather than the review being urgent. Against a flat day it would
-     * read as nineteen hours early on every urgent version it took.
-     */
+    /** The lag is what the health check watches: the worker being late. */
     it("measures its own lag against the deadline that version was given", async () => {
-      await inInternalReview(6, "urgent");
+      await inInternalReview(73);
 
       const result = await runDeadlinePass();
 
-      // Six hours old on a five hour deadline: one hour late, not nineteen
-      // hours early.
+      // Seventy-three hours old on a seventy-two hour deadline: one hour late.
       expect(result.maxDelayMs).toBeGreaterThan(0.9 * 60 * 60 * 1000);
       expect(result.maxDelayMs).toBeLessThan(1.1 * 60 * 60 * 1000);
     });

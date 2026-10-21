@@ -28,7 +28,7 @@ export interface UploadHandle {
   promise: Promise<AssetDto | null>;
 }
 
-/** Which video this upload belongs to, and how it should be reviewed. */
+/** Which video this upload belongs to, and what it says about itself. */
 export interface UploadOptions {
   videoId?: string;
   /** The folder on screen when the file was dropped. */
@@ -37,7 +37,6 @@ export interface UploadOptions {
   /** Tags for a card this upload creates. A version inherits its card's. */
   tagIds?: string[];
   changeSummary?: string;
-  clientReviewType?: "standard" | "urgent";
 }
 
 interface StartUploadOptions {
@@ -253,7 +252,6 @@ export function startUpload({
           videoTitle: options?.videoTitle,
           tagIds: options?.tagIds,
           changeSummary: options?.changeSummary ?? "",
-          clientReviewType: options?.clientReviewType ?? "standard",
         },
         signal: controller.signal,
       });

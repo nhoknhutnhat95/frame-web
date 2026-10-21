@@ -62,8 +62,8 @@ test("the asset list carries what the app's board draws", async ({ browser }) =>
     // What the card says about where it has got to.
     "workflowStatus",
     "unresolvedFeedbackCount",
-    // The pace and the clock, which the app's card draws in its status line.
-    "reviewPriority",
+    // The clock, which the app's card draws in its status line. The pace it
+    // drew beside it is gone: every review has the same three days (D142).
     "reviewClock",
     // The card-per-asset model: grouping, and the two upload questions.
     "scriptVideoId",
@@ -116,7 +116,6 @@ test("the asset detail carries what the app's viewer draws", async ({ browser })
     // The stage's deadline, of either stage. The app's viewer used to work out
     // which one applied for itself and no longer does.
     "reviewClock",
-    "reviewPriority",
     // Scoring, which the app draws in its fields tab.
     "rating",
     "unresolvedFeedbackCount",
@@ -128,7 +127,6 @@ test("the asset detail carries what the app's viewer draws", async ({ browser })
   // Null here — this asset was only just uploaded, so no stage is running —
   // and the app reads it without checking, so null is the contract too.
   expect(detail.body.reviewClock).toBeNull();
-  expect(["standard", "urgent"]).toContain(detail.body.reviewPriority);
 
   const rating = detail.body.rating as Record<string, unknown>;
   expect(["average", "count", "mine"].filter((key) => !has(rating, key))).toEqual([]);

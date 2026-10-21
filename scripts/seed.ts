@@ -211,7 +211,6 @@ async function main() {
         video,
         basedOnAssetId: null,
         changeSummary: "First cut",
-        clientReviewType: "standard",
         userId: user.id,
       });
 
