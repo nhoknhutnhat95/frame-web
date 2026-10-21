@@ -238,16 +238,8 @@ function actions(): Action[] {
     },
 
     // --- Duyệt -------------------------------------------------------------
-    {
-      name: "submit for internal review",
-      capability: "review.submitInternal",
-      allowed: WRITES,
-      call: () => ({
-        method: "POST",
-        url: `/api/versions/${world.assetId}/submit-internal`,
-        body: {},
-      }),
-    },
+    // Nothing to submit: uploading is what sends a version to internal review
+    // (D143), so that door is the upload row above.
     {
       name: "decide at internal review",
       capability: "review.internalDecision",
@@ -410,14 +402,9 @@ test.beforeAll(async ({ browser }) => {
   world.memberId = ids.memberId;
 
   // Carry the version far enough that a client review request exists, so the
-  // cancel route has something real to refuse people on. The internal decision
-  // is made by the reviewer, not the admin: the admin uploaded it, and nobody
-  // signs off their own work.
-  await statusOf(admin.page, {
-    method: "POST",
-    url: `/api/versions/${world.assetId}/submit-internal`,
-    body: {},
-  });
+  // cancel route has something real to refuse people on. Uploading already put
+  // it in internal review; the decision is made by the reviewer, not the
+  // admin, because an admin stepping in is an override of its own.
   await statusOf(actors.get("internal_reviewer")!.page, {
     method: "POST",
     url: `/api/versions/${world.assetId}/internal-decision`,

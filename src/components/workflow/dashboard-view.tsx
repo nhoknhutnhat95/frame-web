@@ -2,16 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import {
-  AlarmClock,
-  Check,
-  FileEdit,
-  MessageSquare,
-  RotateCcw,
-  Send,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { AlarmClock, Check, MessageSquare, RotateCcw, Send, Sparkles, Users } from "lucide-react";
 import { EmptyState } from "@/components/common/empty-state";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { RelativeTime } from "@/components/common/relative-time";
@@ -42,7 +33,6 @@ export interface DashboardSummary {
 }
 
 export interface DashboardData {
-  draftsToSubmit: DashboardSummary[];
   internalReview: DashboardSummary[];
   clientReview: DashboardSummary[];
   clientReviewDueSoon: DashboardSummary[];
@@ -87,7 +77,6 @@ export function DashboardView({ data, overview }: DashboardViewProps) {
     { key: "internalReview", title: "Chờ bạn duyệt nội bộ", icon: Users },
     { key: "clientReview", title: "Chờ bạn duyệt phía khách", icon: Send },
     { key: "changesRequested", title: "Đang bị yêu cầu sửa", icon: RotateCcw },
-    { key: "draftsToSubmit", title: "Bản nháp chờ gửi", icon: FileEdit },
     { key: "clientResponded", title: "Khách đã trả lời", icon: MessageSquare },
     { key: "recentlyApproved", title: "Vừa được duyệt", icon: Check },
     { key: "autoApproved", title: "Tự động duyệt", icon: Sparkles },

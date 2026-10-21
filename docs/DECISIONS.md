@@ -4295,3 +4295,99 @@ recorded hours, the worker reporting old rules, the window always said in hours
 — each turned a test red. One did not: dropping the internal sweep's cutoff
 changes nothing anybody can see, because each candidate is measured against its
 own deadline afterwards; the cutoff only keeps the query small.
+
+## D143 — Uploading is sending
+
+**The ask.** Take out the step of sending a version to internal review — the
+step, not the review: asked, the answer was "bỏ bước gửi duyệt nội bộ chứ không
+phải duyệt nội bộ".
+
+**What it was.** An upload made a draft. Its creator, or an admin, then pressed
+"Gửi duyệt nội bộ" on the review screen and confirmed it in a dialog, and only
+then did the internal reviewers hear of it and their three days start. The
+dashboard kept a list of drafts waiting to be sent.
+
+**What it is now.** When an upload finishes and the version is ready, it is sent
+on as whoever uploaded it, through the same transition the button used: the
+policy still has its say, the activity names the uploader rather than the
+system, the reviewers are told, the three days start. A failure there is logged,
+not thrown — the upload itself has succeeded either way. The route
+`POST /api/versions/:id/submit-internal`, the `review.submitInternal`
+capability, `canSubmitInternal`, the button and its dialog, and the dashboard's
+list are gone. The upload dialog says, in its note, that finishing the upload is
+what puts the version in front of the internal reviewers.
+
+**A new upload over one still waiting.** Asked whether a corrected file may be
+uploaded while the previous version is still in internal review, the answer was
+yes, in its place: the waiting version is superseded and the new one takes its
+seat in the queue, which is how a mistake is caught now that there is no draft
+to catch it in. The dialog says beforehand which version it will replace. The
+client's stage still refuses a new version — what the client is reviewing must
+not change under them — and the card now says "Khách đang duyệt" rather than
+the "Đang duyệt" both stages shared.
+
+**What is still a draft.** A version that could not be sent: its file could not
+be read, so there is nothing to review, or its uploader lost the right to send
+it between starting the upload and finishing it. And an approved version an
+admin reopens. Each waits for the next upload, the review bar says so, the
+dashboard lists it with the work that wants a new version, and the reopen dialog
+now says that is where reopening leads.
+
+**Deleting, decided along the way.** A creator could delete their own work only
+while it was a draft, and there are no drafts left to delete — a wrong file
+would have needed an administrator every time. So a creator may now also delete
+their own version while it waits on internal review, which is to say until a
+reviewer has decided something about it. A reviewer may already have commented,
+and deleting takes those comments too; that is the price. The refusal past that
+point says "Bản này đã qua tay người duyệt".
+
+**Deleting the version that replaced one.** The version underneath used to come
+back a draft, because nobody had decided on it. A draft would be stuck now, so
+it goes back into internal review — with three days from the moment it returns,
+not what was left of its first three: that clock kept running while the other
+version stood in its place, and if it had run out the worker would have passed
+the version to the client on its next round without anybody looking. One that
+was never sent still comes back a draft.
+
+**Seeds.** Both seed scripts send their uploads the same way, so the demo has no
+draft video any more. `pnpm seed` had been uploading as somebody who was not a
+member of the project it uploaded into; it makes them its admin first, since
+sending is refused to a stranger.
+
+**Not kept for anyone.** The mobile app calls the submit route and reads
+`canSubmitInternal`; neither is there now, and the app was not changed. Finding
+no field, it draws no button, which is the right answer.
+
+**Tested.** The upload pipeline, driven from session to chunks to completion: a
+finished upload is in internal review with three days on it, its activity names
+the uploader, the reviewer the card names is told; a second upload takes the
+first one's place and leaves one version waiting; the client's stage still
+refuses one; an uploader who lost the right to send leaves a draft and a
+successful upload. The roles the pipeline asks for: a member's own, a
+stranger's none, an installation administrator the project's admin, added to
+what they already hold. The version rule: internal review takes a new version,
+the client's stage does not, and says the client has it. The delete rule: a
+pending upload is the creator's to take back, one with the client is not.
+Deleting a replacement: the version underneath goes back into review with a
+fresh three days and the reply says so, one never sent comes back a draft, and
+one not going back into review keeps its clock. The dashboard: a draft is
+listed with the work that wants a new version, and a sent version is the
+reviewer's, not its creator's. E2E: no draft and no button after an upload, in
+every flow that used to press one; the dialog naming the version it will
+replace; the note saying the upload is what sends; a reopened draft saying what
+it waits for; a creator taking back a pending upload and refused once a
+reviewer passed it on; the version underneath back in review after its
+replacement is deleted; the old route answering 404; the mobile contract's
+clock running from the upload. Mutations — nothing sent after an upload, the
+claim never noted, the version sent as nobody, a failure to send thrown into
+the upload, an installation administrator not raised to the project's admin or
+raised in place of their own roles, internal review refusing uploads, the
+client's stage taking them, a creator refused their pending upload, the
+replaced version left waiting, the version underneath restored as a draft or
+put back in review though never sent, its old clock kept or every restored
+clock reset, the reply missing the new clock, the dashboard leaving drafts out,
+and, in a build, the dialog never naming what it replaces, the note not saying
+that uploading sends, the draft's line gone from the review bar — each turned a
+test red. One did not: dropping the check that the file is ready before sending
+changes nothing anybody can see, because the policy refuses an unplayable
+version anyway; the check only saves a failed attempt and its log line.

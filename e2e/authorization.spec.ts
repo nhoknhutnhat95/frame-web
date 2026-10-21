@@ -25,7 +25,7 @@ import { ObjectId } from "mongodb";
  * code* rather than what the screen chose to draw.
  *
  * A refusal to a client-only member is a 404 rather than a 403 throughout, on
- * purpose: telling them "forbidden" would confirm that a draft they are not
+ * purpose: telling them "forbidden" would confirm that a version they are not
  * allowed to know about exists.
  */
 
@@ -161,7 +161,10 @@ interface Cast {
   assetId: string;
 }
 
-/** A project with one person in each role and a draft uploaded by the creator. */
+/**
+ * A project with one person in each role, and a version the creator uploaded —
+ * which the upload has already put in front of the internal reviewers (D143).
+ */
 async function setUp(browser: Parameters<typeof createActor>[0], prefix: string): Promise<Cast> {
   const admin = await createActor(browser, `${prefix}admin`);
   const creator = await createActor(browser, `${prefix}creator`);
@@ -184,9 +187,11 @@ async function setUp(browser: Parameters<typeof createActor>[0], prefix: string)
   return { admin, creator, reviewer, client, viewer, outsider, projectId, videoId, assetId };
 }
 
-test("a draft is invisible to the client and to outsiders", async ({ browser }) => {
-  const cast = await setUp(browser, "draft");
-  expect(await workflowStatus(cast.assetId)).toBe("draft");
+test("a version in internal review is invisible to the client and to outsiders", async ({
+  browser,
+}) => {
+  const cast = await setUp(browser, "hidden");
+  expect(await workflowStatus(cast.assetId)).toBe("pending_internal_review");
 
   // Every /api/assets route funnels through one guard, so the rule is checked
   // on each of them rather than trusted to hold from one sample.
@@ -204,12 +209,12 @@ test("a draft is invisible to the client and to outsiders", async ({ browser }) 
   });
   expect(clientDecision.status).toBe(404);
 
-  const outsiderSubmit = await post(
+  const outsiderDecision = await post(
     cast.outsider,
-    `/api/versions/${cast.assetId}/submit-internal`,
-    {},
+    `/api/versions/${cast.assetId}/internal-decision`,
+    { decision: "approve" },
   );
-  expect(outsiderSubmit.status).toBe(404);
+  expect(outsiderDecision.status).toBe(404);
 
   // And the video itself, by id.
   expect((await get(cast.outsider, `/api/videos/${cast.videoId}`)).status).toBe(404);
@@ -218,7 +223,11 @@ test("a draft is invisible to the client and to outsiders", async ({ browser }) 
   // An internal member with no reviewing role can look but not touch.
   expect((await get(cast.viewer, `/api/assets/${cast.assetId}/stream`)).status).toBe(200);
   expect(
-    (await post(cast.viewer, `/api/versions/${cast.assetId}/submit-internal`, {})).status,
+    (
+      await post(cast.viewer, `/api/versions/${cast.assetId}/internal-decision`, {
+        decision: "approve",
+      })
+    ).status,
   ).toBe(403);
 
   // And a colleague who runs a project of their own, but was never added to
@@ -232,24 +241,15 @@ test("a draft is invisible to the client and to outsiders", async ({ browser }) 
   expect((await get(cast.outsider, `/api/projects/${cast.projectId}/videos`)).status).toBe(404);
 });
 
-test("only the creator submits, and only somebody else reviews", async ({ browser }) => {
+test("uploading sends it, and only a reviewer decides", async ({ browser }) => {
   const cast = await setUp(browser, "submit");
 
-  // Holding the reviewing role is not the same as holding the submitting one.
-  expect(
-    (await post(cast.reviewer, `/api/versions/${cast.assetId}/submit-internal`, {})).status,
-  ).toBe(403);
-
-  // A decision before the version is even up for one fails on status, not on
-  // role — the same answer everybody gets, so the order cannot be probed.
-  const early = await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
-    decision: "approve",
-  });
-  expect(early.status).toBe(409);
-
-  const submitted = await post(cast.creator, `/api/versions/${cast.assetId}/submit-internal`, {});
-  expect(submitted.status).toBe(200);
+  // Sent by the upload itself. The route that used to send it is gone, so
+  // there is no second way in to keep guarded (D143).
   expect(await workflowStatus(cast.assetId)).toBe("pending_internal_review");
+  expect(
+    (await post(cast.creator, `/api/versions/${cast.assetId}/submit-internal`, {})).status,
+  ).toBe(404);
 
   // Still not the client's business: internal review has not finished.
   expect((await get(cast.client, `/api/assets/${cast.assetId}/stream`)).status).toBe(404);
@@ -268,6 +268,13 @@ test("only the creator submits, and only somebody else reviews", async ({ browse
   });
   expect(approved.status).toBe(200);
   expect(await workflowStatus(cast.assetId)).toBe("pending_client_review");
+
+  // A second decision once the stage is over fails on status, not on role —
+  // the same answer everybody gets, so the order cannot be probed.
+  const late = await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
+    decision: "approve",
+  });
+  expect(late.status).toBe(409);
 });
 
 test("wearing both hats lets you sign off your own upload", async ({ browser }) => {
@@ -279,10 +286,6 @@ test("wearing both hats lets you sign off your own upload", async ({ browser }) 
   // asserted in the media-kinds test further down, and again below.
   const cast = await setUp(browser, "bothhats");
   await grantRoles(cast.projectId, cast.creator.userId, ["content_creator", "internal_reviewer"]);
-
-  expect(
-    (await post(cast.creator, `/api/versions/${cast.assetId}/submit-internal`, {})).status,
-  ).toBe(200);
 
   const selfApprove = await post(cast.creator, `/api/versions/${cast.assetId}/internal-decision`, {
     decision: "approve",
@@ -296,9 +299,6 @@ test("wearing both hats lets you sign off your own upload", async ({ browser }) 
   await waitForUploadsToSettle(cast.creator.page);
   const secondVideo = await newestVideoIdFor(cast.projectId, cast.creator.userId);
   const secondAsset = await currentAssetId(secondVideo);
-  expect(
-    (await post(cast.creator, `/api/versions/${secondAsset}/submit-internal`, {})).status,
-  ).toBe(200);
   const selfReject = await post(cast.creator, `/api/versions/${secondAsset}/internal-decision`, {
     decision: "request_changes",
     note: "Needs work",
@@ -314,9 +314,6 @@ test("wearing both hats lets you sign off your own upload", async ({ browser }) 
   const adminVideo = await newestVideoIdFor(cast.projectId, cast.admin.userId);
   const adminAsset = await currentAssetId(adminVideo);
 
-  expect((await post(cast.admin, `/api/versions/${adminAsset}/submit-internal`, {})).status).toBe(
-    200,
-  );
   const adminSelf = await post(cast.admin, `/api/versions/${adminAsset}/internal-decision`, {
     decision: "approve",
   });
@@ -333,7 +330,6 @@ test("wearing both hats lets you sign off your own upload", async ({ browser }) 
 test("the client stage opens to the client and to nobody else", async ({ browser }) => {
   const cast = await setUp(browser, "client");
 
-  await post(cast.creator, `/api/versions/${cast.assetId}/submit-internal`, {});
   await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
     decision: "approve",
   });
@@ -378,6 +374,14 @@ test("the client stage opens to the client and to nobody else", async ({ browser
   });
   expect(reopened.status).toBe(200);
   expect(await workflowStatus(cast.assetId)).toBe("draft");
+
+  // Nothing sends a draft on by hand any more (D143), so the review bar offers
+  // no button for it and says what it is waiting for instead.
+  await cast.creator.page.goto(`/projects/${cast.projectId}/videos/${cast.videoId}`);
+  await expect(cast.creator.page.getByText("Đang chờ bản mới từ người làm.")).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(cast.creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" })).toHaveCount(0);
 });
 
 test("audio and images go through the same review as video", async ({ browser }) => {
@@ -397,8 +401,8 @@ test("audio and images go through the same review as video", async ({ browser })
 
     expect((await get(cast.client, `/api/assets/${assetId}/stream`)).status, label).toBe(404);
 
-    const submitted = await post(cast.creator, `/api/versions/${assetId}/submit-internal`, {});
-    expect(submitted.status, `${label} submit`).toBe(200);
+    // Sent by its upload, whatever kind of file it is.
+    expect(await workflowStatus(assetId), `${label} sent`).toBe("pending_internal_review");
 
     const selfApprove = await post(cast.creator, `/api/versions/${assetId}/internal-decision`, {
       decision: "approve",

@@ -73,7 +73,6 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
 
   "folder.manage": ["project_admin", "content_creator"],
 
-  "review.submitInternal": ["project_admin", "content_creator"],
   "review.internalDecision": ["project_admin", "internal_reviewer"],
   "review.clientDecision": ["client_reviewer"],
   "review.reissueRequest": ["project_admin"],
@@ -120,7 +119,6 @@ describe("project role capabilities", () => {
       "video.updateMetadata",
       "project.members.manage",
       "tag.manage",
-      "review.submitInternal",
       "review.internalDecision",
       "review.override",
     ] as Capability[]) {

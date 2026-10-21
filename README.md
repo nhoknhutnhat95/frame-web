@@ -40,8 +40,8 @@ Added in Phase 2:
 - **Videos and versions** — a video is one piece of content; each upload is a
   numbered version of it. History, the change summary, and which version was
   approved all stay attached to the video, not scattered across files.
-- **Two-stage approval** — draft → internal review → client review → approved,
-  with change requests at either stage. Nobody signs off their own upload, and a
+- **Two-stage approval** — upload → internal review → client review → approved,
+  with change requests at either stage. Finishing an upload is what sends it. Nobody signs off their own upload, and a
   client decision is impossible before internal review has passed.
 - **Seven roles** — workspace owner and admin, project admin, content creator,
   internal reviewer, client reviewer, viewer. A client reviewer is a first-class
@@ -133,7 +133,7 @@ pnpm seed:demo
 | -------------- | ----------------- | ------------------------------------------------------ |
 | `admin`        | administrator     | Accounts, the audit log, the workers, and this project |
 | `projectadmin` | project admin     | Members, roles, tags, overrides — in this project only |
-| `creator`      | content creator   | Uploads and submits; cannot approve                    |
+| `creator`      | content creator   | Uploads, which sends for review; cannot approve        |
 | `creator2`     | content creator   | A second creator                                       |
 | `reviewer`     | internal reviewer | Approves internally, or asks for changes               |
 | `reviewer2`    | internal reviewer | A second reviewer                                      |
@@ -150,11 +150,11 @@ without `--reset` tops up what is missing and leaves existing videos alone.
 
 Three things worth doing once it is running:
 
-- Sign in as `client@demo.test`. Two of the five videos are simply absent — not
-  greyed out, not "no permission", absent.
-- Sign in as `creator@demo.test` and try to approve your own upload. There is no
-  button, and the API refuses it too.
-- Sign in as `reviewer@demo.test` to see a review queue that is not empty.
+- Sign in as `client`. Three of the five videos are simply absent — not greyed
+  out, not "no permission", absent.
+- Sign in as `creator` and try to approve your own upload. There is no button,
+  and the API refuses it too.
+- Sign in as `reviewer` to see a review queue that is not empty.
 
 Start the dev server:
 
@@ -312,7 +312,6 @@ Project roles:
 | Internal comments                  |   —    |        —        |        ✅         |       ✅        |      ✅       |
 | Client comments                    |   —    |       ✅        |         —         |        —        |      ✅       |
 | Upload a version                   |   —    |        —        |         —         |       ✅        |      ✅       |
-| Submit for internal review         |   —    |        —        |         —         |       ✅        |      ✅       |
 | Internal approve / request changes |   —    |        —        |        ✅         |        —        |      ✅       |
 | Client approve / request changes   |   —    |       ✅        |         —         |        —        |      ✅       |
 | Assign existing tags               |   —    |        —        |         —         |       ✅        |      ✅       |
@@ -351,8 +350,8 @@ comments and deadlines attach to a version; the title, tags and reviewers belong
 to the video.
 
 ```text
-                 submit                internal approve            client approve
-  draft ─────────────────▶ pending ──────────────────▶ pending ──────────────────▶ approved
+                                       internal approve            client approve
+  upload ────────────────▶ pending ──────────────────▶ pending ──────────────────▶ approved
     ▲                      internal                    client        ▲
     │                       review                     review        │  auto-approve
     │                          │                          │          │  (deadline passed)
@@ -361,6 +360,14 @@ to the video.
     │        requested                    requested                  │
     └──────────────── new version, or admin reopen ──────────────────┘
 ```
+
+There is no step between the two: a version goes to internal review the
+moment its upload finishes, sent by whoever uploaded it. A version still waiting
+there is replaced by the next upload, which takes its place in the queue; one
+with the client is not, because what the client is reviewing must not change
+under them. A draft is what is left when nothing could be sent — the file could
+not be read, or an admin reopened an approved version — and it waits for the
+next upload.
 
 Rules the state machine enforces, in
 `src/server/workflow/transition-policy.ts`:
@@ -393,7 +400,7 @@ for permissions the viewer does not have.
 ## 11. Deadlines and the worker
 
 Each review has three days, with nothing to choose. Internal review counts from
-the moment a version is submitted; when it passes, a client review request opens
+the moment a version finishes uploading; when it passes, a client review request opens
 and the client's three days start. The client is reminded four hours before
 their deadline.
 

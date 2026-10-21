@@ -148,11 +148,11 @@ interleave.
 ### Phase 2 flows (spec §52)
 
 - [x] **Flow 1/2 — internal and client review, and versioning**
-      (`workflow-flow.spec.ts`). Four signed-in browsers: creator uploads v1 and
-      submits; the client cannot see it, by URL either; the internal reviewer
-      requests changes; the creator sees it on their dashboard and uploads v2
-      with a change summary and an Urgent deadline; internal approval sends it
-      to the client; the client approves; history shows both versions.
+      (`workflow-flow.spec.ts`). Four signed-in browsers: creator uploads v1,
+      which sends it to internal review; the client cannot see it, by URL
+      either; the internal reviewer requests changes; the creator sees it on
+      their dashboard and uploads v2 with a change summary; internal approval
+      sends it to the client; the client approves; history shows both versions.
 - [x] **Flow 3 — RBAC and privacy** (`rbac-privacy-flow.spec.ts`). A client
       reviewer is checked against the raw payloads, not the rendered page: the
       HTML including the RSC stream, the comments API the player polls, the
@@ -230,8 +230,9 @@ pnpm exec next start --port 3210
 
 `pnpm seed:demo` creates nine accounts — one per role, plus a second creator and
 a second internal reviewer — sharing one workspace and one project, with five
-videos sitting at draft, internal review, internal changes requested, client
-review with a live deadline, and approved.
+videos: two in internal review, one with internal changes requested, one in
+client review with a live deadline, and one approved. None is a draft, because
+uploading sends a version on (D143).
 
 Every account was signed into after seeding. What the sign-in check confirms is
 not just that the credentials work but that the boundaries hold:

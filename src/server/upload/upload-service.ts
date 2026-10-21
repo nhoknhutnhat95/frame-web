@@ -38,6 +38,7 @@ import {
   type MediaFormat,
 } from "@/lib/media-kind";
 import { claimAssetAsVersion } from "@/server/upload/version-upload";
+import { submitOnUpload } from "@/server/workflow/workflow-service";
 import type { UploadSessionResponse } from "@/schemas/upload";
 import type { AssetDto } from "@/types/dto";
 
@@ -619,6 +620,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
  */
 async function linkVersion(session: UploadSessionDocument, assetId: ObjectId): Promise<void> {
   if (!session.videoId) return;
+  let claimed = false;
 
   try {
     const videos = await videosCollection();
@@ -642,6 +644,7 @@ async function linkVersion(session: UploadSessionDocument, assetId: ObjectId): P
       changeSummary: session.changeSummary ?? "",
       userId: session.userId,
     });
+    claimed = true;
   } catch (error) {
     logger.error({
       action: "upload.version_link_failed",
@@ -649,6 +652,35 @@ async function linkVersion(session: UploadSessionDocument, assetId: ObjectId): P
       resultCode: error instanceof Error ? error.name : "unknown",
       // The name alone said "MongoServerError" and nothing else, which is a
       // whole class of causes. What broke belongs in the line that reports it.
+      reason: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  if (claimed) await submitIfReady(assetId, session.userId);
+}
+
+/**
+ * Uploading is sending (D143): a version that is ready goes to the internal
+ * reviewers now. One that failed processing has nothing to review, and stays
+ * a draft that says why.
+ *
+ * Logged rather than thrown, for the reason linking is: the upload itself has
+ * succeeded, and the version is on its card either way. A version left in
+ * draft by a failure here is one the next upload replaces.
+ */
+async function submitIfReady(assetId: ObjectId, userId: string): Promise<void> {
+  const assets = await assetsCollection();
+  const asset = await assets.findOne({ _id: assetId }, { projection: { status: 1 } });
+  if (asset?.status !== "ready") return;
+
+  try {
+    await submitOnUpload(assetId, userId);
+  } catch (error) {
+    logger.error({
+      action: "upload.submit_failed",
+      resourceId: idToString(assetId),
+      userId,
+      resultCode: error instanceof Error ? error.name : "unknown",
       reason: error instanceof Error ? error.message : String(error),
     });
   }

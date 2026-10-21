@@ -314,7 +314,8 @@ test("a client reviewer is not told what a folder holds", async ({ browser }) =>
   await admin.page.getByRole("button", { name: "Chuyển", exact: true }).click();
   await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
 
-  // The draft never reached the client stage, so the folder reports nothing:
+  // The script is still in internal review and never reached the client
+  // stage, so the folder reports nothing:
   // a count would disclose the very thing the visibility rule withholds.
   await client.page.goto(`/projects/${projectId}`);
   const folder = client.page.getByTestId("folder-card");

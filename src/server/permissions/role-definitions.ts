@@ -45,7 +45,6 @@ export type Capability =
   // Folders: creating them, renaming them, and moving content between them
   | "folder.manage"
   // Review workflow
-  | "review.submitInternal"
   | "review.internalDecision"
   | "review.clientDecision"
   | "review.reissueRequest"
@@ -114,7 +113,6 @@ const CONTENT_CREATOR: Capability[] = [
   "video.deleteOwnDraft",
   // Whoever puts the content in the project is who arranges it.
   "folder.manage",
-  "review.submitInternal",
   "comment.internal",
   "video.rate",
   "notification.receiveInternal",

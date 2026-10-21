@@ -29,26 +29,20 @@ test("internal review, client review and version history", async ({ browser }) =
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
   await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
-  // --- Creator uploads v1 and submits -------------------------------------
+  // --- Creator uploads v1, which is what sends it -------------------------
   await creator.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(creator.page);
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
+  // No draft, and nothing to send: finishing the upload put it in front of the
+  // internal reviewers (D143).
   await creator.page.goto(reviewUrl(projectId, videoId));
-  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
-    "data-status",
-    "draft",
-    { timeout: 20_000 },
-  );
-
-  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  let dialog = creator.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
     { timeout: 20_000 },
   );
+  await expect(creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" })).toHaveCount(0);
 
   // Waiting on somebody, so the row carries a countdown. Internal review has a
   // deadline of its own; what it does not have is an automatic consequence.
@@ -70,7 +64,7 @@ test("internal review, client review and version history", async ({ browser }) =
   // --- Internal reviewer requests changes ---------------------------------
   await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Yêu cầu sửa" }).click();
-  dialog = reviewer.page.getByRole("dialog");
+  let dialog = reviewer.page.getByRole("dialog");
   await dialog.getByLabel("Cần sửa gì").fill("Trim the opening two seconds");
   await dialog.getByRole("button", { name: "Yêu cầu sửa" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
@@ -101,8 +95,12 @@ test("internal review, client review and version history", async ({ browser }) =
   await uploadDialog
     .getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ })
     .fill("Trimmed the opening as requested");
-  // Said, not asked: every review has the same three days.
+  // Said, not asked: every review has the same three days, and uploading is
+  // what starts the first of them.
   await expect(uploadDialog.getByTestId("review-window-note")).toContainText("3 ngày");
+  await expect(uploadDialog.getByTestId("review-window-note")).toContainText(
+    "tới tay người duyệt nội bộ",
+  );
   await expect(uploadDialog.getByLabel("Hạn duyệt")).toHaveCount(0);
   await uploadDialog.getByRole("button", { name: "Tải lên" }).click();
 
@@ -112,9 +110,7 @@ test("internal review, client review and version history", async ({ browser }) =
   await creator.page.goto(reviewUrl(projectId, videoId));
   await expect(creator.page.getByText("v2").first()).toBeVisible({ timeout: 120_000 });
 
-  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  dialog = creator.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Gửi" }).click();
+  // Back with the internal reviewer as soon as it finished uploading.
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -179,8 +175,6 @@ test("an unassigned video can still be reviewed by anyone holding the role", asy
   // Deliberately no assignReviewers call.
 
   await creator.page.goto(reviewUrl(projectId, videoId));
-  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  await creator.page.getByRole("dialog").getByRole("button", { name: "Gửi" }).click();
   await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -220,9 +214,6 @@ test("one person who uploads and reviews decides on their own version", async ({
   await waitForUploadsToSettle(solo.page);
   await solo.page.goto(reviewUrl(projectId, videoId));
 
-  await solo.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  let dialog = solo.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(solo.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -233,7 +224,7 @@ test("one person who uploads and reviews decides on their own version", async ({
   await expect(solo.page.getByText("Bạn tải bản này lên")).toHaveCount(0);
 
   await solo.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
-  dialog = solo.page.getByRole("dialog");
+  const dialog = solo.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
   await expect(solo.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",

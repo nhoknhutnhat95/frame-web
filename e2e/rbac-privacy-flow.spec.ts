@@ -36,52 +36,51 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   const videoId = await uploadVideo(admin.page);
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
-  const draftAssetId = await withDb(async (db) => {
+  const internalAssetId = await withDb(async (db) => {
     const video = await db
       .collection("videos")
       .findOne({ _id: ObjectId.createFromHexString(videoId) });
     return String(video!.currentAssetId);
   });
 
-  // --- A draft is invisible to the client ---------------------------------
+  // --- A version still in internal review is invisible to the client ------
   await client.page.goto(reviewUrl(projectId, videoId));
   await expect(client.page.getByRole("button", { name: "Duyệt bản này" })).toHaveCount(0);
 
-  const draftRequestStatus = await client.page.evaluate(
+  const internalRequestStatus = await client.page.evaluate(
     async (url) => (await fetch(url)).status,
-    `/api/versions/${draftAssetId}/client-review-request`,
+    `/api/versions/${internalAssetId}/client-review-request`,
   );
-  expect(draftRequestStatus).toBe(404);
+  expect(internalRequestStatus).toBe(404);
 
-  // The media itself, not just the metadata: a draft must not be playable.
-  const draftMedia = await client.page.evaluate(
+  // The media itself, not just the metadata: it must not play before it
+  // reaches the client.
+  const internalMedia = await client.page.evaluate(
     async (urls) => {
       const results = [];
       for (const url of urls) results.push((await fetch(url)).status);
       return results;
     },
     [
-      `/api/assets/${draftAssetId}/stream`,
-      `/api/assets/${draftAssetId}/poster`,
-      `/api/assets/${draftAssetId}/comments`,
+      `/api/assets/${internalAssetId}/stream`,
+      `/api/assets/${internalAssetId}/poster`,
+      `/api/assets/${internalAssetId}/comments`,
     ],
   );
-  for (const status of draftMedia) expect(status).toBe(404);
+  for (const status of internalMedia) expect(status).toBe(404);
 
-  const draftVersionList = await client.page.evaluate(async (url) => {
+  const internalVersionList = await client.page.evaluate(async (url) => {
     const response = await fetch(url);
     if (!response.ok) return { status: response.status, count: -1 };
     const body = await response.json();
     return { status: response.status, count: body.items.length };
   }, `/api/videos/${videoId}/versions`);
-  // Either hidden outright or listed as empty; never the draft itself.
-  expect(draftVersionList.count).toBeLessThanOrEqual(0);
+  // Either hidden outright or listed as empty; never the version itself.
+  expect(internalVersionList.count).toBeLessThanOrEqual(0);
 
   // --- Move it to client review, then plant an internal comment -----------
+  // Already in internal review: uploading sent it there (D143).
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  let dialog = admin.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -96,7 +95,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   await expect(reviewer.page.getByText(SECRET)).toBeVisible({ timeout: 20_000 });
 
   await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
-  dialog = reviewer.page.getByRole("dialog");
+  const dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
@@ -116,7 +115,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
   // The API the player polls.
   const commentPayload = await client.page.evaluate(
     async (url) => (await fetch(url)).text(),
-    `/api/assets/${draftAssetId}/comments`,
+    `/api/assets/${internalAssetId}/comments`,
   );
   expect(commentPayload).not.toContain(SECRET);
 
@@ -150,7 +149,7 @@ test("a client reviewer never receives internal data", async ({ browser }) => {
       });
       return { status: response.status, body: await response.text() };
     },
-    { url: `/api/assets/${draftAssetId}/comments` },
+    { url: `/api/assets/${internalAssetId}/comments` },
   );
 
   if (injected.status < 400) {

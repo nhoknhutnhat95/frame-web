@@ -31,6 +31,7 @@ import {
   type WorkflowAction,
 } from "@/server/workflow/transition-policy";
 import { getVersion } from "@/server/videos/version-service";
+import { projectRolesOf } from "@/server/permissions/permission-service";
 import { reviewersToNotify } from "@/server/workflow/stage-recipients";
 
 /**
@@ -575,6 +576,31 @@ async function setApprovedVersion(videoId: ObjectId, assetId: ObjectId): Promise
  * — or a reviewer deciding at the same moment — finds it already moved and this
  * returns false rather than approving twice.
  */
+/**
+ * Sends a version into internal review because it was uploaded (D143).
+ *
+ * There is no draft to sit in and no button to press: uploading is sending.
+ * It is done as the person who uploaded it, with the roles they hold now, so
+ * the record and the notifications read exactly as their own submission did —
+ * and the policy still has its say. Somebody who could upload when they started
+ * but may not submit by the time the file is processed leaves a draft rather
+ * than a review nobody may have asked for.
+ */
+export async function submitOnUpload(assetId: ObjectId, userId: string): Promise<TransitionResult> {
+  const version = await getVersion(assetId);
+  const videos = await videosCollection();
+  const video = await videos.findOne({ _id: version.videoId });
+  if (!video) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
+
+  const { roles, isProjectAdmin } = await projectRolesOf(video.projectId, userId);
+  return performTransition({
+    video,
+    version,
+    action: "submit_internal",
+    actor: { userId, roles, isProjectAdmin },
+  });
+}
+
 export async function autoApproveExpiredInternalReview(assetId: ObjectId): Promise<boolean> {
   const version = await getVersion(assetId);
   if (version.workflowStatus !== "pending_internal_review") return false;

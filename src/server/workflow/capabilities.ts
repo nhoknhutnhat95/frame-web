@@ -29,7 +29,6 @@ export function workflowCapabilitiesFor(
     selected != null && (context.video.currentAssetId?.equals(selected._id) ?? false);
 
   return {
-    canSubmitInternal: context.capabilities.has("review.submitInternal"),
     canDecideInternal:
       context.capabilities.has("review.internalDecision") &&
       // The same predicate the server applies. Reading the assignment list

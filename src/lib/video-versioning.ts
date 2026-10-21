@@ -13,6 +13,13 @@ import type { WorkflowStatusDto } from "@/types/workflow-dto";
  * without anyone deciding to start another round. That decision has a name and
  * a gate already: an admin reopens it, with a written reason, which is exactly
  * the record you want when work resumes on something that was signed off.
+ *
+ * Internal review is among them (D143). Uploading a version sends it straight
+ * to the internal reviewers, so there is no draft left in which to catch a
+ * mistake before anybody sees it; a corrected file uploaded while the first is
+ * still waiting takes its place there, and the first is superseded. Once the
+ * work is with the client it stays locked: what they are reviewing does not
+ * change under them.
  */
 export function mayUploadNewVersion(status: WorkflowStatusDto | null): boolean {
   // No version at all: the first upload is what creates one.
@@ -25,6 +32,7 @@ export function mayUploadNewVersion(status: WorkflowStatusDto | null): boolean {
   // wrong place — it let an approved script be overwritten instead of built on.
   return (
     status === "draft" ||
+    status === "pending_internal_review" ||
     status === "internal_changes_requested" ||
     status === "client_changes_requested"
   );
@@ -39,9 +47,7 @@ export function mayUploadNewVersion(status: WorkflowStatusDto | null): boolean {
 export function versionRefusalHint(status: WorkflowStatusDto | null): string | null {
   if (mayUploadNewVersion(status)) return null;
   if (status === "approved") return "Đã duyệt";
-  if (status === "pending_internal_review" || status === "pending_client_review") {
-    return "Đang duyệt";
-  }
+  if (status === "pending_client_review") return "Khách đang duyệt";
   return "Chưa được";
 }
 
@@ -51,8 +57,8 @@ export function versionRefusalReason(status: WorkflowStatusDto | null): string |
   if (status === "approved") {
     return "Bản này đã được duyệt. Quản trị phải mở lại thì mới tải bản mới lên được.";
   }
-  if (status === "pending_internal_review" || status === "pending_client_review") {
-    return "Bản này đang ở chỗ người duyệt. Chờ quyết định của họ, hoặc nhờ quản trị huỷ yêu cầu.";
+  if (status === "pending_client_review") {
+    return "Bản này đang ở chỗ khách. Chờ quyết định của họ, hoặc nhờ quản trị huỷ yêu cầu.";
   }
   // Everything reaching here has a status; the null case is always allowed.
   return "Không tạo được bản mới khi bản hiện tại đang ở trạng thái này.";

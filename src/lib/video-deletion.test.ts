@@ -54,9 +54,14 @@ describe("who may delete a video", () => {
     expect(mayDeleteVideo(facts({ status: null }))).toBe(true);
   });
 
-  it("stops a creator deleting work that is with a reviewer", () => {
-    // Deleting here takes the review and its comments with it.
-    expect(mayDeleteVideo(facts({ status: "pending_internal_review" }))).toBe(false);
+  it("lets a creator take back an upload nobody has decided on yet", () => {
+    // Uploading sends a version straight to internal review (D143), so this is
+    // the nearest thing to a draft there is now.
+    expect(mayDeleteVideo(facts({ status: "pending_internal_review" }))).toBe(true);
+  });
+
+  it("stops a creator deleting work that is with the client", () => {
+    // Deleting here takes the client's review and its comments with it.
     expect(mayDeleteVideo(facts({ status: "pending_client_review" }))).toBe(false);
   });
 

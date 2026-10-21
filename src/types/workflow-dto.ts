@@ -72,7 +72,6 @@ export interface FeedbackResolutionDto {
 
 /** What the signed-in viewer may do with the version they are looking at. */
 export interface WorkflowCapabilitiesDto {
-  canSubmitInternal: boolean;
   canDecideInternal: boolean;
   canDecideClient: boolean;
   canUploadVersion: boolean;

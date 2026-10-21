@@ -124,16 +124,25 @@ test("the asset detail carries what the app's viewer draws", async ({ browser })
 
   expect(missing, "fields the app's viewer reads that the detail no longer sends").toEqual([]);
 
-  // Null here — this asset was only just uploaded, so no stage is running —
-  // and the app reads it without checking, so null is the contract too.
-  expect(detail.body.reviewClock).toBeNull();
+  // Already running: uploading put the version in front of the internal
+  // reviewers (D143), so the clock is theirs. The app reads every field of it.
+  const clock = detail.body.reviewClock as Record<string, unknown>;
+  expect(clock.stage).toBe("internal");
+  expect(
+    ["stage", "dueAt", "isOverdue", "msRemaining", "hasResponded"].filter(
+      (key) => !has(clock, key),
+    ),
+  ).toEqual([]);
 
   const rating = detail.body.rating as Record<string, unknown>;
   expect(["average", "count", "mine"].filter((key) => !has(rating, key))).toEqual([]);
 
   const capabilities = detail.body.capabilities as Record<string, unknown>;
   const missingCapabilities = [
-    "canSubmitInternal",
+    // `canSubmitInternal` is gone, out of the order this file asks for: there
+    // is nothing to submit since uploading sends a version on (D143), and the
+    // app was left out of step on purpose. It still reads the field, finds it
+    // missing, and draws no button, which is the right answer anyway.
     "canDecideInternal",
     "canDecideClient",
     "canUploadVersion",

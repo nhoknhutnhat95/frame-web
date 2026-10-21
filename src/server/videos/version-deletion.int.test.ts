@@ -170,7 +170,8 @@ describe("deleting a version", () => {
     expect((await reloadVersion(v1._id)).workflowStatus).toBe("internal_changes_requested");
   });
 
-  it("calls a version nobody ever decided on a draft", async () => {
+  it("calls a version that was never sent a draft", async () => {
+    // Its processing failed, so uploading it sent it nowhere.
     const v1 = await makeVersion(project, await reloadVideo(video._id), {
       uploadedBy: creator.userId,
       workflowStatus: "superseded",
@@ -180,6 +181,55 @@ describe("deleting a version", () => {
     await deleteNewestVersion(await reloadVideo(video._id), creator.userId);
 
     expect((await reloadVersion(v1._id)).workflowStatus).toBe("draft");
+  });
+
+  it("puts a version still waiting on internal review back in front of it", async () => {
+    // v2 replaced v1 in internal review (D143); deleting v2 undoes that. As a
+    // draft, v1 would be stuck: nothing sends a draft on by hand any more.
+    const v1 = await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+      workflowStatus: "superseded",
+    });
+    // Sent four days ago, so its first three days ran out while v2 stood in
+    // its place.
+    const sentAt = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000);
+    const assets = await assetsCollection();
+    await assets.updateOne(
+      { _id: v1._id },
+      { $set: { internalSubmittedAt: sentAt, internalTimeoutHours: 72 } },
+    );
+    await makeVersion(project, await reloadVideo(video._id), { uploadedBy: creator.userId });
+
+    const before = Date.now();
+    const { current } = await deleteNewestVersion(await reloadVideo(video._id), creator.userId);
+
+    const restored = await reloadVersion(v1._id);
+    expect(restored.workflowStatus).toBe("pending_internal_review");
+    // A fresh three days. Kept, the old clock would hand it to the client on
+    // the worker's next pass, without anybody having looked at it.
+    expect(restored.internalSubmittedAt!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(restored.internalTimeoutHours).toBe(72);
+    // And the reply says what the card is standing on now.
+    expect(current.workflowStatus).toBe("pending_internal_review");
+    expect(current.internalSubmittedAt!.getTime()).toBe(restored.internalSubmittedAt!.getTime());
+  });
+
+  it("leaves the clock alone on a version that is not going back into review", async () => {
+    const sentAt = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000);
+    const v1 = await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+      workflowStatus: "superseded",
+    });
+    const assets = await assetsCollection();
+    await assets.updateOne({ _id: v1._id }, { $set: { internalSubmittedAt: sentAt } });
+    await decide(v1, "internal", "changes_requested");
+    await makeVersion(project, await reloadVideo(video._id), { uploadedBy: creator.userId });
+
+    await deleteNewestVersion(await reloadVideo(video._id), creator.userId);
+
+    const restored = await reloadVersion(v1._id);
+    expect(restored.workflowStatus).toBe("internal_changes_requested");
+    expect(restored.internalSubmittedAt!.getTime()).toBe(sentAt.getTime());
   });
 
   it("refuses when there is nothing underneath", async () => {

@@ -35,13 +35,21 @@ describe("uploading a new version", () => {
     expect(mayUploadNewVersion("client_changes_requested")).toBe(true);
   });
 
+  it("allows one that takes the place of a version still in internal review", () => {
+    // Uploading sends a version straight to the internal reviewers, so there
+    // is no draft left in which to catch a mistake (D143). A corrected file
+    // uploaded while the first is still waiting replaces it there.
+    expect(mayUploadNewVersion("pending_internal_review")).toBe(true);
+    expect(versionRefusalReason("pending_internal_review")).toBeNull();
+    expect(versionRefusalHint("pending_internal_review")).toBeNull();
+  });
+
   it("allows a video that has no finished version yet", () => {
     expect(mayUploadNewVersion(null)).toBe(true);
   });
 
-  it("refuses while a reviewer is holding it", () => {
-    // Uploading here would move the video on under the reviewer's feet.
-    expect(mayUploadNewVersion("pending_internal_review")).toBe(false);
+  it("refuses while the client is holding it", () => {
+    // What the client is reviewing must not change under them.
     expect(mayUploadNewVersion("pending_client_review")).toBe(false);
   });
 
@@ -59,11 +67,9 @@ describe("uploading a new version", () => {
     expect(versionRefusalHint("approved")).toBe("Đã duyệt");
   });
 
-  it("refuses while anybody is still holding it", () => {
-    for (const status of ["pending_internal_review", "pending_client_review"] as const) {
-      expect(mayUploadNewVersion(status), status).toBe(false);
-      expect(versionRefusalHint(status), status).toBe("Đang duyệt");
-    }
+  it("says the client has it, and what to do, when refusing", () => {
+    expect(versionRefusalHint("pending_client_review")).toBe("Khách đang duyệt");
+    expect(versionRefusalReason("pending_client_review")).toMatch(/ở chỗ khách/);
   });
 
   it("allows it back once the work is the creator's again", () => {
@@ -87,9 +93,9 @@ describe("uploading a new version", () => {
 
   it("names the obstacle rather than denying generically", () => {
     expect(versionRefusalReason("approved")).toMatch(/quản trị phải mở lại/i);
-    expect(versionRefusalReason("pending_client_review")).toMatch(/người duyệt/i);
+    expect(versionRefusalReason("pending_client_review")).toMatch(/ở chỗ khách/i);
     expect(versionRefusalHint("approved")).toBe("Đã duyệt");
-    expect(versionRefusalHint("pending_internal_review")).toBe("Đang duyệt");
+    expect(versionRefusalHint("pending_client_review")).toBe("Khách đang duyệt");
   });
 
   it("is the same rule the server enforces, for every status there is", () => {

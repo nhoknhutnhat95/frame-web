@@ -103,8 +103,10 @@ describe("uploading a new version", () => {
     return current.version;
   }
 
-  it("is allowed while the work is still in the creator's hands", async () => {
-    for (const stage of ["draft", "changes"] as const) {
+  it("is allowed while the work is still the creator's or internal review's", async () => {
+    // Internal review included: a version waiting there is replaced by the
+    // next upload rather than holding it up (D143).
+    for (const stage of ["draft", "internal", "changes"] as const) {
       await clearTestDatabase();
       owner = await makeOwner();
       project = await makeProject(owner.userId);
@@ -123,8 +125,8 @@ describe("uploading a new version", () => {
     }
   });
 
-  it("is refused while a decision is outstanding", async () => {
-    const version = await versionAt("internal");
+  it("is refused while the client's decision is outstanding", async () => {
+    const version = await versionAt("client");
     const fresh = { ...video, latestVersionNumber: version.versionNumber };
 
     await expect(assertCanCreateVersionFrom(fresh, version)).rejects.toBeInstanceOf(AppError);

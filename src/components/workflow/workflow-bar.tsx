@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, History, Loader2, RotateCcw, Send, ShieldAlert, X } from "lucide-react";
+import { Check, History, Loader2, RotateCcw, ShieldAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,6 +64,9 @@ function NoActions({
         : "Đang ở chỗ khách. Vòng duyệt nội bộ của bản này đã xong.";
     }
 
+    // Nothing is sent by hand any more: uploading a version is what puts it in
+    // front of the internal reviewers, so a version sitting here is waiting
+    // for its next upload.
     if (status === "draft" || status === "internal_changes_requested") {
       return "Đang chờ bản mới từ người làm.";
     }
@@ -76,7 +79,6 @@ function NoActions({
 }
 
 type PendingAction =
-  | { kind: "submit" }
   | { kind: "internal"; decision: "approve" | "request_changes" }
   | { kind: "client"; decision: "approve" | "request_changes" }
   | { kind: "reopen" };
@@ -114,18 +116,6 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
   const actions: React.ReactNode[] = [];
 
   if (!capabilities.isViewingOldVersion) {
-    if (
-      capabilities.canSubmitInternal &&
-      ["draft", "internal_changes_requested", "client_changes_requested"].includes(status)
-    ) {
-      actions.push(
-        <Button key="submit" size="sm" onClick={() => setPending({ kind: "submit" })}>
-          <Send aria-hidden />
-          Gửi duyệt nội bộ
-        </Button>,
-      );
-    }
-
     if (capabilities.canDecideInternal && status === "pending_internal_review") {
       actions.push(
         <Button
@@ -230,11 +220,7 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
         onConfirm={(payload) => {
           if (!pending) return;
           const base = `/api/versions/${version.id}`;
-          if (pending.kind === "submit") {
-            void run(`${base}/submit-internal`, {
-              expectedRevision: version.workflowRevision,
-            });
-          } else if (pending.kind === "internal") {
+          if (pending.kind === "internal") {
             void run(`${base}/internal-decision`, {
               decision: pending.decision,
               note: payload.note || undefined,
@@ -293,12 +279,6 @@ function WorkflowDialog({
 
   const copy = (() => {
     switch (pending.kind) {
-      case "submit":
-        return {
-          title: "Gửi duyệt nội bộ",
-          description: `v${version.versionNumber} của "${videoTitle}" sẽ tới tay những người duyệt nội bộ. Mỗi vòng duyệt có 3 ngày, quá hạn mà không ai quyết thì tự duyệt và chuyển tiếp.`,
-          confirm: "Gửi",
-        };
       case "internal":
         return pending.decision === "approve"
           ? {
@@ -326,8 +306,10 @@ function WorkflowDialog({
       default:
         return {
           title: "Mở lại bản này",
+          // A draft is no longer sent on by hand (D143), so what reopening
+          // leads to is the next upload; the dialog says so.
           description:
-            "Mở lại sẽ đưa một bản đã duyệt trở về nháp. Việc này được ghi vào nhật ký hoạt động kèm lý do của bạn.",
+            "Mở lại sẽ đưa một bản đã duyệt trở về nháp, chờ người làm tải bản mới lên. Việc này được ghi vào nhật ký hoạt động kèm lý do của bạn.",
           confirm: "Mở lại",
         };
     }
@@ -357,7 +339,7 @@ function WorkflowDialog({
             </p>
           ) : null}
 
-          {(requiresNote || pending.kind !== "submit") && !isReopen ? (
+          {!isReopen ? (
             <div className="flex flex-col gap-2">
               <Label htmlFor="decision-note">
                 {requiresNote ? "Cần sửa gì" : "Ghi chú (không bắt buộc)"}

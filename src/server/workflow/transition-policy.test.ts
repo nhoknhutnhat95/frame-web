@@ -380,9 +380,12 @@ describe("status predicates", () => {
     expect(canCreateNewVersionFrom("draft")).toBe(true);
   });
 
-  it("refuses one while a decision is outstanding", () => {
-    expect(canCreateNewVersionFrom("pending_internal_review")).toBe(false);
+  it("refuses one while the client's decision is outstanding", () => {
     expect(canCreateNewVersionFrom("pending_client_review")).toBe(false);
+  });
+
+  it("takes one in place of a version still in internal review", () => {
+    expect(canCreateNewVersionFrom("pending_internal_review")).toBe(true);
   });
 
   it("refuses one on top of approved work", () => {

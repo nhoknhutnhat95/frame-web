@@ -37,21 +37,19 @@ test("an unanswered client review is auto-approved exactly once", async ({ brows
   const videoId = await uploadVideo(admin.page);
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
-  // Nothing to choose about the deadline on the way.
+  // Nothing to choose about the deadline on the way, and nothing to send:
+  // the upload went to internal review by itself (D143).
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  let dialog = admin.page.getByRole("dialog");
-  await expect(dialog.getByLabel("Hạn duyệt")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
     { timeout: 20_000 },
   );
+  await expect(admin.page.getByLabel("Hạn duyệt")).toHaveCount(0);
 
   await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
-  dialog = reviewer.page.getByRole("dialog");
+  const dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
@@ -130,9 +128,6 @@ test("a client comment before the deadline stops automatic approval", async ({ b
   await assignReviewers(videoId, [reviewer.userId], [client.userId]);
 
   await admin.page.goto(reviewUrl(projectId, videoId));
-  await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  let dialog = admin.page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Gửi" }).click();
   await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
     "pending_internal_review",
@@ -141,7 +136,7 @@ test("a client comment before the deadline stops automatic approval", async ({ b
 
   await reviewer.page.goto(reviewUrl(projectId, videoId));
   await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
-  dialog = reviewer.page.getByRole("dialog");
+  let dialog = reviewer.page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Duyệt và gửi" }).click();
   await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",

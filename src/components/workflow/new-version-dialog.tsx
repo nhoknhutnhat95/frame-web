@@ -204,6 +204,16 @@ export function NewVersionDialog({
               <>
                 Đây sẽ là v{nextNumber} của{" "}
                 <span className="font-medium text-foreground">{forVideo.title}</span>.
+                {/* Said before the upload rather than discovered after it: a
+                    version still waiting on internal review is replaced, and
+                    its reviewers get this one instead (D143). */}
+                {forVideo.workflowStatus === "pending_internal_review" ? (
+                  <span data-testid="replaces-pending">
+                    {" "}
+                    Bản v{forVideo.currentVersionNumber} đang chờ duyệt nội bộ sẽ được thay bằng bản
+                    này.
+                  </span>
+                ) : null}
               </>
             ) : (
               // Every upload here makes an asset of its own, of any kind. What
@@ -361,11 +371,13 @@ export function NewVersionDialog({
             />
           </div>
 
-          {/* Said rather than asked. There used to be a choice here — standard
-              or urgent — and every review now has the same three days. */}
+          {/* Said rather than asked. There used to be a choice of deadline
+              here, and a separate step to send the upload for review; every
+              review now has the same three days, and uploading is sending. */}
           <p className="text-xs text-muted-foreground" data-testid="review-window-note">
-            Mỗi vòng duyệt có {formatReviewWindow(REVIEW_TIMEOUT_HOURS)} — nội bộ trước, rồi tới
-            khách. Vòng nào quá hạn mà không ai quyết thì tự duyệt và chuyển tiếp.
+            Tải lên xong là bản này tới tay người duyệt nội bộ. Mỗi vòng duyệt có{" "}
+            {formatReviewWindow(REVIEW_TIMEOUT_HOURS)} — nội bộ trước, rồi tới khách. Vòng nào quá
+            hạn mà không ai quyết thì tự duyệt và chuyển tiếp.
           </p>
 
           {error ? <p className="text-xs text-destructive">{error}</p> : null}

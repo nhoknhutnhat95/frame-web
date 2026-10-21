@@ -22,12 +22,6 @@ const decisionNote = z.string().trim().max(2000).optional();
 const overrideReason = z.string().trim().min(OVERRIDE_REASON_MIN).max(OVERRIDE_REASON_MAX);
 const expectedRevision = z.number().int().min(0).optional();
 
-export const submitInternalSchema = z
-  .object({
-    expectedRevision,
-  })
-  .strict();
-
 export const internalDecisionSchema = z
   .object({
     decision: z.enum(["approve", "request_changes"]),
@@ -189,6 +183,5 @@ export const feedbackResolutionSchema = z
 
 export const notificationUpdateSchema = z.object({ isRead: z.boolean() }).strict();
 
-export type SubmitInternalInput = z.infer<typeof submitInternalSchema>;
 export type InternalDecisionInput = z.infer<typeof internalDecisionSchema>;
 export type ClientDecisionInput = z.infer<typeof clientDecisionSchema>;

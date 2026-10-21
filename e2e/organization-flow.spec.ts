@@ -105,32 +105,35 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   // workflow rather than to a label someone typed. Four cards, because each
   // asset has one of its own — the two scripts and the two cuts.
   await expect(admin.page.locator('[data-testid="video-status-panel"]')).toHaveCount(4);
+  // Uploading sent each cut to internal review, so that is where the track
+  // starts them: there is no draft step to sit on any more (D143).
   await expect(heroCard.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
     "data-stage",
-    "draft",
+    "internal",
   );
 
   // --- A workflow action moves the dashboard count -------------------------
   await admin.page.goto(`/dashboard`);
   const before = Number(await stat(admin.page, "Duyệt nội bộ").innerText());
 
-  await admin.page.goto(reviewUrl(projectId, heroId));
-  await admin.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  await admin.page.getByRole("dialog").getByRole("button", { name: "Gửi" }).click();
-  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
+  // The reviewer named on the hero passes it on to the client.
+  await reviewer.page.goto(reviewUrl(projectId, heroId));
+  await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
+  await reviewer.page.getByRole("dialog").getByRole("button", { name: "Duyệt và gửi" }).click();
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
-    "pending_internal_review",
+    "pending_client_review",
     { timeout: 20_000 },
   );
 
   // Back on the grid, the stage track has moved on without a reload trick.
   await admin.page.goto(`/projects/${projectId}`);
   // Named, not positional: four cards carry a stage track and only one of them
-  // is the asset that was just submitted.
-  const submitted = cardById(admin.page, heroId);
-  await expect(submitted.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
+  // is the asset that was just passed on.
+  const passed = cardById(admin.page, heroId);
+  await expect(passed.locator('[data-testid="stage-track"]').first()).toHaveAttribute(
     "data-stage",
-    "internal",
+    "client",
     { timeout: 20_000 },
   );
 
@@ -143,16 +146,19 @@ test("tags organise a project and workflow actions move the dashboard", async ({
   await expect(row).toContainText("Video");
 
   await admin.page.goto(`/dashboard`);
-  await expect(stat(admin.page, "Duyệt nội bộ")).toHaveText(String(before + 1), {
+  await expect(stat(admin.page, "Duyệt nội bộ")).toHaveText(String(before - 1), {
     timeout: 20_000,
   });
 
   // --- Activity records the actor and the action ---------------------------
   await admin.page.goto(`/projects/${projectId}?tab=activity`);
+  // The upload's own entry: uploading is what sent it, and it names who did.
   await expect(admin.page.getByText(/Gửi .* đi duyệt nội bộ/i).first()).toBeVisible({
     timeout: 20_000,
   });
   await expect(admin.page.getByText("Test orgadmin").first()).toBeVisible();
+  await expect(admin.page.getByText(/Duyệt nội bộ .* và gửi cho khách/i).first()).toBeVisible();
+  await expect(admin.page.getByText("Test orgreviewer").first()).toBeVisible();
 
   // --- The reviewer is notified, and mark-read persists --------------------
   await reviewer.page.goto(`/dashboard`);

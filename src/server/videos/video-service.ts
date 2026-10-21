@@ -454,8 +454,9 @@ function waitsOnViewer(
 ): boolean {
   if (!viewer) return false;
 
-  // A draft is the uploader's own unsubmitted work. `waitingOn` names them and
-  // the card is right to say so — you do have to submit it — but it is not
+  // A draft is the uploader's own work that was never sent on — its file could
+  // not be read, or an admin reopened it — and it waits for their next upload.
+  // `waitingOn` names them and the card is right to say so, but it is not
   // queued work, and the count sits beside a button that opens the review
   // queue, which has no group that could show a draft. Counting them turned
   // "waiting on you" into "things you have not got round to", a different and

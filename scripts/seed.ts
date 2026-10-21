@@ -9,6 +9,7 @@ import { closeMongoClient } from "@/server/db/mongodb";
 import {
   assetsCollection,
   authUsersCollection,
+  projectMembersCollection,
   projectsCollection,
   videosCollection,
 } from "@/server/db/collections";
@@ -20,6 +21,7 @@ import { generatePoster } from "@/server/video/poster";
 import { runCommand } from "@/server/video/run-command";
 import { createVideo } from "@/server/videos/video-service";
 import { claimAssetAsVersion } from "@/server/upload/version-upload";
+import { submitOnUpload } from "@/server/workflow/workflow-service";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
@@ -127,6 +129,19 @@ async function main() {
     console.log("Project already exists: Demo Project");
   }
 
+  // Membership is the whole of access, so a project the demo user does not
+  // belong to is one they cannot open — and one the sample video below could
+  // not be sent for review in, since that is done as them.
+  const members = await projectMembersCollection();
+  await members.updateOne(
+    { projectId: project._id, userId: user.id },
+    {
+      $set: { roles: ["project_admin"], status: "active", updatedAt: now },
+      $setOnInsert: { _id: new ObjectId(), invitedBy: user.id, createdAt: now },
+    },
+    { upsert: true },
+  );
+
   const assets = await assetsCollection();
   const videos = await videosCollection();
   const existingAsset = await videos.findOne({
@@ -213,6 +228,9 @@ async function main() {
         changeSummary: "First cut",
         userId: user.id,
       });
+      // Uploading is sending (D143). The seed stores the file itself, so it
+      // takes the step the upload pipeline would.
+      await submitOnUpload(assetId, user.id);
 
       await rm(path.dirname(samplePath), { recursive: true, force: true });
       console.log(`Created sample video: ${SAMPLE_NAME}`);

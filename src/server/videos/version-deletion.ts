@@ -9,6 +9,7 @@ import {
   type VideoVersionWorkflowStatus,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
+import { REVIEW_TIMEOUT_HOURS } from "@/lib/review-window";
 import { listVersions } from "@/server/videos/version-service";
 import { cancelRequest } from "@/server/workflow/review-request-service";
 import { logger } from "@/lib/logger";
@@ -33,7 +34,10 @@ import { logger } from "@/lib/logger";
  * second time on the version — where it would be one more copy to hold in step,
  * and one more thing to be wrong on every row written before it existed.
  *
- * A version nobody decided on was never reviewed, which makes it a draft.
+ * A version nobody decided on was never reviewed. Uploading sent it to the
+ * internal reviewers (D143), and that is where it goes back to: restored as a
+ * draft it would be stuck, because a draft is no longer sent on by hand. Only
+ * one that was never sent at all — its processing failed — is a draft.
  */
 export async function statusBeforeSupersede(
   version: AssetVersionDocument,
@@ -49,7 +53,7 @@ export async function statusBeforeSupersede(
     .limit(1)
     .toArray();
 
-  if (!newest) return "draft";
+  if (!newest) return version.internalSubmittedAt ? "pending_internal_review" : "draft";
   if (newest.decision === "changes_requested") {
     return newest.stage === "client" ? "client_changes_requested" : "internal_changes_requested";
   }
@@ -132,10 +136,18 @@ export async function deleteNewestVersion(
   );
 
   const restored = await statusBeforeSupersede(previous);
+  // Back in front of the internal reviewers with three days from now, not
+  // what was left of its first three. That clock kept running while the
+  // deleted version stood in its place, and if it had run out the worker would
+  // pass the version to the client the moment it came back.
+  const clock =
+    restored === "pending_internal_review"
+      ? { internalSubmittedAt: now, internalTimeoutHours: REVIEW_TIMEOUT_HOURS }
+      : {};
   await assets.updateOne(
     { _id: previous._id },
     {
-      $set: { workflowStatus: restored, updatedAt: now },
+      $set: { workflowStatus: restored, ...clock, updatedAt: now },
       // A status change, so the revision moves with it: the conditional
       // updates in the workflow match on it to stop two writers colliding.
       $inc: { workflowRevision: 1 },
@@ -150,5 +162,5 @@ export async function deleteNewestVersion(
     fellBackTo: previous.versionNumber,
   });
 
-  return { removed: newest, current: { ...previous, workflowStatus: restored } };
+  return { removed: newest, current: { ...previous, workflowStatus: restored, ...clock } };
 }

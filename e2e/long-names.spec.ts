@@ -74,8 +74,8 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
 
     // The other control that renders a name is the script picker, and it lists
     // the scripts a piece of media can be made from — so the long name has to
-    // be on the script, and the second file has to be a cut. A script in draft
-    // is listed as well as an approved one, so this one need not wait.
+    // be on the script, and the second file has to be a cut. A script still in
+    // review is listed as well as an approved one, so this one need not wait.
     await actor.page.getByRole("button", { name: "Nội dung mới" }).first().click();
     const second = actor.page.getByRole("dialog");
     await second.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE);

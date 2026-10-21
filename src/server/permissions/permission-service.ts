@@ -55,6 +55,31 @@ async function loadProjectRoles(projectId: ObjectId, userId: string): Promise<Pr
 }
 
 /**
+ * What somebody holds in a project, read without a request of theirs.
+ *
+ * The same answer `requireProjectContext` gives, for code acting on a person's
+ * behalf after the fact — the upload pipeline submitting a version as whoever
+ * uploaded it, once the file has been processed.
+ */
+export async function projectRolesOf(
+  projectId: ObjectId,
+  userId: string,
+): Promise<{ roles: ProjectRole[]; isProjectAdmin: boolean }> {
+  const projectRoles = await loadProjectRoles(projectId, userId);
+
+  // An administrator of the installation runs every project in it, without
+  // being written into each one. That is the one tier above a project role,
+  // and it is what makes creating an account and then putting somebody into a
+  // project a thing anybody can do at all.
+  const administersEverything = await administersInstallation(userId);
+
+  const roles = administersEverything
+    ? ([...new Set([...projectRoles, "project_admin"])] as ProjectRole[])
+    : projectRoles;
+  return { roles, isProjectAdmin: roles.includes("project_admin") };
+}
+
+/**
  * Builds the effective capability set for a project.
  *
  * Membership of the project is the whole of it. There used to be a workspace
@@ -70,23 +95,12 @@ export async function requireProjectContext(projectId: string | ObjectId): Promi
   const project = await projects.findOne({ _id: id });
   if (!project) throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Không tìm thấy dự án");
 
-  const projectRoles = await loadProjectRoles(id, user.id);
-
-  // An administrator of the installation runs every project in it, without
-  // being written into each one. That is the one tier above a project role,
-  // and it is what makes creating an account and then putting somebody into a
-  // project a thing anybody can do at all.
-  const administersEverything = await administersInstallation(user.id);
+  const { roles, isProjectAdmin: isAdmin } = await projectRolesOf(id, user.id);
 
   // Not a member, so it reads exactly like a project that is not there.
-  if (projectRoles.length === 0 && !administersEverything) {
+  if (roles.length === 0) {
     throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Không tìm thấy dự án");
   }
-
-  const roles = administersEverything
-    ? ([...new Set([...projectRoles, "project_admin"])] as ProjectRole[])
-    : projectRoles;
-  const isAdmin = roles.includes("project_admin");
 
   return {
     user,

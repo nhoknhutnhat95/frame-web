@@ -37,7 +37,6 @@ export interface DashboardVideoSummary {
 }
 
 export interface MyWorkDashboard {
-  draftsToSubmit: DashboardVideoSummary[];
   internalReview: DashboardVideoSummary[];
   clientReview: DashboardVideoSummary[];
   clientReviewDueSoon: DashboardVideoSummary[];
@@ -246,7 +245,6 @@ export async function getMyWorkDashboard(user: SessionUser): Promise<MyWorkDashb
   };
 
   const [
-    draftsToSubmit,
     internalReview,
     clientReview,
     clientResponded,
@@ -254,12 +252,6 @@ export async function getMyWorkDashboard(user: SessionUser): Promise<MyWorkDashb
     recentlyApproved,
     autoApproved,
   ] = await Promise.all([
-    seesInternal
-      ? queryVideos(internalScope, {
-          statuses: ["draft", "internal_changes_requested"],
-          uploadedBy: userId,
-        })
-      : Promise.resolve([]),
     seesInternal
       ? queryVideos(internalScope, {
           statuses: ["pending_internal_review"],
@@ -277,9 +269,13 @@ export async function getMyWorkDashboard(user: SessionUser): Promise<MyWorkDashb
       assignedAs: "client",
       userId,
     }),
+    // Everything that is waiting on a new upload from this person. A draft is
+    // among them now: nothing is sent by hand (D143), so a draft is a version
+    // that could not be sent — its file could not be read — or one an
+    // administrator reopened, and either wants the next version.
     seesInternal
       ? queryVideos(internalScope, {
-          statuses: ["internal_changes_requested", "client_changes_requested"],
+          statuses: ["draft", "internal_changes_requested", "client_changes_requested"],
           uploadedBy: userId,
         })
       : Promise.resolve([]),
@@ -290,7 +286,6 @@ export async function getMyWorkDashboard(user: SessionUser): Promise<MyWorkDashb
   const now = Date.now();
 
   return {
-    draftsToSubmit,
     internalReview,
     clientReview: clientReview.filter((entry) => entry.dueAt != null),
     clientReviewDueSoon: clientReview

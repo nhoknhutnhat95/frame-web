@@ -319,7 +319,7 @@ interface VideoPlan {
   uploader: string;
   tags: string[];
   /** How far through the workflow to drive it. */
-  stage: "draft" | "internal" | "changes" | "client" | "approved";
+  stage: "internal" | "changes" | "client" | "approved";
   /** Which demo folder it lands in. Absent means the project root. */
   folder?: string;
 }
@@ -363,7 +363,7 @@ const PLAN: VideoPlan[] = [
     seconds: 4,
     uploader: "creator2",
     tags: [],
-    stage: "draft",
+    stage: "internal",
   },
   {
     title: "Launch teaser",
@@ -444,9 +444,9 @@ async function seedVideo(
     userId: uploader.id,
   });
 
-  if (plan.stage === "draft") return `${plan.title}: draft`;
-
-  // --- Submit for internal review ----------------------------------------
+  // --- Into internal review, as an upload is -------------------------------
+  // Uploading is sending (D143); the seed stores the file itself rather than
+  // going through the upload pipeline, so it takes the same step that does.
   const creatorRoles: ProjectRole[] = ["content_creator"];
   let current = await performTransition({
     video: await reloadVideo(video._id),

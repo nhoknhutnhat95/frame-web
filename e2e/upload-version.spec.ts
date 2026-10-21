@@ -68,9 +68,11 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   const admin = await createActor(browser, "uvstate");
   const creator = await createActor(browser, "uvcreator");
   const reviewer = await createActor(browser, "uvreviewer");
+  const client = await createActor(browser, "uvclient");
   const projectId = await createProject(admin.page, "Upload Version States");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
   await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
+  await grantRoles(projectId, client.userId, ["client_reviewer"]);
 
   await creator.page.goto(`/projects/${projectId}`);
   const videoId = await uploadVideo(creator.page);
@@ -87,18 +89,26 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
     await cardOfKind(creator.page, "video").click({ button: "right" });
   }
 
-  // Draft: the work is the creator's, so it takes a new version.
+  // In internal review, where uploading put it. A corrected file may still
+  // take its place there, and the dialog says so before anything is sent
+  // (D143).
   await openMenu();
   await expect(row()).toBeEnabled();
+  await row().click();
+  const dialog = creator.page.getByRole("dialog");
+  await expect(dialog.getByTestId("replaces-pending")).toContainText(
+    "v1 đang chờ duyệt nội bộ sẽ được thay bằng bản này",
+  );
   await creator.page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
 
-  // In review: uploading here would move the video on under the reviewer.
-  await creator.page.goto(reviewUrl(projectId, videoId));
-  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  await creator.page.getByRole("dialog").getByRole("button", { name: "Gửi" }).click();
-  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
+  // With the client: what they are reviewing must not change under them.
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
+  await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
+  await reviewer.page.getByRole("dialog").getByRole("button", { name: "Duyệt và gửi" }).click();
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
-    "pending_internal_review",
+    "pending_client_review",
     { timeout: 20_000 },
   );
 
@@ -106,7 +116,7 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   await openMenu();
   // This card is shut while it waits, and says why.
   await expect(row()).toBeDisabled();
-  await expect(row()).toContainText("Đang duyệt");
+  await expect(row()).toContainText("Khách đang duyệt");
   await creator.page.keyboard.press("Escape");
 
   // The script is a card of its own and was never in this reviewer's queue, so
@@ -118,14 +128,14 @@ test("the row is offered exactly when a version would be accepted", async ({ bro
   await creator.page.keyboard.press("Escape");
 
   // Changes requested: the ball is back with the creator.
-  await reviewer.page.goto(reviewUrl(projectId, videoId));
-  await reviewer.page.getByRole("button", { name: "Yêu cầu sửa" }).click();
-  const note = reviewer.page.getByRole("dialog");
+  await client.page.goto(reviewUrl(projectId, videoId));
+  await client.page.getByRole("button", { name: "Yêu cầu sửa" }).first().click();
+  const note = client.page.getByRole("dialog");
   await note.getByRole("textbox").fill("Trim the opening");
   await note.getByRole("button", { name: /Yêu cầu sửa|Gửi/ }).click();
-  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
+  await expect(client.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
-    "internal_changes_requested",
+    "client_changes_requested",
     { timeout: 20_000 },
   );
 

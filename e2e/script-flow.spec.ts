@@ -180,11 +180,17 @@ test("a cut can be started from a script at any stage, and names the words", asy
     await creator.page.keyboard.press("Escape");
   }
 
-  // A draft is enough. Nothing waits for the words to be signed off any more.
+  // Still in internal review is enough. Nothing waits for the words to be
+  // signed off any more.
   await expectOffersToStart();
 
-  // The script goes through exactly the review a video does.
-  expect(await call(creator, `/api/versions/${scriptAssetId}/submit-internal`, {})).toBe(200);
+  // The script goes through exactly the review a video does — sent there by
+  // its upload, as anything is (D143).
+  expect(
+    await withDb(async (db) =>
+      db.collection("assets").findOne({ _id: new ObjectId(scriptAssetId) }),
+    ),
+  ).toMatchObject({ workflowStatus: "pending_internal_review" });
   expect(
     await call(reviewer, `/api/versions/${scriptAssetId}/internal-decision`, {
       decision: "approve",
@@ -283,7 +289,7 @@ test("the dialog asks which script a cut came from, if any", async ({ browser })
 
   // The file has already answered "is this a new thing?", so the question is
   // not put. What is left is which script it came from — and the script here
-  // is still a draft, which no longer matters.
+  // is still in internal review, which no longer matters.
   await expect(dialog.getByLabel("This script is")).toBeHidden();
   let script = dialog.getByLabel("Làm ra từ kịch bản");
   await expect(script).toBeVisible();
@@ -303,40 +309,40 @@ test("the dialog asks which script a cut came from, if any", async ({ browser })
 
   // "None" leads, then the scripts. Cards are named after the file that made
   // them, so each row also says how far its line has got and where its review
-  // stands — a draft can be picked now as well as an approved script.
+  // stands — one still in review can be picked as well as an approved script.
   const options = admin.page.getByRole("listbox").getByRole("option");
   await expect(options.first()).toHaveText("Không gắn kịch bản");
   const option = options.filter({ hasNotText: "Không gắn kịch bản" }).first();
-  await expect(option).toContainText(/sample-script · v1 · Nháp/);
+  await expect(option).toContainText(/sample-script · v1 · Duyệt nội bộ/);
   await option.click();
 
   await dialog
     .getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ })
-    .fill("Bản dựng từ bản nháp kịch bản");
+    .fill("Bản dựng từ kịch bản chưa duyệt");
   await dialog.getByRole("button", { name: "Tải lên" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(admin.page);
 
   // A card of its own, pointing back at the script, holding its own v1 — and
-  // naming the draft it was made from, since no version of the words had been
-  // approved.
+  // naming the version it was made from, since no version of the words had
+  // been approved.
   const made = await withDb(async (db) =>
     db.collection("videos").findOne({ scriptVideoId: new ObjectId(videoId) }),
   );
   expect(made).not.toBeNull();
-  const { cut, draft } = await withDb(async (db) => {
+  const { cut, words } = await withDb(async (db) => {
     const script = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
     return {
       cut: await db
         .collection("assets")
         .findOne({ videoId: made!._id, status: { $ne: "deleted" } }),
-      draft: await db.collection("assets").findOne({ _id: script!.currentAssetId }),
+      words: await db.collection("assets").findOne({ _id: script!.currentAssetId }),
     };
   });
   expect(cut!.kind).toBe("video");
   expect(cut!.versionNumber).toBe(1);
-  expect(draft!.workflowStatus).toBe("draft");
-  expect(String(cut!.scriptAssetId)).toBe(String(draft!._id));
+  expect(words!.workflowStatus).toBe("pending_internal_review");
+  expect(String(cut!.scriptAssetId)).toBe(String(words!._id));
   // The first cut is still on its own.
   expect(await unscripted()).toBe(1);
 });

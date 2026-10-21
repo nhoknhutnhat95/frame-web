@@ -9,23 +9,29 @@ import type { WorkflowStatusDto } from "@/types/workflow-dto";
  * server then refused — which reads as a broken app rather than a rule.
  *
  * Role alone cannot answer this. A project admin may delete anything; a content
- * creator may only delete their own work, and only while it is still theirs to
- * change. Once something is in front of a reviewer or a client, removing it
- * takes the discussion and the decisions with it, and that is an admin's call.
+ * creator may only delete their own work, and only until a reviewer has decided
+ * something about it. After that, removing it takes the discussion and the
+ * decisions with it, and that is an admin's call.
  */
 
 /**
  * Statuses a creator may still delete their own video at.
  *
- * Draft only. A version that came back with changes requested has been *looked
- * at*: somebody wrote down what was wrong with it, and deleting the file takes
- * their note down with it. Draft is the only state where nothing outside the
- * card depends on the file being there.
+ * Until somebody has decided anything about it. A version that came back with
+ * changes requested has been *looked at*: somebody wrote down what was wrong
+ * with it, and deleting the file takes their note down with it.
+ *
+ * Internal review is here because uploading sends a version straight there
+ * (D143), so it is the nearest thing to a draft that is left — and without it
+ * a creator could never take back a file uploaded by mistake. A reviewer may
+ * already have commented; deleting takes those comments too, which is the
+ * price of not needing an administrator for every wrong file.
  */
 const CREATOR_DELETABLE: readonly (WorkflowStatusDto | null)[] = [
   // No version at all: an upload that never finished. Nobody has seen it.
   null,
   "draft",
+  "pending_internal_review",
 ];
 
 export interface DeleteVideoFacts {
@@ -77,7 +83,7 @@ export function deleteRefusalReason(facts: DeleteVideoFacts): string {
     return "Chỉ quản trị mới xoá được thứ do người khác tải lên";
   }
   if (facts.canDeleteOwnDraft) {
-    return "Bản này đang ở chỗ người duyệt. Giờ chỉ quản trị mới xoá được.";
+    return "Bản này đã qua tay người duyệt. Giờ chỉ quản trị mới xoá được.";
   }
   return "Bạn không có quyền xoá nội dung này";
 }

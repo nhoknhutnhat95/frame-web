@@ -14,8 +14,8 @@ import {
 /**
  * Who may delete a video.
  *
- * A content creator may remove their own work while it is still theirs to
- * change; anything with a reviewer on it, or anybody else's, is an admin's
+ * A content creator may remove their own work until a reviewer has decided
+ * something about it; after that, or for anybody else's, it is an admin's
  * call. The screen and the server read the same function, and both halves are
  * driven here — the menu is a courtesy, the request is the rule, and a test
  * that only checked the menu would miss a bypass entirely.
@@ -49,16 +49,28 @@ function menuOf(page: Page) {
   return page.getByRole("menuitem").allInnerTexts();
 }
 
-test("a creator can delete their own draft", async ({ browser }) => {
+test("a creator can take back their own upload before anyone decides on it", async ({
+  browser,
+}) => {
   const admin = await createActor(browser, "deladmin");
   const creator = await createActor(browser, "delcreator");
   const projectId = await createProject(admin.page, "Delete Own Draft");
   await grantRoles(projectId, creator.userId, ["content_creator"]);
 
   await creator.page.goto(`/projects/${projectId}`);
-  await uploadVideo(creator.page);
+  const videoId = await uploadVideo(creator.page);
   await waitForUploadsToSettle(creator.page);
   await creator.page.reload();
+
+  // Uploading sent it to internal review (D143). Nobody has decided anything
+  // yet, so a wrong file is still the creator's to take back.
+  await creator.page.goto(reviewUrl(projectId, videoId));
+  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
+  await creator.page.goto(`/projects/${projectId}`);
 
   // The cut, not the script above it: the script is approved, and an approved
   // asset is nobody's to delete.
@@ -74,7 +86,9 @@ test("a creator can delete their own draft", async ({ browser }) => {
   await expect(creator.page.getByTestId("video-card")).toHaveCount(1, { timeout: 20_000 });
 });
 
-test("a creator cannot delete their own work once a reviewer has it", async ({ browser }) => {
+test("a creator cannot delete their own work once a reviewer has passed it", async ({
+  browser,
+}) => {
   const admin = await createActor(browser, "delrevadmin");
   const creator = await createActor(browser, "delrevcreator");
   const reviewer = await createActor(browser, "delrevreviewer");
@@ -86,18 +100,20 @@ test("a creator cannot delete their own work once a reviewer has it", async ({ b
   const videoId = await uploadVideo(creator.page);
   await waitForUploadsToSettle(creator.page);
 
-  await creator.page.goto(reviewUrl(projectId, videoId));
-  await creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" }).click();
-  await creator.page.getByRole("dialog").getByRole("button", { name: "Gửi" }).click();
-  await expect(creator.page.getByTestId("workflow-status")).toHaveAttribute(
+  // Passed on to the client: a reviewer has now decided something about it.
+  await reviewer.page.goto(reviewUrl(projectId, videoId));
+  await reviewer.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
+  await reviewer.page.getByRole("dialog").getByRole("button", { name: "Duyệt và gửi" }).click();
+  await expect(reviewer.page.getByTestId("workflow-status")).toHaveAttribute(
     "data-status",
-    "pending_internal_review",
+    "pending_client_review",
     { timeout: 20_000 },
   );
 
-  // The menu stops offering it...
+  // The menu stops offering it — on the cut, which is the card in question;
+  // the script above it is approved and never offered it at all...
   await creator.page.goto(`/projects/${projectId}`);
-  await creator.page.getByTestId("video-card").first().click({ button: "right" });
+  await cardOfKind(creator.page, "video").click({ button: "right" });
   expect(await menuOf(creator.page)).not.toContain("Xoá");
   await creator.page.keyboard.press("Escape");
 
@@ -200,6 +216,13 @@ test("deleting a later version keeps the card and everything said about the firs
   // an asset delete.
   await admin.page.goto(reviewUrl(projectId, videoId));
   await expect(admin.page.getByText("The second half drags")).toBeVisible({ timeout: 20_000 });
+  // v2 had taken v1's place in internal review; with v2 gone, v1 is back in
+  // it rather than left a draft that nothing would ever send on (D143).
+  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_internal_review",
+    { timeout: 20_000 },
+  );
 
   // One version left, so the next delete is the card's — said in those words.
   await admin.page.goto(`/projects/${projectId}`);
