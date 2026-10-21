@@ -252,6 +252,18 @@ export async function listMemberIdsWithCapability(
     .map((membership) => membership.userId);
 }
 
+/** Ids of the active members who hold one role here, whatever else they hold. */
+export async function listMemberIdsWithRole(
+  projectId: ObjectId,
+  role: ProjectRole,
+): Promise<string[]> {
+  const members = await projectMembersCollection();
+  const memberships = await members
+    .find({ projectId, status: "active", roles: role }, { projection: { userId: 1 } })
+    .toArray();
+  return memberships.map((membership) => membership.userId);
+}
+
 /**
  * Ids of the projects where the user is *only* a client reviewer. Used to strip
  * internal data out of cross-project listings such as search and activity.

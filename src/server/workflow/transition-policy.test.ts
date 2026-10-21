@@ -275,6 +275,79 @@ describe("evaluateTransition — admin override", () => {
   });
 });
 
+describe("evaluateTransition — the admin at the client's stage", () => {
+  /**
+   * The project's admin decides at the client's stage as the client's own
+   * reviewers do (D144): no reason, and whoever the stage names. Everywhere
+   * else an admin stepping past the people named is still an override.
+   */
+  const atClient: Partial<TransitionCheck> = {
+    action: "client_approve",
+    currentStatus: "pending_client_review",
+    actorRoles: ["project_admin"],
+    isProjectAdmin: true,
+    actorUserId: "user-admin",
+    hasInternalApproval: true,
+  };
+
+  it("approves or asks for changes without a reason", () => {
+    expect(evaluateTransition(check(atClient))).toEqual({ allowed: true, isOverride: false });
+    expect(evaluateTransition(check({ ...atClient, action: "client_request_changes" }))).toEqual({
+      allowed: true,
+      isOverride: false,
+    });
+  });
+
+  it("does so whoever the stage names", () => {
+    expect(evaluateTransition(check({ ...atClient, assignedReviewerIds: [CLIENT] }))).toEqual({
+      allowed: true,
+      isOverride: false,
+    });
+  });
+
+  it("still waits for internal review to pass", () => {
+    expect(evaluateTransition(check({ ...atClient, hasInternalApproval: false }))).toMatchObject({
+      allowed: false,
+      code: "INTERNAL_APPROVAL_REQUIRED",
+    });
+  });
+
+  it("still records an override as one, reason and all", () => {
+    // Asked for by name, through the override path, which hands in no roles.
+    const override = { ...atClient, actorRoles: [] };
+    expect(evaluateTransition(check(override))).toMatchObject({
+      allowed: false,
+      code: "OVERRIDE_REASON_REQUIRED",
+    });
+    expect(
+      evaluateTransition(
+        check({ ...override, overrideReason: "The client approved it on the phone" }),
+      ),
+    ).toEqual({ allowed: true, isOverride: true });
+  });
+
+  it("still asks a reason at the internal stage of an admin past the named reviewers", () => {
+    const verdict = evaluateTransition(
+      check({
+        actorRoles: ["project_admin"],
+        isProjectAdmin: true,
+        actorUserId: "user-admin",
+        assignedReviewerIds: [REVIEWER],
+      }),
+    );
+    expect(verdict).toMatchObject({ allowed: false, code: "OVERRIDE_REASON_REQUIRED" });
+  });
+
+  it("gives nobody else the client's stage", () => {
+    for (const role of ["content_creator", "internal_reviewer", "viewer"] as ProjectRole[]) {
+      const verdict = evaluateTransition(
+        check({ ...atClient, actorRoles: [role], isProjectAdmin: false, actorUserId: CREATOR }),
+      );
+      expect(verdict, role).toMatchObject({ allowed: false, code: "ROLE_NOT_PERMITTED" });
+    }
+  });
+});
+
 describe("evaluateTransition — system actor", () => {
   it("lets the worker auto-approve", () => {
     const verdict = evaluateTransition(

@@ -253,7 +253,8 @@ function actions(): Action[] {
     {
       name: "decide for the client",
       capability: "review.clientDecision",
-      allowed: ["client_reviewer"],
+      // The project's admin as well, in the client's place (D144).
+      allowed: ["client_reviewer", "project_admin"],
       call: () => ({
         method: "POST",
         url: `/api/versions/${world.assetId}/client-decision`,

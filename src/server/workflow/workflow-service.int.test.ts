@@ -143,6 +143,9 @@ describe("approval workflow", () => {
   });
 
   it("tells the client reviewers when the video names nobody", async () => {
+    // An admin may decide at this stage too (D144), but the stage waits on the
+    // client, and only the client is told it is their turn.
+    const admin = await addProjectMember(project, ["project_admin"]);
     const openVideo = await makeVideo(project, {
       createdBy: creator.userId,
       internalReviewerIds: [],
@@ -170,6 +173,13 @@ describe("approval workflow", () => {
         type: "review.sent_to_client",
       }),
     ).not.toBeNull();
+    expect(
+      await notifications.findOne({
+        recipientId: admin.userId,
+        assetId: draft._id,
+        type: "review.sent_to_client",
+      }),
+    ).toBeNull();
   });
 
   it("still tells only the reviewer the video names", async () => {
@@ -687,6 +697,78 @@ describe("approval workflow", () => {
 
     expect(result.version.workflowStatus).toBe("pending_client_review");
     expect(result.isOverride).toBe(false);
+  });
+
+  /* --- The admin at the client's stage (D144) ---------------------------- */
+
+  it("lets the project's admin decide at the client's stage, without a reason", async () => {
+    const version = await inClientReview();
+    const admin = await addProjectMember(project, ["project_admin"]);
+
+    // The video names its client; the admin decides anyway, and it is not an
+    // override: they are writing down what the client said somewhere else.
+    const result = await performTransition({
+      video,
+      version,
+      action: "client_approve",
+      actor: { userId: admin.userId, roles: admin.roles, isProjectAdmin: true },
+    });
+
+    expect(result.isOverride).toBe(false);
+    expect(result.version.workflowStatus).toBe("approved");
+    expect((await reloadVideo(video._id)).approvedAssetId?.toHexString()).toBe(
+      version._id.toHexString(),
+    );
+
+    const decisions = await reviewDecisionsCollection();
+    expect(await decisions.findOne({ assetId: version._id, stage: "client" })).toMatchObject({
+      decision: "approved",
+      decidedBy: admin.userId,
+    });
+
+    // Said in words, so nobody reads "the client approved" over it.
+    const activity = await activityLogsCollection();
+    const entry = await activity.findOne({
+      assetId: version._id,
+      action: "review.client_approved",
+    });
+    expect(entry?.summary).toMatch(/^Quản trị viên duyệt thay khách v\d+/);
+
+    const notifications = await notificationsCollection();
+    expect(
+      await notifications.findOne({
+        recipientId: creator.userId,
+        assetId: version._id,
+        type: "review.client_approved",
+      }),
+    ).toMatchObject({ title: "Đã duyệt thay khách" });
+  });
+
+  it("still says the client decided when the client did", async () => {
+    const version = await inClientReview();
+    await performTransition({
+      video,
+      version,
+      action: "client_request_changes",
+      actor: actorOf(client),
+      note: "A shorter opening",
+    });
+
+    const activity = await activityLogsCollection();
+    const entry = await activity.findOne({
+      assetId: version._id,
+      action: "review.client_changes_requested",
+    });
+    expect(entry?.summary).toMatch(/^Khách yêu cầu sửa v\d+/);
+
+    const notifications = await notificationsCollection();
+    expect(
+      await notifications.findOne({
+        recipientId: creator.userId,
+        assetId: version._id,
+        type: "review.client_changes_requested",
+      }),
+    ).toMatchObject({ title: "Khách yêu cầu sửa" });
   });
 
   it("lets an admin decide for an assigned reviewer, with a reason", async () => {

@@ -199,6 +199,49 @@ test("an unassigned video can still be reviewed by anyone holding the role", asy
   await Promise.all([creator.close(), reviewer.close()]);
 });
 
+test("the project's admin approves in the client's place from the review screen", async ({
+  browser,
+}) => {
+  // D144. A client who says yes on the phone needs somebody to write it down,
+  // and the client's own buttons are on the admin's screen for it — whoever
+  // the stage names, with no reason asked.
+  const admin = await createActor(browser, "forclientadmin");
+  const client = await createActor(browser, "forclientclient");
+  const projectId = await createProject(admin.page, "For The Client");
+  await grantRoles(projectId, client.userId, ["client_reviewer"]);
+
+  await admin.page.goto(`/projects/${projectId}`);
+  const videoId = await uploadVideo(admin.page);
+  await assignReviewers(videoId, [], [client.userId]);
+
+  await admin.page.goto(reviewUrl(projectId, videoId));
+  await admin.page.getByRole("button", { name: "Duyệt nội bộ" }).click();
+  await admin.page.getByRole("dialog").getByRole("button", { name: "Duyệt và gửi" }).click();
+  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "pending_client_review",
+    { timeout: 20_000 },
+  );
+
+  await admin.page.getByRole("button", { name: "Duyệt bản này" }).first().click();
+  const dialog = admin.page.getByRole("dialog");
+  await expect(dialog.getByLabel("Lý do")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Duyệt bản này" }).click();
+  await expect(admin.page.getByTestId("workflow-status")).toHaveAttribute(
+    "data-status",
+    "approved",
+    { timeout: 20_000 },
+  );
+
+  // The log says who, in words, rather than that the client approved.
+  await admin.page.goto(`/projects/${projectId}?tab=activity`);
+  await expect(admin.page.getByText(/Quản trị viên duyệt thay khách/).first()).toBeVisible({
+    timeout: 20_000,
+  });
+
+  await Promise.all([admin.close(), client.close()]);
+});
+
 test("one person who uploads and reviews decides on their own version", async ({ browser }) => {
   // The small-team case. A two-person rule used to stand here: whoever
   // uploaded a version could not decide on it, whatever roles they held, and

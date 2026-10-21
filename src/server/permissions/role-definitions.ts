@@ -141,12 +141,15 @@ const PROJECT_ADMIN: Capability[] = [
   "review.reissueRequest",
   "review.override",
   "comment.moderateAny",
-  // Deleting the project itself, which only the workspace tier could do. The
-  // client-facing capabilities it also held are deliberately NOT inherited:
-  // whoever runs the project still may not approve in the client's place. A
-  // client who goes quiet is handled by the review deadline, not by an
-  // administrator signing for them.
+  // Deleting the project itself, which only the workspace tier could do.
   "project.delete",
+  // Deciding at the client's stage: approving, or asking for changes, in the
+  // client's place and without a reason (D144). D069 kept this from whoever
+  // runs the project, so that a client who went quiet was left to the
+  // deadline; a client who answers by phone needs somebody to write it down.
+  // Writing in the client's thread is still the client's: `comment.client`
+  // stays theirs.
+  "review.clientDecision",
 ];
 
 const PROJECT_ROLE_CAPABILITIES: Record<ProjectRole, readonly Capability[]> = {

@@ -327,7 +327,9 @@ test("wearing both hats lets you sign off your own upload", async ({ browser }) 
   expect(byViewer.status).toBe(403);
 });
 
-test("the client stage opens to the client and to nobody else", async ({ browser }) => {
+test("the client stage opens to the client and the admin, and to nobody else", async ({
+  browser,
+}) => {
   const cast = await setUp(browser, "client");
 
   await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
@@ -341,8 +343,9 @@ test("the client stage opens to the client and to nobody else", async ({ browser
   // But an outsider is still an outsider.
   expect((await get(cast.outsider, `/api/assets/${cast.assetId}/stream`)).status).toBe(404);
 
-  // The client decision belongs to the client. Neither the person who made the
-  // work nor the person who reviewed it internally may sign it off.
+  // The client decision belongs to the client — and to the project's admin,
+  // which the next test is about. Neither the person who made the work nor the
+  // person who reviewed it internally may sign it off.
   for (const actor of [cast.creator, cast.reviewer, cast.viewer]) {
     const attempt = await post(actor, `/api/versions/${cast.assetId}/client-decision`, {
       decision: "approve",
@@ -382,6 +385,59 @@ test("the client stage opens to the client and to nobody else", async ({ browser
     timeout: 20_000,
   });
   await expect(cast.creator.page.getByRole("button", { name: "Gửi duyệt nội bộ" })).toHaveCount(0);
+});
+
+test("an admin decides at the client's stage, with no reason asked", async ({ browser }) => {
+  // D144. The project's admin — and an administrator of the installation, who
+  // is the project's admin wherever they go — approve or ask for changes in the
+  // client's place, whoever the stage names. It is the client's decision
+  // written down rather than an override, so no reason is asked.
+  const cast = await setUp(browser, "foradmin");
+  await withDb((db) =>
+    db
+      .collection("videos")
+      .updateOne(
+        { _id: new ObjectId(cast.videoId) },
+        { $set: { clientReviewerIds: [cast.client.userId] } },
+      ),
+  );
+  await post(cast.reviewer, `/api/versions/${cast.assetId}/internal-decision`, {
+    decision: "approve",
+  });
+  expect(await workflowStatus(cast.assetId)).toBe("pending_client_review");
+
+  const byAdmin = await post(cast.admin, `/api/versions/${cast.assetId}/client-decision`, {
+    decision: "request_changes",
+    note: "Khách gọi điện: cắt ngắn đoạn mở",
+  });
+  expect(byAdmin.status).toBe(200);
+  expect(await workflowStatus(cast.assetId)).toBe("client_changes_requested");
+  // Recorded as what it was, and as theirs.
+  const decision = await withDb((db) =>
+    db
+      .collection("review_decisions")
+      .findOne({ assetId: new ObjectId(cast.assetId), stage: "client" }),
+  );
+  expect(decision).toMatchObject({ decision: "changes_requested", decidedBy: cast.admin.userId });
+
+  // Somebody who administers the installation, and was never added here.
+  await withDb((db) =>
+    db
+      .collection("user")
+      .updateOne({ _id: new ObjectId(cast.outsider.userId) }, { $set: { isAdmin: true } }),
+  );
+  await cast.creator.page.goto(`/projects/${cast.projectId}`);
+  await uploadMedia(cast.creator.page, FIXTURE);
+  await waitForUploadsToSettle(cast.creator.page);
+  const second = await currentAssetId(await newestVideoIdFor(cast.projectId, cast.creator.userId));
+  await post(cast.reviewer, `/api/versions/${second}/internal-decision`, { decision: "approve" });
+  expect(await workflowStatus(second)).toBe("pending_client_review");
+
+  const byInstallationAdmin = await post(cast.outsider, `/api/versions/${second}/client-decision`, {
+    decision: "approve",
+  });
+  expect(byInstallationAdmin.status).toBe(200);
+  expect(await workflowStatus(second)).toBe("approved");
 });
 
 test("audio and images go through the same review as video", async ({ browser }) => {

@@ -382,9 +382,12 @@ Rules the state machine enforces, in
 - **No skipping internal review.** A client decision on a version with no
   recorded internal approval is refused.
 - **Assignment narrows, it does not grant.** When a video names reviewers for a
-  stage, only they decide. When it names nobody, anyone with the role may. An
-  admin can step in either way, with a written reason that is stored on the
-  decision.
+  stage, only they decide. When it names nobody, anyone with the role may. At
+  the internal stage an admin can step in either way, with a written reason that
+  is stored on the decision. At the client's stage the project's admin decides
+  as the client's reviewers do, with no reason asked — it is how a decision the
+  client gave by phone gets written down. The client is still the one told when
+  the stage opens.
 - **First valid decision wins.** Transitions are a conditional update on
   `{_id, workflowStatus, workflowRevision}`, so two reviewers clicking at once
   produce one transition and one `409`, never two.

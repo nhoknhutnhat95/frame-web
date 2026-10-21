@@ -4391,3 +4391,64 @@ that uploading sends, the draft's line gone from the review bar — each turned 
 test red. One did not: dropping the check that the file is ready before sending
 changes nothing anybody can see, because the policy refuses an unplayable
 version anyway; the check only saves a failed attempt and its log line.
+
+## D144 — The admin decides at the client's stage
+
+**The ask.** "Quản trị dự án và admin có thể duyệt luôn ở bước khách duyệt" —
+the project's admin, and the installation's administrator, may approve straight
+away at the client's stage.
+
+**What it was.** D069 kept the client's decision from whoever runs the project:
+`review.clientDecision` was the client reviewer's alone, so that a client who
+went quiet was left to the deadline rather than signed for. An admin could stand
+in only through the override route, with a written reason — and no screen
+offered that route, so in practice only the API could.
+
+**What it is now.** The project's admin holds `review.clientDecision`, and the
+transition table lists them beside the client reviewer for approving and for
+asking for changes. At the client's stage they decide as the client's reviewers
+do: no reason asked, whoever the stage names. Writing down what a client said on
+the phone is not stepping past them, and asking why every time would only teach
+people to type something. The review screen shows the admin the client's two
+buttons. An administrator of the installation is the project's admin in every
+project, member or not, so all of this is theirs too.
+
+**What did not move.** The internal stage: an admin deciding past the reviewers
+a video names still gives a reason. The override route is still there and still
+records an override, reason and all, for whoever asks for one. Writing in the
+client's thread and the client's view of the activity stay the client's. A
+client decision still waits for internal review to pass.
+
+**Said in words.** The decision record already names who decided. The activity
+log and the team's notification now say it too — "Quản trị viên duyệt thay
+khách v2 …", "Đã duyệt thay khách" — instead of "Khách đã duyệt" over a decision
+the client never touched. A client reviewer's own decision reads as before.
+
+**Who is told.** A stage's notifications go to whoever may decide there, which,
+taken literally, would now tell every admin each time a version reached a
+client and again before its deadline ran out. They are not told: the stage
+waits on the client — the card and the dashboard already count it that way —
+and an admin deciding there is recording the client's answer, not reviewing
+alongside them. So the client's stage tells its client reviewers, named or not,
+and nobody else.
+
+**Tested.** The policy: the admin approves and asks for changes at the client's
+stage with no reason asked, whoever the stage names; it still waits for
+internal review; an override through the override route is still an override,
+reason and all; at the internal stage an admin past the named reviewers still
+gives a reason; nobody else gets the client's stage. The capability table: the
+admin holds the client's decision and neither the client's thread nor the
+client's activity. The workflow: an admin's approval at the client's stage is
+not an override, approves the card, names the admin on the decision and says
+so in the log and in the team's notification; a client's request for changes
+still reads as the client's; the client is told the stage opened, the admin is
+not; the worker reminds the client and not the admin. E2E: the admin asks for
+changes through the route on a card that names its client, and an
+installation administrator who was never added approves another; the
+permission matrix lets the admin through; the admin approves from the review
+screen and the activity says "thay khách". Mutations — the capability taken
+back, approving or asking for changes not the admin's, the named client still
+binding the admin, the exception reaching the internal stage or anybody at the
+client's, the admin's decision worded as the client's and the client's as the
+admin's, admins told when the stage opens, the client's recipients chosen by
+capability, the role lookup ignoring the role — each turned a test red.

@@ -188,7 +188,8 @@ export const PROJECT_ROLE_LABELS = {
 } as const;
 
 export const PROJECT_ROLE_DESCRIPTIONS = {
-  project_admin: "Quản lý thành viên, thẻ và thiết lập, và có thể can thiệp vào quy trình duyệt.",
+  project_admin:
+    "Quản lý thành viên, thẻ và thiết lập. Duyệt được ở cả hai vòng — kể cả thay khách — và can thiệp được vào quy trình duyệt.",
   content_creator: "Tạo nội dung và tải phiên bản lên — tải lên xong là gửi đi duyệt.",
   internal_reviewer: "Duyệt nội bộ trước khi bất cứ thứ gì tới tay khách.",
   client_reviewer: "Chỉ thấy những gì đã qua duyệt nội bộ. Không thấy bản nháp hay ghi chú nội bộ.",

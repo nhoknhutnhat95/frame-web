@@ -1,6 +1,9 @@
 import "server-only";
 import type { ObjectId } from "mongodb";
-import { listMemberIdsWithCapability } from "@/server/permissions/permission-service";
+import {
+  listMemberIdsWithCapability,
+  listMemberIdsWithRole,
+} from "@/server/permissions/permission-service";
 import type { Capability } from "@/server/permissions/role-definitions";
 
 /**
@@ -28,4 +31,22 @@ export async function reviewersToNotify(
 ): Promise<string[]> {
   if (assigned.length > 0) return [...assigned];
   return listMemberIdsWithCapability(projectId, capability);
+}
+
+/**
+ * Who to tell that the client's stage is waiting on them: the client.
+ *
+ * The one place the rule above bends. A project admin may decide here too
+ * (D144), but that is a way to write down what the client said somewhere
+ * else, not a second reviewer on the stage — and telling every admin each time
+ * a version reached a client, or was about to run out of time there, would
+ * read as asking them to sign it off. So the people told are the client
+ * reviewers, the same people the stage is counted as waiting on.
+ */
+export async function clientReviewersToNotify(
+  projectId: ObjectId,
+  assigned: readonly string[],
+): Promise<string[]> {
+  if (assigned.length > 0) return [...assigned];
+  return listMemberIdsWithRole(projectId, "client_reviewer");
 }

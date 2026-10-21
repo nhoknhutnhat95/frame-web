@@ -32,7 +32,7 @@ import {
 } from "@/server/workflow/transition-policy";
 import { getVersion } from "@/server/videos/version-service";
 import { projectRolesOf } from "@/server/permissions/permission-service";
-import { reviewersToNotify } from "@/server/workflow/stage-recipients";
+import { clientReviewersToNotify, reviewersToNotify } from "@/server/workflow/stage-recipients";
 
 /**
  * Orchestrates workflow transitions.
@@ -366,11 +366,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         await notify({
           recipientIds: [
-            ...(await reviewersToNotify(
-              video.projectId,
-              video.clientReviewerIds,
-              "review.clientDecision",
-            )),
+            ...(await clientReviewersToNotify(video.projectId, video.clientReviewerIds)),
             updated.uploadedBy,
           ],
           projectId: video.projectId,
@@ -389,6 +385,12 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
       case "client_request_changes":
       case "client_approve": {
         const approved = action === "client_approve";
+        // Decided by the project's admin, who holds no client role: the
+        // client's decision, written down for them (D144). The decision record
+        // already names who made it; the log and the notification say it in
+        // words, so nobody reads "the client approved" over a decision the
+        // client never touched.
+        const forClient = !isOverride && !actor.roles.includes("client_reviewer");
         const request = await getActiveRequest(updated._id);
         if (request) {
           await completeRequest(request._id, approved ? "approved" : "changes_requested", now);
@@ -427,9 +429,11 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           entityId: idToString(updated._id),
           summary: isOverride
             ? `Quản trị viên thay khách ghi nhận ${approved ? "một lượt duyệt" : "một yêu cầu sửa"} trên ${versionLabel} của "${video.title}"`
-            : approved
-              ? `Khách đã duyệt ${versionLabel} của "${video.title}"`
-              : `Khách yêu cầu sửa ${versionLabel} của "${video.title}"`,
+            : forClient
+              ? `Quản trị viên ${approved ? "duyệt" : "yêu cầu sửa"} thay khách ${versionLabel} của "${video.title}"`
+              : approved
+                ? `Khách đã duyệt ${versionLabel} của "${video.title}"`
+                : `Khách yêu cầu sửa ${versionLabel} của "${video.title}"`,
           metadata: { versionNumber: updated.versionNumber },
           dedupeKey: `client-decision:${idToString(updated._id)}:${attemptKey}`,
           clientVisible: true,
@@ -449,8 +453,16 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
           assetId: updated._id,
           actorId: actor.userId,
           type: approved ? "review.client_approved" : "review.client_changes_requested",
-          title: approved ? "Khách đã duyệt" : "Khách yêu cầu sửa",
-          body: `${versionLabel} của "${video.title}" — ${approved ? "khách đã duyệt" : "khách yêu cầu sửa"}.`,
+          title: forClient
+            ? approved
+              ? "Đã duyệt thay khách"
+              : "Đã yêu cầu sửa thay khách"
+            : approved
+              ? "Khách đã duyệt"
+              : "Khách yêu cầu sửa",
+          body: forClient
+            ? `${versionLabel} của "${video.title}" — quản trị viên đã ${approved ? "duyệt" : "yêu cầu sửa"} thay khách.`
+            : `${versionLabel} của "${video.title}" — ${approved ? "khách đã duyệt" : "khách yêu cầu sửa"}.`,
           href: baseHref,
           dedupeKey: `client-decision:${idToString(updated._id)}:${attemptKey}`,
         });
@@ -495,11 +507,7 @@ async function runSideEffects(context: SideEffectInput): Promise<void> {
 
         await notify({
           recipientIds: [
-            ...(await reviewersToNotify(
-              video.projectId,
-              video.clientReviewerIds,
-              "review.clientDecision",
-            )),
+            ...(await clientReviewersToNotify(video.projectId, video.clientReviewerIds)),
             ...(await reviewersToNotify(
               video.projectId,
               video.internalReviewerIds,

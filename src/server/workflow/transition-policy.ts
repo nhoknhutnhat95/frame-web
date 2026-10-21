@@ -85,16 +85,17 @@ const TRANSITIONS: Record<WorkflowAction, TransitionRule> = {
     actorRoles: ["internal_reviewer", "project_admin"],
     adminNeedsOverride: true,
   },
+  // The project's admin decides here as the client's reviewers do (D144).
   client_approve: {
     from: ["pending_client_review"],
     to: "approved",
-    actorRoles: ["client_reviewer"],
+    actorRoles: ["client_reviewer", "project_admin"],
     adminNeedsOverride: true,
   },
   client_request_changes: {
     from: ["pending_client_review"],
     to: "client_changes_requested",
-    actorRoles: ["client_reviewer"],
+    actorRoles: ["client_reviewer", "project_admin"],
     adminNeedsOverride: true,
   },
   auto_approve: {
@@ -285,16 +286,21 @@ export function evaluateTransition(check: TransitionCheck): TransitionVerdict {
     };
   }
 
-  // Assignment narrows who decides. An admin may still step in, but that is an
-  // override and needs a reason like any other.
+  // Assignment narrows who decides. An admin may still step in, but at the
+  // internal stage that is an override and needs a reason like any other. At
+  // the client's it is not (D144): the admin is writing down a decision the
+  // client made somewhere else, whoever the stage names, and asking them why
+  // every time would only teach them to type something.
+  const isClientDecision =
+    check.action === "client_approve" || check.action === "client_request_changes";
   const isDecision =
     check.action === "internal_approve" ||
     check.action === "internal_request_changes" ||
-    check.action === "client_approve" ||
-    check.action === "client_request_changes";
+    isClientDecision;
   const assignees = check.assignedReviewerIds ?? [];
   const isUnassigned =
     isDecision &&
+    !(isClientDecision && check.isProjectAdmin) &&
     !mayDecideAtStage({
       assignedReviewerIds: assignees,
       actorUserId: check.actorUserId,

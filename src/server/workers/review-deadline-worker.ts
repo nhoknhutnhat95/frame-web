@@ -21,7 +21,7 @@ import {
 import { REVIEW_TIMEOUT_HOURS, internalDueAtOf } from "@/server/workflow/transition-policy";
 import { recordHeartbeat } from "@/server/workers/heartbeat";
 import { isPaused } from "@/server/workers/worker-control";
-import { reviewersToNotify } from "@/server/workflow/stage-recipients";
+import { clientReviewersToNotify } from "@/server/workflow/stage-recipients";
 
 /**
  * Deadline worker.
@@ -187,11 +187,7 @@ async function sendReminder(request: ClientReviewRequestDocument, now: Date): Pr
 
   // The dedupe key is per request, so repeated passes send this exactly once.
   return notify({
-    recipientIds: await reviewersToNotify(
-      request.projectId,
-      video.clientReviewerIds,
-      "review.clientDecision",
-    ),
+    recipientIds: await clientReviewersToNotify(request.projectId, video.clientReviewerIds),
     projectId: request.projectId,
     videoId: request.videoId,
     assetId: request.assetId,

@@ -225,6 +225,9 @@ describe("review deadline worker", () => {
     const version = await inClientReview();
     const videos = await videosCollection();
     await videos.updateOne({ _id: video._id }, { $set: { clientReviewerIds: [] } });
+    // Who may decide here as well (D144), and is still not who the stage
+    // waits on: no reminder for them.
+    const admin = await addProjectMember(project, ["project_admin"]);
 
     // Inside the four hours before the deadline, and not past it. The reminder
     // is timed from the deadline the request holds.
@@ -245,6 +248,12 @@ describe("review deadline worker", () => {
         type: "review.deadline_reminder",
       }),
     ).not.toBeNull();
+    expect(
+      await notifications.findOne({
+        recipientId: admin.userId,
+        type: "review.deadline_reminder",
+      }),
+    ).toBeNull();
   });
 
   it("records the client response as activity and notifies the team once", async () => {

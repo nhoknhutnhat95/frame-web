@@ -74,7 +74,8 @@ const EXPECTED: Record<Capability, ProjectRole[]> = {
   "folder.manage": ["project_admin", "content_creator"],
 
   "review.internalDecision": ["project_admin", "internal_reviewer"],
-  "review.clientDecision": ["client_reviewer"],
+  // The project's admin too, in the client's place (D144).
+  "review.clientDecision": ["project_admin", "client_reviewer"],
   "review.reissueRequest": ["project_admin"],
   "review.override": ["project_admin"],
 
@@ -165,10 +166,14 @@ describe("project role capabilities", () => {
     }
   });
 
-  it("does not fold client_reviewer into project_admin's client-only view", () => {
-    // A project admin can act for a client when overriding, but the client
-    // reviewer role itself stays distinct so client-only filtering still works.
-    expect(capabilitiesForProjectRole("project_admin").has("review.clientDecision")).toBe(false);
+  it("lets a project admin decide in the client's place, and nothing else of theirs", () => {
+    // Deciding at the client's stage is the admin's too (D144). The client's
+    // thread and the client's view of the activity are not, so the client
+    // reviewer role stays distinct and client-only filtering still works.
+    const admin = capabilitiesForProjectRole("project_admin");
+    expect(admin.has("review.clientDecision")).toBe(true);
+    expect(admin.has("comment.client")).toBe(false);
+    expect(admin.has("activity.viewClient")).toBe(false);
   });
 });
 
