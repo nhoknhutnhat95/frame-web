@@ -202,17 +202,27 @@ export function ProjectTabs(props: ProjectTabsProps) {
               <button
                 type="button"
                 onClick={() => selectTab("queue")}
+                // On a phone the words go and the count stays. Beside the role
+                // badge and the upload button, the whole sentence pushed the
+                // row past the edge of a 375px screen — which every admin saw
+                // once uploads began going straight to review (D143).
+                aria-label={`${waitingOnViewer} đang chờ bạn`}
+                title={`${waitingOnViewer} đang chờ bạn`}
                 className="flex items-center gap-1.5 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 text-xs font-medium text-primary transition-colors duration-150 hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <Clock className="size-3.5" aria-hidden />
-                {waitingOnViewer} đang chờ bạn
+                {waitingOnViewer}
+                <span className="hidden sm:inline">đang chờ bạn</span>
               </button>
             ) : null}
 
+            {/* The plus alone on a phone, for the same reason: with the role
+                and the count beside it, the label left the project's own name
+                no room at all. */}
             {props.canCreateVideo ? (
-              <Button size="sm" onClick={props.onCreateVideo}>
+              <Button size="sm" onClick={props.onCreateVideo} aria-label="Nội dung mới">
                 <Plus aria-hidden />
-                Nội dung mới
+                <span className="hidden sm:inline">Nội dung mới</span>
               </Button>
             ) : null}
           </div>
