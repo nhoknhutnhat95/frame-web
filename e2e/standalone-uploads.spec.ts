@@ -15,7 +15,9 @@ import {
  *
  * Work used to start from words: a video, a sound or a picture could only be
  * made from a script the client had approved, and anything else picked on an
- * empty board was refused. Now anything goes up as an asset of its own (D141).
+ * empty board was refused. Now anything goes up as an asset of its own (D141),
+ * and the board files what came from no script together rather than giving
+ * each card a heading of its own.
  */
 
 test("several files at once each go up as an asset of their own", async ({ browser }) => {
@@ -44,6 +46,17 @@ test("several files at once each go up as an asset of their own", async ({ brows
     }),
   );
   expect(linked).toBe(0);
+
+  // Grouped by script, as the board is unless told otherwise: the three share
+  // one heading, a category rather than a name, instead of each heading a group
+  // of one named after its own file.
+  await expect(admin.page.getByRole("heading", { name: /^Không gắn kịch bản/ })).toBeVisible();
+  for (const file of ["sample-5s", "sample-audio", "sample-image"]) {
+    await expect(
+      admin.page.getByRole("heading", { name: new RegExp(`^${file}`) }),
+      file,
+    ).toHaveCount(0);
+  }
 });
 
 test("a file the server refuses leaves no card behind", async ({ browser }) => {

@@ -81,6 +81,19 @@ const SORT_LABELS: Record<string, string> = {
   "created-asc": "Cũ nhất trước",
 };
 
+/** One run of cards under a heading. */
+interface BoardGroup {
+  key: string;
+  label: string;
+  videos: VideoSummaryDto[];
+  /**
+   * Named after a kind of thing rather than a piece of work. Only grouping by
+   * script mixes the two — a script's title beside "Không gắn kịch bản" — and
+   * they read differently: a name as a heading, a category as a label.
+   */
+  isCategory?: boolean;
+}
+
 const GROUP_LABEL: Record<string, string> = {
   script: "Theo kịch bản",
   none: "Không nhóm",
@@ -190,9 +203,9 @@ export function ProjectVideosTab({
   // A→Z unless the URL says otherwise, and the same default the API applies to
   // an unsorted request — see `DEFAULT_ASSET_SORT`.
   const sort = searchParams.get("sort") ?? DEFAULT_ASSET_SORT;
-  // Grouped by script unless asked otherwise. Every asset is made from one, so
-  // that is the shape the work actually has: the words, and everything shot,
-  // recorded or drawn from them, together.
+  // Grouped by script unless asked otherwise. Where there are scripts, that is
+  // the shape the work has: the words, and everything shot, recorded or drawn
+  // from them, together. What came from no script is gathered in one group.
   const groupBy = searchParams.get("groupBy") ?? "script";
 
   const setParams = useCallback(
@@ -283,7 +296,7 @@ export function ProjectVideosTab({
     }
   }
 
-  const groups = useMemo(() => {
+  const groups = useMemo((): BoardGroup[] => {
     if (groupBy === "tag") {
       const byTag: Array<{ key: string; label: string; videos: VideoSummaryDto[] }> = tags.map(
         (tag) => ({
@@ -320,10 +333,19 @@ export function ProjectVideosTab({
     if (groupBy === "script") {
       // A script and everything made from it. The script keys its own group, so
       // it heads the list of what came out of it rather than sitting apart.
+      //
+      // What was made from no script shares one group. Keyed on itself, as it
+      // was when every asset had a script, each of those headed a group of one
+      // named after itself — a heading over every card on a board of footage.
       const order: string[] = [];
       const byScript = new Map<string, VideoSummaryDto[]>();
+      const unscripted: VideoSummaryDto[] = [];
       for (const video of videos) {
-        const key = video.scriptVideoId ?? video.id;
+        const key = video.scriptVideoId ?? (video.kind === "script" ? video.id : null);
+        if (key == null) {
+          unscripted.push(video);
+          continue;
+        }
         if (!byScript.has(key)) {
           byScript.set(key, []);
           order.push(key);
@@ -331,18 +353,26 @@ export function ProjectVideosTab({
         byScript.get(key)!.push(video);
       }
 
-      return order.map((key) => {
+      const grouped: BoardGroup[] = order.map((key) => {
         const members = byScript.get(key)!;
         // Named after the script itself when it is on the board. It may not be:
         // a folder view can hold what was made from a script without holding
-        // the script, and older assets record no script at all.
+        // the script. Then the heading is a category, not a name.
         const script = members.find((video) => video.id === key);
-        return {
-          key,
-          label: script ? script.title : "Làm ở nơi khác",
-          videos: members,
-        };
+        return script
+          ? { key, label: script.title, videos: members }
+          : { key, label: "Làm ở nơi khác", videos: members, isCategory: true };
       });
+      // Last, as "Chưa gắn thẻ" is when grouping by tag: the named work first.
+      if (unscripted.length > 0) {
+        grouped.push({
+          key: "no-script",
+          label: "Không gắn kịch bản",
+          videos: unscripted,
+          isCategory: true,
+        });
+      }
+      return grouped;
     }
 
     return [{ key: "all", label: "", videos }];
@@ -595,13 +625,14 @@ export function ProjectVideosTab({
                   <section key={group.key} className="pt-4">
                     {group.label ? (
                       // A script group is named after a piece of work; a tag or
-                      // a status group is named after a category. The first
+                      // a status group is named after a category, and so is
+                      // the group of what came from no script. The first
                       // reads as a heading, the second as a label, and they had
                       // been sharing the smaller of the two.
                       <h3
                         className={cn(
                           "mb-3 flex min-w-0 items-baseline gap-2",
-                          groupBy === "script"
+                          groupBy === "script" && !group.isCategory
                             ? "text-base font-semibold text-foreground"
                             : "text-xs font-medium text-muted-foreground",
                         )}
@@ -610,7 +641,9 @@ export function ProjectVideosTab({
                         <span
                           className={cn(
                             "shrink-0 font-normal",
-                            groupBy === "script" && "text-sm text-muted-foreground",
+                            groupBy === "script" &&
+                              !group.isCategory &&
+                              "text-sm text-muted-foreground",
                           )}
                         >
                           {group.videos.length}

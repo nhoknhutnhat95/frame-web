@@ -4167,3 +4167,77 @@ each turned a test red. One did not at first: with the plugin's own validator
 in place of ours every test still passed, because none used a hyphen or a
 two-letter name at the door. A test that does was added, and it catches that
 and the plugin's own minimum length.
+
+## D141 — Nothing has to come from a script
+
+**The ask.** A video, a sound or a picture no longer has to wait for a script:
+anything can be uploaded, whenever.
+
+**What the rule was.** D064 made a script the first version of every card;
+D070 and D077 turned that into "media is made from a script the client has
+approved, as a card of its own pointing back at it". It was enforced twice. The
+upload route refused any file that named no card and was not a script, before
+`resolveUploadTarget` could make one; and `resolveUploadTarget` refused to make
+anything from a script whose newest version was not approved. The screen
+repeated both: the dialog required a script and, with none approved, said
+"Chưa có kịch bản nào ở đây được duyệt" over a disabled button; a batch from the
+picker uploaded its scripts and refused the rest in a toast.
+
+**What it is now.** Any file starts a card of its own, a batch included. Saying
+what a cut was made from is optional: the dialog asks "Làm ra từ kịch bản (không
+bắt buộc)", starts at "Không gắn kịch bản", and is not shown at all on a board
+with no script on it.
+
+**Approval stopped gating the link too.** That was a judgement, not part of the
+ask in so many words. Keeping it would have left a cut whose script is still in
+review two choices: wait, which is the rule the ask removed, or go up unlinked —
+and nothing links a card to a script afterwards. So every script offers "Tạo nội
+dung từ cái này", the picker lists every script with where its review stands,
+and `canStartAssets` means "is a script". What the link records is unchanged
+since D064: the approved version of the words if there is one, otherwise the
+newest, which is the draft the cut was made from.
+
+**The board.** Still grouped by script unless asked otherwise. A card with no
+script used to key a group of its own, named after itself — harmless while the
+only such cards predated D064, a heading over every card on a board of footage
+now. They share one group, "Không gắn kịch bản", placed last and drawn as a
+category the way "Chưa gắn thẻ" is, rather than as a name. "Làm ở nơi khác", the
+heading for work whose script is filed elsewhere, is a category too and is drawn
+as one now.
+
+**What the rule had been doing on the side.** The route's refusal ran before
+`resolveUploadTarget`, which can create a card, so a file of no supported kind
+never got far enough to make one. Without it, such a file naming no card made a
+card, the session then refused the file, and the card stayed on the board empty
+— `discardEmptyVideo` exists and nothing calls it. The checks the session makes
+— size, kind, the configured narrowing — are now `assertAcceptableFile`, which
+the route calls before resolving the card and the session still calls itself.
+That also closes the same hole for an oversized script and for media made from
+a script, which had it all along.
+
+**Not changed.** Scripts are uploaded, read, commented on and reviewed as
+before. A sound filed under a video's card is still refused: only a script is
+something other work is made from. The version rules are untouched. The E2E
+helper `uploadMedia` still goes through an approved script, because the specs
+that use it were written against that board and several count what is waiting
+on somebody; uploading with no script has a spec of its own. The mobile app was
+not touched.
+
+**Tested.** Integration, through `resolveUploadTarget` and the card summary: a
+video, a sound and a picture each start a card with no script; a cut is filed
+under a script at each of six review stages; a sound under a video's card is
+still refused; every script offers to start something and no other kind does.
+E2E: a batch of a video, a sound and a picture goes up as three cards with no
+script, under one "Không gắn kịch bản" heading and no heading per file; a file
+of no supported kind, and one over the size limit, are refused by the route
+with no card left behind; the dialog takes "none" with a script on the board,
+then files a second cut under a script still in draft and records that draft;
+the board menu's upload goes straight up when there is no script anywhere; and
+a script offers "Tạo nội dung từ cái này" in draft and in client review, the cut
+made after approval recording the approved version. Mutations — a cut waiting
+for an approved script again; only an approved script offering; every card
+offering; a sound filed under a video; a card from no card refused unless it is
+a script; and, in a build each, the route's old refusal, the file judged after
+the card exists, a batch of scripts only, the dialog insisting on a script, a
+card with no script heading a group of its own, the dialog dropping the script
+it was given — each turned a test red.
