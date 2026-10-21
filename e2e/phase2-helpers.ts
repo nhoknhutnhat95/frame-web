@@ -303,11 +303,11 @@ export async function uploadMedia(page: Page, fixture: string): Promise<string> 
   );
 
   if (fixture !== FIXTURE_SCRIPT) {
-    // Nothing else may be uploaded until the script has been signed off, so
-    // the precondition is set here rather than driven through two more
-    // reviewers in every test that just needs a video on a board. The approval
-    // itself is a rule with its own coverage: `script-flow.spec.ts` walks it
-    // end to end, submit and both decisions, through the real routes.
+    // A cut no longer has to wait for its script, or have one at all. The
+    // script is still approved here because the specs that use this were
+    // written against that board: several count what is waiting on somebody,
+    // and a script in draft would be one more thing waiting. Uploading with no
+    // script is covered by `standalone-uploads.spec.ts`.
     await approveScriptOf(page);
     await addVersionToNewestCard(page, fixture);
   }
@@ -315,7 +315,7 @@ export async function uploadMedia(page: Page, fixture: string): Promise<string> 
   return newestCardId(page);
 }
 
-/** Marks the newest card's script approved, which is what opens everything else. */
+/** Marks the newest card's script approved, as if both reviews had passed it. */
 export async function approveScriptOf(page: Page): Promise<void> {
   const videoId = await newestCardId(page);
   await withDb(async (db) => {
@@ -340,16 +340,22 @@ async function addVersionToNewestCard(page: Page, fixture: string): Promise<void
   await page.getByRole("button", { name: "Nội dung mới" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(fixture);
-  // No "is this a new thing?" step: the file answered it. Anything but a script
-  // has to join a script, so the only question left is which one.
+  // No "is this a new thing?" step: the file answered it. The one question
+  // left is which script it was made from, if any, and the answer here is the
+  // first script in the list — not "none", which leads it.
   const scriptSelect = dialog.getByLabel("Làm ra từ kịch bản");
   await scriptSelect.click();
   // Scoped to the open listbox, and checked afterwards. An unscoped `option`
   // can match a row from a select that was just closed, which leaves the script
-  // unset — and the dialog then refuses inline, with no request, no toast and
-  // nothing for the test to notice.
-  await page.getByRole("listbox").getByRole("option").first().click();
-  await expect(scriptSelect).not.toContainText("Chọn một kịch bản");
+  // unset — and the upload then goes up on its own, with nothing for the test
+  // to notice until something downstream looks for the link.
+  await page
+    .getByRole("listbox")
+    .getByRole("option")
+    .filter({ hasNotText: "Không gắn kịch bản" })
+    .first()
+    .click();
+  await expect(scriptSelect).not.toContainText("Không gắn kịch bản");
 
   await dialog.getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ }).fill("Làm ra từ kịch bản");
   await dialog.getByRole("button", { name: "Tải lên" }).click();

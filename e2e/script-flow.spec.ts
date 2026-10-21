@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { ObjectId } from "mongodb";
 import {
+  cardOfKind,
   createActor,
   createProject,
   grantRoles,
@@ -13,13 +14,13 @@ import {
 } from "./phase2-helpers";
 
 /**
- * A script, reviewed, and then the thing made from it.
+ * A script, reviewed, and the things made from it.
  *
- * The flow the whole feature exists for: words first, signed off, and only then
- * a cut — which records which script it came from. What is worth driving here
- * rather than unit-testing is the part that only exists in a browser: turning a
- * selection into a character range, and finding the same words highlighted
- * after a reload.
+ * Words no longer have to come first (D141): a cut can go up with no script, or
+ * be filed under one at any stage of its review, and records which version of
+ * the words it came from. What is worth driving here rather than unit-testing
+ * is the part that only exists in a browser: turning a selection into a
+ * character range, and finding the same words highlighted after a reload.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -132,7 +133,9 @@ test("highlighting a line is what a comment on a script points at", async ({ bro
     .toBeLessThan(bottom);
 });
 
-test("an approved script opens the shoot instead of locking the card", async ({ browser }) => {
+test("a cut can be started from a script at any stage, and names the words", async ({
+  browser,
+}) => {
   const admin = await createActor(browser, "scriptflow");
   const creator = await createActor(browser, "scriptcreator");
   const reviewer = await createActor(browser, "scriptreviewer");
@@ -164,16 +167,21 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
       { path, body },
     );
 
-  // Nothing may be made from a script the client has not signed off. The menu
-  // says so before the attempt rather than after: the row is there, disabled,
-  // carrying the reason.
-  await creator.page
-    .getByRole("button", { name: /^Thao tác với/ })
-    .first()
-    .click();
-  const tooEarly = creator.page.getByRole("menuitem", { name: /^Thêm / });
-  await expect(tooEarly).toHaveCount(0);
-  await creator.page.keyboard.press("Escape");
+  /** Whether the script's card offers to start something from it, right now. */
+  async function expectOffersToStart() {
+    await creator.page.goto(`/projects/${projectId}`);
+    await creator.page
+      .getByRole("button", { name: /^Thao tác với/ })
+      .first()
+      .click();
+    await expect(
+      creator.page.getByRole("menuitem", { name: "Tạo nội dung từ cái này" }),
+    ).toBeVisible();
+    await creator.page.keyboard.press("Escape");
+  }
+
+  // A draft is enough. Nothing waits for the words to be signed off any more.
+  await expectOffersToStart();
 
   // The script goes through exactly the review a video does.
   expect(await call(creator, `/api/versions/${scriptAssetId}/submit-internal`, {})).toBe(200);
@@ -182,15 +190,9 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
       decision: "approve",
     }),
   ).toBe(200);
-  // Still nothing: internal approval sends it to the client, it does not
-  // stand in for their decision.
-  await creator.page.reload();
-  await creator.page
-    .getByRole("button", { name: /^Thao tác với/ })
-    .first()
-    .click();
-  await expect(creator.page.getByRole("menuitem", { name: /^Thêm / })).toHaveCount(0);
-  await creator.page.keyboard.press("Escape");
+  // And while the client has it: the script being in review does not hold up
+  // what is made from it.
+  await expectOffersToStart();
 
   expect(
     await call(client, `/api/versions/${scriptAssetId}/client-decision`, { decision: "approve" }),
@@ -201,8 +203,8 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   );
   expect(approved?.workflowStatus).toBe("approved");
 
-  // Now the cut. An approved *video* would refuse this; an approved script is
-  // the point at which the work it describes can start.
+  // Now the cut. An approved *video* would refuse a new version; making
+  // something from an approved script is a different act, and still offered.
   await creator.page.goto(`/projects/${projectId}`);
   await creator.page
     .getByRole("button", { name: /^Thao tác với/ })
@@ -231,7 +233,8 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   await dialog.getByRole("button", { name: "Tải lên" }).click();
   await waitForUploadsToSettle(creator.page);
 
-  // A card of its own, pointing back at the script — not another version of it.
+  // A card of its own, pointing back at the script — not another version of it
+  // — and naming the version of the words that was signed off.
   const { card, cut } = await withDb(async (db) => {
     const made = await db.collection("videos").findOne({ scriptVideoId: new ObjectId(videoId) });
     return {
@@ -253,7 +256,7 @@ test("an approved script opens the shoot instead of locking the card", async ({ 
   expect(script?.kind).toBe("script");
 });
 
-test("the dialog asks which script a cut came from, not whether it is new", async ({ browser }) => {
+test("the dialog asks which script a cut came from, if any", async ({ browser }) => {
   const admin = await createActor(browser, "scriptpick");
   const projectId = await createProject(admin.page, "Pick A Script");
 
@@ -261,69 +264,81 @@ test("the dialog asks which script a cut came from, not whether it is new", asyn
   const videoId = await uploadMedia(admin.page, FIXTURE_SCRIPT);
   await waitForUploadsToSettle(admin.page);
 
-  const openDialog = async () => {
+  const openWith = async (file: string) => {
     await admin.page.getByRole("button", { name: "Nội dung mới" }).first().click();
-    return admin.page.getByRole("dialog");
+    const opened = admin.page.getByRole("dialog");
+    await opened.getByLabel("Tệp", { exact: true }).setInputFiles(file);
+    return opened;
   };
+  const unscripted = () =>
+    withDb((db) =>
+      db.collection("videos").countDocuments({
+        projectId: new ObjectId(projectId),
+        scriptVideoId: null,
+        _id: { $ne: new ObjectId(videoId) },
+      }),
+    );
 
-  // --- While the script is still in draft ---------------------------------
-  let dialog = await openDialog();
-  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE);
+  let dialog = await openWith(FIXTURE);
 
-  // The file has already answered "is this a new thing?" — nothing but a script
-  // can start a card, so the question is not put.
+  // The file has already answered "is this a new thing?", so the question is
+  // not put. What is left is which script it came from — and the script here
+  // is still a draft, which no longer matters.
   await expect(dialog.getByLabel("This script is")).toBeHidden();
-
-  // And there is nowhere to put it, said here with the reason rather than left
-  // to the server to refuse after the bytes have moved.
-  await expect(dialog.getByRole("alert")).toContainText(/Chưa có kịch bản nào ở đây được duyệt/);
-  await expect(dialog.getByRole("button", { name: "Tải lên" })).toBeDisabled();
-  await admin.page.keyboard.press("Escape");
-
-  // --- Once the client has approved it ------------------------------------
-  await withDb(async (db) => {
-    const video = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
-    await db
-      .collection("assets")
-      .updateOne({ _id: video!.currentAssetId }, { $set: { workflowStatus: "approved" } });
-  });
-  await admin.page.reload();
-
-  dialog = await openDialog();
-  await dialog.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE);
-
-  // The remaining question is the one that matters, and it is asked in those
-  // words: which script is this made from.
-  const script = dialog.getByLabel("Làm ra từ kịch bản");
+  let script = dialog.getByLabel("Làm ra từ kịch bản");
   await expect(script).toBeVisible();
+  // Not required, and not answered for the person: it starts at none, and
+  // none is an answer the dialog takes, with a script right there to pick.
+  await expect(dialog.getByText("Làm ra từ kịch bản (không bắt buộc)")).toBeVisible();
+  await expect(script).toContainText("Không gắn kịch bản");
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await waitForUploadsToSettle(admin.page);
+  await expect.poll(unscripted, { timeout: 30_000 }).toBe(1);
+
+  // And again, this time naming the script.
+  dialog = await openWith(FIXTURE);
+  script = dialog.getByLabel("Làm ra từ kịch bản");
   await script.click();
 
-  // Cards are named after the script that made them, so the row also says what
-  // is already on it — two runs at the same script would otherwise be one name
-  // twice over.
-  // Named, with where its own line has got to. Only scripts are listed, so the
-  // kind no longer needs saying.
-  const option = admin.page.getByRole("listbox").getByRole("option").first();
-  await expect(option).toContainText(/sample-script · v1/);
+  // "None" leads, then the scripts. Cards are named after the file that made
+  // them, so each row also says how far its line has got and where its review
+  // stands — a draft can be picked now as well as an approved script.
+  const options = admin.page.getByRole("listbox").getByRole("option");
+  await expect(options.first()).toHaveText("Không gắn kịch bản");
+  const option = options.filter({ hasNotText: "Không gắn kịch bản" }).first();
+  await expect(option).toContainText(/sample-script · v1 · Nháp/);
   await option.click();
 
   await dialog
     .getByRole("textbox", { name: /Đã thay đổi gì|Ghi chú/ })
-    .fill("Bản dựng từ kịch bản đã duyệt");
+    .fill("Bản dựng từ bản nháp kịch bản");
   await dialog.getByRole("button", { name: "Tải lên" }).click();
   await expect(dialog).toBeHidden({ timeout: 15_000 });
   await waitForUploadsToSettle(admin.page);
 
-  // A card of its own, pointing back at the script, holding its own v1.
+  // A card of its own, pointing back at the script, holding its own v1 — and
+  // naming the draft it was made from, since no version of the words had been
+  // approved.
   const made = await withDb(async (db) =>
     db.collection("videos").findOne({ scriptVideoId: new ObjectId(videoId) }),
   );
   expect(made).not.toBeNull();
-  const cut = await withDb(async (db) =>
-    db.collection("assets").findOne({ videoId: made!._id, status: { $ne: "deleted" } }),
-  );
+  const { cut, draft } = await withDb(async (db) => {
+    const script = await db.collection("videos").findOne({ _id: new ObjectId(videoId) });
+    return {
+      cut: await db
+        .collection("assets")
+        .findOne({ videoId: made!._id, status: { $ne: "deleted" } }),
+      draft: await db.collection("assets").findOne({ _id: script!.currentAssetId }),
+    };
+  });
   expect(cut!.kind).toBe("video");
   expect(cut!.versionNumber).toBe(1);
+  expect(draft!.workflowStatus).toBe("draft");
+  expect(String(cut!.scriptAssetId)).toBe(String(draft!._id));
+  // The first cut is still on its own.
+  expect(await unscripted()).toBe(1);
 });
 
 test("closing the dialog leaves nothing behind for the next person", async ({ browser }) => {
@@ -384,6 +399,19 @@ test("upload asset from the board menu asks in a dialog, not in the queue", asyn
   await expect(dialog).toBeVisible({ timeout: 15_000 });
   await expect(dialog.getByRole("button", { name: /sample-5s\.mp4/ })).toBeVisible();
 
-  // And it is the same dialog, so it puts the same question about the file.
-  await expect(dialog.getByRole("alert")).toContainText(/Chưa có kịch bản nào ở đây được duyệt/);
+  // And it is the same dialog. There is no script on this board, so there is
+  // nothing to ask about one and nothing in the way: it goes up as an asset of
+  // its own.
+  await expect(dialog.getByLabel("Làm ra từ kịch bản")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Tải lên" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+  await waitForUploadsToSettle(admin.page);
+  await expect(cardOfKind(admin.page, "video")).toHaveCount(1, { timeout: 60_000 });
+  const linked = await withDb((db) =>
+    db.collection("videos").countDocuments({
+      projectId: new ObjectId(projectId),
+      scriptVideoId: { $ne: null },
+    }),
+  );
+  expect(linked).toBe(0);
 });

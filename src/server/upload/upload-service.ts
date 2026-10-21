@@ -35,6 +35,7 @@ import {
   describeKind,
   kindFromContentType,
   mediaKindOf,
+  type MediaFormat,
 } from "@/lib/media-kind";
 import { claimAssetAsVersion } from "@/server/upload/version-upload";
 import type { UploadSessionResponse } from "@/schemas/upload";
@@ -73,9 +74,23 @@ function serializeSession(session: UploadSessionDocument): UploadSessionResponse
   };
 }
 
-export async function createUploadSession(
-  input: CreateSessionInput,
-): Promise<UploadSessionResponse> {
+/**
+ * Whether a file may be uploaded at all, judged from what the browser declares.
+ *
+ * The upload route asks this before it resolves the card the file will land on,
+ * because resolving can create one: a new asset, or something made from a
+ * script. Refused after that, the file left an empty card on the board with
+ * nothing to clean it up. Asked here as well, because a session is what would
+ * hold the bytes, whoever calls it.
+ *
+ * The declared MIME is only a hint; the assembled file is re-checked with magic
+ * bytes and ffprobe before the asset is marked ready.
+ */
+export function assertAcceptableFile(input: {
+  fileName: string;
+  mimeType: string;
+  byteSize: number;
+}): MediaFormat {
   const config = env();
 
   if (input.byteSize > config.MAX_UPLOAD_BYTES) {
@@ -84,8 +99,6 @@ export async function createUploadSession(
     );
   }
 
-  // The declared MIME is only a hint; the assembled file is re-checked with
-  // magic bytes and ffprobe before the asset is marked ready.
   const format = resolveFormat(input.mimeType, input.fileName);
   const narrowing = config.ALLOWED_UPLOAD_MIME;
   const withinNarrowing =
@@ -93,6 +106,14 @@ export async function createUploadSession(
   if (!format || !withinNarrowing) {
     throw new AppError(ERROR_CODES.UNSUPPORTED_MIME, ACCEPTED_FORMATS_SENTENCE, 422);
   }
+  return format;
+}
+
+export async function createUploadSession(
+  input: CreateSessionInput,
+): Promise<UploadSessionResponse> {
+  const config = env();
+  const format = assertAcceptableFile(input);
   const extension = format.extension;
 
   const displayName = sanitizeDisplayName(input.fileName);

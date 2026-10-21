@@ -104,11 +104,12 @@ export interface AssetDocument {
    * The script version this was made from.
    *
    * Resolved when the version is linked to its video: the newest script that
-   * had been approved by then. Recorded rather than derived, because a script
-   * gets revised — a cut made from script v3 must not start claiming to come
-   * from v5 once somebody rewrites it.
+   * had been approved by then, or the newest script at all if none had. Recorded
+   * rather than derived, because a script gets revised — a cut made from script
+   * v3 must not start claiming to come from v5 once somebody rewrites it.
    *
-   * Null on a script itself, and on everything uploaded before scripts existed.
+   * Null on a script itself, on anything not made from a script, and on
+   * everything uploaded before scripts existed.
    */
   scriptAssetId?: ObjectId | null;
 
@@ -376,7 +377,8 @@ export interface VideoDocument {
    * A card holds one kind of asset and one line of versions of it. The script
    * is its own card; the cut, the voiceover and the stills made from it are
    * theirs, each pointing back here. Optional because a script points at
-   * nothing, and because cards made before this did not record it.
+   * nothing, because a cut need not come from a script at all, and because
+   * cards made before this did not record it.
    */
   scriptVideoId?: ObjectId | null;
 

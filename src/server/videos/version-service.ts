@@ -89,22 +89,6 @@ export async function allocateVersionNumber(videoId: ObjectId): Promise<number> 
   return highest + 1;
 }
 
-/**
- * Whether a script card has been signed off.
- *
- * Nothing is made until the words are approved, so starting an asset from a
- * script waits on the client's decision about it.
- */
-export async function assertScriptApproved(video: VideoDocument): Promise<void> {
-  const newest = await latestVersionOn(video._id);
-  if (newest?.workflowStatus === "approved") return;
-
-  throw conflict(
-    ERROR_CODES.CONFLICT,
-    "Kịch bản chưa được duyệt. Mọi thứ làm ra từ nó đều phải chờ.",
-  );
-}
-
 export interface AttachVersionInput {
   assetId: ObjectId;
   video: VideoDocument;

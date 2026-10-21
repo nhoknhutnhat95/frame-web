@@ -313,17 +313,6 @@ export const FILE_INPUT_ACCEPT = ACCEPTED_MIME_TYPES.join(",");
 export const ACCEPTED_FORMATS_SENTENCE =
   "Tải lên được kịch bản (DOCX), video (MP4, MOV, WebM), âm thanh (MP3, M4A, WAV, OGG, FLAC) và hình ảnh (JPEG, PNG, WebP, GIF, AVIF).";
 
-/**
- * Said when somebody drops a video, a sound or a picture into an empty project.
- *
- * The flow is script first: a card begins with the words, those get reviewed,
- * and what gets made from them arrives as the next version on the same card.
- * Refusing here rather than after the upload is the difference between a
- * sentence and a wasted transfer.
- */
-export const SCRIPT_FIRST_REFUSAL =
-  "Mọi nội dung đều bắt đầu từ kịch bản. Hãy tải kịch bản (.docx) lên trước — khi nó được duyệt, thêm video, âm thanh hay hình ảnh vào đó như phiên bản tiếp theo.";
-
 /** Said to somebody who picked the old Word format, which is a different file. */
 export const LEGACY_DOC_REFUSAL =
   "Đây là .doc, định dạng Word cũ. Mở bằng Word rồi dùng Save As để lưu thành .docx, sau đó tải tệp đó lên.";

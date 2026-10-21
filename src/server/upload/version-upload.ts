@@ -16,7 +16,6 @@ import type { MediaKind } from "@/lib/media-kind";
 import {
   allocateVersionNumber,
   assertCanCreateVersionFrom,
-  assertScriptApproved,
   kindOfCard,
   latestVersionOn,
   attachVersionFields,
@@ -84,13 +83,16 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
     // and that is not a version of the script — it is a new asset, with its own
     // card and its own line of versions, pointing back at the words it came
     // from. Anything else is a mistake worth refusing plainly.
+    //
+    // Whatever stage the script is at. Nothing has to wait for the words to be
+    // signed off any more — a cut does not even need a script — so pointing one
+    // at a script still in review is filing it, not jumping a queue.
     if (cardKind !== "script") {
       throw conflict(
         ERROR_CODES.CONFLICT,
         `Thẻ này là ${cardKind}. Một ${input.kind} thuộc về một thẻ của riêng nó.`,
       );
     }
-    await assertScriptApproved(video);
 
     const made = await createVideo({
       project: input.project,
@@ -107,8 +109,8 @@ export async function resolveUploadTarget(input: ResolveTargetInput): Promise<Up
     return { video: made, basedOn: null };
   }
 
-  // No video id: this upload starts a new piece of content, and it belongs in
-  // whichever folder the person was looking at when they dropped the file.
+  // No video id: this upload starts a new piece of content, of any kind, and it
+  // belongs in whichever folder the person was looking at when they chose it.
   const video = await createVideo({
     project: input.project,
     folderId: input.folderId ?? null,

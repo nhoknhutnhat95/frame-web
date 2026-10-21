@@ -226,7 +226,7 @@ export interface VideoSummaryDto {
   /** Whether this card can take another version of what it already is. */
   acceptsVersion: boolean;
   /**
-   * Whether a new asset can be started from this card — an approved script,
+   * Whether a new asset can be started from this card — a script, at any stage,
    * and nothing else. What it makes is an asset of its own, not a version here.
    */
   canStartAssets: boolean;

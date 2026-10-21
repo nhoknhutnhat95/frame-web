@@ -131,7 +131,7 @@ interface ProjectVideosTabProps {
   canAssignTags: boolean;
   onCreate?: () => void;
   onUploadVersion?: (video: VideoSummaryDto) => void;
-  /** Starts a new asset from an approved script. */
+  /** Starts a new asset from a script. */
   onStartAsset?: (video: VideoSummaryDto) => void;
   onUploadAsset?: () => void;
 }
@@ -538,7 +538,7 @@ export function ProjectVideosTab({
                 selectedTagIds.size > 0 || selectedStatuses.size > 0 || search
                   ? "Không có gì khớp với bộ lọc này."
                   : canCreate
-                    ? "Bắt đầu từ kịch bản. Khi kịch bản được duyệt, video, âm thanh và hình ảnh sẽ nằm chung một thẻ với các phiên bản sau."
+                    ? "Tải lên kịch bản, video, âm thanh hay hình ảnh. Thứ gì làm ra từ một kịch bản thì gắn vào kịch bản đó để chúng nằm cạnh nhau."
                     : "Chưa có gì được chia sẻ với bạn trong dự án này."
               }
               action={

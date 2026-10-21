@@ -105,7 +105,7 @@ interface VideoCardProps {
   onDragStart: (dataTransfer: DataTransfer) => void;
   /** Opens the upload dialog aimed at this video. Absent without the right. */
   onUploadVersion?: () => void;
-  /** Starts a new asset from this one. Only an approved script offers it. */
+  /** Starts a new asset from this one. Only a script offers it. */
   onStartAsset?: () => void;
   appearance: BoardAppearance;
 }
@@ -344,7 +344,7 @@ export function VideoCard({
     ...(video.versions.length > 0 ? [downloadAction] : []),
     // Two different things, which used to be one row that changed its name.
     // Revising this asset is not the same act as making something new from it,
-    // and an approved script can do the second while being closed to the first.
+    // and a script can do the second while being closed to the first.
     ...(onUploadVersion
       ? ([
           {

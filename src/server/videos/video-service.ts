@@ -140,8 +140,8 @@ export interface VideoDto {
   /** Whether this card can take another version of what it already is. */
   acceptsVersion: boolean;
   /**
-   * Whether a new asset can be started from this card — an approved script,
-   * and nothing else. What it makes is an asset of its own, not a version here.
+   * Whether a new asset can be started from this card — a script, at any
+   * stage. What it makes is an asset of its own, not a version here.
    */
   canStartAssets: boolean;
   /** The script this was made from, for grouping. Null on a script itself. */
@@ -417,8 +417,10 @@ function acceptsVersionOf(
 /**
  * Whether a new asset can be started from this card.
  *
- * Only an approved script. Nothing is made before the words are signed off, and
- * the thing made is an asset of its own rather than another version of them.
+ * Any script, at any stage of its review: a cut no longer waits for the words
+ * to be signed off, and does not need words at all. What is made is an asset of
+ * its own rather than another version of them, and nothing but a script can be
+ * made from.
  */
 function canStartAssetsFrom(
   versions: Array<{
@@ -429,7 +431,7 @@ function canStartAssetsFrom(
 ): boolean {
   const newest = versions[0] ?? null;
   if (!newest) return false;
-  return mediaKindOf(newest) === "script" && newest.workflowStatus === "approved";
+  return mediaKindOf(newest) === "script";
 }
 
 /** Who is looking, so a video can answer whether it is their turn. */

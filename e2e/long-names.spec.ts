@@ -2,7 +2,7 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { approveScriptOf, createActor, createProject, FIXTURE } from "./phase2-helpers";
+import { createActor, createProject, FIXTURE } from "./phase2-helpers";
 
 /**
  * Long names must not break a layout.
@@ -73,15 +73,21 @@ test("a long file name stays inside the upload dialog", async ({ browser }) => {
     });
 
     // The other control that renders a name is the script picker, and it lists
-    // approved scripts for a piece of media to be made from — so the long name
-    // has to be on the script, and the second file has to be a cut.
-    await approveScriptOf(actor.page);
-
+    // the scripts a piece of media can be made from — so the long name has to
+    // be on the script, and the second file has to be a cut. A script in draft
+    // is listed as well as an approved one, so this one need not wait.
     await actor.page.getByRole("button", { name: "Nội dung mới" }).first().click();
     const second = actor.page.getByRole("dialog");
     await second.getByLabel("Tệp", { exact: true }).setInputFiles(FIXTURE);
     await second.getByLabel("Làm ra từ kịch bản").click();
-    await actor.page.getByRole("listbox").getByRole("option").first().click();
+    // The script, not "none": the long name has to end up in the trigger.
+    await actor.page
+      .getByRole("listbox")
+      .getByRole("option")
+      .filter({ hasNotText: "Không gắn kịch bản" })
+      .first()
+      .click();
+    await expect(second.getByLabel("Làm ra từ kịch bản")).toContainText(LONG_NAME.slice(0, 20));
     await actor.page.waitForTimeout(400);
 
     expect(await overflowWithin(actor.page, '[role="dialog"]')).toBeLessThanOrEqual(1);

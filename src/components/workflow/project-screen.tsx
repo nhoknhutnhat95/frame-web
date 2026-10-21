@@ -8,12 +8,7 @@ import { toast } from "sonner";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
-import {
-  ACCEPTED_FORMATS_SENTENCE,
-  DROPZONE_ACCEPT,
-  formatForFile,
-  SCRIPT_FIRST_REFUSAL,
-} from "@/lib/media-kind";
+import { ACCEPTED_FORMATS_SENTENCE, DROPZONE_ACCEPT } from "@/lib/media-kind";
 import type {
   ActivitySummaryDto,
   FolderCrumbDto,
@@ -101,8 +96,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
 
       // Only the file picker reaches this now; dropping files onto the board is
       // gone. One file goes into the dialog, which is where a title, a note and
-      // the script it belongs to can be given. Handing it straight to the queue
-      // meant anything but a script was refused with nowhere to go.
+      // the script it came from, if any, can be given.
       if (accepted.length === 1) {
         const chosen = accepted[0];
         setPickedFile(chosen);
@@ -116,14 +110,10 @@ export function ProjectScreen(props: ProjectScreenProps) {
       }
 
       // Several at once is a batch, and a dialog can only ask about one of
-      // them. Scripts each open a card; the rest need one to join.
-      const scripts = accepted.filter((file) => formatForFile(file)?.kind === "script");
-      if (scripts.length > 0) {
-        queue.enqueue(scripts, { folderId: props.currentFolderId ?? undefined });
-      }
-      if (scripts.length < accepted.length) {
-        toast.error(SCRIPT_FIRST_REFUSAL);
-      }
+      // them. Each becomes a card of its own, named after its file, whatever
+      // kind it is: nothing has to come from a script any more. Filing one under
+      // a script is a single-file act, through the dialog.
+      queue.enqueue(accepted, { folderId: props.currentFolderId ?? undefined });
     },
     [queue, props.currentFolderId],
   );
@@ -233,9 +223,9 @@ export function ProjectScreen(props: ProjectScreenProps) {
               }
             : undefined
         }
-        // Making something from an approved script is a different act from
-        // revising it: the ordinary upload form opens with that script already
-        // chosen, and what it produces is an asset of its own.
+        // Making something from a script is a different act from revising it:
+        // the ordinary upload form opens with that script already chosen, and
+        // what it produces is an asset of its own.
         onStartAsset={
           props.canUpload
             ? (video) => {

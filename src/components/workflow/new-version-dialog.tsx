@@ -25,7 +25,8 @@ import { REQUEST_TYPE_LABEL } from "@/components/workflow/review-deadline";
 import { describeCodec, type CodecNotice } from "@/lib/media-probe";
 import { FILE_INPUT_ACCEPT, formatForFile } from "@/lib/media-kind";
 import { nextVersionNumber } from "@/lib/version-lines";
-import { KIND_ICON, KIND_LABEL } from "@/components/media/kind-icon";
+import { KIND_ICON } from "@/components/media/kind-icon";
+import { workflowStatusLabel } from "@/components/workflow/workflow-status-badge";
 import { cn } from "@/lib/utils";
 import type { UploadOptions } from "@/lib/upload-client";
 import { TagPicker } from "@/components/workflow/tag-picker";
@@ -69,6 +70,15 @@ interface NewVersionDialogProps {
   initialCodecNotice?: CodecNotice | null;
   onEnqueue: (files: File[], options: UploadOptions) => void;
 }
+
+/**
+ * The picker's answer for "made from no script".
+ *
+ * A value of its own because Radix will not take an empty one for an item, and
+ * "none" has to be an item: it is the default, and the way back from a script
+ * picked by mistake.
+ */
+const NO_SCRIPT = "none";
 
 /** A file name without its extension, which is what a card is called by default. */
 function stripExtension(name: string): string {
@@ -115,14 +125,14 @@ export function NewVersionDialog({
   // script, which is what the old shared-card model kept implying.
   const isNewVersion = forVideo != null;
 
-  // Scripts that have been signed off, which are the only things a new video,
-  // sound or picture can be made from.
+  // The scripts here, at whatever stage of review. A new video, sound or
+  // picture may be filed under one, as what was made from it.
   const startableFrom = videos.filter((video) => video.canStartAssets);
 
-  // Only a script stands on its own. Everything else is made from one, so it
-  // has to say which — and if none is approved there is nowhere to put it.
-  const needsAScript = pickedKind != null && pickedKind !== "script";
-  const nowhereToPutIt = !isNewVersion && needsAScript && startableFrom.length === 0;
+  // Anything but a script may come from a script, and need not. The question is
+  // put only when there is a script to name; otherwise there is nothing to ask.
+  const mayComeFromScript = pickedKind != null && pickedKind !== "script";
+  const asksForScript = !isNewVersion && mayComeFromScript && startableFrom.length > 0;
 
   // What this becomes on the card it was opened from.
   const nextNumber = forVideo ? nextVersionNumber(forVideo.versions) : null;
@@ -157,10 +167,6 @@ export function NewVersionDialog({
       setError("Chọn một tệp");
       return;
     }
-    if (!isNewVersion && needsAScript && !videoId) {
-      setError("Chọn kịch bản mà nó được làm ra từ đó");
-      return;
-    }
     // Only a version has something to have changed. A new asset is new work,
     // and asking what changed about it named a previous version that does not
     // exist.
@@ -171,8 +177,9 @@ export function NewVersionDialog({
 
     onEnqueue([file], {
       // The card to act on: the one being revised, or the script this is made
-      // from — which the server turns into a card of its own.
-      videoId: isNewVersion ? forVideo.id : needsAScript ? videoId : undefined,
+      // from — which the server turns into a card of its own. Neither, and the
+      // upload is a card of its own with no script behind it.
+      videoId: isNewVersion ? forVideo.id : asksForScript && videoId ? videoId : undefined,
       videoTitle: isNewVersion ? undefined : title.trim() || file.name,
       // A version joins a card that is already filed, so its tags are not this
       // form's to set.
@@ -202,10 +209,10 @@ export function NewVersionDialog({
                 <span className="font-medium text-foreground">{forVideo.title}</span>.
               </>
             ) : (
-              // Every upload here makes an asset of its own. A script stands
-              // alone; everything else names the approved script it was made
-              // from, and gets its own card and its own versions under it.
-              "Kịch bản đứng riêng một mình. Video, âm thanh và hình ảnh được làm ra từ một kịch bản khách đã duyệt."
+              // Every upload here makes an asset of its own, of any kind. What
+              // was made from a script may say so, which files it beside the
+              // script on the board; nothing has to.
+              "Tải lên kịch bản, video, âm thanh hay hình ảnh. Video, âm thanh và hình ảnh làm ra từ một kịch bản thì chọn kịch bản đó để chúng nằm cạnh nhau."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -289,54 +296,53 @@ export function NewVersionDialog({
             />
           )}
 
-          {needsAScript && !isNewVersion ? (
+          {asksForScript ? (
             <div className="flex flex-col gap-2">
               {/* Named for what the person is actually choosing. Attaching a
                   cut is not picking "an asset" out of a list — it is saying
-                  which script the cut was made from. */}
-              <Label htmlFor="version-video">Làm ra từ kịch bản</Label>
-              {nowhereToPutIt ? (
-                <p
-                  role="alert"
-                  className="rounded-md border border-warning/40 bg-warning/5 px-2 py-1.5 text-xs text-warning"
-                >
-                  Chưa có kịch bản nào ở đây được duyệt. Một {KIND_LABEL[pickedKind!].toLowerCase()}{" "}
-                  chỉ gắn được vào kịch bản sau khi khách duyệt kịch bản đó — hãy tải kịch bản lên
-                  trước, hoặc chờ quyết định cho kịch bản đang duyệt.
-                </p>
-              ) : (
-                <Select value={videoId} onValueChange={setVideoId}>
-                  {/* Titles run to 200 characters; without a cap the trigger
-                      grows to fit one and takes the dialog with it. */}
-                  {/* The trigger draws its own text. Radix otherwise clones the
-                      chosen item into it, and the item carries what is already
-                      on the card — which belongs in the list, not in a
-                      one-line control that a long name then pushes wider. */}
-                  <SelectTrigger id="version-video" className="w-full min-w-0">
-                    <SelectValue placeholder="Chọn một kịch bản" className="truncate">
-                      {startableFrom.find((video) => video.id === videoId)?.title}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {startableFrom.map((video) => (
-                      <SelectItem key={video.id} value={video.id}>
-                        {/* One line, and truncating. Radix clones the chosen
-                            item into the trigger, so a two-line layout here
-                            became two lines in a one-line control — and a long
-                            name pushed the dialog 139 pixels wider than
-                            itself. */}
-                        <span className="block truncate">
-                          {video.title}
-                          <span className="text-muted-foreground">
-                            {" · v"}
-                            {video.currentVersionNumber}
-                          </span>
+                  which script the cut was made from, if any. */}
+              <Label htmlFor="version-video">Làm ra từ kịch bản (không bắt buộc)</Label>
+              <Select
+                value={videoId || NO_SCRIPT}
+                onValueChange={(value) => setVideoId(value === NO_SCRIPT ? "" : value)}
+              >
+                {/* Titles run to 200 characters; without a cap the trigger
+                    grows to fit one and takes the dialog with it. */}
+                {/* The trigger draws its own text. Radix otherwise clones the
+                    chosen item into it, and the item carries what is already
+                    on the card — which belongs in the list, not in a
+                    one-line control that a long name then pushes wider. */}
+                <SelectTrigger id="version-video" className="w-full min-w-0">
+                  <SelectValue className="truncate">
+                    {startableFrom.find((video) => video.id === videoId)?.title ??
+                      "Không gắn kịch bản"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_SCRIPT}>Không gắn kịch bản</SelectItem>
+                  {startableFrom.map((video) => (
+                    <SelectItem key={video.id} value={video.id}>
+                      {/* One line, and truncating. Radix clones the chosen
+                          item into the trigger, so a two-line layout here
+                          became two lines in a one-line control — and a long
+                          name pushed the dialog 139 pixels wider than
+                          itself. */}
+                      <span className="block truncate">
+                        {video.title}
+                        {/* Where the words have got to, now that a draft can
+                            be picked as well as a signed-off script. */}
+                        <span className="text-muted-foreground">
+                          {" · v"}
+                          {video.currentVersionNumber}
+                          {video.workflowStatus
+                            ? ` · ${workflowStatusLabel(video.workflowStatus)}`
+                            : null}
                         </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           ) : null}
 
@@ -389,7 +395,7 @@ export function NewVersionDialog({
             Huỷ
           </Button>
           {/* A codec the server will refuse is not worth uploading. */}
-          <Button onClick={submit} disabled={codecNotice?.verdict === "refused" || nowhereToPutIt}>
+          <Button onClick={submit} disabled={codecNotice?.verdict === "refused"}>
             <Upload aria-hidden />
             Tải lên
           </Button>
