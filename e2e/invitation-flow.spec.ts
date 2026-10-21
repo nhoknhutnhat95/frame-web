@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createActor, createProject } from "./phase2-helpers";
+import { createActor, createProject, grantRoles, withDb } from "./phase2-helpers";
 import { makeAccount } from "./helpers";
 
 /**
@@ -97,6 +97,79 @@ test("an invited person signs up through the link and joins the project", async 
 
   await guestContext.close();
   await Promise.all([admin.close(), bystander.close()]);
+});
+
+test("the invite dialog finds an account by name and fills in its login name", async ({
+  browser,
+}) => {
+  // D145. A login name had to be known by heart; the dialog now lists the
+  // accounts to pick from, narrowed as you type, by name as people write it.
+  const admin = await createActor(browser, "pickadmin");
+  const invitee = await createActor(browser, "pickinvitee");
+  const reviewer = await createActor(browser, "pickreviewer");
+  const projectId = await createProject(admin.page, "Pick An Account");
+  await grantRoles(projectId, reviewer.userId, ["internal_reviewer"]);
+
+  // A name with every mark Vietnamese can put on it, which nobody types.
+  const name = "Nguyễn Thị Ngọc Ánh";
+  await withDb((db) =>
+    db.collection("user").updateOne({ username: invitee.account.username }, { $set: { name } }),
+  );
+
+  await admin.page.goto(`/projects/${projectId}?tab=members`);
+  await admin.page.getByRole("button", { name: /^Mời/ }).click();
+  const dialog = admin.page.getByRole("dialog");
+  const field = dialog.getByLabel("Tên đăng nhập");
+  const accounts = dialog.getByRole("listbox", { name: "Tài khoản" });
+
+  // Somebody already here is listed, and not offered.
+  await field.fill(reviewer.account.username);
+  const member = accounts.getByRole("option").filter({ hasText: "Đã ở trong dự án" });
+  await expect(member).toHaveCount(1, { timeout: 20_000 });
+  await expect(member).toHaveAttribute("aria-disabled", "true");
+  await expect(dialog.getByTestId("invite-target")).toContainText("đã ở trong dự án này");
+
+  // Typed anyway, the server says the same: the roster is where their roles change.
+  await dialog.getByRole("button", { name: "Tạo lời mời" }).click();
+  await expect(admin.page.getByText(/Người này đã ở trong dự án/)).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(dialog.locator("input[readonly]")).toHaveCount(0);
+
+  // Two words of the name, without their marks and out of order.
+  await field.fill("anh ngoc");
+  const option = accounts.getByRole("option").filter({ hasText: name });
+  await expect(option).toHaveCount(1);
+  await option.click();
+
+  // Picking writes the login name in, and says who that reaches.
+  await expect(field).toHaveValue(invitee.account.username);
+  await expect(dialog.getByTestId("invite-target")).toHaveText(
+    `Sẽ mời ${name} (@${invitee.account.username}).`,
+  );
+
+  await dialog.getByRole("button", { name: "Tạo lời mời" }).click();
+  await expect(dialog.locator("input[readonly]").first()).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Xong" }).click();
+
+  // Open again: they are invited now, and it says so.
+  await admin.page.getByRole("button", { name: /^Mời/ }).click();
+  await dialog.getByLabel("Tên đăng nhập").fill(invitee.account.username);
+  await expect(
+    dialog
+      .getByRole("listbox", { name: "Tài khoản" })
+      .getByRole("option")
+      .filter({ hasText: "Đã có lời mời" }),
+  ).toHaveCount(1, { timeout: 20_000 });
+
+  // And the list is the inviting admin's to read, nobody else's.
+  const asReviewer = await reviewer.page.evaluate(
+    async (url) => (await fetch(url)).status,
+    `/api/projects/${projectId}/invite-candidates`,
+  );
+  expect(asReviewer).toBe(403);
+
+  await Promise.all([admin.close(), invitee.close(), reviewer.close()]);
 });
 
 test("an invitation reaches an existing account without the link", async ({ browser }) => {

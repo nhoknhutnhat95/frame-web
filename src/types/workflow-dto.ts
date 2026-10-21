@@ -299,6 +299,22 @@ export interface InvitationSummaryDto {
   createdAt: string;
 }
 
+/**
+ * An account a project's admin can pick when inviting somebody (D145).
+ *
+ * Who it is and what it signs in with, and nothing else about it: not its
+ * roles elsewhere, not which projects it is in.
+ */
+export interface InviteCandidateDto {
+  id: string;
+  name: string;
+  username: string;
+  /** Already in this project, so listed but not offered. */
+  isMember: boolean;
+  /** An invitation made out to this name here is still open. */
+  isInvited: boolean;
+}
+
 export interface ActivitySummaryDto {
   id: string;
   action: string;

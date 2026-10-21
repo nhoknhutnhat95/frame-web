@@ -54,8 +54,9 @@ Added in Phase 2:
   a link you can send.
 - **Dashboards, activity and notifications** — role-aware queues, an append-only
   activity log per project, and in-app notifications with an unread count.
-- **Invitations and membership** — invite by login name, assign several roles,
-  and suspend or remove a member.
+- **Invitations and membership** — invite by login name, picked from the
+  installation's accounts or typed for one that does not exist yet, assign
+  several roles, and suspend or remove a member.
 
 ### Not in this version
 

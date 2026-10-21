@@ -306,6 +306,14 @@ function actions(): Action[] {
       call: () => ({ method: "GET", url: `/api/projects/${world.projectId}/members` }),
     },
     {
+      // Who is on the installation is more than a project's roster says, so
+      // only the people who may change the roster are shown it (D145).
+      name: "list the accounts to invite from",
+      capability: "project.members.manage",
+      allowed: ADMIN,
+      call: () => ({ method: "GET", url: `/api/projects/${world.projectId}/invite-candidates` }),
+    },
+    {
       name: "invite somebody",
       capability: "project.members.manage",
       allowed: ADMIN,

@@ -22,9 +22,10 @@ import {
   type ProjectRole,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
-import { resolveUserNames } from "@/server/db/users";
+import { findUserIdByUsername, resolveUserNames } from "@/server/db/users";
 import { PROJECT_ROLES } from "@/server/permissions/role-definitions";
 import { LOGIN_NAME_SHAPE, isLoginName, normalizeLoginName } from "@/schemas/auth";
+import type { InviteCandidateDto } from "@/types/workflow-dto";
 
 /**
  * Project membership and invitations.
@@ -365,6 +366,27 @@ export async function createInvitation(input: {
   // name nobody can have is one nobody can accept.
   if (!isLoginName(username)) throw validationFailed(LOGIN_NAME_SHAPE);
 
+  // Somebody already here is changed from the roster, not invited again (D145).
+  // Accepting replaces the roles it finds, so a second invitation was a way to
+  // change a member's roles past every check the roster makes — the one that
+  // keeps a project from losing its last admin included. The picker lists
+  // members without offering them; this is the same answer for a typed name.
+  const existingId = await findUserIdByUsername(username);
+  if (existingId) {
+    const members = await projectMembersCollection();
+    const member = await members.findOne({
+      projectId: input.project._id,
+      userId: existingId,
+      status: "active",
+    });
+    if (member) {
+      throw conflict(
+        ERROR_CODES.CONFLICT,
+        "Người này đã ở trong dự án. Đổi vai trò của họ ở danh sách thành viên.",
+      );
+    }
+  }
+
   const invitations = await projectInvitationsCollection();
   const token = generateInvitationToken();
   const now = new Date();
@@ -393,6 +415,72 @@ export async function createInvitation(input: {
   });
 
   return { invitation: document, token };
+}
+
+/** As many accounts as the picker lists; the admin page reads the same number. */
+const INVITE_CANDIDATE_LIMIT = 500;
+
+/**
+ * The accounts a project's admin can pick from when inviting (D145).
+ *
+ * Every account on the installation, by name and login name, with whether it
+ * is already in this project or already has an invitation waiting here. The
+ * name was all an admin could type before, and they had to know it by heart.
+ *
+ * Nothing else about an account goes out: not its roles in other projects, not
+ * which projects those are. Who is on the installation at all is still more
+ * than a project's roster says, which is why only someone who may change who
+ * is in the project is asked — see the route.
+ */
+export async function listInviteCandidates(projectId: ObjectId): Promise<InviteCandidateDto[]> {
+  const users = await authUsersCollection();
+  const accounts = await users
+    // An account with no login name cannot be invited by one; there are none
+    // since login names arrived, but a half-migrated row is not offered.
+    .find(
+      { username: { $type: "string", $ne: "" } },
+      { projection: { id: 1, name: 1, username: 1 } },
+    )
+    .limit(INVITE_CANDIDATE_LIMIT)
+    .toArray();
+
+  const members = await projectMembersCollection();
+  const memberships = await members
+    .find({ projectId, status: "active" }, { projection: { userId: 1 } })
+    .toArray();
+  const memberIds = new Set(memberships.map((membership) => membership.userId));
+
+  const invitations = await projectInvitationsCollection();
+  const open = await invitations
+    .find(
+      {
+        projectId,
+        acceptedAt: null,
+        revokedAt: null,
+        // Null matches a missing field too, which is what older rows have.
+        declinedAt: null,
+        expiresAt: { $gt: new Date() },
+      },
+      { projection: { username: 1 } },
+    )
+    .toArray();
+  const invited = new Set(open.map((invitation) => invitation.username));
+
+  return accounts
+    .map((account) => {
+      const id = account.id ?? String(account._id);
+      const username = account.username!;
+      return {
+        id,
+        name: account.name || username,
+        username,
+        isMember: memberIds.has(id),
+        isInvited: invited.has(username),
+      };
+    })
+    .sort(
+      (a, b) => a.name.localeCompare(b.name, "vi") || a.username.localeCompare(b.username, "vi"),
+    );
 }
 
 export async function listInvitations(projectId: ObjectId): Promise<ProjectInvitationDto[]> {

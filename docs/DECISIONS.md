@@ -4452,3 +4452,68 @@ binding the admin, the exception reaching the internal stage or anybody at the
 client's, the admin's decision worded as the client's and the client's as the
 admin's, admins told when the stage opens, the client's recipients chosen by
 capability, the role lookup ignoring the role — each turned a test red.
+
+## D145 — Picking the account to invite
+
+**The ask.** "ở modal thêm thành viên thì cho chọn tài khoản or tìm kiếm tài
+khoản" — in the dialog that adds somebody to a project, let them choose an
+account, or search for one. Asked whether choosing should put the person in at
+once, the answer was that it still makes an invitation.
+
+**What it was.** One field for a login name, typed from memory. An invitation
+could be made out to a name nobody had yet, and waited for it.
+
+**What it is now.** The same field, with the installation's accounts listed
+under it: each by name and login name, marked when it is already in the
+project or already has an invitation open here. Typing narrows the list by
+name or login name, with the marks on Vietnamese letters ignored and the words
+in any order — "ngoc anh" finds "Nguyễn Thị Ngọc Ánh". Picking an account
+writes its login name into the field, and a line under it says whom the
+invitation will reach, or that no account has that name yet and the invitation
+will wait for one. A name typed by hand works as before. What follows is
+unchanged: an invitation, a link to pass on, and a notification when the
+account already exists.
+
+**Who sees the list.** Only somebody who may change who is in the project: its
+admins, and so the installation's administrators. A project's roster is
+everyone's to read; the installation's accounts are more than that, so the list
+goes to the people who need it to invite anybody, and carries a name and a
+login name — no address, no roles held elsewhere, no other projects. Up to 500
+accounts, as many as the administration page lists; past that, typing the
+login name still reaches anybody.
+
+**A member is not invited again.** A member is listed, marked as already here,
+and not offered; a member's name typed by hand is refused by the server, with a
+sentence pointing at the roster. Accepting an invitation replaces the roles it
+finds, so a second invitation for a member was a way to change their roles past
+every check the roster makes — including the one that keeps a project from
+losing its last admin.
+
+**Two things found on the way.** cmdk names its own input, from a label it
+renders and hides, and gives the input an id of its own — so the dialog's
+`<label for>` would have pointed at nothing, and the field would have had no
+name. The field takes the label as a prop and hands it to cmdk instead. And
+with uploads going straight to review (D143) an admin nearly always has
+something waiting, so the project header's "đang chờ bạn" count, beside the
+role badge and the upload button, ran past the edge of a phone and squeezed the
+project's name out; on a phone the count drops its words and the button keeps
+only its plus.
+
+**Tested.** The list: accounts by name and login name only, in Vietnamese
+order; a member marked; an open invitation marked and a revoked, expired,
+declined or accepted one not, nor one into another project; an account with no
+login name left out. Inviting: a member refused, however the name is cased,
+with nothing stored; an account that belongs to another project, and a name
+nobody has, still invited. Searching: case and marks ignored, every word
+needed, in any order. E2E: a member listed, disabled and refused by the server
+when typed anyway; "anh ngoc" finding "Nguyễn Thị Ngọc Ánh"; picking writing the
+login name and the line saying whom it reaches; the invitation made; the
+account marked as invited on the next opening; a reviewer refused the list; the
+permission matrix giving it to admins alone; every screen still fitting a
+phone. Mutations — nobody marked as a member, revoked, accepted, declined,
+expired or other projects' invitations counted as open, accounts with no login
+name offered, the list unsorted, the address sent along, a member invited
+again, members of other projects refused, the marks or "đ" kept, the whole
+phrase needed rather than each word, and, in builds, the route asking nobody,
+a member offered, the search blind to marks, picking writing nothing — each
+turned a test red.

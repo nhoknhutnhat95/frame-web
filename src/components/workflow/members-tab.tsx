@@ -22,8 +22,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { InviteAccountField } from "@/components/workflow/invite-account-field";
 import { invalidateReviewerCache } from "@/components/workflow/reviewer-picker";
 import { PROJECT_ROLE_DESCRIPTIONS, PROJECT_ROLE_LABELS } from "@/lib/constants";
 import { apiFetch, messageFor } from "@/lib/api-client";
@@ -321,12 +321,14 @@ function InviteDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-      <DialogContent className="sm:max-w-md">
+      {/* Taller since it lists the accounts, so on a short phone it scrolls
+          inside the screen rather than running off the top of it. */}
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Mời vào dự án này</DialogTitle>
           <DialogDescription>
-            Người được mời phải đăng nhập bằng đúng tên này thì mới tham gia được. Họ chưa có tài
-            khoản cũng mời được: lời mời chờ sẵn cho tới khi tên đó được tạo.
+            Chọn một tài khoản trong danh sách, hoặc gõ tên đăng nhập. Người được mời phải đăng nhập
+            bằng đúng tên này thì mới tham gia được.
           </DialogDescription>
         </DialogHeader>
 
@@ -349,20 +351,13 @@ function InviteDialog({
             </div>
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="invite-username">Tên đăng nhập</Label>
-              <Input
-                id="invite-username"
-                value={username}
-                onChange={(event) => setUsername(event.target.value)}
-                placeholder="Ví dụ: khach01"
-                autoComplete="off"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-              />
-            </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <InviteAccountField
+              projectId={projectId}
+              label="Tên đăng nhập"
+              value={username}
+              onChange={setUsername}
+            />
             <fieldset>
               <legend className="mb-2 text-sm font-medium">Vai trò</legend>
               <RoleCheckboxes selected={roles} onToggle={toggle} />
