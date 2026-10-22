@@ -23,6 +23,9 @@ export interface ComposerHandle {
   focus: () => void;
 }
 
+/** What sends a comment. Cmd + Enter does too, on a Mac. */
+export const SEND_SHORTCUT = "Ctrl + Enter";
+
 interface CommentComposerProps {
   asset: AssetDto;
   timeFormat: TimeFormat;
@@ -134,9 +137,19 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
             onFocus={onFocus}
             maxLength={COMMENT_MAX_LENGTH}
             rows={2}
-            placeholder={hasDrawing ? "Mô tả nét vẽ của bạn (không bắt buộc)…" : "Viết bình luận…"}
+            // The shortcut is said where the eye already is. Enter alone makes
+            // a new line, so without this nobody learns how to send but by
+            // reaching for the button.
+            placeholder={
+              hasDrawing
+                ? `Mô tả nét vẽ, không bắt buộc (${SEND_SHORTCUT} để gửi)`
+                : `Viết bình luận (${SEND_SHORTCUT} để gửi)`
+            }
             aria-label="Bình luận"
-            className="max-h-40 min-h-[38px] resize-none border-0 bg-transparent px-0 py-1.5 text-sm shadow-none focus-visible:ring-0"
+            // Padded like any field: the app is always dark, and the dark
+            // fill the base textarea draws made a box whose text sat on its
+            // left edge.
+            className="max-h-40 min-h-[38px] resize-none border-0 bg-transparent px-2.5 py-1.5 text-sm shadow-none focus-visible:ring-0"
           />
         </div>
 
