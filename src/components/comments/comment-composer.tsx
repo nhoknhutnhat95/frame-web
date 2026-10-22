@@ -122,7 +122,9 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
               go, so the chip would read 00:00 on every note and mean nothing. */}
           {capabilitiesOf(mediaKindOf(asset)).hasTimeline ? (
             <span
-              className="mt-1.5 shrink-0 rounded bg-warning/20 px-1.5 py-0.5 font-mono text-[11px] text-warning"
+              // 20px tall and 8px down: centred on the field's first line,
+              // which is 20px tall below 8px of padding.
+              className="mt-2 shrink-0 rounded bg-warning/20 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-warning"
               aria-label={`Bình luận sẽ được đặt tại ${formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}`}
             >
               {formatTimeByFormat(timeFormat, lockedTimeMs, fps, asset.durationMs)}
@@ -148,8 +150,10 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
             aria-label="Bình luận"
             // Padded like any field: the app is always dark, and the dark
             // fill the base textarea draws made a box whose text sat on its
-            // left edge.
-            className="max-h-40 min-h-[38px] resize-none border-0 bg-transparent px-2.5 py-1.5 text-sm shadow-none focus-visible:ring-0"
+            // left edge. One line is exactly its 20px and 8px either side, so
+            // the text sits in the middle; a taller minimum left the spare at
+            // the bottom.
+            className="max-h-40 min-h-9 resize-none border-0 bg-transparent px-2.5 py-2 text-sm shadow-none focus-visible:ring-0"
           />
         </div>
 
