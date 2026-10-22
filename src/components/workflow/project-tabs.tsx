@@ -2,9 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import Link from "next/link";
 import {
-  ChevronRight,
   Clock,
   LayoutGrid,
   History,
@@ -19,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { PROJECT_ROLE_DESCRIPTIONS, PROJECT_ROLE_LABELS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ProjectBreadcrumb } from "@/components/workflow/project-breadcrumb";
 import { ProjectVideosTab } from "@/components/workflow/project-videos-tab";
 import { ReviewQueueTab } from "@/components/workflow/review-queue-tab";
 import { MembersTab } from "@/components/workflow/members-tab";
@@ -168,16 +167,7 @@ export function ProjectTabs(props: ProjectTabsProps) {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="shrink-0 border-b border-border px-4">
         <div className="flex h-12 items-center gap-3">
-          <nav aria-label="Đường dẫn" className="flex min-w-0 items-center gap-1.5 text-sm">
-            <Link
-              href={`/projects`}
-              className="truncate text-muted-foreground transition-colors duration-150 hover:text-foreground"
-            ></Link>
-            <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-            <span className="truncate font-medium" aria-current="page">
-              {props.projectName}
-            </span>
-          </nav>
+          <ProjectBreadcrumb projectName={props.projectName} />
 
           {/* What the viewer may do here, said plainly rather than left to be
               inferred from which buttons happen to be missing. A person can
