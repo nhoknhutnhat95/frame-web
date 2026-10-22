@@ -4548,3 +4548,50 @@ a project nobody may change opens nothing of ours. Mutations — an archived
 project offered archiving, delete or edits without the right, rename handed
 nothing, no right-click menu, an empty one, the menu unnamed, the card or the
 row left unwrapped, the button dropping a row — each turned a test red.
+
+## D147 — The administrator runs every project, on every screen
+
+**The ask.** Right-click opened a menu on some projects and not on others.
+Asked why, the answer was that the projects page decided from membership; the
+user said "admin thì full quyền đi, ko cần thiết phải chủ sở hữu" — the
+administrator has every right, whether or not they own the project.
+
+**What it was.** Every route already treated an administrator of the
+installation as the admin of every project, through `projectRolesOf`. Four
+lists did not, and read the membership table alone: the projects page, which
+drew no `⋯` and no right-click menu on a project the administrator had not
+been added to; the upload rail's list of projects to upload into; the
+dashboard's overview, which covered only the projects they had been made admin
+of — and did not appear at all for an administrator added to none; and search
+and activity, which hid internal work in a project they had been added to as a
+client.
+
+**What it is now.** The rule is written once, in the permission service, and
+each of them comes through it: the single-project answer, a list form for the
+projects page, the list of projects where someone may do a given thing (every
+project, for an administrator), and the list of projects where someone is only
+a client (never, for an administrator). The dashboard's own copy of the admin
+and client-only rules is gone; it asks the permission service.
+
+**What did not move.** The dashboard's queues — what is waiting on you — still
+go by the roles a person was given in the projects they are in. An
+administrator may act anywhere, and nothing waits on them because of it: the
+line D144 drew at the client's stage. Notifications likewise still go to
+members only.
+
+**Tested.** With Vitest alone, as the user asked of small changes. The roles:
+for a whole list of projects at once, a member's own and an administrator's
+with the project's admin added, member or not. The lists: every project for an
+administrator, by capability; a member's only where their role allows it; an
+administrator never only a client. The projects page: an administrator may
+rename and delete a project they were never added to, its admin still may, and
+somebody who only makes things in it may not. The dashboard: an
+administrator's overview counts every project, a project admin's only theirs,
+and a client still named as an internal reviewer on a card is shown nothing
+from internal review. Mutations — nobody raised, the admin role swapped in for
+a member's own, the list form or the client-only list not raised, the
+capability list skipping the projects an administrator is not in or ignoring
+the capability, the projects page asking about nothing, the overview or the
+dashboard's client-only rule read from membership again — each turned a test
+red. The last needed a test of its own: a client still named on a card was the
+only place that rule was visible.

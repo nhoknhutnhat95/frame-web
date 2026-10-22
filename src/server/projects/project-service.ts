@@ -15,6 +15,7 @@ import {
 } from "@/server/db/collections";
 import { idToString, serializeProject } from "@/server/db/serialize";
 import { unionProjectCapabilities } from "@/server/permissions/role-definitions";
+import { projectRolesIn } from "@/server/permissions/permission-service";
 import {
   cursorFilter,
   decodeCursor,
@@ -92,19 +93,14 @@ async function decorateProjects(
 
   // What this person may do here. It is a per-project answer: the workspace
   // role that used to settle it for every project at once is gone, so a single
-  // flag on the screen would be wrong for all but one of the rows.
+  // flag on the screen would be wrong for all but one of the rows. Read the way
+  // the project's own routes read it, so an administrator of the installation
+  // may rename and delete every project here, member or not (D147).
   const canByProject = new Map<string, { edit: boolean; remove: boolean }>();
   if (viewerId) {
-    const members = await projectMembersCollection();
-    const memberships = await members
-      .find(
-        { projectId: { $in: projectIds }, userId: viewerId, status: "active" },
-        { projection: { projectId: 1, roles: 1 } },
-      )
-      .toArray();
-    for (const membership of memberships) {
-      const capabilities = unionProjectCapabilities(membership.roles);
-      canByProject.set(membership.projectId.toHexString(), {
+    for (const [key, roles] of await projectRolesIn(projectIds, viewerId)) {
+      const capabilities = unionProjectCapabilities(roles);
+      canByProject.set(key, {
         edit: capabilities.has("project.update"),
         remove: capabilities.has("project.delete"),
       });

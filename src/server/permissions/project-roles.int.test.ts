@@ -4,7 +4,12 @@ import { clearTestDatabase, ensureTestDatabase, makeOwner, makeProject } from "@
 import { addProjectMember, nameUser } from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
 import { authUsersCollection, type ProjectDocument } from "@/server/db/collections";
-import { projectRolesOf } from "@/server/permissions/permission-service";
+import {
+  listClientOnlyProjectIds,
+  listProjectIdsWithCapability,
+  projectRolesIn,
+  projectRolesOf,
+} from "@/server/permissions/permission-service";
 
 /**
  * The roles somebody holds in a project, with no request in hand.
@@ -55,6 +60,61 @@ describe("the roles a person holds in a project", () => {
       roles: [],
       isProjectAdmin: false,
     });
+  });
+
+  it("gives the same answers for a whole list of projects at once", async () => {
+    // The projects page asks this of every card. It once read the membership
+    // table alone, and drew no menu on a project the administrator had not
+    // been added to (D147).
+    const other = await makeProject((await makeOwner()).userId, "Other");
+    const member = await addProjectMember(project, ["content_creator"]);
+    const admin = await administrator();
+    await addProjectMember(other, ["viewer"], admin);
+    const ids = [project._id, other._id];
+
+    const forMember = await projectRolesIn(ids, member.userId);
+    expect(forMember.get(project._id.toHexString())).toEqual(["content_creator"]);
+    expect(forMember.get(other._id.toHexString())).toEqual([]);
+
+    const forAdmin = await projectRolesIn(ids, admin);
+    expect(forAdmin.get(project._id.toHexString())).toEqual(["project_admin"]);
+    expect(forAdmin.get(other._id.toHexString())).toEqual(["viewer", "project_admin"]);
+  });
+
+  it("lists every project as one an administrator of the installation may act in", async () => {
+    // Where the upload rail may send a file, and which projects the overview
+    // covers: both lists, and both left out every project the administrator
+    // had not been added to (D147).
+    const other = await makeProject((await makeOwner()).userId, "Other");
+    const member = await addProjectMember(project, ["content_creator"]);
+    const admin = await administrator();
+
+    const sorted = (ids: { toHexString(): string }[]) => ids.map((id) => id.toHexString()).sort();
+    const everything = sorted([project._id, other._id]);
+
+    expect(sorted(await listProjectIdsWithCapability(admin, "version.upload"))).toEqual(everything);
+    expect(sorted(await listProjectIdsWithCapability(admin, "project.members.manage"))).toEqual(
+      everything,
+    );
+    // A member, by what they were given, where they were given it.
+    expect(sorted(await listProjectIdsWithCapability(member.userId, "version.upload"))).toEqual([
+      project._id.toHexString(),
+    ]);
+    expect(await listProjectIdsWithCapability(member.userId, "project.members.manage")).toEqual([]);
+  });
+
+  it("never treats an administrator of the installation as only a client", async () => {
+    // Search and activity strip internal work from a project where somebody
+    // is only a client. An administrator added that way still runs the
+    // project, as the project's own pages already said.
+    const client = await addProjectMember(project, ["client_reviewer"]);
+    const admin = await administrator();
+    await addProjectMember(project, ["client_reviewer"], admin);
+
+    expect(await listClientOnlyProjectIds(client.userId)).toEqual(
+      new Set([project._id.toHexString()]),
+    );
+    expect(await listClientOnlyProjectIds(admin)).toEqual(new Set());
   });
 
   it("makes an administrator of the installation the project's admin, member or not", async () => {

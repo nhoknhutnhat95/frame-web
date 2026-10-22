@@ -55,6 +55,29 @@ async function loadProjectRoles(projectId: ObjectId, userId: string): Promise<Pr
 }
 
 /**
+ * The roles somebody holds in a project, as every check reads them.
+ *
+ * An administrator of the installation runs every project in it, without
+ * being written into each one: the project's admin role is added to whatever
+ * they hold there, member or not. That is the one tier above a project role,
+ * and it is what makes creating an account and then putting somebody into a
+ * project a thing anybody can do at all.
+ *
+ * Written once. The single-project answer and every list below come through
+ * here, so a list cannot offer less than the project itself allows — the
+ * projects page once hid an administrator's own menu on every project they
+ * had not been added to (D147).
+ */
+function effectiveRoles(
+  projectRoles: readonly ProjectRole[],
+  administersEverything: boolean,
+): ProjectRole[] {
+  return administersEverything
+    ? [...new Set<ProjectRole>([...projectRoles, "project_admin"])]
+    : [...projectRoles];
+}
+
+/**
  * What somebody holds in a project, read without a request of theirs.
  *
  * The same answer `requireProjectContext` gives, for code acting on a person's
@@ -66,17 +89,40 @@ export async function projectRolesOf(
   userId: string,
 ): Promise<{ roles: ProjectRole[]; isProjectAdmin: boolean }> {
   const projectRoles = await loadProjectRoles(projectId, userId);
-
-  // An administrator of the installation runs every project in it, without
-  // being written into each one. That is the one tier above a project role,
-  // and it is what makes creating an account and then putting somebody into a
-  // project a thing anybody can do at all.
-  const administersEverything = await administersInstallation(userId);
-
-  const roles = administersEverything
-    ? ([...new Set([...projectRoles, "project_admin"])] as ProjectRole[])
-    : projectRoles;
+  const roles = effectiveRoles(projectRoles, await administersInstallation(userId));
   return { roles, isProjectAdmin: roles.includes("project_admin") };
+}
+
+/**
+ * What somebody holds in each of several projects, for a list of them.
+ *
+ * `projectRolesOf` for a whole page of projects in two queries, keyed by the
+ * project's id. A project they hold nothing in maps to an empty list.
+ */
+export async function projectRolesIn(
+  projectIds: readonly ObjectId[],
+  userId: string,
+): Promise<Map<string, ProjectRole[]>> {
+  const members = await projectMembersCollection();
+  const [memberships, administersEverything] = await Promise.all([
+    members
+      .find(
+        { projectId: { $in: [...projectIds] }, userId, status: "active" },
+        { projection: { projectId: 1, roles: 1 } },
+      )
+      .toArray(),
+    administersInstallation(userId),
+  ]);
+  const own = new Map(
+    memberships.map((membership) => [membership.projectId.toHexString(), membership.roles]),
+  );
+
+  return new Map(
+    projectIds.map((projectId) => {
+      const key = projectId.toHexString();
+      return [key, effectiveRoles(own.get(key) ?? [], administersEverything)];
+    }),
+  );
 }
 
 /**
@@ -221,13 +267,29 @@ export async function listProjectIdsWithCapability(
   capability: Capability,
 ): Promise<ObjectId[]> {
   const members = await projectMembersCollection();
-  const memberships = await members
-    .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
-    .toArray();
+  const [memberships, administersEverything] = await Promise.all([
+    members
+      .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
+      .toArray(),
+    administersInstallation(userId),
+  ]);
+  const own = new Map(
+    memberships.map((membership) => [membership.projectId.toHexString(), membership.roles]),
+  );
 
-  return memberships
-    .filter((membership) => unionProjectCapabilities(membership.roles).has(capability))
-    .map((membership) => membership.projectId);
+  // Every project for an administrator of the installation, member or not:
+  // they hold the project's admin role in each (D147).
+  const candidates = administersEverything
+    ? (await (await projectsCollection()).find({}, { projection: { _id: 1 } }).toArray()).map(
+        (project) => project._id,
+      )
+    : memberships.map((membership) => membership.projectId);
+
+  return candidates.filter((projectId) =>
+    unionProjectCapabilities(
+      effectiveRoles(own.get(projectId.toHexString()) ?? [], administersEverything),
+    ).has(capability),
+  );
 }
 
 /**
@@ -270,13 +332,18 @@ export async function listMemberIdsWithRole(
  */
 export async function listClientOnlyProjectIds(userId: string): Promise<Set<string>> {
   const members = await projectMembersCollection();
-  const memberships = await members
-    .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
-    .toArray();
+  const [memberships, administersEverything] = await Promise.all([
+    members
+      .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
+      .toArray(),
+    administersInstallation(userId),
+  ]);
 
+  // Never an administrator of the installation, whatever they were added as:
+  // the project's admin role they hold everywhere is not a client's (D147).
   return new Set(
     memberships
-      .filter((membership) => isClientOnly(membership.roles))
+      .filter((membership) => isClientOnly(effectiveRoles(membership.roles, administersEverything)))
       .map((membership) => membership.projectId.toHexString()),
   );
 }

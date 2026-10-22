@@ -12,6 +12,7 @@ import {
 } from "@/test/helpers/db";
 import { closeMongoClient } from "@/server/db/mongodb";
 import {
+  authUsersCollection,
   commentsCollection,
   projectMembersCollection,
   projectsCollection,
@@ -36,6 +37,23 @@ import { hashShareToken } from "@/server/share/share-service";
 async function allProjectIds(): Promise<ObjectId[]> {
   const projects = await projectsCollection();
   return (await projects.find({}, { projection: { _id: 1 } }).toArray()).map((row) => row._id);
+}
+
+/** An account that administers the installation, and belongs to no project. */
+async function makeAdministrator(): Promise<string> {
+  const id = new ObjectId();
+  const users = await authUsersCollection();
+  await users.insertOne({
+    _id: id,
+    name: "Admin",
+    username: `admin-${id.toHexString().slice(-6)}`,
+    email: `${id.toHexString()}@login.invalid`,
+    emailVerified: true,
+    isAdmin: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  } as never);
+  return id.toHexString();
 }
 
 describe("project service", () => {
@@ -398,6 +416,44 @@ describe("project service", () => {
     });
 
     expect(page.items).toHaveLength(2);
+  });
+
+  it("lets an administrator of the installation rename and delete every project", async () => {
+    // Member or not. The projects page drew no menu on a project they had not
+    // been added to, though every route behind that menu would have said yes
+    // (D147).
+    const administrator = await makeAdministrator();
+    const project = await createProject({
+      name: "Theirs",
+      description: "",
+      accent: "violet",
+      createdBy: owner.userId,
+    });
+    const maker = new ObjectId().toHexString();
+    const members = await projectMembersCollection();
+    await members.insertOne({
+      _id: new ObjectId(),
+      projectId: ObjectId.createFromHexString(project.id),
+      userId: maker,
+      roles: ["content_creator"],
+      status: "active",
+      invitedBy: owner.userId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const visibleProjectIds = await allProjectIds();
+
+    const seen = async (viewerId: string) =>
+      (await listProjects({ visibleProjectIds, viewerId })).items.map((item) => ({
+        canEdit: item.canEdit,
+        canDelete: item.canDelete,
+      }));
+
+    expect(await seen(administrator)).toEqual([{ canEdit: true, canDelete: true }]);
+    // Whoever runs it, as before; and somebody who only makes things in it may
+    // still do neither.
+    expect(await seen(owner.userId)).toEqual([{ canEdit: true, canDelete: true }]);
+    expect(await seen(maker)).toEqual([{ canEdit: false, canDelete: false }]);
   });
 
   /**

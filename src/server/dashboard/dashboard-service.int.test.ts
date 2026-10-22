@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ObjectId } from "mongodb";
 import {
   clearTestDatabase,
   ensureTestDatabase,
@@ -6,10 +7,20 @@ import {
   makeProject,
   type TestOwner,
 } from "@/test/helpers/db";
-import { addProjectMember, makeVersion, makeVideo, type TestActor } from "@/test/helpers/workflow";
+import {
+  addProjectMember,
+  makeVersion,
+  makeVideo,
+  nameUser,
+  type TestActor,
+} from "@/test/helpers/workflow";
 import { closeMongoClient } from "@/server/db/mongodb";
-import type { ProjectDocument } from "@/server/db/collections";
-import { getMyWorkDashboard } from "@/server/dashboard/dashboard-service";
+import {
+  authUsersCollection,
+  projectsCollection,
+  type ProjectDocument,
+} from "@/server/db/collections";
+import { getAdminOverview, getMyWorkDashboard } from "@/server/dashboard/dashboard-service";
 
 /**
  * The creator's side of the dashboard, now that nothing is sent by hand.
@@ -58,6 +69,43 @@ describe("the creator's dashboard", () => {
     expect(dashboard.changesRequested.map((entry) => entry.title)).toEqual(["Reopened"]);
     // The list of drafts to send is gone, not left empty.
     expect(dashboard).not.toHaveProperty("draftsToSubmit");
+  });
+
+  it("shows a client nothing from internal review, even where a card still names them", async () => {
+    // Named as an internal reviewer, then made a client: the card still lists
+    // them, and the dashboard must not hand a client the internal queue for it.
+    const switched = await addProjectMember(project, ["client_reviewer"]);
+    const video = await makeVideo(project, {
+      createdBy: creator.userId,
+      internalReviewerIds: [switched.userId],
+      title: "Internal",
+    });
+    await makeVersion(project, video, {
+      uploadedBy: creator.userId,
+      workflowStatus: "pending_internal_review",
+    });
+
+    expect((await getMyWorkDashboard(as(switched))).internalReview).toEqual([]);
+  });
+
+  it("gives an administrator of the installation the overview of every project", async () => {
+    // Member of none of them. The overview counted only the projects they had
+    // been made admin of, so it was empty or missing for the one account that
+    // runs them all (D147).
+    await makeProject((await makeOwner()).userId, "Another");
+    const admin = new ObjectId().toHexString();
+    await nameUser(admin, "Admin");
+    const users = await authUsersCollection();
+    await users.updateOne({ _id: ObjectId.createFromHexString(admin) } as never, {
+      $set: { isAdmin: true },
+    });
+    const total = await (await projectsCollection()).countDocuments({ status: "active" });
+
+    expect((await getAdminOverview(as({ userId: admin, roles: [] }))).projects.active).toBe(total);
+    // Whoever runs one project still sees that one.
+    expect((await getAdminOverview(as({ userId: owner.userId, roles: [] }))).projects.active).toBe(
+      1,
+    );
   });
 
   it("puts a version that was sent in front of the reviewer, not back with its creator", async () => {

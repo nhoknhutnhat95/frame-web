@@ -10,6 +10,10 @@ import {
   type VideoVersionWorkflowStatus,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
+import {
+  listClientOnlyProjectIds,
+  listProjectIdsWithCapability,
+} from "@/server/permissions/permission-service";
 import type { SessionUser } from "@/server/auth/session";
 
 /**
@@ -66,7 +70,10 @@ const STUCK_MS = 3 * 24 * 60 * 60 * 1000;
 
 interface Scope {
   projectIds: ObjectId[];
-  /** Of those, the ones this person administers. */
+  /**
+   * The ones this person administers: every project, for an administrator of
+   * the installation, member or not (D147).
+   */
   adminProjectIds: ObjectId[];
   clientOnlyProjectIds: Set<string>;
   /**
@@ -79,28 +86,26 @@ interface Scope {
 /**
  * Projects the user can open, and which of them treat them as a client.
  *
- * There is no "all" any more. A workspace administrator used to hold every
- * project at once and the dashboard summed the lot; with the project as the
- * top of the tree, it sums the projects this person is actually in.
+ * The queues are what waits on this person, so they sum the projects they are
+ * actually in, by the roles they were given there. What they administer, and
+ * where they are only a client, are the permission service's answers rather
+ * than a copy of them here: an administrator of the installation runs every
+ * project and is a client in none, which this copy once forgot (D147).
  */
 async function resolveScope(userId: string): Promise<Scope> {
   const members = await projectMembersCollection();
-  const memberships = await members
-    .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
-    .toArray();
-
-  const clientOnly = new Set(
-    memberships
-      .filter((m) => m.roles.length > 0 && m.roles.every((role) => role === "client_reviewer"))
-      .map((m) => m.projectId.toHexString()),
-  );
+  const [memberships, adminProjectIds, clientOnlyProjectIds] = await Promise.all([
+    members
+      .find({ userId, status: "active" }, { projection: { projectId: 1, roles: 1 } })
+      .toArray(),
+    listProjectIdsWithCapability(userId, "project.members.manage"),
+    listClientOnlyProjectIds(userId),
+  ]);
 
   return {
     projectIds: memberships.map((m) => m.projectId),
-    adminProjectIds: memberships
-      .filter((m) => m.roles.includes("project_admin"))
-      .map((m) => m.projectId),
-    clientOnlyProjectIds: clientOnly,
+    adminProjectIds,
+    clientOnlyProjectIds,
     rolesByProject: new Map(memberships.map((m) => [m.projectId.toHexString(), m.roles])),
   };
 }
