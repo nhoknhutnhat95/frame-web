@@ -43,19 +43,31 @@ const KIND_COLOUR: Record<MediaKind, string> = {
  * alone cannot answer "is this the cut or a reference image" — which is exactly
  * what you need to know before opening it. The icon carries it at a glance and
  * the word carries it for anyone the colour does not reach.
+ *
+ * Medium on a thumbnail, where it is read over a picture at a glance; small in
+ * a row, beside a title.
  */
-export function KindTag({ kind, className }: { kind: MediaKind; className?: string }) {
+export function KindTag({
+  kind,
+  size = "sm",
+  className,
+}: {
+  kind: MediaKind;
+  size?: "sm" | "md";
+  className?: string;
+}) {
   const Icon = KIND_ICON[kind];
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5",
-        "text-[10px] leading-none font-medium backdrop-blur-sm",
+        "font-medium backdrop-blur-sm",
+        size === "md" ? "text-xs leading-4" : "text-[10px] leading-none",
         KIND_COLOUR[kind],
         className,
       )}
     >
-      <Icon className="size-3" aria-hidden />
+      <Icon className={size === "md" ? "size-3.5" : "size-3"} aria-hidden />
       {KIND_LABEL[kind]}
     </span>
   );

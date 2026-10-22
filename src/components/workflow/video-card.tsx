@@ -110,6 +110,15 @@ interface VideoCardProps {
   appearance: BoardAppearance;
 }
 
+/**
+ * The facts drawn over a thumbnail — version, kind, open comments, length.
+ *
+ * 12px: they are read over a picture, at a glance, and at 10px they were the
+ * smallest words on the board. One height for all of them, so the corners line
+ * up whichever are showing.
+ */
+const THUMBNAIL_BADGE = "rounded bg-background/85 px-1.5 py-0.5 text-xs";
+
 /** One card per logical video, whatever its version count. */
 /** Length for anything that plays, pixel size for anything that does not. */
 function captionFor(video: VideoSummaryDto): string | null {
@@ -528,7 +537,7 @@ export function VideoCard({
             them survives being drawn over a 56-pixel picture. */}
         <span
           hidden={isList}
-          className="absolute top-1.5 left-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]"
+          className={cn("absolute top-1.5 left-1.5 font-mono", THUMBNAIL_BADGE)}
         >
           v{video.currentVersionNumber}
         </span>
@@ -539,7 +548,7 @@ export function VideoCard({
             that most need telling apart are exactly the ones that have one. */}
         {isList ? null : (
           <span className="absolute top-1.5 right-1.5 flex items-center gap-1">
-            <KindTag kind={video.kind} />
+            <KindTag kind={video.kind} size="md" />
             {isApproved ? (
               <span
                 className="flex size-5 items-center justify-center rounded bg-success text-[var(--background)]"
@@ -547,9 +556,9 @@ export function VideoCard({
                 aria-label={video.isAutoApproved ? "Tự động duyệt" : "Đã duyệt"}
               >
                 {video.isAutoApproved ? (
-                  <Sparkles className="size-3" aria-hidden />
+                  <Sparkles className="size-3.5" aria-hidden />
                 ) : (
-                  <Check className="size-3" aria-hidden />
+                  <Check className="size-3.5" aria-hidden />
                 )}
               </span>
             ) : null}
@@ -557,8 +566,13 @@ export function VideoCard({
         )}
 
         {video.unresolvedFeedbackCount > 0 && !isList ? (
-          <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5 text-[10px] font-medium">
-            <MessageSquare className="size-3 text-warning" aria-hidden />
+          <span
+            className={cn(
+              "absolute bottom-1.5 left-1.5 flex items-center gap-1 font-medium",
+              THUMBNAIL_BADGE,
+            )}
+          >
+            <MessageSquare className="size-3.5 text-warning" aria-hidden />
             {video.unresolvedFeedbackCount}
           </span>
         ) : null}
@@ -567,7 +581,7 @@ export function VideoCard({
                 not. A photograph has no duration, and an empty corner where every
                 other card has a badge reads as missing data. */}
         {sizeCaption && !isList ? (
-          <span className="absolute right-1.5 bottom-1.5 rounded bg-background/85 px-1.5 py-0.5 font-mono text-[10px]">
+          <span className={cn("absolute right-1.5 bottom-1.5 font-mono", THUMBNAIL_BADGE)}>
             {sizeCaption}
           </span>
         ) : null}
