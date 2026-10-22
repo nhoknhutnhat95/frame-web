@@ -191,10 +191,17 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                   )}
                   {audience === "public" ? "Công khai" : "Chỉ nội bộ"}
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-56">
+                {/* As wide as its longest line, so nothing is cut off at the
+                    edge; a menu item never wraps, and at a fixed 224px the
+                    public option's description lost its last letters. Capped
+                    to the screen, where the lines wrap instead. */}
+                <DropdownMenuContent
+                  align="start"
+                  className="w-max max-w-[calc(100vw-2rem)] min-w-56"
+                >
                   <DropdownMenuItem onSelect={() => onAudienceChange("internal")}>
                     <Lock aria-hidden />
-                    <div className="flex flex-col">
+                    <div className="flex min-w-0 flex-col whitespace-normal">
                       <span>Chỉ nội bộ</span>
                       <span className="text-xs text-muted-foreground">
                         Chỉ đội nội bộ nhìn thấy
@@ -203,7 +210,7 @@ export const CommentComposer = forwardRef<ComposerHandle, CommentComposerProps>(
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => onAudienceChange("public")}>
                     <Globe aria-hidden />
-                    <div className="flex flex-col">
+                    <div className="flex min-w-0 flex-col whitespace-normal">
                       <span>Công khai</span>
                       <span className="text-xs text-muted-foreground">
                         Hiện trên các link chia sẻ công khai
