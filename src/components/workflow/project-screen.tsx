@@ -62,8 +62,6 @@ interface ProjectScreenProps {
   canDeleteOwnDraft: boolean;
   canRate: boolean;
   viewerId: string | null;
-  defaultInternalReviewerIds: string[];
-  defaultClientReviewerIds: string[];
 }
 
 export function ProjectScreen(props: ProjectScreenProps) {
@@ -205,8 +203,6 @@ export function ProjectScreen(props: ProjectScreenProps) {
         canAdministerVideos={props.canAdministerVideos}
         canDeleteOwnDraft={props.canDeleteOwnDraft}
         canRate={props.canRate}
-        defaultInternalReviewerIds={props.defaultInternalReviewerIds}
-        defaultClientReviewerIds={props.defaultClientReviewerIds}
         onCreateVideo={() => {
           setVersionFor(null);
           setDialogOpen(true);

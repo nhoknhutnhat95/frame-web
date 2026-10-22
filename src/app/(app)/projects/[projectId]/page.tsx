@@ -167,8 +167,6 @@ export default async function ProjectPage({
       canAdministerVideos={context.capabilities.has("video.archive")}
       canDeleteOwnDraft={context.capabilities.has("video.deleteOwnDraft")}
       canRate={context.capabilities.has("video.rate")}
-      defaultInternalReviewerIds={context.project.defaultInternalReviewerIds ?? []}
-      defaultClientReviewerIds={context.project.defaultClientReviewerIds ?? []}
     />
   );
 }

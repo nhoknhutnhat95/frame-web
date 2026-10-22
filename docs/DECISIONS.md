@@ -4758,3 +4758,25 @@ the guest's wording each swapped, the quote across lines or never cut, the
 clock note dropped, either route announcing nothing, the route dropping the
 first answer or calling a client the team — each turned a test red.
 The full E2E suite ran on top.
+
+## D150 — Default reviewers, hidden for now
+
+**The ask.** The "Người duyệt mặc định" section in a project's settings: "ẩn
+đi, chưa cần".
+
+**What changed.** The section is gone from the settings tab, and the page no
+longer hands the tab the defaults. Nothing else moved. Each card still names
+its reviewers in its own settings; a card that names nobody leaves each stage
+to everyone holding the role, which is where new content starts on a project
+that never saved defaults; and the server is as it was — the project still
+stores defaults, and an upload still takes any saved before the section was
+hidden.
+
+**Judgement call.** Hidden, not removed. Defaults saved earlier keep applying,
+out of sight now; switching them off as well would change how uploads work,
+which was not asked. Bringing the section back is reverting the commit that
+hid it.
+
+**Tested.** The settings tab renders without the section, its two pickers and
+its button, and with the tags and the project's own section; a mutation
+putting the heading back turned it red.

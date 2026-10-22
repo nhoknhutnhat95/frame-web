@@ -78,8 +78,6 @@ interface ProjectTabsProps {
   canDeleteOwnDraft: boolean;
   canRate: boolean;
   viewerId: string | null;
-  defaultInternalReviewerIds: string[];
-  defaultClientReviewerIds: string[];
   onCreateVideo?: () => void;
   /** Opens the upload dialog already aimed at one video. */
   onUploadVersion?: (video: VideoSummaryDto) => void;
@@ -308,8 +306,6 @@ export function ProjectTabs(props: ProjectTabsProps) {
           canArchiveProject={props.canArchiveProject}
           canDeleteProject={props.canDeleteProject}
           tags={props.tags}
-          defaultInternalReviewerIds={props.defaultInternalReviewerIds}
-          defaultClientReviewerIds={props.defaultClientReviewerIds}
         />
       ) : null}
     </div>

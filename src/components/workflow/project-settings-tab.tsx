@@ -14,18 +14,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ReviewerPicker } from "@/components/workflow/reviewer-picker";
 import { DeleteProjectDialog } from "@/components/projects/project-dialogs";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import type { TagSummaryDto } from "@/types/workflow-dto";
 
 /**
- * Project settings: tags, default reviewers, and the project itself.
+ * Project settings: tags, and the project itself.
  *
- * Defaults matter because the upload form does not ask for reviewers: a video
- * created by dropping a file onto the project takes them from here, so leaving
- * them empty means nobody gets told there is something to review.
+ * Default reviewers had a section here as well; it is hidden until it is
+ * wanted (D150). A card names its reviewers in its own settings, and one that
+ * names nobody leaves each stage to everyone holding the role. Defaults saved
+ * before it was hidden still apply to new content: the server is unchanged.
  *
  * Archiving and deleting live here as well as on the projects list. They were
  * only on the list, which meant the way to put a project away was to leave it
@@ -53,8 +53,6 @@ interface ProjectSettingsTabProps {
   /** What the delete confirmation has to name out loud. */
   assetCount: number;
   tags: TagSummaryDto[];
-  defaultInternalReviewerIds: string[];
-  defaultClientReviewerIds: string[];
   canArchiveProject: boolean;
   canDeleteProject: boolean;
 }
@@ -65,8 +63,6 @@ export function ProjectSettingsTab({
   isArchived,
   assetCount,
   tags,
-  defaultInternalReviewerIds,
-  defaultClientReviewerIds,
   canArchiveProject,
   canDeleteProject,
 }: ProjectSettingsTabProps) {
@@ -84,33 +80,6 @@ export function ProjectSettingsTab({
   const [isArchivingProject, setIsArchivingProject] = useState(false);
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeletingProject, setIsDeletingProject] = useState(false);
-
-  const [internalDefaults, setInternalDefaults] = useState(defaultInternalReviewerIds);
-  const [clientDefaults, setClientDefaults] = useState(defaultClientReviewerIds);
-  const [isSavingDefaults, setIsSavingDefaults] = useState(false);
-
-  const defaultsChanged =
-    internalDefaults.join(",") !== defaultInternalReviewerIds.join(",") ||
-    clientDefaults.join(",") !== defaultClientReviewerIds.join(",");
-
-  async function saveDefaults() {
-    setIsSavingDefaults(true);
-    try {
-      await apiFetch(`/api/projects/${projectId}`, {
-        method: "PATCH",
-        body: {
-          defaultInternalReviewerIds: internalDefaults,
-          defaultClientReviewerIds: clientDefaults,
-        },
-      });
-      toast.success("Đã lưu người duyệt mặc định");
-      router.refresh();
-    } catch (error) {
-      toast.error(messageFor(error, "Không lưu được các mặc định đó"));
-    } finally {
-      setIsSavingDefaults(false);
-    }
-  }
 
   async function createTag() {
     const trimmed = name.trim();
@@ -208,42 +177,6 @@ export function ProjectSettingsTab({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-      <section className="mb-10 max-w-2xl">
-        <h3 className="mb-1 text-sm font-medium">Người duyệt mặc định</h3>
-        <p className="mb-4 text-xs text-muted-foreground">
-          Nội dung mới sẽ bắt đầu với những người duyệt này. Chỉ chọn được người đã giữ đúng vai trò
-          trong dự án, và đổi mặc định không ảnh hưởng tới nội dung đã có.
-        </p>
-
-        <div className="mb-3 grid gap-3 sm:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="default-internal-reviewers">Người duyệt nội bộ</Label>
-            <ReviewerPicker
-              id="default-internal-reviewers"
-              projectId={projectId}
-              role="internal_reviewer"
-              value={internalDefaults}
-              onChange={setInternalDefaults}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="default-client-reviewers">Khách duyệt</Label>
-            <ReviewerPicker
-              id="default-client-reviewers"
-              projectId={projectId}
-              role="client_reviewer"
-              value={clientDefaults}
-              onChange={setClientDefaults}
-            />
-          </div>
-        </div>
-
-        <Button onClick={saveDefaults} disabled={!defaultsChanged || isSavingDefaults}>
-          {isSavingDefaults ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          Lưu mặc định
-        </Button>
-      </section>
-
       <section className="max-w-2xl">
         <h3 className="mb-1 text-sm font-medium">Thẻ</h3>
         <p className="mb-4 text-xs text-muted-foreground">
