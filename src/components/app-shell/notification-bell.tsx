@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
@@ -17,9 +18,20 @@ import type { NotificationSummaryDto } from "@/types/workflow-dto";
  *
  * Polls every 20 seconds while the tab is visible and stops when it is hidden,
  * which is enough for Phase 2 and costs nothing when nobody is looking.
+ *
+ * What arrives while the app is open is also said once, as a toast in the
+ * bottom-right corner that goes by itself — a number on a bell in the rail is
+ * easy to miss. What was already waiting when the page opened is not: that is
+ * the bell's to show, not a burst of toasts every time the app is opened.
  */
 
 const POLL_INTERVAL_MS = 20_000;
+
+/** How long a new notification's toast stays before it goes by itself. */
+export const NOTIFICATION_TOAST_MS = 6_000;
+
+/** More than this many at once arrive as one toast rather than a stack. */
+export const TOASTS_ONE_BY_ONE = 3;
 
 export function NotificationBell() {
   const router = useRouter();
@@ -27,6 +39,67 @@ export function NotificationBell() {
   const [items, setItems] = useState<NotificationSummaryDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
+  // Every notification already shown or already said. Null until the first
+  // answer, which only fills it: nothing that was waiting is announced.
+  const known = useRef<Set<string> | null>(null);
+
+  const markRead = useCallback(async (notification: NotificationSummaryDto) => {
+    setItems((current) =>
+      current.map((entry) => (entry.id === notification.id ? { ...entry, isRead: true } : entry)),
+    );
+    setUnreadCount((count) => Math.max(0, count - (notification.isRead ? 0 : 1)));
+    await apiFetch(`/api/notifications/${notification.id}`, {
+      method: "PATCH",
+      body: { isRead: true },
+    }).catch(() => undefined);
+  }, []);
+
+  const openNotification = useCallback(
+    async (notification: NotificationSummaryDto) => {
+      await markRead(notification);
+      setOpen(false);
+      // /videos/{id} resolves to the real path server-side and re-checks
+      // access; a notification never grants it.
+      router.push(notification.href);
+    },
+    [markRead, router],
+  );
+
+  /** Says what is new since the last answer, once, oldest first. */
+  const announce = useCallback(
+    (latest: NotificationSummaryDto[]) => {
+      if (known.current == null) {
+        known.current = new Set(latest.map((notification) => notification.id));
+        return;
+      }
+      const seen = known.current;
+      const fresh = latest
+        .filter((notification) => !notification.isRead && !seen.has(notification.id))
+        .reverse();
+      for (const notification of latest) seen.add(notification.id);
+      if (fresh.length === 0) return;
+
+      if (fresh.length > TOASTS_ONE_BY_ONE) {
+        toast(`${fresh.length} thông báo mới`, {
+          description: "Mở chuông để xem từng cái.",
+          icon: <Bell className="size-4" aria-hidden />,
+          duration: NOTIFICATION_TOAST_MS,
+          action: { label: "Xem", onClick: () => setOpen(true) },
+        });
+        return;
+      }
+      for (const notification of fresh) {
+        toast(notification.title, {
+          id: `notification-${notification.id}`,
+          description: notification.body,
+          icon: <Bell className="size-4" aria-hidden />,
+          duration: NOTIFICATION_TOAST_MS,
+          action: { label: "Xem", onClick: () => void openNotification(notification) },
+        });
+      }
+    },
+    [openNotification],
+  );
 
   const refresh = useCallback(async () => {
     try {
@@ -36,23 +109,13 @@ export function NotificationBell() {
       }>(`/api/notifications?limit=12`);
       setItems(page.items);
       setUnreadCount(page.unreadCount);
+      announce(page.items);
     } catch {
       // A failed poll is not worth interrupting anyone for.
     }
-  }, []);
+  }, [announce]);
 
   useVisiblePoll(refresh, POLL_INTERVAL_MS);
-
-  async function markRead(notification: NotificationSummaryDto) {
-    setItems((current) =>
-      current.map((entry) => (entry.id === notification.id ? { ...entry, isRead: true } : entry)),
-    );
-    setUnreadCount((count) => Math.max(0, count - (notification.isRead ? 0 : 1)));
-    await apiFetch(`/api/notifications/${notification.id}`, {
-      method: "PATCH",
-      body: { isRead: true },
-    }).catch(() => undefined);
-  }
 
   async function markAllRead() {
     setIsLoading(true);
@@ -110,13 +173,7 @@ export function NotificationBell() {
                 <li key={notification.id}>
                   <button
                     type="button"
-                    onClick={async () => {
-                      await markRead(notification);
-                      setOpen(false);
-                      // /videos/{id} resolves to the real path server-side and
-                      // re-checks access; a notification never grants it.
-                      router.push(notification.href);
-                    }}
+                    onClick={() => void openNotification(notification)}
                     className={cn(
                       "w-full px-3 py-2.5 text-left transition-colors duration-150 hover:bg-panel-elevated focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
                       !notification.isRead && "bg-primary/5",
