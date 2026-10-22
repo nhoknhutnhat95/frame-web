@@ -4517,3 +4517,34 @@ again, members of other projects refused, the marks or "đ" kept, the whole
 phrase needed rather than each word, and, in builds, the route asking nobody,
 a member offered, the search blind to marks, picking writing nothing — each
 turned a test red.
+
+## D146 — A project's menu on right-click
+
+**The ask.** Right-clicking a project on the projects page should offer what
+its `⋯` button offers: rename, archive, delete.
+
+**What it is now.** The card in the grid and the row in the list both open, on
+right-click, the same menu as their `⋯` button, headed with the project's name
+because it opens wherever the pointer was. The list is built once
+(`projectActions`) and rendered by both menus through `CardActionList`, as the
+board's cards already do, so the two cannot drift. While either menu is open
+the card's cover is outlined, or the row stays lit, so it is plain which
+project it is about. Somebody who may change nothing about a project gets no
+menu from either, and right-clicking it still gives the browser's own.
+
+**What right-click no longer gives.** The browser's menu on the card's link —
+"open in new tab" and the like — is replaced where a menu of ours appears.
+Ctrl-click and middle-click still open a new tab. The board's video cards made
+up for it with "Mở ở tab mới"; this menu holds exactly the `⋯` button's rows,
+as asked.
+
+**Tested.** Without E2E, at the user's word that small things need none:
+Vitest with jsdom. The list: rename, archive and delete for full rights;
+"Khôi phục" for an archived project; nothing the viewer may not do, and
+nothing at all without rights; each action handed the project it was opened
+on. The card and the row: right-click opens the menu named for the project
+with the three rows, and picking one acts; the `⋯` button opens the same rows;
+a project nobody may change opens nothing of ours. Mutations — an archived
+project offered archiving, delete or edits without the right, rename handed
+nothing, no right-click menu, an empty one, the menu unnamed, the card or the
+row left unwrapped, the button dropping a row — each turned a test red.

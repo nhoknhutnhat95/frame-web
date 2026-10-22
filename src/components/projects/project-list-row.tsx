@@ -1,118 +1,95 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Archive, ArchiveRestore, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import {
+  ProjectActionsButton,
+  ProjectContextMenu,
+  projectActions,
+  type ProjectCardActions,
+} from "@/components/projects/project-actions";
 import { ACCENT_CLASS } from "@/lib/constants";
 import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
-import type { ProjectCardActions } from "@/components/projects/project-card";
 import type { ProjectDto } from "@/types/dto";
 
 interface ProjectListRowProps extends ProjectCardActions {
   project: ProjectDto;
 }
 
-export function ProjectListRow({
-  project,
-  onRename,
-  onArchiveToggle,
-  onDelete,
-  canEdit,
-  canDelete,
-}: ProjectListRowProps) {
+export function ProjectListRow({ project, ...handlers }: ProjectListRowProps) {
   const isArchived = project.status === "archived";
-  const hasMenu = canEdit || canDelete;
+  const actions = projectActions(project, handlers);
+  // Either menu keeps the row lit, so it is plain which one it is about.
+  const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <div className="flex items-center gap-4 px-4 py-3 transition-colors duration-150 hover:bg-panel">
-      <Link
-        href={`/projects/${project.id}`}
-        className="flex min-w-0 flex-1 items-center gap-4 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    <ProjectContextMenu project={project} actions={actions} onOpenChange={setMenuOpen}>
+      <div
+        className={cn(
+          "flex items-center gap-4 px-4 py-3 transition-colors duration-150 hover:bg-panel",
+          menuOpen && "bg-panel",
+        )}
       >
-        <span
-          className={cn(
-            "relative h-10 w-14 shrink-0 overflow-hidden rounded-md",
-            !project.coverPosterUrl && ACCENT_CLASS[project.accent],
-            project.coverPosterUrl && "bg-panel-elevated",
-          )}
+        <Link
+          href={`/projects/${project.id}`}
+          className="flex min-w-0 flex-1 items-center gap-4 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          {project.coverPosterUrl ? (
-            <Image
-              src={project.coverPosterUrl}
-              alt=""
-              fill
-              sizes="56px"
-              className="object-cover"
-              loading="lazy"
-              unoptimized
-            />
-          ) : null}
-        </span>
-
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate text-sm font-medium">{project.name}</span>
-            {isArchived ? (
-              <Badge variant="secondary" className="text-[10px]">
-                Đã lưu trữ
-              </Badge>
+          <span
+            className={cn(
+              "relative h-10 w-14 shrink-0 overflow-hidden rounded-md",
+              !project.coverPosterUrl && ACCENT_CLASS[project.accent],
+              project.coverPosterUrl && "bg-panel-elevated",
+            )}
+          >
+            {project.coverPosterUrl ? (
+              <Image
+                src={project.coverPosterUrl}
+                alt=""
+                fill
+                sizes="56px"
+                className="object-cover"
+                loading="lazy"
+                unoptimized
+              />
             ) : null}
           </span>
-          {project.description ? (
-            <span className="block truncate text-xs text-muted-foreground">
-              {project.description}
+
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="truncate text-sm font-medium">{project.name}</span>
+              {isArchived ? (
+                <Badge variant="secondary" className="text-[10px]">
+                  Đã lưu trữ
+                </Badge>
+              ) : null}
             </span>
-          ) : null}
-        </span>
-
-        <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">
-          {project.assetCount} video
-        </span>
-        <span className="hidden w-32 shrink-0 text-xs text-muted-foreground md:block">
-          Sửa <RelativeTime value={project.updatedAt} />
-        </span>
-      </Link>
-
-      {hasMenu ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-panel-elevated hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            aria-label={`Thao tác với ${project.name}`}
-          >
-            <MoreHorizontal className="size-4" aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
-            {canEdit ? (
-              <>
-                <DropdownMenuItem onSelect={() => onRename(project)}>
-                  <Pencil aria-hidden />
-                  Đổi tên
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => onArchiveToggle(project)}>
-                  {isArchived ? <ArchiveRestore aria-hidden /> : <Archive aria-hidden />}
-                  {isArchived ? "Khôi phục" : "Lưu trữ"}
-                </DropdownMenuItem>
-              </>
+            {project.description ? (
+              <span className="block truncate text-xs text-muted-foreground">
+                {project.description}
+              </span>
             ) : null}
-            {canEdit && canDelete ? <DropdownMenuSeparator /> : null}
-            {canDelete ? (
-              <DropdownMenuItem variant="destructive" onSelect={() => onDelete(project)}>
-                <Trash2 aria-hidden />
-                Xoá
-              </DropdownMenuItem>
-            ) : null}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-    </div>
+          </span>
+
+          <span className="hidden w-24 shrink-0 text-xs text-muted-foreground sm:block">
+            {project.assetCount} video
+          </span>
+          <span className="hidden w-32 shrink-0 text-xs text-muted-foreground md:block">
+            Sửa <RelativeTime value={project.updatedAt} />
+          </span>
+        </Link>
+
+        {actions.length > 0 ? (
+          <ProjectActionsButton
+            project={project}
+            actions={actions}
+            className="size-7"
+            onOpenChange={setMenuOpen}
+          />
+        ) : null}
+      </div>
+    </ProjectContextMenu>
   );
 }
