@@ -4,6 +4,9 @@ import { useState } from "react";
 import {
   Check,
   ChevronUp,
+  Clapperboard,
+  Clock,
+  Film,
   Maximize,
   Minimize,
   Pause,
@@ -12,6 +15,7 @@ import {
   Volume1,
   Volume2,
   VolumeX,
+  type LucideIcon,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -41,6 +45,15 @@ const TIME_FORMAT_LABEL: Record<TimeFormat, string> = {
   frames: "Khung hình",
   standard: "Thường",
   timecode: "Timecode",
+};
+
+/** A picture for each way of reading the time, beside its name. */
+export const TIME_FORMAT_ICON: Record<TimeFormat, LucideIcon> = {
+  // A count of frames: the strip they come on.
+  frames: Film,
+  standard: Clock,
+  // What a slate shows, and where timecode comes from on a shoot.
+  timecode: Clapperboard,
 };
 
 interface VideoControlsProps {
@@ -229,18 +242,23 @@ export function VideoControls({
                 <DropdownMenuContent align="center" side="top">
                   <DropdownMenuLabel>Kiểu hiển thị thời gian</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  {TIME_FORMATS.map((format) => (
-                    <DropdownMenuItem key={format} onSelect={() => onTimeFormatChange(format)}>
-                      <Check
-                        className={cn(
-                          "size-4",
-                          timeFormat === format ? "opacity-100" : "opacity-0",
-                        )}
-                        aria-hidden
-                      />
-                      {TIME_FORMAT_LABEL[format]}
-                    </DropdownMenuItem>
-                  ))}
+                  {TIME_FORMATS.map((format) => {
+                    const Icon = TIME_FORMAT_ICON[format];
+                    return (
+                      <DropdownMenuItem key={format} onSelect={() => onTimeFormatChange(format)}>
+                        <Icon aria-hidden />
+                        {TIME_FORMAT_LABEL[format]}
+                        {/* At the end, so the pictures keep one column. */}
+                        <Check
+                          className={cn(
+                            "ml-auto size-4",
+                            timeFormat === format ? "opacity-100" : "opacity-0",
+                          )}
+                          aria-hidden
+                        />
+                      </DropdownMenuItem>
+                    );
+                  })}
                 </DropdownMenuContent>
               </DropdownMenu>
 
