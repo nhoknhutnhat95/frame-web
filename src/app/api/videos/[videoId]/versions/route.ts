@@ -1,7 +1,7 @@
 import { assertCan, requireVideoContext } from "@/server/permissions/permission-service";
 import { listVersions } from "@/server/videos/version-service";
 import { serializeVersion } from "@/server/videos/video-service";
-import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { clientViewOf, hasReachedClient } from "@/server/workflow/transition-policy";
 import { resolveUserNames } from "@/server/db/users";
 import { handleRouteError, jsonOk } from "@/server/http/respond";
 
@@ -16,9 +16,12 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/videos/[vid
     assertCan(context, "video.view");
 
     const all = await listVersions(context.video._id);
-    const visible = context.isClientReviewerOnly
-      ? all.filter((version) => isClientVisibleStatus(version.workflowStatus))
-      : all;
+    const visible = context.isClientReviewerOnly ? all.filter(hasReachedClient) : all;
+    // For a client, current is the newest they have had (D148).
+    const view = context.isClientReviewerOnly ? clientViewOf(visible) : null;
+    const clientView = view
+      ? { versionId: view.version._id, isBeingRevised: view.isBeingRevised }
+      : null;
 
     const names = await resolveUserNames(visible.map((version) => version.uploadedBy));
 
@@ -26,6 +29,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/videos/[vid
       items: visible.map((version) =>
         serializeVersion(version, context.video, {
           uploadedByName: names.get(version.uploadedBy) ?? null,
+          clientView,
         }),
       ),
     });

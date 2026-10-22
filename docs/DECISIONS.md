@@ -4595,3 +4595,71 @@ the capability, the projects page asking about nothing, the overview or the
 dashboard's client-only rule read from membership again — each turned a test
 red. The last needed a test of its own: a client still named on a card was the
 only place that rule was visible.
+
+## D148 — The client keeps what they asked changes on
+
+**The ask.** A client asks for changes on a version; the team uploads a new
+one; the old one vanishes for the client until the new one reaches them.
+"Không ổn lắm" — the user proposed that the client keep seeing the version they
+asked changes on, and be told it is being revised ("đang sửa") while the new
+one has not passed internal review. Asked whether the client may go on
+commenting on it meanwhile, the answer was yes.
+
+**What it was.** Every client-facing check asked one question of the video's
+newest version: is its status one a client may see? Once a new version was
+uploaded it was the newest, it was in internal review, and the answer was no —
+for the whole video. The card left the client's board, the link answered
+"không tìm thấy", and the version they had been reviewing went with it.
+
+**What it is now.** A client is shown the newest version that reached them.
+While a newer one is with the team — in internal review, or sent back there —
+that is the version they asked changes on: on their board, on the review page
+and in the versions list, marked "Đang sửa" where its status would be, with a
+line above the player saying the team is revising it and the new one will
+appear when it is ready for them. They may comment on it, and the team is told
+when they do: whoever uploaded the newest version, and whoever made the card,
+get "Khách góp ý thêm". Nothing of the newer version reaches them — not its
+number, its file, its size or its status — until it passes internal review,
+when the card moves to it and both versions are in their list, as before. A
+version an admin reopens after the client approved it reads the same way.
+
+**A leak closed on the way.** "Superseded" counted as client-visible, whatever
+the version had been before it was replaced. A cut the internal reviewers
+turned down, then replaced, became visible to the client the moment its
+successor reached them — in the versions list, and by its URL. Whether a client
+has had a version is now read from the record of its hand-off: live at the
+client's stage by its status, and replaced or reopened only if it was ever
+handed to them. One rule, used by every door a client knocks on — the video,
+one version, its files, folders, search and scripts — where the old one was
+copied into eleven places.
+
+**What did not move.** Nothing changes for the team, who see the newest version
+as ever. A video nothing of which ever reached the client stays out of their
+sight entirely. Their dashboard's queue of things to decide is unchanged: a
+version being revised has nothing in it for them to decide.
+
+**Tested.** The rule: what reached a client, by status and hand-off, for every
+status; the version a client stands on, and when it is being revised. The
+doors, with a client's session: the video and the version they asked changes
+on open while the team revises, the newer version and its files answer 404, a
+version replaced before it reached them answers 404, a video nothing of which
+reached them answers 404; their comment on the version being revised is taken
+and the team is told. The listings: a client's card stands on the version they
+had, with its number, size and versions list and nothing of the newer one, and
+moves on once the newer one reaches them; a version never sent is left out of
+their list even when replaced; a video they never had is not on their board;
+a reopened version reads as being revised; a folder counts the one being
+revised and not one they never had; search finds it by the version they have.
+The team is told of a comment on a version being revised and not of one on a
+version still in front of the client. The capabilities: their own version is
+not an old one to them, so the comment box stays; an earlier one still is; the
+team's newest is theirs as before. The screen: "Đang sửa" on the card with the
+line saying the team has it, the note above the player, and the card in their
+queue among the changes they asked for. Mutations — every superseded version
+the client's, a reopened one not theirs, nothing ever being revised, the video
+judged by its newest version, files ignoring the hand-off, any version opening,
+the client's list unfiltered, the card on the newest version, versions current
+by the card's pointer, old judged by that pointer, folders counting what never
+reached them, search by the newest, the team told of every client comment or
+never told, the badge, the note, the queue and the card's line each ignoring
+the revision — each turned a test red. The full E2E suite ran on top.

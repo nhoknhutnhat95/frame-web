@@ -9,7 +9,7 @@ import {
 import { idToString, serializeAsset } from "@/server/db/serialize";
 import { mediaKindOf } from "@/lib/media-kind";
 import { resolveScriptSourceFor } from "@/server/script/script-link";
-import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { hasReachedClient } from "@/server/workflow/transition-policy";
 import type { ScriptSourceDto } from "@/types/workflow-dto";
 
 /**
@@ -52,7 +52,7 @@ export async function scriptSourceFor(
     // A client reviewer sees a script only once it has reached them. Opening a
     // panel onto an internal draft would disclose it just as surely as showing
     // the document itself would.
-    if (options.clientOnly && !isClientVisibleStatus(script.workflowStatus)) continue;
+    if (options.clientOnly && !hasReachedClient(script)) continue;
 
     const videos = await videosCollection();
     const card = await videos.findOne({ _id: script.videoId }, { projection: { title: 1 } });

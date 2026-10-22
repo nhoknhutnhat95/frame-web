@@ -37,7 +37,7 @@ import { idToString, serializeAsset } from "@/server/db/serialize";
 import { resolveUserNames } from "@/server/db/users";
 import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
-import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { clientViewOf, hasReachedClient } from "@/server/workflow/transition-policy";
 import { NO_RATING, ratingsFor, type RatingSummary } from "@/server/videos/rating-service";
 import type { AssetDto } from "@/types/dto";
 
@@ -82,6 +82,12 @@ export interface VideoDto {
   approvedVersionId: string | null;
   approvedVersionNumber: number | null;
   workflowStatus: VideoVersionWorkflowStatus | null;
+  /**
+   * For a client: the version they are shown is one the team is now revising,
+   * so the card says "Đang sửa" rather than the version's own status (D148).
+   * Always false for anybody else, who sees the newest version itself.
+   */
+  isBeingRevised: boolean;
   /** What the current version is: a video, a sound, or a picture. */
   kind: MediaKind;
   posterUrl: string | null;
@@ -303,11 +309,6 @@ export async function listVideos(
     items = items.filter(
       (video) =>
         video.workflowStatus != null && input.workflowStatuses!.includes(video.workflowStatus),
-    );
-  }
-  if (input.clientVisibleOnly) {
-    items = items.filter(
-      (video) => video.workflowStatus != null && isClientVisibleStatus(video.workflowStatus),
     );
   }
 
@@ -580,22 +581,9 @@ async function decorateVideos(
     options.viewer?.userId,
   );
 
-  const assetIds = videos
-    .flatMap((video) => [video.currentAssetId, video.approvedAssetId])
-    .filter((id): id is ObjectId => id != null);
-
-  const versionDocs = assetIds.length
-    ? ((await assets.find({ _id: { $in: assetIds } }).toArray()) as AssetVersionDocument[])
-    : [];
-  const versionById = new Map(versionDocs.map((doc) => [doc._id.toHexString(), doc]));
-
-  const currentIds = videos
-    .map((video) => video.currentAssetId)
-    .filter((id): id is ObjectId => id != null);
-
-  // One pass over every version of everything on this page, doing two jobs:
-  // the disk a video occupies, and the list of versions a card can offer to
-  // download. Every version counts towards the size, not just the current one.
+  // One pass over every version of everything on this page, doing three jobs:
+  // the disk a video occupies, the list of versions a card can offer to
+  // download, and — for a client — which version they are shown at all.
   const versionRows = (await assets
     .find(
       { videoId: { $in: videos.map((video) => video._id) }, status: { $ne: "deleted" } },
@@ -607,6 +595,7 @@ async function decorateVideos(
           byteSize: 1,
           status: 1,
           workflowStatus: 1,
+          clientSubmittedAt: 1,
           createdAt: 1,
           kind: 1,
           mimeType: 1,
@@ -615,7 +604,10 @@ async function decorateVideos(
     )
     .sort({ _id: -1 })
     .toArray()) as unknown as Array<
-    Pick<AssetVersionDocument, "_id" | "videoId" | "versionNumber" | "workflowStatus"> & {
+    Pick<
+      AssetVersionDocument,
+      "_id" | "videoId" | "versionNumber" | "workflowStatus" | "clientSubmittedAt"
+    > & {
       byteSize: number;
       kind?: MediaKind | null;
       mimeType?: string;
@@ -624,13 +616,56 @@ async function decorateVideos(
     }
   >;
 
-  const bytesByVideo = new Map<string, number>();
+  // A client reads a video through the versions that reached them and no
+  // other: its size, its list of versions and the one it stands on are all
+  // theirs, so nothing on the card counts a cut the team still holds (D148).
   const versionsByVideo = new Map<string, typeof versionRows>();
   for (const row of versionRows) {
+    if (options.clientOnly && !hasReachedClient(row)) continue;
     const key = row.videoId.toHexString();
-    bytesByVideo.set(key, (bytesByVideo.get(key) ?? 0) + (row.byteSize ?? 0));
     versionsByVideo.set(key, [...(versionsByVideo.get(key) ?? []), row]);
   }
+  const bytesByVideo = new Map(
+    [...versionsByVideo].map(([key, rows]) => [
+      key,
+      rows.reduce((total, row) => total + (row.byteSize ?? 0), 0),
+    ]),
+  );
+
+  // The version each card stands on: the newest for the team, and for a client
+  // the newest that reached them — the one being revised, while a newer one is
+  // still with the team. A client with none has no card here at all.
+  const shown = new Map<string, { id: ObjectId; isBeingRevised: boolean } | null>(
+    videos.map((video) => {
+      const key = video._id.toHexString();
+      if (!options.clientOnly) {
+        return [
+          key,
+          video.currentAssetId ? { id: video.currentAssetId, isBeingRevised: false } : null,
+        ];
+      }
+      const view = clientViewOf(versionsByVideo.get(key) ?? []);
+      return [key, view ? { id: view.version._id, isBeingRevised: view.isBeingRevised } : null];
+    }),
+  );
+  const visibleVideos = options.clientOnly
+    ? videos.filter((video) => shown.get(video._id.toHexString()) != null)
+    : videos;
+
+  const currentIds = visibleVideos
+    .map((video) => shown.get(video._id.toHexString())?.id)
+    .filter((id): id is ObjectId => id != null);
+
+  const assetIds = [
+    ...currentIds,
+    ...visibleVideos
+      .map((video) => video.approvedAssetId)
+      .filter((id): id is ObjectId => id != null),
+  ];
+  const versionDocs = assetIds.length
+    ? ((await assets.find({ _id: { $in: assetIds } }).toArray()) as AssetVersionDocument[])
+    : [];
+  const versionById = new Map(versionDocs.map((doc) => [doc._id.toHexString(), doc]));
 
   // Counted in the query, not filtered after: a client-only member must not
   // learn how much internal discussion a version has, and a badge showing "3"
@@ -682,10 +717,9 @@ async function decorateVideos(
   ]);
   const now = new Date();
 
-  return videos.map((video) => {
-    const current = video.currentAssetId
-      ? versionById.get(video.currentAssetId.toHexString())
-      : undefined;
+  return visibleVideos.map((video) => {
+    const view = shown.get(video._id.toHexString()) ?? null;
+    const current = view ? versionById.get(view.id.toHexString()) : undefined;
     const approved = video.approvedAssetId
       ? versionById.get(video.approvedAssetId.toHexString())
       : undefined;
@@ -705,22 +739,17 @@ async function decorateVideos(
       folderId: video.folderId ? idToString(video.folderId) : null,
       byteSize: bytesByVideo.get(video._id.toHexString()) ?? 0,
       versions: (versionsByVideo.get(video._id.toHexString()) ?? [])
-        // Only what can actually be fetched, and — for a client reviewer —
-        // only what reached the client stage. Listing an internal cut here
+        // Only what can actually be fetched. For a client reviewer the list
+        // already holds only what reached them: listing an internal cut here
         // would disclose it just as surely as showing the cut itself.
-        .filter(
-          (row) =>
-            row.status === "ready" &&
-            (!options.clientOnly ||
-              (row.workflowStatus != null && isClientVisibleStatus(row.workflowStatus))),
-        )
+        .filter((row) => row.status === "ready")
         .map((row) => ({
           id: idToString(row._id),
           versionNumber: row.versionNumber,
           kind: mediaKindOf(row),
           byteSize: row.byteSize ?? 0,
           createdAt: row.createdAt.toISOString(),
-          isCurrent: video.currentAssetId?.equals(row._id) ?? false,
+          isCurrent: view?.id.equals(row._id) ?? false,
           isApproved: video.approvedAssetId?.equals(row._id) ?? false,
         })),
       currentVersionId: current ? idToString(current._id) : null,
@@ -728,6 +757,7 @@ async function decorateVideos(
       approvedVersionId: approved ? idToString(approved._id) : null,
       approvedVersionNumber: approved?.versionNumber ?? null,
       workflowStatus: status,
+      isBeingRevised: view?.isBeingRevised ?? false,
       kind: current ? mediaKindOf(current) : "video",
       posterUrl: current?.posterKey ? `/api/assets/${idToString(current._id)}/poster` : null,
       durationMs: current?.durationMs ?? null,
@@ -769,6 +799,9 @@ export async function getVideoDto(
   options: { clientOnly?: boolean; viewer?: VideoViewer } = {},
 ): Promise<VideoDto> {
   const [dto] = await decorateVideos([video], options);
+  // Only a client can be left with nothing, and a client is turned away from
+  // such a video before it gets here; this is the same answer, said again.
+  if (!dto) throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
   return dto;
 }
 
@@ -976,6 +1009,8 @@ export interface VersionDto extends AssetDto {
   basedOnVersionId: string | null;
   isCurrent: boolean;
   isApproved: boolean;
+  /** For a client: this is the version they are shown, and the team is revising it (D148). */
+  isBeingRevised: boolean;
   /** When it entered internal review, which is what the clock counts from. */
   internalSubmittedAt: string | null;
   /**
@@ -987,11 +1022,22 @@ export interface VersionDto extends AssetDto {
   clientSubmittedAt: string | null;
 }
 
+/** The version a client is shown as the video's own, when the reader is one. */
+export interface ClientViewRef {
+  versionId: ObjectId;
+  isBeingRevised: boolean;
+}
+
 export function serializeVersion(
   version: AssetVersionDocument,
   video: VideoDocument,
-  extra: { uploadedByName?: string | null } = {},
+  extra: { uploadedByName?: string | null; clientView?: ClientViewRef | null } = {},
 ): VersionDto {
+  // Current, for a client, is the version they are shown; the newest may be
+  // one they cannot see (D148).
+  const isCurrent = extra.clientView
+    ? extra.clientView.versionId.equals(version._id)
+    : (video.currentAssetId?.equals(version._id) ?? false);
   return {
     ...serializeAsset(version, extra),
     videoId: idToString(version.videoId),
@@ -1000,8 +1046,9 @@ export function serializeVersion(
     workflowStatus: version.workflowStatus,
     workflowRevision: version.workflowRevision,
     basedOnVersionId: version.basedOnAssetId ? idToString(version.basedOnAssetId) : null,
-    isCurrent: video.currentAssetId?.equals(version._id) ?? false,
+    isCurrent,
     isApproved: video.approvedAssetId?.equals(version._id) ?? false,
+    isBeingRevised: isCurrent && (extra.clientView?.isBeingRevised ?? false),
     internalSubmittedAt: version.internalSubmittedAt?.toISOString() ?? null,
     internalDueAt: internalDueAtOf(version)?.toISOString() ?? null,
     internalApprovedAt: version.internalApprovedAt?.toISOString() ?? null,

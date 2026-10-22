@@ -56,6 +56,15 @@ interface ReviewQueueTabProps {
   videos: VideoSummaryDto[];
 }
 
+/**
+ * Where a row sits in the queue. For a client, a video being revised is still
+ * their request for changes, waiting on its fix (D148); its own status — the
+ * version they see was replaced — belongs to no group of theirs.
+ */
+function shownStatus(video: VideoSummaryDto): WorkflowStatusDto | null {
+  return video.isBeingRevised ? "client_changes_requested" : video.workflowStatus;
+}
+
 export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
   // Null until the browser has a clock of its own, which is what keeps the
   // server-rendered row and the first client render identical.
@@ -74,9 +83,10 @@ export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
   return (
     <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
       {GROUPS.map((group) => {
-        const items = inFlight.filter(
-          (video) => video.workflowStatus && group.statuses.includes(video.workflowStatus),
-        );
+        const items = inFlight.filter((video) => {
+          const shown = shownStatus(video);
+          return shown != null && group.statuses.includes(shown);
+        });
         if (items.length === 0) return null;
         const Icon = group.icon;
 
@@ -137,7 +147,7 @@ export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
                     </span>
 
                     <WorkflowStageTrack
-                      status={video.workflowStatus}
+                      status={shownStatus(video)}
                       className="hidden w-24 shrink-0 lg:flex"
                     />
 
@@ -167,6 +177,7 @@ export function ReviewQueueTab({ projectId, videos }: ReviewQueueTabProps) {
                       <WorkflowStatusBadge
                         status={video.workflowStatus}
                         isAutoApproved={video.isAutoApproved}
+                        isBeingRevised={video.isBeingRevised}
                       />
                     ) : null}
                   </Link>

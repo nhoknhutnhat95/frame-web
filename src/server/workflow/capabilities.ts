@@ -25,8 +25,10 @@ export function workflowCapabilitiesFor(
    */
   current: AssetVersionDocument | null = selected,
 ): WorkflowCapabilitiesDto {
-  const isCurrent =
-    selected != null && (context.video.currentAssetId?.equals(selected._id) ?? false);
+  // Against `current`, not the video's own pointer: for a client that is the
+  // newest version they have had, and the newest may be one they cannot see —
+  // the one they asked changes on is still theirs to comment on (D148).
+  const isCurrent = selected != null && current != null && current._id.equals(selected._id);
 
   return {
     canDecideInternal:

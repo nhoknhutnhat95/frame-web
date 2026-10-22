@@ -1,7 +1,11 @@
 import "server-only";
 import type { ObjectId } from "mongodb";
 import { logger } from "@/lib/logger";
-import { videosCollection } from "@/server/db/collections";
+import {
+  assetsCollection,
+  videosCollection,
+  type AssetVersionDocument,
+} from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
 import { recordActivity } from "@/server/activity/activity-service";
 import { notify } from "@/server/notifications/notification-service";
@@ -77,6 +81,64 @@ export async function recordClientResponse(
   } catch (error) {
     logger.error({
       action: "review.client_response_failed",
+      resourceId: idToString(assetId),
+      resultCode: error instanceof Error ? error.name : "unknown",
+    });
+    return false;
+  }
+}
+
+/**
+ * Tells the team a client added to a version they are already revising (D148).
+ *
+ * A client keeps the version they asked changes on while a newer one is with
+ * the team, and may go on commenting on it. Nothing else would say so: the
+ * round's clock stopped at their first answer, and a note left on a version
+ * the team has moved past is a note nobody reads. So whoever uploaded the
+ * newest version, and whoever made the card, hear of it.
+ *
+ * Best-effort, like the rest of this file: the comment stands either way.
+ */
+export async function recordFeedbackWhileRevised(
+  assetId: ObjectId,
+  clientUserId: string,
+  commentId: string,
+): Promise<boolean> {
+  try {
+    const assets = await assetsCollection();
+    const version = (await assets.findOne({ _id: assetId })) as AssetVersionDocument | null;
+    // Revised, as the client sees it: replaced by a newer version, or reopened.
+    if (
+      !version ||
+      (version.workflowStatus !== "superseded" && version.workflowStatus !== "draft")
+    ) {
+      return false;
+    }
+
+    const videos = await videosCollection();
+    const video = await videos.findOne({ _id: version.videoId });
+    if (!video) return false;
+
+    const newest = video.currentAssetId
+      ? await assets.findOne({ _id: video.currentAssetId }, { projection: { uploadedBy: 1 } })
+      : null;
+
+    await notify({
+      recipientIds: [newest?.uploadedBy ?? version.uploadedBy, video.createdBy],
+      projectId: video.projectId,
+      videoId: video._id,
+      assetId,
+      actorId: clientUserId,
+      type: "review.client_comment",
+      title: "Khách góp ý thêm",
+      body: `Khách vừa góp ý thêm vào v${version.versionNumber} của "${video.title}" trong lúc đội đang sửa.`,
+      href: `/videos/${idToString(video._id)}?version=${idToString(assetId)}`,
+      dedupeKey: `client-feedback-while-revised:${commentId}`,
+    });
+    return true;
+  } catch (error) {
+    logger.error({
+      action: "review.client_feedback_while_revised_failed",
       resourceId: idToString(assetId),
       resultCode: error instanceof Error ? error.name : "unknown",
     });

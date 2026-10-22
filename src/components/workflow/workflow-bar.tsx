@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, History, Loader2, RotateCcw, ShieldAlert, X } from "lucide-react";
+import { Check, History, Loader2, RotateCcw, ShieldAlert, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -180,7 +180,12 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
       <div className="flex flex-wrap items-center gap-3 border-b border-border bg-panel px-4 py-2.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">v{version.versionNumber}</span>
-          <WorkflowStatusBadge status={status} isAutoApproved={isAutoApproved} size="md" />
+          <WorkflowStatusBadge
+            status={status}
+            isAutoApproved={isAutoApproved}
+            isBeingRevised={version.isBeingRevised}
+            size="md"
+          />
           {version.isApproved ? (
             <span className="text-[11px] font-medium text-success">Bản đã duyệt</span>
           ) : null}
@@ -199,9 +204,26 @@ export function WorkflowBar({ version, request, capabilities, videoTitle }: Work
         ) : null}
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {actions.length > 0 ? actions : <NoActions status={status} capabilities={capabilities} />}
+          {actions.length > 0 ? (
+            actions
+          ) : version.isBeingRevised ? null : (
+            <NoActions status={status} capabilities={capabilities} />
+          )}
         </div>
       </div>
+
+      {/* A client's own version, which the team is revising: still theirs to
+          look at and comment on, and this says why nothing newer is here
+          (D148). */}
+      {version.isBeingRevised ? (
+        <div
+          data-testid="being-revised-note"
+          className="flex items-center gap-2 border-b border-warning/20 bg-warning/10 px-4 py-2 text-xs text-warning"
+        >
+          <Wrench className="size-3.5 shrink-0" aria-hidden />
+          Đội làm đang sửa theo góp ý của bạn. Bản mới sẽ hiện ở đây khi sẵn sàng để bạn duyệt.
+        </div>
+      ) : null}
 
       {capabilities.isViewingOldVersion ? (
         <div className="flex items-center gap-2 border-b border-warning/20 bg-warning/10 px-4 py-2 text-xs text-warning">

@@ -13,7 +13,7 @@ import { serializeVersion } from "@/server/videos/video-service";
 import { listDecisions, serializeDecisions } from "@/server/workflow/decision-service";
 import { getLatestRequest, serializeReviewRequest } from "@/server/workflow/review-request-service";
 import { workflowCapabilitiesFor } from "@/server/workflow/capabilities";
-import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { clientViewOf, hasReachedClient } from "@/server/workflow/transition-policy";
 import { listVideos } from "@/server/videos/video-service";
 import { scriptSourceFor } from "@/server/script/script-view";
 import { resolveUserNames } from "@/server/db/users";
@@ -49,25 +49,34 @@ export default async function VideoReviewPage({
 
   const allVersions = await listVersions(context.video._id);
 
-  // A client reviewer only ever sees versions that reached the client stage.
+  // A client reviewer only ever sees versions that were handed to them, and
+  // stands on the newest of those: the one they asked changes on, being
+  // revised, while a newer one is still with the team (D148).
   const versions = context.isClientReviewerOnly
-    ? allVersions.filter((version) => isClientVisibleStatus(version.workflowStatus))
+    ? allVersions.filter(hasReachedClient)
     : allVersions;
+  const clientView = context.isClientReviewerOnly ? clientViewOf(versions) : null;
+  const clientViewRef = clientView
+    ? { versionId: clientView.version._id, isBeingRevised: clientView.isBeingRevised }
+    : null;
 
   if (versions.length === 0) notFound();
+
+  // What counts as current for this reader: the newest version, or for a
+  // client the newest they have had.
+  const currentId = clientView ? clientView.version._id : context.video.currentAssetId;
 
   const requestedVersionId = typeof query.version === "string" ? query.version : null;
   const selected =
     (requestedVersionId && ObjectId.isValid(requestedVersionId)
       ? versions.find((version) => version._id.toHexString() === requestedVersionId)
       : undefined) ??
-    versions.find((version) => context.video.currentAssetId?.equals(version._id)) ??
+    versions.find((version) => currentId?.equals(version._id)) ??
     versions[0];
 
   // Whether a *new* version may be uploaded is a question about the newest one,
   // never about whichever the link happened to open.
-  const current =
-    versions.find((version) => context.video.currentAssetId?.equals(version._id)) ?? null;
+  const current = versions.find((version) => currentId?.equals(version._id)) ?? null;
 
   // Comments belong to the version the reviewer is looking at, never merged.
   const viewer = commentViewerFor(context);
@@ -117,15 +126,17 @@ export default async function VideoReviewPage({
       video={{
         id: context.video._id.toHexString(),
         title: context.video.title,
-        currentVersionId: context.video.currentAssetId?.toHexString() ?? null,
+        currentVersionId: currentId?.toHexString() ?? null,
       }}
       versions={versions.map((version) =>
         serializeVersion(version, context.video, {
           uploadedByName: names.get(version.uploadedBy) ?? null,
+          clientView: clientViewRef,
         }),
       )}
       selectedVersion={serializeVersion(selected, context.video, {
         uploadedByName: names.get(selected.uploadedBy) ?? null,
+        clientView: clientViewRef,
       })}
       comments={comments}
       sourceComments={sourceComments}

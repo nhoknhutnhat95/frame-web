@@ -12,7 +12,7 @@ import {
   type ProjectContext,
 } from "@/server/permissions/permission-service";
 import { getVersion } from "@/server/videos/version-service";
-import { isClientVisibleStatus, mayDecideAtStage } from "@/server/workflow/transition-policy";
+import { hasReachedClient, mayDecideAtStage } from "@/server/workflow/transition-policy";
 
 /**
  * Loads a version together with the permission context for its project.
@@ -44,8 +44,8 @@ export async function requireVersionAccess(assetId: string | ObjectId): Promise<
     "Không tìm thấy nội dung",
   );
 
-  // A client reviewer may only reach versions that got past internal review.
-  if (context.isClientReviewerOnly && !isClientVisibleStatus(version.workflowStatus)) {
+  // A client reviewer may only reach versions that were handed to them.
+  if (context.isClientReviewerOnly && !hasReachedClient(version)) {
     throw notFound(ERROR_CODES.ASSET_NOT_FOUND, "Không tìm thấy nội dung");
   }
 

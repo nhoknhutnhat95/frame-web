@@ -1,4 +1,4 @@
-import { Check, Clock, FileEdit, RotateCcw, Send, Sparkles, Users } from "lucide-react";
+import { Check, Clock, FileEdit, RotateCcw, Send, Sparkles, Users, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WorkflowStatusDto } from "@/types/workflow-dto";
 
@@ -55,10 +55,23 @@ const STATUS_META: Record<
   },
 };
 
+/**
+ * What a client is shown while the team works on a newer version of what they
+ * asked changes on (D148). Not a workflow status of its own: the version they
+ * see is superseded, or reopened, and saying either would tell them less.
+ */
+const BEING_REVISED = {
+  label: "Đang sửa",
+  icon: Wrench,
+  className: "bg-warning/15 text-warning",
+};
+
 interface WorkflowStatusBadgeProps {
   status: WorkflowStatusDto;
   /** Set when the approval came from the deadline worker rather than a person. */
   isAutoApproved?: boolean;
+  /** Set for a client while the team revises the version they are shown. */
+  isBeingRevised?: boolean;
   size?: "sm" | "md";
   className?: string;
 }
@@ -66,16 +79,18 @@ interface WorkflowStatusBadgeProps {
 export function WorkflowStatusBadge({
   status,
   isAutoApproved,
+  isBeingRevised,
   size = "sm",
   className,
 }: WorkflowStatusBadgeProps) {
-  const meta = STATUS_META[status];
-  const Icon = isAutoApproved ? Sparkles : meta.icon;
+  const meta = isBeingRevised ? BEING_REVISED : STATUS_META[status];
+  const isAuto = isAutoApproved && !isBeingRevised;
+  const Icon = isAuto ? Sparkles : meta.icon;
 
   return (
     <span
       data-testid="workflow-status"
-      data-status={isAutoApproved ? "auto_approved" : status}
+      data-status={isBeingRevised ? "being_revised" : isAuto ? "auto_approved" : status}
       className={cn(
         "inline-flex items-center gap-1 rounded-md font-medium whitespace-nowrap",
         size === "sm" ? "px-1.5 py-0.5 text-[11px]" : "px-2 py-1 text-xs",
@@ -84,7 +99,7 @@ export function WorkflowStatusBadge({
       )}
     >
       <Icon className={size === "sm" ? "size-3" : "size-3.5"} aria-hidden />
-      {isAutoApproved ? "Tự động duyệt" : meta.label}
+      {isAuto ? "Tự động duyệt" : meta.label}
     </span>
   );
 }

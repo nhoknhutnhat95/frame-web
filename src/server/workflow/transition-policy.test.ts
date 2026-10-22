@@ -7,7 +7,8 @@ import {
   computeDueAt,
   computeReminderAt,
   evaluateTransition,
-  isClientVisibleStatus,
+  clientViewOf,
+  hasReachedClient,
   isStatusTransitionAllowed,
   isVersionLocked,
   mayDecideAtStage,
@@ -431,13 +432,53 @@ describe("deadline arithmetic", () => {
 });
 
 describe("status predicates", () => {
-  it("hides internal statuses from a client reviewer", () => {
-    expect(isClientVisibleStatus("draft")).toBe(false);
-    expect(isClientVisibleStatus("pending_internal_review")).toBe(false);
-    expect(isClientVisibleStatus("internal_changes_requested")).toBe(false);
-    expect(isClientVisibleStatus("pending_client_review")).toBe(true);
-    expect(isClientVisibleStatus("client_changes_requested")).toBe(true);
-    expect(isClientVisibleStatus("approved")).toBe(true);
+  it("shows a client only what reached them", () => {
+    const sent = new Date();
+    const reached = (workflowStatus: VideoVersionWorkflowStatus, clientSubmittedAt: Date | null) =>
+      hasReachedClient({ workflowStatus, clientSubmittedAt });
+
+    // Live at the client's stage: theirs, by the status alone.
+    expect(reached("pending_client_review", null)).toBe(true);
+    expect(reached("client_changes_requested", null)).toBe(true);
+    expect(reached("approved", null)).toBe(true);
+    // Never past the team.
+    expect(reached("pending_internal_review", null)).toBe(false);
+    expect(reached("internal_changes_requested", null)).toBe(false);
+    expect(reached("archived", sent)).toBe(false);
+    // Replaced or reopened: theirs only if it was ever handed to them. A cut
+    // the internal reviewers turned down is superseded too (D148).
+    expect(reached("superseded", sent)).toBe(true);
+    expect(reached("superseded", null)).toBe(false);
+    expect(reached("draft", sent)).toBe(true);
+    expect(reached("draft", null)).toBe(false);
+  });
+
+  it("gives a client the newest version they had, marked while the team revises it", () => {
+    const sent = new Date();
+    const v1 = { id: "v1", workflowStatus: "superseded" as const, clientSubmittedAt: sent };
+    const v2 = {
+      id: "v2",
+      workflowStatus: "pending_internal_review" as const,
+      clientSubmittedAt: null,
+    };
+
+    // v2 is with the team: the client keeps v1, being revised.
+    expect(clientViewOf([v2, v1])).toEqual({ version: v1, isBeingRevised: true });
+    // v2 reached them: theirs, and nothing is being revised.
+    const v2Sent = {
+      ...v2,
+      workflowStatus: "pending_client_review" as const,
+      clientSubmittedAt: sent,
+    };
+    expect(clientViewOf([v2Sent, v1])).toEqual({ version: v2Sent, isBeingRevised: false });
+    // Asked changes on, and nothing newer yet: theirs as it is.
+    const asked = { ...v1, workflowStatus: "client_changes_requested" as const };
+    expect(clientViewOf([asked])).toEqual({ version: asked, isBeingRevised: false });
+    // Reopened after they approved it: theirs, being revised.
+    const reopened = { ...v1, workflowStatus: "draft" as const };
+    expect(clientViewOf([reopened])).toEqual({ version: reopened, isBeingRevised: true });
+    // Nothing ever reached them: no video at all, as before.
+    expect(clientViewOf([v2])).toBeNull();
   });
 
   it("locks a version while it is under review", () => {

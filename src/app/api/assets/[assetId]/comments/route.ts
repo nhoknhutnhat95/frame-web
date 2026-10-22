@@ -8,7 +8,10 @@ import {
   resolveWriteAudience,
 } from "@/server/comments/comment-audience";
 import { commentViewerFor } from "@/server/db/serialize";
-import { recordClientResponse } from "@/server/workflow/client-response";
+import {
+  recordClientResponse,
+  recordFeedbackWhileRevised,
+} from "@/server/workflow/client-response";
 import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
@@ -70,9 +73,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
       viewer: commentViewerFor(access),
     });
 
-    // A client reviewer's first comment stops the auto-approval clock.
+    // A client reviewer's first comment stops the auto-approval clock; one on
+    // a version the team is already revising is passed on to them (D148).
     if (isClientResponse(access, audience)) {
       await recordClientResponse(access.asset._id, access.user.id);
+      await recordFeedbackWhileRevised(access.asset._id, access.user.id, comment.id);
     }
 
     await recordActivity({

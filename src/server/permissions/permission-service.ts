@@ -18,7 +18,7 @@ import {
   unionProjectCapabilities,
   type Capability,
 } from "@/server/permissions/role-definitions";
-import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { hasReachedClient } from "@/server/workflow/transition-policy";
 
 /**
  * Resolves what a user may do, from stored membership only.
@@ -220,18 +220,28 @@ export async function requireVideoContext(
 
 /** Whether a video's current version has passed internal review. */
 async function isVideoClientVisible(video: VideoDocument): Promise<boolean> {
-  if (!video.currentAssetId) return false;
-
+  // Any version that reached them, not only the newest: while a newer one is
+  // with the team, the one they asked changes on is still theirs (D148).
   const assets = await assetsCollection();
-  const current = await assets.findOne(
-    { _id: video.currentAssetId },
-    { projection: { workflowStatus: 1 } },
-  );
+  const versions = await assets
+    .find(
+      { videoId: video._id, status: { $ne: "deleted" } },
+      { projection: { workflowStatus: 1, clientSubmittedAt: 1 } },
+    )
+    .toArray();
 
-  const status = (current as Partial<VideoVersionFields> | null)?.workflowStatus;
-  // No status at all predates the Phase 2 migration, and is not client-visible
-  // until the migration has classified it.
-  return status != null && isClientVisibleStatus(status);
+  return versions.some((row) => {
+    const version = row as Partial<VideoVersionFields>;
+    // No status at all predates the Phase 2 migration, and is not
+    // client-visible until the migration has classified it.
+    return (
+      version.workflowStatus != null &&
+      hasReachedClient({
+        workflowStatus: version.workflowStatus,
+        clientSubmittedAt: version.clientSubmittedAt ?? null,
+      })
+    );
+  });
 }
 
 /**

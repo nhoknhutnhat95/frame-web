@@ -325,10 +325,17 @@ in the codebase, not one per feature.
 
 **A client reviewer is not a viewer with things removed.** Their capability set
 is built separately and deliberately excludes `version.viewInternal`,
-`comment.internal` and `activity.viewInternal`. A draft or internally reviewed
-version answers `404` for them — on the page, on the versions API, on the
-comments API, and on the stream and poster routes, because all of them go
-through the same `requireAssetAccess` door.
+`comment.internal` and `activity.viewInternal`. A version that was never handed
+to them answers `404` — a draft, one in internal review, and one replaced before
+it got that far alike — on the page, on the versions API, on the comments API,
+and on the stream and poster routes, because all of them go through the same
+`requireAssetAccess` door.
+
+While the team revises a version the client asked changes on, the client keeps
+it: their board, the review page and the versions list stand on the newest
+version that reached them, marked "Đang sửa", and they may go on commenting on
+it — the team is told when they do. The newer version shows up for them once it
+passes internal review.
 
 Authorization lives in the data layer, not in the UI or a proxy. Helpers
 (`requireWorkspaceContext`, `requireProjectContext`, `requireVideoContext`,

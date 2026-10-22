@@ -11,7 +11,7 @@ import {
 } from "@/server/db/collections";
 import { mediaKindOf } from "@/lib/media-kind";
 import { idToString } from "@/server/db/serialize";
-import { isClientVisibleStatus } from "@/server/workflow/transition-policy";
+import { clientViewOf } from "@/server/workflow/transition-policy";
 import type { SearchResultsDto } from "@/types/dto";
 
 /**
@@ -106,20 +106,37 @@ export async function searchEverything({
     currentIds.length > 0 ? await assets.find({ _id: { $in: currentIds } }).toArray() : [];
   const versionById = new Map(versions.map((version) => [idToString(version._id), version]));
 
+  // A client sees a card through the newest version that reached them, which
+  // is not always its newest (D148), so every version of their hits is read.
+  const clientVideoIds = videoDocs
+    .filter((video) => clientOnlyProjectIds.has(idToString(video.projectId)))
+    .map((video) => video._id);
+  const clientRows = (
+    clientVideoIds.length > 0
+      ? await assets
+          .find({ videoId: { $in: clientVideoIds }, status: { $ne: "deleted" } })
+          .sort({ _id: -1 })
+          .toArray()
+      : []
+  ) as AssetVersionDocument[];
+  const rowsByVideo = new Map<string, AssetVersionDocument[]>();
+  for (const row of clientRows) {
+    const key = idToString(row.videoId);
+    rowsByVideo.set(key, [...(rowsByVideo.get(key) ?? []), row]);
+  }
+
   const visible = videoDocs
     .map((video) => ({
       video,
-      version: video.currentAssetId
-        ? ((versionById.get(idToString(video.currentAssetId)) ??
-            null) as AssetVersionDocument | null)
-        : null,
+      version: clientOnlyProjectIds.has(idToString(video.projectId))
+        ? (clientViewOf(rowsByVideo.get(idToString(video._id)) ?? [])?.version ?? null)
+        : video.currentAssetId
+          ? ((versionById.get(idToString(video.currentAssetId)) ??
+              null) as AssetVersionDocument | null)
+          : null,
     }))
-    // A video with no readable current version is not a search result.
-    .filter(({ video, version }) => {
-      if (!version) return false;
-      if (!clientOnlyProjectIds.has(idToString(video.projectId))) return true;
-      return version.workflowStatus != null && isClientVisibleStatus(version.workflowStatus);
-    })
+    // A video with no version this reader may see is not a search result.
+    .filter(({ version }) => version != null)
     .slice(0, SEARCH_GROUP_LIMIT);
 
   // Which project each hit sits in. A result list crosses every project the

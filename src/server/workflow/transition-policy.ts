@@ -366,14 +366,58 @@ export function canCreateNewVersionFrom(status: VideoVersionWorkflowStatus): boo
   return mayUploadNewVersion(status);
 }
 
-/** Versions a client reviewer is permitted to see at all. */
-export function isClientVisibleStatus(status: VideoVersionWorkflowStatus): boolean {
-  return (
-    status === "pending_client_review" ||
-    status === "client_changes_requested" ||
-    status === "approved" ||
-    status === "superseded"
-  );
+/** Just enough of a version to say whether a client has had it. */
+export interface ClientReach {
+  workflowStatus: VideoVersionWorkflowStatus;
+  /** When it was handed to the client; null if it never was. */
+  clientSubmittedAt?: Date | string | null;
+}
+
+/**
+ * Whether a client has been shown this version (D148).
+ *
+ * The status says so for a version still in play. A superseded one needs the
+ * record of its hand-off, because being replaced says nothing about how far it
+ * had got: a cut the internal reviewers turned down is superseded too, and
+ * reading every superseded version as the client's let a client open one they
+ * were never sent. A version an admin reopened is a draft again, but the
+ * client had it, and it stays theirs to look at while the team works on it.
+ */
+export function hasReachedClient(version: ClientReach): boolean {
+  switch (version.workflowStatus) {
+    case "pending_client_review":
+    case "client_changes_requested":
+    case "approved":
+      return true;
+    case "superseded":
+    case "draft":
+      return version.clientSubmittedAt != null;
+    default:
+      return false;
+  }
+}
+
+/**
+ * The version a client is shown as a video's own, and whether the team is
+ * working on a newer one meanwhile (D148).
+ *
+ * The newest version that reached them. While a newer one is still in the
+ * team's hands — uploaded and in internal review, or sent back there — the
+ * one the client asked changes on stays theirs to look at and comment on,
+ * marked as being revised. It used to vanish, and the whole video with it,
+ * until the next version reached them.
+ */
+export function clientViewOf<T extends ClientReach>(
+  versionsNewestFirst: readonly T[],
+): { version: T; isBeingRevised: boolean } | null {
+  const version = versionsNewestFirst.find(hasReachedClient);
+  if (!version) return null;
+  return {
+    version,
+    // Live at the client's stage is the only state that is not "being
+    // revised": replaced, or reopened, the work has gone back to the team.
+    isBeingRevised: version.workflowStatus === "superseded" || version.workflowStatus === "draft",
+  };
 }
 
 /** A version under review is read-only for its file and content metadata. */

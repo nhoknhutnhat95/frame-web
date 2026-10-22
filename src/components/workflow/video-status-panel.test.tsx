@@ -37,6 +37,7 @@ function cardInClientReview(overrides: Partial<VideoSummaryDto> = {}): VideoSumm
     approvedVersionId: null,
     approvedVersionNumber: null,
     workflowStatus: "pending_client_review",
+    isBeingRevised: false,
     kind: "video",
     posterUrl: null,
     durationMs: 1000,

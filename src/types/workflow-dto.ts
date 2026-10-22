@@ -25,6 +25,11 @@ export interface VersionSummaryDto extends AssetDto {
   basedOnVersionId: string | null;
   isCurrent: boolean;
   isApproved: boolean;
+  /**
+   * For a client: this is the version they are shown, and the team is revising
+   * it — a newer one is still in the team's hands (D148).
+   */
+  isBeingRevised: boolean;
   /** When it entered internal review, which is what the clock counts from. */
   internalSubmittedAt: string | null;
   /**
@@ -174,6 +179,11 @@ export interface VideoSummaryDto {
   approvedVersionId: string | null;
   approvedVersionNumber: number | null;
   workflowStatus: WorkflowStatusDto | null;
+  /**
+   * For a client: the version this card stands on is one the team is revising,
+   * so it reads "Đang sửa" rather than that version's own status (D148).
+   */
+  isBeingRevised: boolean;
   /**
    * What the current version is. A card shows a photograph differently from a
    * voiceover, and neither the same as a video, so it has to know.

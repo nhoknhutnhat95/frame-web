@@ -2,6 +2,7 @@ import { ObjectId } from "mongodb";
 import { updateVideoSchema } from "@/schemas/workflow";
 import { resolveFolder } from "@/server/folders/folder-service";
 import { getVersion, listVersions } from "@/server/videos/version-service";
+import { clientViewOf } from "@/server/workflow/transition-policy";
 import { deleteNewestVersion } from "@/server/videos/version-deletion";
 import { workflowCapabilitiesFor } from "@/server/workflow/capabilities";
 import { deleteRefusalReason, deleteRemoves, mayDeleteVideo } from "@/lib/video-deletion";
@@ -24,9 +25,14 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/videos/[vid
     // Carried on the detail route only. A client that draws review buttons has
     // to know which ones this viewer may press, and asking per video in a list
     // would be the same answer computed a hundred times.
-    const current = context.video.currentAssetId
-      ? await getVersion(context.video.currentAssetId)
-      : null;
+    //
+    // For a client, the version they are shown: the newest may be one they
+    // cannot see (D148).
+    const current = context.isClientReviewerOnly
+      ? (clientViewOf(await listVersions(context.video._id))?.version ?? null)
+      : context.video.currentAssetId
+        ? await getVersion(context.video.currentAssetId)
+        : null;
 
     return jsonOk({
       ...(await getVideoDto(context.video, {

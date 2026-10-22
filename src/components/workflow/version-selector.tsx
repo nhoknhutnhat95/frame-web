@@ -81,7 +81,10 @@ export function VersionSelector({ versions, selectedId }: VersionSelectorProps) 
               </span>
             </div>
             <div className="flex w-full items-center gap-2 pl-5">
-              <WorkflowStatusBadge status={version.workflowStatus} />
+              <WorkflowStatusBadge
+                status={version.workflowStatus}
+                isBeingRevised={version.isBeingRevised}
+              />
             </div>
           </DropdownMenuItem>
         ))}

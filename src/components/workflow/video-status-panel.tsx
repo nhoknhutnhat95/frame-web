@@ -1,6 +1,14 @@
 "use client";
 
-import { AlarmClock, Check, MessageSquare, Sparkles, TriangleAlert, User } from "lucide-react";
+import {
+  AlarmClock,
+  Check,
+  MessageSquare,
+  Sparkles,
+  TriangleAlert,
+  User,
+  Wrench,
+} from "lucide-react";
 import { WorkflowStageTrack } from "@/components/workflow/workflow-stage-track";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { useNow } from "@/hooks/use-now";
@@ -137,12 +145,22 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
         className,
       )}
       data-testid="video-status-panel"
-      data-status={video.isAutoApproved ? "auto_approved" : (status ?? "none")}
+      data-status={
+        video.isBeingRevised
+          ? "being_revised"
+          : video.isAutoApproved
+            ? "auto_approved"
+            : (status ?? "none")
+      }
       data-waiting-on-viewer={isWaitingOnViewer ? "true" : "false"}
     >
       <div className="flex items-center justify-between gap-2">
         {status ? (
-          <WorkflowStatusBadge status={status} isAutoApproved={video.isAutoApproved} />
+          <WorkflowStatusBadge
+            status={status}
+            isAutoApproved={video.isAutoApproved}
+            isBeingRevised={video.isBeingRevised}
+          />
         ) : (
           <span className="text-[11px] text-muted-foreground">Chưa gửi duyệt</span>
         )}
@@ -158,7 +176,9 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
         </span>
       </div>
 
-      <WorkflowStageTrack status={status} />
+      {/* Being revised, for a client, is the client's stage waiting on a fix:
+          where the version they asked changes on still stands (D148). */}
+      <WorkflowStageTrack status={video.isBeingRevised ? "client_changes_requested" : status} />
 
       <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
         <WaitingLine
@@ -198,6 +218,15 @@ function WaitingLine({
             </span>
           </>
         )}
+      </>
+    );
+  }
+
+  if (video.isBeingRevised) {
+    return (
+      <>
+        <Wrench className="size-3 shrink-0 text-warning" aria-hidden />
+        <span className="truncate">Đội làm đang sửa theo góp ý</span>
       </>
     );
   }

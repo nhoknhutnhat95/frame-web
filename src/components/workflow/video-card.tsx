@@ -660,6 +660,7 @@ export function VideoCard({
               <WorkflowStatusBadge
                 status={video.workflowStatus}
                 isAutoApproved={video.isAutoApproved}
+                isBeingRevised={video.isBeingRevised}
               />
             ) : (
               <NotApplicable />
