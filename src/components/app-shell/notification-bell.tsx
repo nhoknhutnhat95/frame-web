@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -8,6 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Button } from "@/components/ui/button";
 import { apiFetch } from "@/lib/api-client";
 import { RelativeTime } from "@/components/common/relative-time";
+import { useVisiblePoll } from "@/hooks/use-visible-poll";
 import { cn } from "@/lib/utils";
 import type { NotificationSummaryDto } from "@/types/workflow-dto";
 
@@ -40,27 +41,7 @@ export function NotificationBell() {
     }
   }, []);
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setInterval> | null = null;
-
-    const start = () => {
-      void refresh();
-      timer ??= setInterval(() => void refresh(), POLL_INTERVAL_MS);
-    };
-    const stop = () => {
-      if (timer) clearInterval(timer);
-      timer = null;
-    };
-
-    const onVisibility = () => (document.hidden ? stop() : start());
-    if (!document.hidden) start();
-    document.addEventListener("visibilitychange", onVisibility);
-
-    return () => {
-      stop();
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [refresh]);
+  useVisiblePoll(refresh, POLL_INTERVAL_MS);
 
   async function markRead(notification: NotificationSummaryDto) {
     setItems((current) =>

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, MailOpen } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { PROJECT_ROLE_LABELS } from "@/lib/constants";
+import { useVisiblePoll } from "@/hooks/use-visible-poll";
 import type { ProjectRoleDto } from "@/types/workflow-dto";
 
 /**
@@ -20,7 +21,14 @@ import type { ProjectRoleDto } from "@/types/workflow-dto";
  * Accepting here goes by invitation id rather than token, because only the hash
  * of the token is stored. The server still checks that the address matches the
  * session, so an id is not a way in.
+ *
+ * It asks again while the page is open, at the bell's pace: an invitation made
+ * while somebody sat on this page used to wait for them to reload it, and one
+ * revoked meanwhile stayed on offer until they did.
  */
+
+/** As often as the bell asks: an invitation is somebody else's doing, never urgent. */
+export const INVITATION_POLL_MS = 20_000;
 
 export interface PendingInvitation {
   id: string;
@@ -37,7 +45,27 @@ export function PendingInvitations({ invitations }: { invitations: PendingInvita
   // Accepted rows leave immediately rather than waiting for the refresh.
   const [done, setDone] = useState<Set<string>>(new Set());
 
-  const visible = invitations.filter((invitation) => !done.has(invitation.id));
+  // The latest answer, kept with the list the page had when it was asked for.
+  // A reload hands down a new list, and that wins over an answer to an older
+  // one without an effect to clear it.
+  const [asked, setAsked] = useState<{
+    basis: PendingInvitation[];
+    items: PendingInvitation[];
+  } | null>(null);
+  const current = asked && asked.basis === invitations ? asked.items : invitations;
+
+  const askAgain = useCallback(async () => {
+    try {
+      const answer = await apiFetch<{ items: PendingInvitation[] }>("/api/invitations/pending");
+      setAsked({ basis: invitations, items: answer.items });
+    } catch {
+      // A failed ask is not worth interrupting anyone for; the next may land.
+    }
+  }, [invitations]);
+
+  useVisiblePoll(askAgain, INVITATION_POLL_MS);
+
+  const visible = current.filter((invitation) => !done.has(invitation.id));
   if (visible.length === 0) return null;
 
   async function accept(invitation: PendingInvitation) {
