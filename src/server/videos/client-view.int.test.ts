@@ -16,7 +16,6 @@ import {
 import { closeMongoClient } from "@/server/db/mongodb";
 import {
   assetsCollection,
-  notificationsCollection,
   type AssetVersionDocument,
   type ProjectDocument,
   type VideoDocument,
@@ -27,7 +26,6 @@ import { listVersions } from "@/server/videos/version-service";
 import { clientViewOf, hasReachedClient } from "@/server/workflow/transition-policy";
 import { visibleVideoIdsFor } from "@/server/folders/folder-visibility";
 import { searchEverything } from "@/server/search/search-service";
-import { recordFeedbackWhileRevised } from "@/server/workflow/client-response";
 import type { ProjectContext } from "@/server/permissions/permission-service";
 
 /**
@@ -206,35 +204,5 @@ describe("a client's view of a video", () => {
     });
     expect(results.assets.map((hit) => hit.id)).toEqual([video._id.toHexString()]);
     expect(results.assets[0].workflowStatus).toBe("superseded");
-  });
-
-  it("tells the team when the client adds to a version being revised", async () => {
-    const v1 = await version("superseded", { sentToClient: true });
-    const reviser = await addProjectMember(project, ["content_creator"]);
-    const v2 = await makeVersion(project, await reloadVideo(video._id), {
-      uploadedBy: reviser.userId,
-      workflowStatus: "pending_internal_review",
-    });
-    expect(v2).toBeTruthy();
-
-    expect(await recordFeedbackWhileRevised(v1._id, client.userId, "comment-1")).toBe(true);
-
-    const notifications = await notificationsCollection();
-    const told = await notifications
-      .find({ assetId: v1._id, type: "review.client_comment" })
-      .toArray();
-    // Whoever is revising it, and whoever made the card; never the client.
-    expect(told.map((entry) => entry.recipientId).sort()).toEqual(
-      [reviser.userId, creator.userId].sort(),
-    );
-    expect(told[0].title).toBe("Khách góp ý thêm");
-  });
-
-  it("does not, for a comment on a version still in front of them", async () => {
-    const v1 = await version("client_changes_requested", { sentToClient: true });
-
-    expect(await recordFeedbackWhileRevised(v1._id, client.userId, "comment-2")).toBe(false);
-    const notifications = await notificationsCollection();
-    expect(await notifications.countDocuments({ assetId: v1._id })).toBe(0);
   });
 });

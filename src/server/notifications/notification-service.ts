@@ -32,6 +32,7 @@ export type NotificationType =
   | "review.client_changes_requested"
   | "review.client_approved"
   | "review.auto_approved"
+  | "comment.created"
   | "comment.mention"
   | "upload.failed";
 

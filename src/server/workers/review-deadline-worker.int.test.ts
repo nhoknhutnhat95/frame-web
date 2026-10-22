@@ -17,6 +17,7 @@ import {
 import { closeMongoClient } from "@/server/db/mongodb";
 import { assetsCollection } from "@/server/db/collections";
 import {
+  activityLogsCollection,
   notificationsCollection,
   videosCollection,
   reviewDecisionsCollection,
@@ -256,21 +257,21 @@ describe("review deadline worker", () => {
     ).toBeNull();
   });
 
-  it("records the client response as activity and notifies the team once", async () => {
+  it("records the client's first answer, and only the first", async () => {
     const version = await inClientReview();
 
-    await recordClientResponse(version._id, client.userId);
-    // A second comment must not repeat the notification.
-    await recordClientResponse(version._id, client.userId);
+    // True for the answer that stopped the clock, so the comment carrying it
+    // can say so when it tells the team (D149); a second answer is not one.
+    expect(await recordClientResponse(version._id, client.userId)).toBe(true);
+    expect(await recordClientResponse(version._id, client.userId)).toBe(false);
 
-    const notifications = await notificationsCollection();
-    const count = await notifications.countDocuments({
-      assetId: version._id,
-      type: "review.client_comment",
-    });
-    // One per internal recipient, and no duplicates from the second call.
-    expect(count).toBeGreaterThan(0);
-    expect(count).toBeLessThanOrEqual(2);
+    const activity = await activityLogsCollection();
+    expect(
+      await activity.countDocuments({
+        assetId: version._id,
+        action: "review.client_first_response",
+      }),
+    ).toBe(1);
   });
 
   it("does not touch a request that is not yet due", async () => {

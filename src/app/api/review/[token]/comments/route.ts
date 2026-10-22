@@ -2,6 +2,7 @@ import { forbidden, rateLimited } from "@/lib/errors";
 import { createGuestCommentSchema, listCommentsQuerySchema } from "@/schemas/comment";
 import { shareTokenSchema } from "@/schemas/share-link";
 import { createComment, listComments } from "@/server/comments/comment-service";
+import { announceComment } from "@/server/comments/comment-notifications";
 import { resolvePublicReviewAccess } from "@/server/share/share-service";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
@@ -97,6 +98,14 @@ export async function POST(request: Request, ctx: RouteContext<"/api/review/[tok
       annotation: input.annotation ?? null,
       textAnchor: input.textAnchor ?? null,
       viewer: { userId: null, canModerate: false, canComment: false },
+    });
+
+    // The team hears of it like any other comment (D149).
+    await announceComment(asset._id, {
+      id: comment.id,
+      body: comment.body,
+      audience: "public",
+      author: { guestName: input.guestName },
     });
 
     return jsonCreated(comment);

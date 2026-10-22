@@ -8,10 +8,8 @@ import {
   resolveWriteAudience,
 } from "@/server/comments/comment-audience";
 import { commentViewerFor } from "@/server/db/serialize";
-import {
-  recordClientResponse,
-  recordFeedbackWhileRevised,
-} from "@/server/workflow/client-response";
+import { recordClientResponse } from "@/server/workflow/client-response";
+import { announceComment } from "@/server/comments/comment-notifications";
 import { recordActivity } from "@/server/activity/activity-service";
 import { handleRouteError, jsonCreated, jsonOk, readJsonBody } from "@/server/http/respond";
 
@@ -73,12 +71,19 @@ export async function POST(request: Request, ctx: RouteContext<"/api/assets/[ass
       viewer: commentViewerFor(access),
     });
 
-    // A client reviewer's first comment stops the auto-approval clock; one on
-    // a version the team is already revising is passed on to them (D148).
-    if (isClientResponse(access, audience)) {
-      await recordClientResponse(access.asset._id, access.user.id);
-      await recordFeedbackWhileRevised(access.asset._id, access.user.id, comment.id);
-    }
+    // A client reviewer's first comment stops the auto-approval clock.
+    const isFirstClientResponse = isClientResponse(access, audience)
+      ? await recordClientResponse(access.asset._id, access.user.id)
+      : false;
+
+    // Everyone the comment concerns hears of it, once (D149).
+    await announceComment(access.asset._id, {
+      id: comment.id,
+      body: comment.body,
+      audience,
+      author: { userId: access.user.id, isClient: access.isClientReviewerOnly },
+      isFirstClientResponse,
+    });
 
     await recordActivity({
       projectId: access.asset.projectId,

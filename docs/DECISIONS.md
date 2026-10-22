@@ -4663,3 +4663,98 @@ by the card's pointer, old judged by that pointer, folders counting what never
 reached them, search by the newest, the team told of every client comment or
 never told, the badge, the note, the queue and the card's line each ignoring
 the revision — each turned a test red. The full E2E suite ran on top.
+
+## D149 — A comment reaches whoever it concerns
+
+**The ask.** "Bình luận chưa có thông báo nhỉ? Thêm thông báo cho các thành
+viên liên quan đi nhé!" A comment told nobody; tell the members it concerns.
+
+**What it was.** A comment rang the bell in two cases only: a client's first
+answer in a review round ("Khách đã góp ý", to the internal reviewers and
+whoever made the card) and, since D148, a client's note on a version being
+revised ("Khách góp ý thêm"). A reviewer's note to the editor, the editor's
+reply, a client's second comment, a guest's note on a share link — none of
+them told anyone, so nobody knew to look.
+
+**What it is now.** Every comment on a version is announced, once, to the
+people it concerns:
+
+- whoever uploaded the version, and whoever made the card;
+- everyone who has already commented on that version. Comments are flat, with
+  no threads, so a version's comments are one conversation, and a reply
+  reaches the person it answers;
+- whoever the version is waiting on: its internal reviewers while it is in
+  internal review, its client reviewers while it is with the client. They are
+  found as they were when told it was waiting on them, so a card that names
+  nobody asks everyone holding the role — and, at internal review, the
+  project's admins, who may decide there;
+- on a client's first answer in a round, the internal reviewers too, as
+  before: that answer stopped the auto-approval clock;
+- on a version being revised, whoever uploaded the newer one, where the work
+  now is. D148 did this for a client's notes; it now holds for anyone's, since
+  a note on the old cut matters to whoever is making the new one.
+
+The line in the bell, and the toast, say who wrote on which version of which
+card, and quote the comment on one line, cut at 100 characters:
+`Lan bình luận về v2 của "Phim quảng cáo": “Cắt ngắn đoạn mở”`. The title
+says what it is: "Bình luận mới" from the team, "Khách bình luận" from a
+client, "Khách đã góp ý" for a client's first answer (still ending on the
+clock being stopped), "Khách góp ý thêm" on a version being revised, "Góp ý
+qua link chia sẻ" from a guest, who is named by the name they typed. It opens
+the version commented on.
+
+**Who is never told.** Nobody hears of a comment they could not read. An
+internal note never reaches a client, even one already in the conversation; a
+client hears nothing of a version never handed to them, even one they wrote on
+before they became a client; someone who has left the project hears nothing.
+As with every notification, the author is not told of their own comment, a
+project mute silences it, and one comment tells one person once.
+
+**Judgement calls.**
+
+- One notification per comment per person, sent from one place. The two old
+  cases moved into it rather than running beside it, so a client's first
+  answer tells the internal reviewers once — not once as an answer and again
+  as a comment. `recordClientResponse` now only stops the clock, and says
+  whether it did.
+- Viewers are not told: they neither made the work nor are asked to review
+  it. Nor is the installation administrator, unless a rule above names them —
+  D147's full rights are what they may do, not a feed of every comment in
+  every project.
+- A client reviewer is asked while the version waits on them. Once they have
+  answered, a later note reaches them through the conversation if they wrote
+  in it, as it would anyone.
+- Editing, resolving or deleting a comment tells nobody.
+
+**What did not move.** The comment itself: written, stored and shown as
+before, and a notification that fails is logged rather than failing it. The
+workflow's own notifications — submitted, sent to the client, approved,
+changes asked — are as they were.
+
+**Tested.** Against a real database: the version's uploader and the card's
+maker are told, each when they differ, and so is everyone already in the
+conversation; the internal reviewers in internal review and the client
+reviewers in client review — and, on a card that names none, everyone holding
+the role, with the project's admin at internal review; never the author, nor a
+viewer. A client is never told of an internal note though in the conversation,
+nor of a version never handed to them though they wrote on it, nor asked once
+they have answered; someone who left the project is not told. A client's first
+answer goes to the internal reviewers with the clock note; a later one reads
+"Khách bình luận"; a note on a version being revised, the client's or the
+team's, reaches whoever uploaded the newer one, a reopened version reads the
+same, and neither holds once the newer version reached the client. A guest's
+comment is announced under their name with no actor; a retry tells nobody
+twice; a long comment is quoted on one line, cut short. Through the routes,
+with a session: a member's comment, a client's first answer in a round driven
+through the workflow, and a guest's comment on a share link. Mutations — the
+internal-note or the never-sent filter dropped, people who left told, the
+conversation, the uploader or the maker left out, internal or client reviewers
+never asked or asked at every stage, a card naming nobody asking nobody at
+either stage, the first answer kept from the internal reviewers, the reviser
+never told, revising whatever the newer version's state, a reopened version
+not revising, the newer version never found, the author told of their own
+comment, a retry told again, the team's, the first answer's, the revising and
+the guest's wording each swapped, the quote across lines or never cut, the
+clock note dropped, either route announcing nothing, the route dropping the
+first answer or calling a client the team — each turned a test red.
+The full E2E suite ran on top.
