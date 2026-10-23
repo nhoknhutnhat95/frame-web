@@ -4840,3 +4840,26 @@ list as before on a card nothing was deleted from. Mutations — a client told
 of every deleted version or of none, deleted versions never found, one that can
 be picked, the count without it, deleted versions put last, the mark dropped —
 each turned a test red.
+
+## D153 — A comment says who can read it
+
+**The ask.** "Bình luận thêm tag đâu là công khai đâu là nội bộ nhé."
+
+**What it is now.** Beside each comment's time, the team sees who can read it:
+"Nội bộ" with a lock, "Công khai" with a globe — the composer's own words and
+icons for the two it offers — and "Với khách" for the client's conversation.
+Hovering says who that is: only the internal team; the client reviewers but
+not a share link; or anyone with a public share link as well.
+
+**Judgement calls.** Three tags, not two: a client's comment, and a note the
+team sends into the client's thread, are neither internal nor public — they
+never appear on a share link — and calling them either would mislead. The
+tags are for the team only, the same people the composer's audience picker is
+for: a client and a guest on a share link only ever see what is meant for
+them, where a tag would say nothing.
+
+**Tested.** Rendered: each audience with its word, its hint and its own mark;
+nothing said when the reader only sees their own; every comment in the list
+tagged as its own. Mutations — tags shown to everyone, the list not passing the
+choice on, the client's thread called public, the hint dropped — each turned a
+test red.

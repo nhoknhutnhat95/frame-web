@@ -1,7 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Check, MoreHorizontal, Pencil, PenLine, Trash2 } from "lucide-react";
+import {
+  Check,
+  Globe,
+  Lock,
+  MoreHorizontal,
+  Pencil,
+  PenLine,
+  Trash2,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,10 +35,61 @@ interface CommentItemProps {
   timeFormat: TimeFormat;
   isSelected: boolean;
   isReadOnly?: boolean;
+  /**
+   * Whether to say who can read it. For the team, who read all three
+   * audiences; a client or a guest only ever reads what is meant for them.
+   */
+  showAudience?: boolean;
   onSelect: (comment: CommentDto) => void;
   onEdit: (comment: CommentDto, body: string) => Promise<void>;
   onDelete: (comment: CommentDto) => void;
   onToggleResolve: (comment: CommentDto) => void;
+}
+
+/**
+ * Who can read a comment, said on it (D153).
+ *
+ * The composer's own words and icons for the two it offers the team, and the
+ * client's conversation as the third: a client always writes there, and it
+ * is neither internal nor shown on a public link.
+ */
+const AUDIENCE_TAG: Record<
+  CommentDto["audience"],
+  { label: string; hint: string; icon: LucideIcon; className: string }
+> = {
+  internal: {
+    label: "Nội bộ",
+    hint: "Chỉ đội nội bộ nhìn thấy",
+    icon: Lock,
+    className: "bg-muted text-muted-foreground",
+  },
+  client: {
+    label: "Với khách",
+    hint: "Khách duyệt nhìn thấy, không hiện trên link chia sẻ",
+    icon: Users,
+    className: "bg-success/15 text-success",
+  },
+  public: {
+    label: "Công khai",
+    hint: "Hiện cả trên các link chia sẻ công khai",
+    icon: Globe,
+    className: "bg-primary/15 text-primary",
+  },
+};
+
+function AudienceTag({ audience }: { audience: CommentDto["audience"] }) {
+  const tag = AUDIENCE_TAG[audience];
+  const Icon = tag.icon;
+  return (
+    <span
+      data-audience={audience}
+      title={tag.hint}
+      className={cn("flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px]", tag.className)}
+    >
+      <Icon className="size-3" aria-hidden />
+      {tag.label}
+    </span>
+  );
 }
 
 /**
@@ -48,6 +109,7 @@ export function CommentItem({
   timeFormat,
   isSelected,
   isReadOnly = false,
+  showAudience = false,
   onSelect,
   onEdit,
   onDelete,
@@ -130,6 +192,8 @@ export function CommentItem({
                 {formatTimeByFormat(timeFormat, comment.timeMs, fps, asset.durationMs)}
               </button>
             ) : null}
+
+            {showAudience ? <AudienceTag audience={comment.audience} /> : null}
 
             {comment.textAnchor ? (
               // What was highlighted, stored with the comment. On a later

@@ -692,6 +692,9 @@ export function VideoReviewPlayer({
             sort={sort}
             filter={filter}
             isReadOnly={!canComment}
+            // The same people the audience picker is for: the team reads all
+            // three audiences, a client or a guest only their own.
+            showAudience={showVisibilitySelector}
             onSortChange={changeSort}
             onFilterChange={setFilter}
             onSelect={selectComment}

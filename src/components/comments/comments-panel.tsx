@@ -37,6 +37,8 @@ interface CommentsPanelProps {
   sort: CommentSort;
   filter: CommentFilter;
   isReadOnly?: boolean;
+  /** Whether each comment says who can read it: for the team only. */
+  showAudience?: boolean;
   onSortChange: (sort: CommentSort) => void;
   onFilterChange: (filter: CommentFilter) => void;
   onSelect: (comment: CommentDto) => void;
@@ -53,6 +55,7 @@ export function CommentsPanel({
   sort,
   filter,
   isReadOnly,
+  showAudience = false,
   onSortChange,
   onFilterChange,
   onSelect,
@@ -212,6 +215,7 @@ export function CommentsPanel({
               timeFormat={timeFormat}
               isSelected={comment.id === selectedCommentId}
               isReadOnly={isReadOnly}
+              showAudience={showAudience}
               onSelect={onSelect}
               onEdit={onEdit}
               onDelete={onDelete}
