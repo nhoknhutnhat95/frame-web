@@ -5161,7 +5161,7 @@ back from the folded list and signs in with their old password.
 của dự án nhé."
 
 **What it does.** While a project's page can be seen, it is drawn again from the
-server every fifteen seconds: a card someone added, a version reviewed, a
+server every ten seconds: a card someone added, a version reviewed, a
 comment, a folder moved arrive without a reload. Coming back to its tab draws
 it at once, since it may be minutes old by then; a hidden tab asks nothing.
 Drawn again rather than patched — the server already knows how to draw the
@@ -5175,8 +5175,9 @@ page — so what the person has typed or chosen on it stays as it was.
 - Not under somebody's hands: while a dialog, a confirmation or a menu is open,
   or a card is being dragged, the turn is skipped and the next one catches up,
   so nothing moves while it is being used.
-- Fifteen seconds, between the bell's twenty and the four the page already
-  uses while an upload is processing, which goes on as it was.
+- Ten seconds — fifteen at first, then "để 10s thôi nhé" — between the
+  bell's twenty and the four the page already uses while an upload is
+  processing, which goes on as it was.
 
 **Tested.** The poll: no ask as the page opens, then one an interval, and one at
 once on coming back to the tab. The project: drawn again once an interval and
@@ -5186,4 +5187,4 @@ in a hidden tab and drawn at once on return. Mutations — drawn as it opens,
 drawn under somebody's hands, a drag not waited for, the first ask never
 skipped, no ask on coming back — each turned a test red. In a browser, once: a
 card one person added appeared on another's open board fifteen seconds later,
-with no reload.
+with no reload (at the first interval of fifteen).

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useVisiblePoll } from "@/hooks/use-visible-poll";
 
 /** How often an open project asks for what others changed in it (D159). */
-export const PROJECT_REFRESH_MS = 15_000;
+export const PROJECT_REFRESH_MS = 10_000;
 
 /**
  * Something somebody is in the middle of: a dialog, a menu, a card being
