@@ -8,6 +8,7 @@ import type { CodecNotice } from "@/lib/media-probe";
 import { toast } from "sonner";
 import { useFileDrop } from "@/hooks/use-file-drop";
 import { useFileReading } from "@/hooks/use-file-reading";
+import { useProjectRefresh } from "@/hooks/use-project-refresh";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
@@ -191,6 +192,9 @@ export function ProjectScreen(props: ProjectScreenProps) {
     const timer = setInterval(() => router.refresh(), 4000);
     return () => clearInterval(timer);
   }, [hasPending, router]);
+
+  // And what everybody else does in the project, without a reload (D159).
+  useProjectRefresh();
 
   return (
     // No root props any more. With nothing to drop on, react-dropzone is only

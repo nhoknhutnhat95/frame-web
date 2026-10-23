@@ -67,3 +67,25 @@ describe("asking again while the tab is visible", () => {
     expect(poll).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a page that is fresh as it opens (D159)", () => {
+  it("does not ask as it opens, then asks once an interval", () => {
+    const poll = vi.fn();
+    renderHook(() => useVisiblePoll(poll, 1000, { atStart: false }));
+
+    expect(poll).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(3000);
+    expect(poll).toHaveBeenCalledTimes(3);
+  });
+
+  it("still asks at once on coming back to the tab", () => {
+    const poll = vi.fn();
+    renderHook(() => useVisiblePoll(poll, 1000, { atStart: false }));
+
+    setHidden(true);
+    vi.advanceTimersByTime(5000);
+    setHidden(false);
+
+    expect(poll).toHaveBeenCalledTimes(1);
+  });
+});
