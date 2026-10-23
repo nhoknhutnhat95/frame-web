@@ -187,10 +187,11 @@ export function ProjectVideosTab({
   // A→Z unless the URL says otherwise, and the same default the API applies to
   // an unsorted request — see `DEFAULT_ASSET_SORT`.
   const sort = searchParams.get("sort") ?? DEFAULT_ASSET_SORT;
-  // Grouped by script unless asked otherwise. Where there are scripts, that is
-  // the shape the work has: the words, and everything shot, recorded or drawn
-  // from them, together. What came from no script is gathered in one group.
-  const groupBy = searchParams.get("groupBy") ?? "script";
+  // Not grouped unless asked (D151). Work no longer has to start from a script,
+  // so grouping by one put most boards under a single "Không gắn kịch bản"
+  // heading that told nobody anything. Grouping by script is still in the menu
+  // for projects that keep their work with its words.
+  const groupBy = searchParams.get("groupBy") ?? "none";
 
   const setParams = useCallback(
     (changes: Record<string, string | null>) => {
@@ -470,13 +471,13 @@ export function ProjectVideosTab({
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
             <Layers className="size-4" aria-hidden />
-            {GROUP_LABEL[groupBy] ?? "Nhóm theo kịch bản"}
+            {GROUP_LABEL[groupBy] ?? GROUP_LABEL.none}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {(
               [
-                ["script", "Nhóm theo kịch bản"],
                 ["none", "Không nhóm"],
+                ["script", "Nhóm theo kịch bản"],
                 ["tag", "Nhóm theo thẻ"],
                 ["status", "Nhóm theo trạng thái"],
               ] as const

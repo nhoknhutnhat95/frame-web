@@ -4780,3 +4780,33 @@ hid it.
 **Tested.** The settings tab renders without the section, its two pickers and
 its button, and with the tags and the project's own section; a mutation
 putting the heading back turned it red.
+
+## D151 — The board is not grouped unless asked
+
+**The ask.** The "Không gắn kịch bản" heading over the board: "bỏ đi vì giờ ko
+cần theo kịch bản nào nữa".
+
+**What it was.** D141 let work start without a script but kept the board
+grouped by script unless asked otherwise, gathering everything made from no
+script under one "Không gắn kịch bản" heading. With scripts no longer how work
+starts, that heading sat over most boards and said nothing.
+
+**What it is now.** The board is not grouped unless asked: its cards sit under
+the board's own count, as they always did under "Không nhóm", which now leads
+the menu. "Nhóm theo kịch bản" is still there for a project that keeps its
+work with its words, and grouped that way the loose files still share the one
+heading. A grouping the URL names but the board does not know is shown, and
+now labelled, as no grouping.
+
+**Judgement call.** The default changed rather than the heading going: a board
+grouped by script with its loose files under no heading would read as if they
+belonged to the last script above them. Nothing about scripts themselves
+changed — uploading, reviewing, and starting work from one are as they were.
+
+**Tested.** The board, rendered: no heading about scripts and the plain count
+by default, with the menu saying "Không nhóm"; grouped by script when asked,
+the loose files under "Không gắn kịch bản"; an unknown grouping shown and
+labelled as none. Mutations — the default back to script, an unknown grouping
+labelled as script, the loose files' heading dropped — each turned a test red.
+The E2E spec for uploads with no script now checks the plain board by default
+and the one heading when grouped by script, and passes.

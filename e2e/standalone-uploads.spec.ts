@@ -47,10 +47,18 @@ test("several files at once each go up as an asset of their own", async ({ brows
   );
   expect(linked).toBe(0);
 
-  // Grouped by script, as the board is unless told otherwise: the three share
-  // one heading, a category rather than a name, instead of each heading a group
-  // of one named after its own file.
-  await expect(admin.page.getByRole("heading", { name: /^Không gắn kịch bản/ })).toBeVisible();
+  // Not grouped, as the board is unless told otherwise (D151): the three sit
+  // under the board's own count, with no heading about scripts.
+  await expect(admin.page.getByRole("heading", { name: /^3 nội dung/ })).toBeVisible();
+  await expect(admin.page.getByRole("heading", { name: /^Không gắn kịch bản/ })).toHaveCount(0);
+
+  // Grouped by script when asked, the three share one heading, a category
+  // rather than a name, instead of each heading a group of one named after its
+  // own file.
+  await admin.page.goto(`/projects/${projectId}?groupBy=script`);
+  await expect(admin.page.getByRole("heading", { name: /^Không gắn kịch bản/ })).toBeVisible({
+    timeout: 20_000,
+  });
   for (const file of ["sample-5s", "sample-audio", "sample-image"]) {
     await expect(
       admin.page.getByRole("heading", { name: new RegExp(`^${file}`) }),
