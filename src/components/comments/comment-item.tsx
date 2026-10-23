@@ -64,7 +64,7 @@ const AUDIENCE_TAG: Record<
     className: "bg-muted text-muted-foreground",
   },
   client: {
-    label: "Với khách",
+    label: "Khách",
     hint: "Khách duyệt nhìn thấy, không hiện trên link chia sẻ",
     icon: Users,
     className: "bg-success/15 text-success",

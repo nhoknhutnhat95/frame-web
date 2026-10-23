@@ -9,7 +9,7 @@ import type { AssetDto, CommentDto } from "@/types/dto";
 /**
  * Who can read a comment, said on it, for the team (D153).
  *
- * "Nội bộ" and "Công khai" as the composer offers them, and "Với khách" for the
+ * "Nội bộ" and "Công khai" as the composer offers them, and "Khách" for the
  * client's conversation, which is neither.
  */
 
@@ -58,7 +58,7 @@ describe("a comment's audience", () => {
   it.each([
     ["internal", "Nội bộ", "Chỉ đội nội bộ nhìn thấy"],
     ["public", "Công khai", "Hiện cả trên các link chia sẻ công khai"],
-    ["client", "Với khách", "Khách duyệt nhìn thấy, không hiện trên link chia sẻ"],
+    ["client", "Khách", "Khách duyệt nhìn thấy, không hiện trên link chia sẻ"],
   ] as const)("reads %s as “%s”, and says who sees it", (audience, label, hint) => {
     item(audience, true);
 
@@ -97,7 +97,7 @@ describe("a comment's audience", () => {
 
     const tags = ["a", "b", "c"].map((id) =>
       within(document.querySelector(`[data-comment-id="${id}"]`) as HTMLElement)
-        .getByText(/^(Nội bộ|Với khách|Công khai)$/)
+        .getByText(/^(Nội bộ|Khách|Công khai)$/)
         .getAttribute("data-audience"),
     );
     expect(tags).toEqual(["internal", "client", "public"]);

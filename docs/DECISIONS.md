@@ -4847,7 +4847,7 @@ each turned a test red.
 
 **What it is now.** Beside each comment's time, the team sees who can read it:
 "Nội bộ" with a lock, "Công khai" with a globe — the composer's own words and
-icons for the two it offers — and "Với khách" for the client's conversation.
+icons for the two it offers — and "Khách" for the client's conversation.
 Hovering says who that is: only the internal team; the client reviewers but
 not a share link; or anyone with a public share link as well.
 
@@ -4856,7 +4856,8 @@ team sends into the client's thread, are neither internal nor public — they
 never appear on a share link — and calling them either would mislead. The
 tags are for the team only, the same people the composer's audience picker is
 for: a client and a guest on a share link only ever see what is meant for
-them, where a tag would say nothing.
+them, where a tag would say nothing. The third was "Với khách" at first;
+"Khách thôi" — the one word.
 
 **Tested.** Rendered: each audience with its word, its hint and its own mark;
 nothing said when the reader only sees their own; every comment in the list
