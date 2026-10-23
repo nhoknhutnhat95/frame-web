@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
   Globe,
@@ -15,10 +15,10 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
+import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { COMMENT_MAX_LENGTH, type TimeFormat } from "@/lib/constants";
@@ -121,7 +121,44 @@ export function CommentItem({
 
   const fps = normalizeFps(asset.fps);
   const isResolved = comment.status === "resolved";
-  const hasMenu = !isReadOnly && (comment.canEdit || comment.canDelete);
+
+  // Defined once, offered by the ⋯ button and by a right-click on the comment,
+  // so the two cannot come to hold different things.
+  const actions: CardAction[] = isReadOnly
+    ? []
+    : [
+        ...(comment.canResolve
+          ? [
+              {
+                key: "resolve",
+                label: isResolved ? "Mở lại" : "Đánh dấu đã xử lý",
+                icon: Check,
+                onSelect: () => onToggleResolve(comment),
+              },
+            ]
+          : []),
+        ...(comment.canEdit && comment.body
+          ? [{ key: "edit", label: "Sửa", icon: Pencil, onSelect: () => setIsEditing(true) }]
+          : []),
+        ...(comment.canDelete
+          ? [
+              {
+                key: "delete",
+                label: "Xoá",
+                icon: Trash2,
+                variant: "destructive" as const,
+                separatorBefore: true,
+                onSelect: () => onDelete(comment),
+              },
+            ]
+          : []),
+      ];
+  const hasMenu = actions.length > 0;
+
+  // A right-click with words of this comment selected is somebody about to copy
+  // them, and the browser's own menu is the one with "Copy" in it.
+  const articleRef = useRef<HTMLElement>(null);
+  const [keepsBrowserMenu, setKeepsBrowserMenu] = useState(false);
 
   async function save() {
     setIsSaving(true);
@@ -133,9 +170,19 @@ export function CommentItem({
     }
   }
 
-  return (
+  const article = (
     <article
+      ref={articleRef}
       data-comment-id={comment.id}
+      onPointerDown={(event) => {
+        if (event.button !== 2) return;
+        const selection = window.getSelection();
+        setKeepsBrowserMenu(
+          selection != null &&
+            !selection.isCollapsed &&
+            articleRef.current?.contains(selection.anchorNode) === true,
+        );
+      }}
       onClick={(event) => {
         // Not while editing: the textarea and its buttons own the card then.
         if (isEditing) return;
@@ -285,31 +332,30 @@ export function CommentItem({
               <MoreHorizontal className="size-4" aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              {comment.canResolve ? (
-                <DropdownMenuItem onSelect={() => onToggleResolve(comment)}>
-                  <Check aria-hidden />
-                  {isResolved ? "Mở lại" : "Đánh dấu đã xử lý"}
-                </DropdownMenuItem>
-              ) : null}
-              {comment.canEdit && comment.body ? (
-                <DropdownMenuItem onSelect={() => setIsEditing(true)}>
-                  <Pencil aria-hidden />
-                  Sửa
-                </DropdownMenuItem>
-              ) : null}
-              {comment.canDelete ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem variant="destructive" onSelect={() => onDelete(comment)}>
-                    <Trash2 aria-hidden />
-                    Xoá
-                  </DropdownMenuItem>
-                </>
-              ) : null}
+              <CardActionList actions={actions} surface="dropdown" />
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
       </div>
     </article>
+  );
+
+  if (!hasMenu) return article;
+
+  return (
+    // Not while it is being edited, where a right-click belongs to the text
+    // field, and not over a selection, which is about to be copied.
+    <ContextMenu>
+      <ContextMenuTrigger asChild disabled={isEditing || keepsBrowserMenu}>
+        {article}
+      </ContextMenuTrigger>
+      <ContextMenuContent className="w-52">
+        <CardActionList
+          actions={actions}
+          surface="context"
+          heading={`Bình luận của ${comment.author.name}`}
+        />
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
