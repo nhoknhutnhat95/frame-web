@@ -206,7 +206,9 @@ test("an administrator can stop a worker acting, and is told what that means", a
   await expect(row).toHaveAttribute("data-paused", "false", { timeout: 20_000 });
 });
 
-test("a deleted account is signed out at once and stays out", async ({ browser }) => {
+test("a deleted account is signed out at once, stays out, and can be given back", async ({
+  browser,
+}) => {
   const admin = await createActor(browser, "admindel");
   await makeAdministrator(admin.userId);
   // Signed in, and looking at the app when it happens.
@@ -242,4 +244,20 @@ test("a deleted account is signed out at once and stays out", async ({ browser }
     person.page.getByText("Tên đăng nhập hoặc mật khẩu không khớp với tài khoản nào."),
   ).toBeVisible({ timeout: 15_000 });
   await expect(person.page).toHaveURL(/\/sign-in/);
+
+  // Given back from the list of the deleted (D158), folded away below the rest.
+  await admin.page.getByText(/^Tài khoản đã xoá/).click();
+  const deletedRow = admin.page
+    .getByTestId("deleted-user-row")
+    .filter({ hasText: person.account.username });
+  await deletedRow.getByRole("button", { name: /^Khôi phục tài khoản/ }).click();
+  const restoreDialog = admin.page.getByRole("alertdialog");
+  await expect(restoreDialog).toContainText("mật khẩu cũ");
+  await restoreDialog.getByRole("button", { name: "Khôi phục" }).click();
+  await expect(restoreDialog).toBeHidden({ timeout: 15_000 });
+  await expect(row).toHaveCount(1, { timeout: 15_000 });
+
+  // And the old password lets them in again.
+  await person.page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(person.page).toHaveURL(/\/projects/, { timeout: 30_000 });
 });

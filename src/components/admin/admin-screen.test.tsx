@@ -3,7 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdminScreen } from "@/components/admin/admin-screen";
-import type { AdminUser } from "@/server/admin/admin-service";
+import type { AdminUser, DeletedAdminUser } from "@/server/admin/admin-service";
 
 /**
  * Deleting an account from the administration screen (D157): asked first,
@@ -35,10 +35,20 @@ function user(id: string, overrides: Partial<AdminUser> = {}): AdminUser {
   };
 }
 
-function screenFor(viewerId = "quantri") {
+const gone: DeletedAdminUser = {
+  id: "cu",
+  name: "Tên cu",
+  username: "cu",
+  isAdmin: true,
+  deletedAt: "2026-10-23T00:00:00.000Z",
+  deletedByName: "Tên quantri",
+};
+
+function screenFor(viewerId = "quantri", deletedUsers: DeletedAdminUser[] = []) {
   render(
     <AdminScreen
       users={[user("quantri", { isAdmin: true }), user("lan")]}
+      deletedUsers={deletedUsers}
       activity={[]}
       viewerId={viewerId}
     />,
@@ -81,5 +91,40 @@ describe("deleting an account", () => {
     await userEvent.click(within(await screen.findByRole("alertdialog")).getByText("Huỷ"));
 
     expect(apiFetch).not.toHaveBeenCalled();
+  });
+});
+
+describe("restoring an account (D158)", () => {
+  it("lists the deleted apart, saying when and by whom, each with a way back", () => {
+    screenFor("quantri", [gone]);
+
+    const row = screen.getByTestId("deleted-user-row");
+    expect(row).toHaveTextContent("bởi Tên quantri");
+    expect(within(row).getByRole("button", { name: "Khôi phục tài khoản Tên cu" })).toBeTruthy();
+    // Not among the people who are here.
+    expect(screen.getAllByTestId("admin-user-row").map((r) => r.textContent)).not.toContain(
+      expect.stringContaining("Tên cu"),
+    );
+  });
+
+  it("asks first, saying what comes back and what does not, then restores", async () => {
+    apiFetch.mockResolvedValue({ ok: true });
+    screenFor("quantri", [gone]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Khôi phục tài khoản Tên cu" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog).toHaveTextContent("đăng nhập lại được bằng mật khẩu cũ");
+    expect(dialog).toHaveTextContent("kể cả quyền quản trị");
+    expect(dialog).toHaveTextContent("Người duyệt trên các thẻ thì cần gán lại");
+    expect(apiFetch).not.toHaveBeenCalled();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Khôi phục" }));
+    expect(apiFetch).toHaveBeenCalledWith("/api/admin/users/cu/restore", { method: "POST" });
+  });
+
+  it("has no such list when nobody was deleted", () => {
+    screenFor();
+
+    expect(screen.queryByTestId("deleted-users")).toBeNull();
   });
 });

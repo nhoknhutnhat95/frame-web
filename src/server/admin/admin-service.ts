@@ -4,7 +4,11 @@ import { getAuth } from "@/server/auth/auth";
 import { authUsersCollection, projectMembersCollection } from "@/server/db/collections";
 import { conflict, ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { userFilter } from "@/server/admin/admin-role";
-import { suspendAccountMemberships } from "@/server/projects/project-member-service";
+import {
+  reactivateAccountMemberships,
+  suspendAccountMemberships,
+} from "@/server/projects/project-member-service";
+import { resolveUserNames } from "@/server/db/users";
 import { logger } from "@/lib/logger";
 import { recordActivity } from "@/server/activity/activity-service";
 import { placeholderAddress } from "@/server/auth/placeholder-address";
@@ -61,6 +65,39 @@ export async function listUsers(): Promise<AdminUser[]> {
     isAdmin: record.isAdmin === true,
     createdAt: record.createdAt?.toISOString() ?? null,
     memberships: byUser.get(idOf(record)) ?? [],
+  }));
+}
+
+/** An account an administrator deleted, as the list to restore it from shows it. */
+export interface DeletedAdminUser {
+  id: string;
+  name: string;
+  username: string;
+  isAdmin: boolean;
+  deletedAt: string;
+  /** Who deleted it, by name; null if that account is unknown. */
+  deletedByName: string | null;
+}
+
+/** The deleted accounts, most recently deleted first (D158). */
+export async function listDeletedUsers(): Promise<DeletedAdminUser[]> {
+  const users = await authUsersCollection();
+  const records = await users
+    .find({ deletedAt: { $ne: null } })
+    .sort({ deletedAt: -1 })
+    .limit(500)
+    .toArray();
+  const deleters = await resolveUserNames(
+    records.map((record) => record.deletedBy ?? "").filter(Boolean),
+  );
+
+  return records.map((record) => ({
+    id: idOf(record),
+    name: record.name ?? "Unnamed",
+    username: record.username ?? "",
+    isAdmin: record.isAdmin === true,
+    deletedAt: record.deletedAt!.toISOString(),
+    deletedByName: record.deletedBy ? (deleters.get(record.deletedBy) ?? null) : null,
   }));
 }
 
@@ -236,6 +273,39 @@ export async function deleteUser(userId: string, actorId: string): Promise<void>
     entityType: "member",
     entityId: accountId,
     summary: `Xoá tài khoản ${record.username ?? accountId}`,
+  });
+}
+
+/**
+ * Gives a deleted account back (D158).
+ *
+ * The mark comes off, so it signs in again — with its old password — and is
+ * listed again; the memberships its deletion suspended are active again, with
+ * the roles they had, and an administrator is one again. What deleting it
+ * revoked outright stays revoked: its invitations, which can be sent again,
+ * and its place on cards as a reviewer, which nobody kept a record of.
+ */
+export async function restoreUser(userId: string, actorId: string): Promise<void> {
+  const users = await authUsersCollection();
+  const filter = userFilter(userId);
+  const record = await users.findOne(filter);
+  if (!record?.deletedAt) throw notFound(ERROR_CODES.NOT_FOUND, "Không có tài khoản đã xoá đó");
+  const accountId = idOf(record);
+
+  await users.updateOne(filter, {
+    $unset: { deletedAt: "", deletedBy: "" },
+    $set: { updatedAt: new Date() },
+  });
+  await reactivateAccountMemberships(accountId);
+
+  logger.info({ action: "admin.user.restore", resourceId: accountId, userId: actorId });
+  await recordActivity({
+    projectId: null,
+    actor: { type: "user", userId: actorId },
+    action: "user.restored",
+    entityType: "member",
+    entityId: accountId,
+    summary: `Khôi phục tài khoản ${record.username ?? accountId}`,
   });
 }
 

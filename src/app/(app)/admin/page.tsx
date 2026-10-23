@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AdminScreen } from "@/components/admin/admin-screen";
 import { requireSession } from "@/server/auth/session";
 import { isAdmin } from "@/server/admin/admin-role";
-import { listUsers } from "@/server/admin/admin-service";
+import { listDeletedUsers, listUsers } from "@/server/admin/admin-service";
 import { listActivity } from "@/server/activity/activity-service";
 import { guardPage } from "@/server/http/page-guard";
 
@@ -17,10 +17,18 @@ export default async function AdminPage() {
   // this page is here, and the projects list is where they were going anyway.
   if (!(await isAdmin(user.id))) redirect("/projects");
 
-  const [users, activity] = await Promise.all([
+  const [users, deletedUsers, activity] = await Promise.all([
     listUsers(),
+    listDeletedUsers(),
     listActivity({ visibleProjectIds: "all", limit: 50 }),
   ]);
 
-  return <AdminScreen users={users} activity={activity.items} viewerId={user.id} />;
+  return (
+    <AdminScreen
+      users={users}
+      deletedUsers={deletedUsers}
+      activity={activity.items}
+      viewerId={user.id}
+    />
+  );
 }

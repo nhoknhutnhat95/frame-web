@@ -321,6 +321,12 @@ export interface ProjectMemberDocument {
   userId: string;
   roles: ProjectRole[];
   status: "active" | "suspended";
+  /**
+   * Suspended because the account was deleted, rather than by a project's
+   * admin (D158): what restoring the account sets active again, and nothing
+   * a project chose to suspend on its own.
+   */
+  suspendedWithAccount?: boolean;
   invitedBy: string;
   createdAt: Date;
   updatedAt: Date;

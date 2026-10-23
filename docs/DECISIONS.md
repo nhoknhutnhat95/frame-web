@@ -5115,3 +5115,42 @@ deletion without asking — each turned a test red. E2E: an administrator delete
 a signed-in person, who is sent to sign in on their next page and refused
 there with the words a wrong password gets, while the record stays in the
 database; the full suite ran on top.
+
+## D158 — A deleted account can be given back
+
+**The ask.** "Thêm nút khôi phục tài khoản đã xoá nhé."
+
+**What it does.** Below the accounts on the administration screen, folded away,
+is "Tài khoản đã xoá" with their number: each deleted account, when it went and
+who deleted it, most recent first, with "Khôi phục". Asked first, restoring
+takes the mark off, so the account signs in again with its old password and is
+listed again; the memberships its deletion suspended are active again with the
+roles they had; an administrator is one again. The log records it.
+
+**What does not come back.** Invitations the deletion revoked, which can be
+sent again, and the account's place on cards as a named reviewer, which
+nobody kept a record of — the work has moved on since in any case. The dialog
+says both, and says when administrator rights come back with the account.
+
+**Judgement call: only the deletion's own suspensions.** Deleting an account
+now marks each membership it suspends. A membership a project's admin had
+suspended before the account went stays suspended when it comes back: lifting
+it would undo somebody else's decision. An account deleted before the marker
+existed comes back with its memberships still suspended, for its projects'
+admins to reactivate.
+
+**Tested.** Against a real database and Better Auth: a restored account signs in
+with its old password, is listed again and not among the deleted, and the log
+names the restoring; the memberships its deletion suspended are active with
+their roles and the marker gone, while one suspended beforehand stays
+suspended, and the roster shows it again; the deleted are listed most recent
+first with who deleted them; an administrator is one again; an account never
+deleted is not restored; only an administrator may ask. The screen: the deleted
+listed apart with when and by whom, a dialog that says what comes back and what
+does not before anything is sent, and no such list when nobody was deleted.
+Mutations — the mark left on, the projects not given back, every suspension
+lifted, the deletion's suspensions unmarked, the marker left behind, the oldest
+first, nobody named as the deleter, an account never deleted restored, anybody
+allowed to restore, a restore without asking, admin rights given back unsaid —
+each turned a test red. E2E: the person deleted in the deletion spec is given
+back from the folded list and signs in with their old password.

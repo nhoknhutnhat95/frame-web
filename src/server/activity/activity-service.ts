@@ -31,6 +31,7 @@ export type ActivityAction =
   | "user.role_changed"
   | "user.password_reset"
   | "user.deleted"
+  | "user.restored"
   | "project.created"
   | "project.updated"
   | "project.archived"

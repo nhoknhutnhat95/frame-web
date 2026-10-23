@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Loader2, Plus, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { KeyRound, Loader2, Plus, RotateCcw, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -31,7 +31,7 @@ import { apiFetch, messageFor } from "@/lib/api-client";
 import { RelativeTime } from "@/components/common/relative-time";
 import { cn } from "@/lib/utils";
 import { LOGIN_NAME_MAX } from "@/schemas/auth";
-import type { AdminUser } from "@/server/admin/admin-service";
+import type { AdminUser, DeletedAdminUser } from "@/server/admin/admin-service";
 import type { ActivityDto } from "@/server/activity/activity-service";
 
 /**
@@ -47,10 +47,13 @@ type Tab = "users" | "audit" | "workers";
 
 export function AdminScreen({
   users,
+  deletedUsers = [],
   activity,
   viewerId,
 }: {
   users: AdminUser[];
+  /** Accounts deleted by hiding them, to give back from (D158). */
+  deletedUsers?: DeletedAdminUser[];
   activity: ActivityDto[];
   viewerId: string;
 }) {
@@ -61,6 +64,23 @@ export function AdminScreen({
   const [resetting, setResetting] = useState<AdminUser | null>(null);
   const [deleting, setDeleting] = useState<AdminUser | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [restoring, setRestoring] = useState<DeletedAdminUser | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
+
+  /** Gives a deleted account back: it signs in again, in its old projects (D158). */
+  async function restoreAccount(user: DeletedAdminUser) {
+    setIsRestoring(true);
+    try {
+      await apiFetch(`/api/admin/users/${user.id}/restore`, { method: "POST" });
+      toast.success(`Đã khôi phục tài khoản ${user.username || user.name}`);
+      setRestoring(null);
+      router.refresh();
+    } catch (error) {
+      toast.error(messageFor(error, "Không khôi phục được tài khoản đó"));
+    } finally {
+      setIsRestoring(false);
+    }
+  }
 
   /** Hides the account: it stops signing in, and nothing it did is lost (D157). */
   async function deleteAccount(user: AdminUser) {
@@ -134,75 +154,115 @@ export function AdminScreen({
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
         {tab === "users" ? (
-          <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-            {users.map((user) => (
-              <div
-                key={user.id}
-                data-testid="admin-user-row"
-                className="flex flex-wrap items-center gap-3 px-4 py-3"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate text-sm font-medium">{user.name}</span>
-                    {user.isAdmin ? (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-medium text-primary">
-                        <ShieldCheck className="size-3" aria-hidden />
-                        Quản trị
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="block truncate text-xs text-muted-foreground">
-                    {user.username}
-                    {user.memberships.length > 0
-                      ? ` · ở ${user.memberships.length} dự án`
-                      : " · chưa ở dự án nào"}
-                  </span>
-                </span>
-
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setResetting(user)}
-                  aria-label={`Đặt mật khẩu mới cho ${user.name}`}
+          <>
+            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+              {users.map((user) => (
+                <div
+                  key={user.id}
+                  data-testid="admin-user-row"
+                  className="flex flex-wrap items-center gap-3 px-4 py-3"
                 >
-                  <KeyRound aria-hidden />
-                  Mật khẩu
-                </Button>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-sm font-medium">{user.name}</span>
+                      {user.isAdmin ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary/15 px-1.5 py-0.5 text-[11px] font-medium text-primary">
+                          <ShieldCheck className="size-3" aria-hidden />
+                          Quản trị
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {user.username}
+                      {user.memberships.length > 0
+                        ? ` · ở ${user.memberships.length} dự án`
+                        : " · chưa ở dự án nào"}
+                    </span>
+                  </span>
 
-                {/* Somebody removing their own last power is the one case worth
-                    stopping here rather than at the server, because the button
-                    is the thing that looks available. */}
-                <Button
-                  variant={user.isAdmin ? "outline" : "ghost"}
-                  size="sm"
-                  disabled={busyId === user.id || (user.isAdmin && user.id === viewerId)}
-                  onClick={() => void toggleAdmin(user)}
-                  title={
-                    user.isAdmin && user.id === viewerId
-                      ? "Bạn không thể tự gỡ quyền quản trị của chính mình"
-                      : undefined
-                  }
-                >
-                  {user.isAdmin ? "Gỡ quyền quản trị" : "Cho quyền quản trị"}
-                </Button>
-
-                {/* Not on your own row: deleting the account in use would end
-                    the session doing it. */}
-                {user.id === viewerId ? null : (
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-destructive hover:text-destructive"
-                    onClick={() => setDeleting(user)}
-                    aria-label={`Xoá tài khoản ${user.name}`}
+                    onClick={() => setResetting(user)}
+                    aria-label={`Đặt mật khẩu mới cho ${user.name}`}
                   >
-                    <Trash2 aria-hidden />
-                    Xoá
+                    <KeyRound aria-hidden />
+                    Mật khẩu
                   </Button>
-                )}
-              </div>
-            ))}
-          </div>
+
+                  {/* Somebody removing their own last power is the one case worth
+                    stopping here rather than at the server, because the button
+                    is the thing that looks available. */}
+                  <Button
+                    variant={user.isAdmin ? "outline" : "ghost"}
+                    size="sm"
+                    disabled={busyId === user.id || (user.isAdmin && user.id === viewerId)}
+                    onClick={() => void toggleAdmin(user)}
+                    title={
+                      user.isAdmin && user.id === viewerId
+                        ? "Bạn không thể tự gỡ quyền quản trị của chính mình"
+                        : undefined
+                    }
+                  >
+                    {user.isAdmin ? "Gỡ quyền quản trị" : "Cho quyền quản trị"}
+                  </Button>
+
+                  {/* Not on your own row: deleting the account in use would end
+                    the session doing it. */}
+                  {user.id === viewerId ? null : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setDeleting(user)}
+                      aria-label={`Xoá tài khoản ${user.name}`}
+                    >
+                      <Trash2 aria-hidden />
+                      Xoá
+                    </Button>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {/* Folded away: what is wanted here is the people who are here, and
+              the deleted are looked for only to be given back. */}
+            {deletedUsers.length > 0 ? (
+              <details className="mt-6" data-testid="deleted-users">
+                <summary className="cursor-pointer text-sm font-medium text-muted-foreground transition-colors duration-150 select-none hover:text-foreground">
+                  Tài khoản đã xoá {deletedUsers.length}
+                </summary>
+                <div className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border">
+                  {deletedUsers.map((user) => (
+                    <div
+                      key={user.id}
+                      data-testid="deleted-user-row"
+                      className="flex flex-wrap items-center gap-3 px-4 py-3"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-muted-foreground">
+                          {user.name}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {user.username} · xoá <RelativeTime value={user.deletedAt} />
+                          {user.deletedByName ? ` bởi ${user.deletedByName}` : ""}
+                        </span>
+                      </span>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setRestoring(user)}
+                        aria-label={`Khôi phục tài khoản ${user.name}`}
+                      >
+                        <RotateCcw aria-hidden />
+                        Khôi phục
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </details>
+            ) : null}
+          </>
         ) : tab === "workers" ? (
           <WorkerPanel />
         ) : (
@@ -249,6 +309,33 @@ export function AdminScreen({
             >
               {isDeleting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               Xoá tài khoản
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={restoring != null} onOpenChange={(open) => !open && setRestoring(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Khôi phục tài khoản {restoring?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {restoring?.username} đăng nhập lại được bằng mật khẩu cũ và trở lại các dự án với vai
+              trò như trước{restoring?.isAdmin ? ", kể cả quyền quản trị" : ""}. Người duyệt trên
+              các thẻ thì cần gán lại, và lời mời đã huỷ thì gửi lại.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isRestoring}>Huỷ</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isRestoring}
+              onClick={(event) => {
+                // Up until the request settles, so a failure is said here.
+                event.preventDefault();
+                if (restoring) void restoreAccount(restoring);
+              }}
+            >
+              {isRestoring ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+              Khôi phục
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

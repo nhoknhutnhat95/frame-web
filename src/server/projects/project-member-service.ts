@@ -346,7 +346,11 @@ export async function suspendAccountMemberships(
   const active = await members.find({ userId, status: "active" }).toArray();
   const now = new Date();
   for (const member of active) {
-    await members.updateOne({ _id: member._id }, { $set: { status: "suspended", updatedAt: now } });
+    await members.updateOne(
+      { _id: member._id },
+      // Marked, so that restoring the account gives back these and only these.
+      { $set: { status: "suspended", suspendedWithAccount: true, updatedAt: now } },
+    );
     await detachFromReviewerLists(member.projectId, userId, []);
   }
 
@@ -357,6 +361,22 @@ export async function suspendAccountMemberships(
       { $set: { revokedAt: now } },
     );
   }
+}
+
+/**
+ * Sets active again the memberships deleting the account suspended (D158).
+ *
+ * Only those: a membership a project's admin had suspended before the account
+ * went stays as they left it. Reviewer assignments are not given back — which
+ * cards named the account was not kept, and the work has moved on since.
+ */
+export async function reactivateAccountMemberships(userId: string): Promise<number> {
+  const members = await projectMembersCollection();
+  const result = await members.updateMany(
+    { userId, status: "suspended", suspendedWithAccount: true },
+    { $set: { status: "active", updatedAt: new Date() }, $unset: { suspendedWithAccount: "" } },
+  );
+  return result.modifiedCount;
 }
 
 /** Drops a user from reviewer lists once they no longer hold the matching role. */

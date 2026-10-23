@@ -13,7 +13,14 @@ import {
 import { getAuth } from "@/server/auth/auth";
 import { getSessionUser, requireSession } from "@/server/auth/session";
 import { isAdmin, userFilter } from "@/server/admin/admin-role";
-import { createUser, deleteUser, listUsers, setAdmin } from "@/server/admin/admin-service";
+import {
+  createUser,
+  deleteUser,
+  listDeletedUsers,
+  listUsers,
+  restoreUser,
+  setAdmin,
+} from "@/server/admin/admin-service";
 import { resolveUserNames } from "@/server/db/users";
 import {
   createInvitation,
@@ -21,6 +28,7 @@ import {
   listProjectMembers,
 } from "@/server/projects/project-member-service";
 import { DELETE as deleteRoute } from "@/app/api/admin/users/[userId]/route";
+import { POST as restoreRoute } from "@/app/api/admin/users/[userId]/restore/route";
 
 /**
  * Deleting an account by hiding it (D157).
@@ -220,5 +228,100 @@ describe("deleting an account", () => {
 
     expect(response.status).toBe(403);
     expect((await listUsers()).map((user) => user.username)).toContain("lan");
+  });
+});
+
+describe("restoring a deleted account", () => {
+  it("lets it sign in again, with its old password, and lists it again", async () => {
+    const lan = await account("lan");
+    await deleteUser(lan.id, admin.id);
+
+    await restoreUser(lan.id, admin.id);
+
+    expect((await signIn("lan"))?.user.id).toBe(lan.id);
+    expect((await listUsers()).map((user) => user.username)).toContain("lan");
+    expect((await listDeletedUsers()).map((user) => user.username)).not.toContain("lan");
+    const activity = await activityLogsCollection();
+    expect(await activity.findOne({ action: "user.restored" })).toMatchObject({
+      summary: "Khôi phục tài khoản lan",
+    });
+  });
+
+  it("gives back the memberships its deletion suspended, and only those", async () => {
+    const lan = await account("lan");
+    await addProjectMember(project, ["content_creator", "internal_reviewer"], lan.id);
+    const elsewhere = await makeProject((await makeOwner()).userId);
+    await addProjectMember(elsewhere, ["viewer"], lan.id);
+    const members = await projectMembersCollection();
+    // Suspended there by that project's own admin, before the account went.
+    await members.updateOne(
+      { projectId: elsewhere._id, userId: lan.id },
+      { $set: { status: "suspended" } },
+    );
+    await deleteUser(lan.id, admin.id);
+
+    await restoreUser(lan.id, admin.id);
+
+    const here = await members.findOne({ projectId: project._id, userId: lan.id });
+    expect(here).toMatchObject({
+      status: "active",
+      roles: ["content_creator", "internal_reviewer"],
+    });
+    expect(here?.suspendedWithAccount).toBeUndefined();
+    expect(await members.findOne({ projectId: elsewhere._id, userId: lan.id })).toMatchObject({
+      status: "suspended",
+    });
+    expect((await listProjectMembers(project)).map((member) => member.userId)).toContain(lan.id);
+  });
+
+  it("lists the deleted, the most recently deleted first, with who deleted them", async () => {
+    const lan = await account("lan");
+    const minh = await account("minh");
+    await deleteUser(lan.id, admin.id);
+    await deleteUser(minh.id, admin.id);
+    const users = await authUsersCollection();
+    await users.updateOne(userFilter(lan.id), {
+      $set: { deletedAt: new Date(Date.now() - 60_000) },
+    });
+
+    const deleted = await listDeletedUsers();
+
+    expect(deleted.map((user) => user.username)).toEqual(["minh", "lan"]);
+    expect(deleted[0]).toMatchObject({ name: "Tên minh", deletedByName: "Quản trị" });
+  });
+
+  it("makes an administrator one again", async () => {
+    const minh = await account("minh", true);
+    await deleteUser(minh.id, admin.id);
+
+    await restoreUser(minh.id, admin.id);
+
+    expect(await isAdmin(minh.id)).toBe(true);
+  });
+
+  it("finds nothing to restore in an account that was never deleted", async () => {
+    const lan = await account("lan");
+
+    await expect(restoreUser(lan.id, admin.id)).rejects.toThrow("Không có tài khoản đã xoá đó");
+  });
+
+  it("is done only by an administrator", async () => {
+    const lan = await account("lan");
+    const minh = await account("minh");
+    await deleteUser(lan.id, admin.id);
+    vi.mocked(requireSession).mockResolvedValueOnce({
+      id: minh.id,
+      name: "Tên minh",
+      username: "minh",
+      image: null,
+    });
+
+    const response = await restoreRoute(
+      new Request(`http://localhost/api/admin/users/${lan.id}/restore`, { method: "POST" }),
+      { params: Promise.resolve({ userId: lan.id }) },
+    );
+
+    expect(response.status).toBe(403);
+    expect((await listDeletedUsers()).map((user) => user.username)).toContain("lan");
   });
 });
