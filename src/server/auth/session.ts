@@ -3,6 +3,7 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { unauthorized } from "@/lib/errors";
 import { getAuth } from "@/server/auth/auth";
+import { isAccountDeleted } from "@/server/db/users";
 
 export interface SessionUser {
   id: string;
@@ -27,6 +28,9 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   const requestHeaders = await headers();
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session?.user) return null;
+  // Deleted since this session began (D157): signed out now, not when the
+  // session's cached copy next goes back to the database.
+  if (await isAccountDeleted(String(session.user.id))) return null;
   return {
     id: String(session.user.id),
     name: session.user.name ?? "",

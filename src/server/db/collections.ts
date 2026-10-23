@@ -263,6 +263,14 @@ export interface AuthUserDocument {
    * owner above it.
    */
   isAdmin?: boolean;
+  /**
+   * When an administrator deleted the account (D157). Nothing is erased: the
+   * account stops signing in and drops out of every list of people, while
+   * what it did — its comments, its uploads, the log — keeps its name.
+   */
+  deletedAt?: Date | null;
+  /** Who deleted it. */
+  deletedBy?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

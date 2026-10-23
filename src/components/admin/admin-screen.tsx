@@ -2,10 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Plus, ShieldCheck, UserPlus } from "lucide-react";
+import { KeyRound, Loader2, Plus, ShieldCheck, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Dialog,
   DialogContent,
@@ -49,6 +59,23 @@ export function AdminScreen({
   const [isCreating, setIsCreating] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [resetting, setResetting] = useState<AdminUser | null>(null);
+  const [deleting, setDeleting] = useState<AdminUser | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  /** Hides the account: it stops signing in, and nothing it did is lost (D157). */
+  async function deleteAccount(user: AdminUser) {
+    setIsDeleting(true);
+    try {
+      await apiFetch(`/api/admin/users/${user.id}`, { method: "DELETE" });
+      toast.success(`Đã xoá tài khoản ${user.username || user.name}`);
+      setDeleting(null);
+      router.refresh();
+    } catch (error) {
+      toast.error(messageFor(error, "Không xoá được tài khoản đó"));
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   async function toggleAdmin(user: AdminUser) {
     setBusyId(user.id);
@@ -158,6 +185,21 @@ export function AdminScreen({
                 >
                   {user.isAdmin ? "Gỡ quyền quản trị" : "Cho quyền quản trị"}
                 </Button>
+
+                {/* Not on your own row: deleting the account in use would end
+                    the session doing it. */}
+                {user.id === viewerId ? null : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => setDeleting(user)}
+                    aria-label={`Xoá tài khoản ${user.name}`}
+                  >
+                    <Trash2 aria-hidden />
+                    Xoá
+                  </Button>
+                )}
               </div>
             ))}
           </div>
@@ -183,6 +225,34 @@ export function AdminScreen({
 
       <CreateUserDialog open={isCreating} onOpenChange={setIsCreating} />
       <PasswordDialog user={resetting} onClose={() => setResetting(null)} />
+
+      <AlertDialog open={deleting != null} onOpenChange={(open) => !open && setDeleting(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xoá tài khoản {deleting?.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting?.username} sẽ không đăng nhập được nữa, kể cả trên app, và không còn trong
+              danh sách người dùng, thành viên dự án hay người duyệt. Bình luận, nội dung đã tải lên
+              và nhật ký vẫn giữ nguyên tên họ.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Huỷ</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(event) => {
+                // Up until the request settles, so a failure is said here.
+                event.preventDefault();
+                if (deleting) void deleteAccount(deleting);
+              }}
+            >
+              {isDeleting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+              Xoá tài khoản
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

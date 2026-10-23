@@ -5049,3 +5049,69 @@ shows the board ungrouped. Mutations — asking for days doing nothing, oldest
 first always or newest first always, UTC's day, no "Hôm qua", "Hôm nay" guessed
 on the server, the menu without days — each turned a test red. The E2E spec for
 uploads with no script checks the day grouping and the old link in a browser.
+
+## D157 — Deleting an account hides it
+
+**The ask.** "Trang admin cho phép xóa người dùng (chỉ là ẩn nó đi thôi nhé,
+thêm flag is_delete cũng được)".
+
+**What it does.** Every row on the administration screen but the
+administrator's own has "Xoá", which asks first. Deleting marks the account —
+`deletedAt` and `deletedBy` on its user record — and erases nothing. From that
+moment:
+
+- it is signed out everywhere, browser and app alike: its sessions are
+  removed, and a session it still holds is refused on its next request, before
+  the copy cached in its cookie would have run out;
+- it cannot sign in again — by login name, by an old address, or straight
+  after a sign-up — because Better Auth is refused a session for it, and the
+  form says what it says to a wrong password, which is all a stranger should
+  learn about an account;
+- it is gone from the accounts here, from every project's roster and from the
+  invitation picker; inviting it by name is refused, and invitations still
+  open to its name are revoked;
+- its memberships are suspended rather than removed, so its roles are there to
+  give back, and like any suspension that takes it off every card's reviewer
+  list, so nothing waits on somebody who is gone.
+
+What it did keeps its name: its comments, its uploads, and the log, which
+records the deletion too.
+
+**Guards.** An administrator cannot delete their own account, which would end
+the session doing it, nor the last administrator. A deleted administrator
+administers nothing and is not counted as one who remains — whether the next
+one is being demoted or deleted.
+
+**Judgement calls.**
+
+- `deletedAt` rather than a bare `is_delete`: the same flag, carrying when, as
+  the app's other deletions (cards, versions) are kept.
+- No project's last-admin rule is asked when an account goes: an installation
+  administrator runs every project (D147), so none is left without somebody who
+  can.
+- No "restore" yet. The account and its memberships are all still there, so
+  giving one back is clearing the mark and reactivating the memberships — a
+  button for it when it is wanted.
+- The mobile app was not touched; a deleted account's session there ends with
+  the rest.
+
+**Tested.** Against a real database and Better Auth: a deleted account's
+sessions are gone, its bearer token finds no session and it cannot sign in; a
+session it still held is refused at once, with nothing removed but the mark; it
+is missing from the accounts and the log names the deletion while its name
+stays on what it did; its memberships are suspended with their roles and it is
+off the cards it reviewed, off the roster and the invitation picker, cannot be
+invited, and its open invitations are revoked; an administrator cannot delete
+themselves or the last administrator, a deleted one is no administrator and is
+not counted as one remaining; a second deletion finds nothing; only an
+administrator may ask. The screen: "Xoá" on every row but one's own, a dialog
+that says what goes and what stays before anything is sent, and nothing sent
+when called off. Mutations — a deleted account signing in, its sessions left
+open, a held session living on, still listed, left in its projects, still on a
+roster, still offered or invited, its invitations left open, an administrator
+deleting themselves, a deleted administrator counted or still one, the last
+administrator deleted, anybody allowed to delete, "Xoá" on one's own row, a
+deletion without asking — each turned a test red. E2E: an administrator deletes
+a signed-in person, who is sent to sign in on their next page and refused
+there with the words a wrong password gets, while the record stays in the
+database; the full suite ran on top.

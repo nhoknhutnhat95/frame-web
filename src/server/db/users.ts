@@ -47,6 +47,30 @@ export async function displayNameFor(userId: string): Promise<string> {
 }
 
 /**
+ * Matches an account by whichever id it carries.
+ *
+ * Better Auth writes `id` on accounts it creates and Mongo writes `_id`; which
+ * one a session carries depends on how the account was made.
+ */
+export function accountFilter(userId: string) {
+  return {
+    $or: [{ id: userId }, ...(ObjectId.isValid(userId) ? [{ _id: new ObjectId(userId) }] : [])],
+  };
+}
+
+/**
+ * Whether an administrator deleted this account (D157).
+ *
+ * Asked by every session, so that a deleted account is signed out at once
+ * rather than when its session's cached copy next goes back to the database.
+ */
+export async function isAccountDeleted(userId: string): Promise<boolean> {
+  const users = await authUsersCollection();
+  const record = await users.findOne(accountFilter(userId), { projection: { deletedAt: 1 } });
+  return record?.deletedAt != null;
+}
+
+/**
  * The account id behind a login name, if one exists.
  *
  * Invitations are made out to a login name, which may belong to nobody yet.

@@ -7,6 +7,7 @@ import { env } from "@/lib/env";
 import { getDb } from "@/server/db/mongodb";
 import { placeholderAddress } from "@/server/auth/placeholder-address";
 import { trustedOriginsFor } from "@/server/auth/trusted-origins";
+import { isAccountDeleted } from "@/server/db/users";
 import {
   LOGIN_NAME_MAX,
   LOGIN_NAME_MIN,
@@ -94,6 +95,26 @@ async function createAuth() {
           }
         }
       }),
+    },
+
+    /**
+     * A deleted account is refused a session (D157), by whichever door it asks
+     * for one: its login name, an old address, or straight after sign-up. The
+     * sign-in form says the same thing it says to a wrong password, which is
+     * all a stranger should learn about an account.
+     */
+    databaseHooks: {
+      session: {
+        create: {
+          before: async (session) => {
+            if (await isAccountDeleted(String(session.userId))) {
+              throw new APIError("UNAUTHORIZED", {
+                message: "Tài khoản này không đăng nhập được nữa",
+              });
+            }
+          },
+        },
+      },
     },
 
     session: {

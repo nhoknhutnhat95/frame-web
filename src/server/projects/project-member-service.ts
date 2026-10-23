@@ -22,7 +22,7 @@ import {
   type ProjectRole,
 } from "@/server/db/collections";
 import { idToString } from "@/server/db/serialize";
-import { findUserIdByUsername, resolveUserNames } from "@/server/db/users";
+import { findUserIdByUsername, isAccountDeleted, resolveUserNames } from "@/server/db/users";
 import { PROJECT_ROLES } from "@/server/permissions/role-definitions";
 import { LOGIN_NAME_SHAPE, isLoginName, normalizeLoginName } from "@/schemas/auth";
 import type { InviteCandidateDto } from "@/types/workflow-dto";
@@ -138,6 +138,7 @@ export async function listProjectMembers(project: ProjectDocument): Promise<Proj
   const names = await resolveUserNames(allIds);
 
   const usernames = new Map<string, string>();
+  const deleted = new Set<string>();
   const objectIds = allIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
   const userDocs = await users
     .find({ $or: [{ id: { $in: allIds } }, { _id: { $in: objectIds } }] })
@@ -145,18 +146,23 @@ export async function listProjectMembers(project: ProjectDocument): Promise<Proj
   for (const user of userDocs) {
     const key = user.id ?? String(user._id);
     if (user.username) usernames.set(key, user.username);
+    if (user.deletedAt) deleted.add(key);
   }
 
-  return documents.map((member) => ({
-    id: idToString(member._id),
-    userId: member.userId,
-    name: names.get(member.userId) ?? "Unknown user",
-    username: usernames.get(member.userId) ?? null,
-    roles: member.roles,
-    status: member.status,
-    isProjectAdmin: member.roles.includes("project_admin"),
-    createdAt: member.createdAt.toISOString(),
-  }));
+  // A deleted account is hidden from every roster (D157); its membership stays,
+  // suspended, in case the account is ever given back.
+  return documents
+    .filter((member) => !deleted.has(member.userId))
+    .map((member) => ({
+      id: idToString(member._id),
+      userId: member.userId,
+      name: names.get(member.userId) ?? "Unknown user",
+      username: usernames.get(member.userId) ?? null,
+      roles: member.roles,
+      status: member.status,
+      isProjectAdmin: member.roles.includes("project_admin"),
+      createdAt: member.createdAt.toISOString(),
+    }));
 }
 
 export interface AddMemberInput {
@@ -323,6 +329,36 @@ export async function removeProjectMember(
   return member;
 }
 
+/**
+ * Suspends every membership an account holds, as deleting it does (D157).
+ *
+ * Suspended rather than removed, so the roles are there to give back; and like
+ * any suspension it takes the account off every card's reviewer list. No
+ * project's last-admin rule is asked: an installation administrator runs every
+ * project anyway (D147). Invitations still open to the account's name go too,
+ * since nobody can accept them.
+ */
+export async function suspendAccountMemberships(
+  userId: string,
+  username: string | null,
+): Promise<void> {
+  const members = await projectMembersCollection();
+  const active = await members.find({ userId, status: "active" }).toArray();
+  const now = new Date();
+  for (const member of active) {
+    await members.updateOne({ _id: member._id }, { $set: { status: "suspended", updatedAt: now } });
+    await detachFromReviewerLists(member.projectId, userId, []);
+  }
+
+  if (username) {
+    const invitations = await projectInvitationsCollection();
+    await invitations.updateMany(
+      { username, acceptedAt: null, revokedAt: null },
+      { $set: { revokedAt: now } },
+    );
+  }
+}
+
 /** Drops a user from reviewer lists once they no longer hold the matching role. */
 async function detachFromReviewerLists(
   projectId: ObjectId,
@@ -374,6 +410,10 @@ export async function createInvitation(input: {
   const existingId = await findUserIdByUsername(username);
   if (existingId) {
     const members = await projectMembersCollection();
+    // Nobody can accept on behalf of an account that can no longer sign in.
+    if (await isAccountDeleted(existingId)) {
+      throw conflict(ERROR_CODES.CONFLICT, "Tài khoản này đã bị xoá");
+    }
     const member = await members.findOne({
       projectId: input.project._id,
       userId: existingId,
@@ -438,7 +478,8 @@ export async function listInviteCandidates(projectId: ObjectId): Promise<InviteC
     // An account with no login name cannot be invited by one; there are none
     // since login names arrived, but a half-migrated row is not offered.
     .find(
-      { username: { $type: "string", $ne: "" } },
+      // Nor a deleted one, which is not anybody's to invite (D157).
+      { username: { $type: "string", $ne: "" }, deletedAt: null },
       { projection: { id: 1, name: 1, username: 1 } },
     )
     .limit(INVITE_CANDIDATE_LIMIT)

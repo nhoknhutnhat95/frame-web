@@ -4,6 +4,7 @@ import { getAuth } from "@/server/auth/auth";
 import { authUsersCollection, projectMembersCollection } from "@/server/db/collections";
 import { conflict, ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
 import { userFilter } from "@/server/admin/admin-role";
+import { suspendAccountMemberships } from "@/server/projects/project-member-service";
 import { logger } from "@/lib/logger";
 import { recordActivity } from "@/server/activity/activity-service";
 import { placeholderAddress } from "@/server/auth/placeholder-address";
@@ -36,7 +37,9 @@ export async function listUsers(): Promise<AdminUser[]> {
   const users = await authUsersCollection();
   const members = await projectMembersCollection();
 
-  const records = await users.find({}).sort({ createdAt: 1 }).limit(500).toArray();
+  // A deleted account is hidden, not gone (D157): null matches the field
+  // missing too, which is every account made before deleting was possible.
+  const records = await users.find({ deletedAt: null }).sort({ createdAt: 1 }).limit(500).toArray();
   const ids = records.map(idOf);
 
   const memberships = await members.find({ userId: { $in: ids } }).toArray();
@@ -145,7 +148,12 @@ export async function setAdmin(userId: string, next: boolean, actorId: string): 
   if (!record) throw notFound(ERROR_CODES.NOT_FOUND, "Không có người dùng đó");
 
   if (!next) {
-    const remaining = await users.countDocuments({ isAdmin: true, _id: { $ne: record._id } });
+    // A deleted administrator administers nothing, so is not one who remains.
+    const remaining = await users.countDocuments({
+      isAdmin: true,
+      deletedAt: null,
+      _id: { $ne: record._id },
+    });
     if (remaining === 0) {
       throw conflict(
         ERROR_CODES.CONFLICT,
@@ -170,6 +178,64 @@ export async function setAdmin(userId: string, next: boolean, actorId: string): 
     summary: next
       ? `Cho ${record.username ?? userId} quyền quản trị`
       : `Gỡ quyền quản trị của ${record.username ?? userId}`,
+  });
+}
+
+/**
+ * Deletes an account by hiding it (D157).
+ *
+ * Nothing is erased. The account is marked, signed out everywhere — browser
+ * and app — and refused a session from then on; it drops out of the list
+ * here, of every project's members and of the invitation picker. Its
+ * memberships are suspended rather than removed, which also takes it off every
+ * card's reviewer list, so nothing waits on somebody who is gone and its roles
+ * are still there if the account is ever given back. What it did keeps its
+ * name: its comments, its uploads and the log.
+ *
+ * An administrator cannot delete their own account, which would end the
+ * session doing it, nor the last administrator, for the reason `setAdmin`
+ * gives.
+ */
+export async function deleteUser(userId: string, actorId: string): Promise<void> {
+  if (userId === actorId) {
+    throw conflict(ERROR_CODES.CONFLICT, "Không tự xoá được tài khoản của chính mình");
+  }
+
+  const users = await authUsersCollection();
+  const filter = userFilter(userId);
+  const record = await users.findOne(filter);
+  if (!record || record.deletedAt) throw notFound(ERROR_CODES.NOT_FOUND, "Không có người dùng đó");
+  const accountId = idOf(record);
+
+  if (record.isAdmin) {
+    const remaining = await users.countDocuments({
+      isAdmin: true,
+      deletedAt: null,
+      _id: { $ne: record._id },
+    });
+    if (remaining === 0) {
+      throw conflict(
+        ERROR_CODES.CONFLICT,
+        "Đây là quản trị viên cuối cùng. Hãy cho người khác quyền quản trị trước.",
+      );
+    }
+  }
+
+  const now = new Date();
+  await users.updateOne(filter, { $set: { deletedAt: now, deletedBy: actorId, updatedAt: now } });
+  await suspendAccountMemberships(accountId, record.username ?? null);
+
+  const context = await (await getAuth()).$context;
+  await context.internalAdapter.deleteUserSessions(accountId);
+
+  logger.info({ action: "admin.user.delete", resourceId: accountId, userId: actorId });
+  await recordActivity({
+    projectId: null,
+    actor: { type: "user", userId: actorId },
+    action: "user.deleted",
+    entityType: "member",
+    entityId: accountId,
+    summary: `Xoá tài khoản ${record.username ?? accountId}`,
   });
 }
 

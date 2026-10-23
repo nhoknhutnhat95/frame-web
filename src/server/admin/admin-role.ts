@@ -1,8 +1,8 @@
 import "server-only";
-import { ObjectId } from "mongodb";
 import { forbidden } from "@/lib/errors";
 import { requireSession, type SessionUser } from "@/server/auth/session";
 import { authUsersCollection } from "@/server/db/collections";
+import { accountFilter } from "@/server/db/users";
 
 /**
  * Who administers the installation.
@@ -20,15 +20,16 @@ import { authUsersCollection } from "@/server/db/collections";
  * here refuses a real administrator, so both are tried.
  */
 export function userFilter(userId: string) {
-  return {
-    $or: [{ id: userId }, ...(ObjectId.isValid(userId) ? [{ _id: new ObjectId(userId) }] : [])],
-  };
+  return accountFilter(userId);
 }
 
 export async function isAdmin(userId: string): Promise<boolean> {
   const users = await authUsersCollection();
-  const record = await users.findOne(userFilter(userId), { projection: { isAdmin: 1 } });
-  return record?.isAdmin === true;
+  const record = await users.findOne(userFilter(userId), {
+    projection: { isAdmin: 1, deletedAt: 1 },
+  });
+  // A deleted account administers nothing, whatever its flag still says (D157).
+  return record?.isAdmin === true && record.deletedAt == null;
 }
 
 /** The signed-in user, refused unless they administer the installation. */

@@ -205,3 +205,41 @@ test("an administrator can stop a worker acting, and is told what that means", a
   await row.getByTestId("worker-pause").click();
   await expect(row).toHaveAttribute("data-paused", "false", { timeout: 20_000 });
 });
+
+test("a deleted account is signed out at once and stays out", async ({ browser }) => {
+  const admin = await createActor(browser, "admindel");
+  await makeAdministrator(admin.userId);
+  // Signed in, and looking at the app when it happens.
+  const person = await createActor(browser, "deletedperson");
+  await person.page.goto("/projects");
+  await expect(person.page).toHaveURL(/\/projects$/, { timeout: 20_000 });
+
+  await admin.page.goto("/admin");
+  await expect(admin.page.getByTestId("admin-screen")).toBeVisible({ timeout: 20_000 });
+  const row = admin.page.getByTestId("admin-user-row").filter({ hasText: person.account.username });
+  await row.getByRole("button", { name: /^Xoá tài khoản/ }).click();
+  const dialog = admin.page.getByRole("alertdialog");
+  await expect(dialog).toContainText("không đăng nhập được nữa");
+  await dialog.getByRole("button", { name: "Xoá tài khoản" }).click();
+  await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+  // Hidden from the list, not erased: the row is still in the database.
+  await expect(row).toHaveCount(0);
+  const kept = await withDb((db) =>
+    db.collection("user").findOne({ username: person.account.username }),
+  );
+  expect(kept?.deletedAt).toBeTruthy();
+
+  // The session it had is over: the next page asked for is the way in.
+  await person.page.goto("/projects");
+  await expect(person.page).toHaveURL(/\/sign-in/, { timeout: 20_000 });
+
+  // And the way in is shut, with the words a wrong password gets.
+  await person.page.getByLabel("Tên đăng nhập").fill(person.account.username);
+  await person.page.getByLabel("Mật khẩu").fill(person.account.password);
+  await person.page.getByRole("button", { name: "Đăng nhập" }).click();
+  await expect(
+    person.page.getByText("Tên đăng nhập hoặc mật khẩu không khớp với tài khoản nào."),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(person.page).toHaveURL(/\/sign-in/);
+});

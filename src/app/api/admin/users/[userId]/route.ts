@@ -1,6 +1,6 @@
 import { z } from "@/schemas/zod";
 import { requireAdmin } from "@/server/admin/admin-role";
-import { setAdmin, setPassword } from "@/server/admin/admin-service";
+import { deleteUser, setAdmin, setPassword } from "@/server/admin/admin-service";
 import { handleRouteError, jsonOk, readJsonBody } from "@/server/http/respond";
 
 export const runtime = "nodejs";
@@ -30,5 +30,17 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/admin/user
     return jsonOk({ ok: true });
   } catch (error) {
     return handleRouteError(error, { action: "admin.user.update" });
+  }
+}
+
+/** Deletes an account by hiding it: nothing is erased (D157). */
+export async function DELETE(_request: Request, ctx: RouteContext<"/api/admin/users/[userId]">) {
+  try {
+    const admin = await requireAdmin();
+    const { userId } = await ctx.params;
+    await deleteUser(userId, admin.id);
+    return jsonOk({ ok: true });
+  } catch (error) {
+    return handleRouteError(error, { action: "admin.user.delete" });
   }
 }
