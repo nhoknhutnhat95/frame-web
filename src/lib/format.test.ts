@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { formatAbsoluteDate, formatReviewWindow } from "@/lib/format";
+import { dayKeyOf, formatAbsoluteDate, formatDayHeading, formatReviewWindow } from "@/lib/format";
 
 /**
  * Which zone a date is written in.
@@ -50,5 +50,35 @@ describe("how long a review was given", () => {
   it("is said in hours otherwise, as a review from an older rule may have been", () => {
     expect(formatReviewWindow(5)).toBe("5 giờ");
     expect(formatReviewWindow(36)).toBe("36 giờ");
+  });
+});
+
+/**
+ * The day a card falls on, for a board grouped by day (D156): Vietnam's day,
+ * whoever is looking, and "today" only for a reader whose clock is known.
+ */
+describe("a day on the board", () => {
+  it("is Vietnam's day, which starts seven hours before UTC's", () => {
+    expect(dayKeyOf("2026-10-22T16:59:00Z")).toBe("2026-10-22");
+    // 01:30 on the 23rd in Hanoi, still the 22nd in UTC.
+    expect(dayKeyOf("2026-10-22T18:30:00Z")).toBe("2026-10-23");
+  });
+
+  it("knows nothing of a date that is not one", () => {
+    expect(dayKeyOf("không phải ngày")).toBe("");
+    expect(formatDayHeading("", Date.now())).toBe("Không rõ ngày");
+  });
+
+  it("is today and yesterday for a reader whose clock is known", () => {
+    // Noon on Friday the 23rd in Hanoi.
+    const now = Date.parse("2026-10-23T05:00:00Z");
+
+    expect(formatDayHeading("2026-10-23", now)).toBe("Hôm nay");
+    expect(formatDayHeading("2026-10-22", now)).toBe("Hôm qua");
+    expect(formatDayHeading("2026-10-20", now)).toBe("Thứ Ba, 20/10/2026");
+  });
+
+  it("is the date in full where nobody's today is known", () => {
+    expect(formatDayHeading("2026-10-23", null)).toBe("Thứ Sáu, 23/10/2026");
   });
 });

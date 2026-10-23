@@ -77,6 +77,46 @@ export function formatRelativeTime(input: string | Date, now: Date): string {
   return "vừa xong";
 }
 
+/** The day a moment falls on, in Vietnam: "2026-10-23", what a board groups by. */
+export function dayKeyOf(input: string | Date): string {
+  const date = typeof input === "string" ? new Date(input) : input;
+  if (Number.isNaN(date.getTime())) return "";
+  return DAY_KEY.format(date);
+}
+
+const DAY_KEY = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const DAY_HEADING = new Intl.DateTimeFormat("vi", {
+  weekday: "long",
+  day: "numeric",
+  month: "numeric",
+  year: "numeric",
+  timeZone: TIME_ZONE,
+});
+
+/**
+ * A day's heading: "Hôm nay", "Hôm qua", or the date in full, "Thứ Sáu,
+ * 23/10/2026".
+ *
+ * `now` is the reader's clock, and null on the server, where only the date in
+ * full is safe to print: "today" is a question about whoever is looking.
+ */
+export function formatDayHeading(dayKey: string, now: number | null): string {
+  if (!dayKey) return "Không rõ ngày";
+  if (now != null) {
+    if (dayKey === dayKeyOf(new Date(now))) return "Hôm nay";
+    if (dayKey === dayKeyOf(new Date(now - 24 * 60 * 60 * 1000))) return "Hôm qua";
+  }
+  // Noon of that day in Vietnam, which has no daylight saving, so the date
+  // printed is the day keyed.
+  return DAY_HEADING.format(new Date(`${dayKey}T12:00:00+07:00`));
+}
+
 export function formatAbsoluteDate(input: string | Date): string {
   const date = typeof input === "string" ? new Date(input) : input;
   if (Number.isNaN(date.getTime())) return "Không rõ";

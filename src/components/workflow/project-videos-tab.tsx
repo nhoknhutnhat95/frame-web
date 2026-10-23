@@ -34,7 +34,8 @@ import { FolderDialog } from "@/components/workflow/folder-dialog";
 import { LinkDialog } from "@/components/workflow/link-dialog";
 import { MoveToDialog, type MoveSelection } from "@/components/workflow/move-to-dialog";
 import { DeleteFolderDialog } from "@/components/workflow/delete-folder-dialog";
-import { formatBytes } from "@/lib/format";
+import { dayKeyOf, formatBytes, formatDayHeading } from "@/lib/format";
+import { useNow } from "@/hooks/use-now";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import { DEFAULT_ASSET_SORT, STORAGE_KEYS } from "@/lib/constants";
 import { AppearanceMenu } from "@/components/workflow/appearance-menu";
@@ -86,17 +87,11 @@ interface BoardGroup {
   key: string;
   label: string;
   videos: VideoSummaryDto[];
-  /**
-   * Named after a kind of thing rather than a piece of work. Only grouping by
-   * script mixes the two — a script's title beside "Không gắn kịch bản" — and
-   * they read differently: a name as a heading, a category as a label.
-   */
-  isCategory?: boolean;
 }
 
 const GROUP_LABEL: Record<string, string> = {
-  script: "Theo kịch bản",
   none: "Không nhóm",
+  date: "Theo ngày",
   tag: "Theo thẻ",
   status: "Theo trạng thái",
 };
@@ -190,11 +185,13 @@ export function ProjectVideosTab({
   // A→Z unless the URL says otherwise, and the same default the API applies to
   // an unsorted request — see `DEFAULT_ASSET_SORT`.
   const sort = searchParams.get("sort") ?? DEFAULT_ASSET_SORT;
-  // Not grouped unless asked (D151). Work no longer has to start from a script,
-  // so grouping by one put most boards under a single "Không gắn kịch bản"
-  // heading that told nobody anything. Grouping by script is still in the menu
-  // for projects that keep their work with its words.
+  // Not grouped unless asked (D151). Grouping by script went altogether
+  // (D156); a link that still asks for it gets the board ungrouped, as any
+  // grouping the board does not know does.
   const groupBy = searchParams.get("groupBy") ?? "none";
+  // The reader's clock, for "Hôm nay" and "Hôm qua" over a day's cards; null
+  // while rendering on the server, where the date is printed in full instead.
+  const now = useNow();
 
   const setParams = useCallback(
     (changes: Record<string, string | null>) => {
@@ -229,9 +226,9 @@ export function ProjectVideosTab({
   // what the folder holds: filtering reaches across folders, and grouping by
   // tag lists a card once per tag it carries. The folder controls are hidden
   // there, because there is no single “here” for a new folder to go in or for
-  // the path to point at. Grouping by script, status or pace does neither — a
-  // card has one of each, so it appears exactly once and the folder shown is
-  // still the folder it is in.
+  // the path to point at. Grouping by day or by status does neither — a card
+  // has one of each, so it appears exactly once and the folder shown is still
+  // the folder it is in.
   const isNarrowed =
     Boolean(searchParams.get("search")) ||
     selectedTagIds.size > 0 ||
@@ -309,58 +306,33 @@ export function ProjectVideosTab({
       // the board the moment the board was grouped this way (D154).
       const links = videos.filter((video) => video.link != null);
       if (links.length > 0) {
-        byStatus.push({ key: "links", label: "Link", videos: links, isCategory: true });
+        byStatus.push({ key: "links", label: "Link", videos: links });
       }
       return byStatus;
     }
 
-    if (groupBy === "script") {
-      // A script and everything made from it. The script keys its own group, so
-      // it heads the list of what came out of it rather than sitting apart.
-      //
-      // What was made from no script shares one group. Keyed on itself, as it
-      // was when every asset had a script, each of those headed a group of one
-      // named after itself — a heading over every card on a board of footage.
-      const order: string[] = [];
-      const byScript = new Map<string, VideoSummaryDto[]>();
-      const unscripted: VideoSummaryDto[] = [];
+    if (groupBy === "date") {
+      // By the day each was made, in Vietnam's day like every date here (D156).
+      // Newest first, unless the board is sorted oldest first; within a day,
+      // in the board's own order.
+      const byDay = new Map<string, VideoSummaryDto[]>();
       for (const video of videos) {
-        const key = video.scriptVideoId ?? (video.kind === "script" ? video.id : null);
-        if (key == null) {
-          unscripted.push(video);
-          continue;
-        }
-        if (!byScript.has(key)) {
-          byScript.set(key, []);
-          order.push(key);
-        }
-        byScript.get(key)!.push(video);
+        const day = dayKeyOf(video.createdAt);
+        const members = byDay.get(day);
+        if (members) members.push(video);
+        else byDay.set(day, [video]);
       }
-
-      const grouped: BoardGroup[] = order.map((key) => {
-        const members = byScript.get(key)!;
-        // Named after the script itself when it is on the board. It may not be:
-        // a folder view can hold what was made from a script without holding
-        // the script. Then the heading is a category, not a name.
-        const script = members.find((video) => video.id === key);
-        return script
-          ? { key, label: script.title, videos: members }
-          : { key, label: "Làm ở nơi khác", videos: members, isCategory: true };
-      });
-      // Last, as "Chưa gắn thẻ" is when grouping by tag: the named work first.
-      if (unscripted.length > 0) {
-        grouped.push({
-          key: "no-script",
-          label: "Không gắn kịch bản",
-          videos: unscripted,
-          isCategory: true,
-        });
-      }
-      return grouped;
+      const days = [...byDay.keys()].sort();
+      if (sort !== "created-asc") days.reverse();
+      return days.map((day) => ({
+        key: `day-${day}`,
+        label: formatDayHeading(day, now),
+        videos: byDay.get(day)!,
+      }));
     }
 
     return [{ key: "all", label: "", videos }];
-  }, [groupBy, tags, videos]);
+  }, [groupBy, tags, videos, sort, now]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -487,7 +459,7 @@ export function ProjectVideosTab({
             {(
               [
                 ["none", "Không nhóm"],
-                ["script", "Nhóm theo kịch bản"],
+                ["date", "Nhóm theo ngày"],
                 ["tag", "Nhóm theo thẻ"],
                 ["status", "Nhóm theo trạng thái"],
               ] as const
@@ -609,30 +581,9 @@ export function ProjectVideosTab({
                 .map((group) => (
                   <section key={group.key} className="pt-4">
                     {group.label ? (
-                      // A script group is named after a piece of work; a tag or
-                      // a status group is named after a category, and so is
-                      // the group of what came from no script. The first
-                      // reads as a heading, the second as a label, and they had
-                      // been sharing the smaller of the two.
-                      <h3
-                        className={cn(
-                          "mb-3 flex min-w-0 items-baseline gap-2",
-                          groupBy === "script" && !group.isCategory
-                            ? "text-base font-semibold text-foreground"
-                            : "text-xs font-medium text-muted-foreground",
-                        )}
-                      >
+                      <h3 className="mb-3 flex min-w-0 items-baseline gap-2 text-xs font-medium text-muted-foreground">
                         <span className="truncate">{group.label}</span>
-                        <span
-                          className={cn(
-                            "shrink-0 font-normal",
-                            groupBy === "script" &&
-                              !group.isCategory &&
-                              "text-sm text-muted-foreground",
-                          )}
-                        >
-                          {group.videos.length}
-                        </span>
+                        <span className="shrink-0 font-normal">{group.videos.length}</span>
                       </h3>
                     ) : (
                       <SectionHeading

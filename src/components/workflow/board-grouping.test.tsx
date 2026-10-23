@@ -1,16 +1,18 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectVideosTab } from "@/components/workflow/project-videos-tab";
 import type { VideoSummaryDto } from "@/types/workflow-dto";
 
 /**
- * How the board groups its cards when nobody has asked (D151).
+ * How the board groups its cards.
  *
- * Not at all: work no longer has to start from a script, so grouping by one put
- * most boards under a single "Không gắn kịch bản" heading. Grouping by script
- * is still there for whoever picks it.
+ * Not at all unless asked (D151): work no longer has to start from a script,
+ * so grouping by one put most boards under a single "Không gắn kịch bản"
+ * heading. Grouping by script then went altogether, and grouping by the day a
+ * card was made took its place (D156).
  */
 
 let query = "";
@@ -22,6 +24,7 @@ vi.mock("next/navigation", () => ({
 afterEach(() => {
   cleanup();
   query = "";
+  vi.useRealTimers();
 });
 
 function video(id: string, overrides: Partial<VideoSummaryDto> = {}): VideoSummaryDto {
@@ -72,12 +75,14 @@ function video(id: string, overrides: Partial<VideoSummaryDto> = {}): VideoSumma
   };
 }
 
-function board() {
+function board(
+  videos: VideoSummaryDto[] = [video("a"), video("b", { kind: "audio", durationMs: 3000 })],
+) {
   render(
     <TooltipProvider>
       <ProjectVideosTab
         projectId="project-1"
-        videos={[video("a"), video("b", { kind: "audio", durationMs: 3000 })]}
+        videos={videos}
         folders={[]}
         folderBreadcrumb={[]}
         folderOptions={[]}
@@ -105,12 +110,71 @@ describe("the board's grouping", () => {
     expect(screen.getByRole("button", { name: "Không nhóm" })).toBeTruthy();
   });
 
-  it("still gathers what came from no script when grouping by script is asked for", () => {
+  it("offers no grouping, by day, by tag or by status — and no longer by script", async () => {
+    board();
+
+    await userEvent.click(screen.getByRole("button", { name: "Không nhóm" }));
+
+    expect(
+      within(await screen.findByRole("menu"))
+        .getAllByRole("menuitem")
+        .map((row) => row.textContent),
+    ).toEqual(["Không nhóm", "Nhóm theo ngày", "Nhóm theo thẻ", "Nhóm theo trạng thái"]);
+  });
+
+  it("no longer groups by script: a link that asks for it gets the board ungrouped", () => {
     query = "groupBy=script";
     board();
 
-    expect(screen.getByRole("heading", { name: /^Không gắn kịch bản/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Theo kịch bản" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: /^Không gắn kịch bản/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: /^2 nội dung/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Không nhóm" })).toBeTruthy();
+  });
+
+  /** Cards made on three days, as Hanoi counts them, the board sorted by name. */
+  const days = () => [
+    video("monday", { title: "A", createdAt: "2026-10-20T03:00:00Z" }),
+    video("yesterday", { title: "B", createdAt: "2026-10-22T10:00:00Z" }),
+    video("today", { title: "C", createdAt: "2026-10-23T02:00:00Z" }),
+    // 01:30 on the 23rd in Hanoi, though still the 22nd in UTC.
+    video("past-midnight", { title: "D", createdAt: "2026-10-22T18:30:00Z" }),
+  ];
+
+  /** Each heading, and the cards under it. */
+  const sections = () =>
+    [...document.querySelectorAll("section")]
+      .filter((section) => section.querySelector("h3"))
+      .map((section) => ({
+        heading: section.querySelector("h3")!.textContent,
+        cards: [...section.querySelectorAll("[data-video-id]")].map((card) =>
+          card.getAttribute("data-video-id"),
+        ),
+      }));
+
+  it("groups by the day each card was made, newest day first", () => {
+    // Noon on Friday the 23rd in Hanoi.
+    vi.useFakeTimers({ now: new Date("2026-10-23T05:00:00Z"), toFake: ["Date"] });
+    query = "groupBy=date";
+    board(days());
+
+    expect(screen.getByRole("button", { name: "Theo ngày" })).toBeTruthy();
+    expect(sections()).toEqual([
+      { heading: "Hôm nay2", cards: ["today", "past-midnight"] },
+      { heading: "Hôm qua1", cards: ["yesterday"] },
+      { heading: "Thứ Ba, 20/10/20261", cards: ["monday"] },
+    ]);
+  });
+
+  it("puts the oldest day first when the board is sorted oldest first", () => {
+    vi.useFakeTimers({ now: new Date("2026-10-23T05:00:00Z"), toFake: ["Date"] });
+    query = "groupBy=date&sort=created-asc";
+    board(days());
+
+    expect(sections().map((section) => section.heading)).toEqual([
+      "Thứ Ba, 20/10/20261",
+      "Hôm qua1",
+      "Hôm nay2",
+    ]);
   });
 
   it("names a grouping it does not know as no grouping, which is what it shows", () => {

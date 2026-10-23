@@ -5014,3 +5014,38 @@ dialog already saying it will be copied; two files dropped inside a folder go
 up into that folder; a drag carried out of the window, or called off, takes
 its invitation with it and uploads nothing. The card-drag guard from D030 now
 looks for this invitation and this refusal. The full suite ran on top.
+
+## D156 — Grouped by day, and no longer by script
+
+**The ask.** Of the board's "Nhóm" menu: "bỏ theo kịch bản, thêm theo ngày".
+
+**What changed.** "Nhóm theo kịch bản" is gone, with the code behind it — the
+group a script headed, "Làm ở nơi khác" and "Không gắn kịch bản" on the board.
+"Nhóm theo ngày" takes its place in the menu: cards grouped by the day they
+were made, newest day first, or oldest first when the board is sorted oldest
+first, and within a day in the board's own order. The days are Vietnam's, as
+every date in the app is, so a card made at 01:30 belongs to that morning and
+not to the evening before, as UTC would have it. A day is headed "Hôm nay",
+"Hôm qua", or the date in full — "Thứ Ba, 20/10/2026" — with its count.
+
+**Judgement calls.**
+
+- The day a card was made rather than the day it last changed: a card that
+  moved between groups every time somebody renamed it would be hard to find.
+- "Hôm nay" and "Hôm qua" belong to the reader's clock, which the server does
+  not have, so the page is drawn with dates in full and the words replace them
+  once it is in the browser — the same split `RelativeTime` keeps.
+- Every group heading is now the small label tag and status groups had; the
+  larger heading existed only for a script's name.
+- A link that still asks for the script grouping gets the board ungrouped, as
+  any grouping the board does not know does (D151).
+
+**Tested.** The day helpers: Vietnam's day either side of UTC's midnight, an
+unreadable date, today, yesterday and the full date, and only the full date
+without a clock. The board, rendered: the menu offers none, by day, by tag and
+by status and nothing by script; cards land under "Hôm nay", "Hôm qua" and the
+full date, newest first, and oldest first when so sorted; an old script link
+shows the board ungrouped. Mutations — asking for days doing nothing, oldest
+first always or newest first always, UTC's day, no "Hôm qua", "Hôm nay" guessed
+on the server, the menu without days — each turned a test red. The E2E spec for
+uploads with no script checks the day grouping and the old link in a browser.

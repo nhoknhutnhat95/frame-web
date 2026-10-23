@@ -52,11 +52,10 @@ test("several files at once each go up as an asset of their own", async ({ brows
   await expect(admin.page.getByRole("heading", { name: /^3 nội dung/ })).toBeVisible();
   await expect(admin.page.getByRole("heading", { name: /^Không gắn kịch bản/ })).toHaveCount(0);
 
-  // Grouped by script when asked, the three share one heading, a category
-  // rather than a name, instead of each heading a group of one named after its
-  // own file.
-  await admin.page.goto(`/projects/${projectId}?groupBy=script`);
-  await expect(admin.page.getByRole("heading", { name: /^Không gắn kịch bản/ })).toBeVisible({
+  // Grouped by day when asked (D156): made a moment ago, the three are today's,
+  // under one heading rather than one each.
+  await admin.page.goto(`/projects/${projectId}?groupBy=date`);
+  await expect(admin.page.getByRole("heading", { name: /^Hôm nay\s*3$/ })).toBeVisible({
     timeout: 20_000,
   });
   for (const file of ["sample-5s", "sample-audio", "sample-image"]) {
@@ -65,6 +64,14 @@ test("several files at once each go up as an asset of their own", async ({ brows
       file,
     ).toHaveCount(0);
   }
+
+  // Grouping by script is gone; a link that still asks for it gets the board
+  // as it is unless told otherwise.
+  await admin.page.goto(`/projects/${projectId}?groupBy=script`);
+  await expect(admin.page.getByRole("heading", { name: /^3 nội dung/ })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(admin.page.getByRole("heading", { name: /^Không gắn kịch bản/ })).toHaveCount(0);
 });
 
 test("a file the server refuses leaves no card behind", async ({ browser }) => {
