@@ -26,7 +26,11 @@ import {
   type VideoDocument,
 } from "@/server/db/collections";
 import { deleteNewestVersion } from "@/server/videos/version-deletion";
-import { allocateVersionNumber } from "@/server/videos/version-service";
+import {
+  allocateVersionNumber,
+  listDeletedVersions,
+  listVersions,
+} from "@/server/videos/version-service";
 import { AppError } from "@/lib/errors";
 
 /**
@@ -350,5 +354,58 @@ describe("deleting a version", () => {
     // v2 was announced and reviewed under that name. A different file wearing
     // it later would make every record of the first one ambiguous.
     expect(await allocateVersionNumber(video._id)).toBe(3);
+  });
+
+  it("keeps a deleted version in the history, by its number and when it went", async () => {
+    await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+      workflowStatus: "superseded",
+    });
+    const v2 = await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+    });
+
+    await deleteNewestVersion(await reloadVideo(video._id), creator.userId);
+
+    // v1 then v3 would read as a mistake; v2 marked deleted is what happened.
+    const deleted = await listDeletedVersions(video._id, { clientOnly: false });
+    expect(deleted.map((row) => row.versionNumber)).toEqual([2]);
+    expect(deleted[0]._id.equals(v2._id)).toBe(true);
+    expect(deleted[0].deletedAt).toBeInstanceOf(Date);
+    // Only what remains can be opened.
+    expect((await listVersions(video._id)).map((row) => row.versionNumber)).toEqual([1]);
+  });
+
+  it("tells a client of a deleted version only if it had reached them", async () => {
+    const assets = await assetsCollection();
+    const handOver = (id: ObjectId) =>
+      assets.updateOne({ _id: id }, { $set: { clientSubmittedAt: new Date() } });
+
+    const v1 = await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+      workflowStatus: "superseded",
+    });
+    await handOver(v1._id);
+    // v2 never left the team, and went.
+    await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+      workflowStatus: "pending_internal_review",
+    });
+    await deleteNewestVersion(await reloadVideo(video._id), creator.userId);
+
+    expect(await listDeletedVersions(video._id, { clientOnly: true })).toEqual([]);
+
+    // v3 was in front of them, and went too.
+    const v3 = await makeVersion(project, await reloadVideo(video._id), {
+      uploadedBy: creator.userId,
+      workflowStatus: "pending_client_review",
+    });
+    await handOver(v3._id);
+    await deleteNewestVersion(await reloadVideo(video._id), creator.userId);
+
+    const told = await listDeletedVersions(video._id, { clientOnly: true });
+    expect(told.map((row) => row.versionNumber)).toEqual([3]);
+    const team = await listDeletedVersions(video._id, { clientOnly: false });
+    expect(team.map((row) => row.versionNumber)).toEqual([3, 2]);
   });
 });

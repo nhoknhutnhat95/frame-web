@@ -4810,3 +4810,33 @@ labelled as none. Mutations — the default back to script, an unknown grouping
 labelled as script, the loose files' heading dropped — each turned a test red.
 The E2E spec for uploads with no script now checks the plain board by default
 and the one heading when grouped by script, and passes.
+
+## D152 — A deleted version keeps its place in the history
+
+**The ask.** The version history read v3 then v1 once v2 had been deleted: "V2
+bị xóa thì hiện đã xóa nhé, chứ v1 xong đến v3 thì hơi kỳ".
+
+**What it was.** Deleting a version marks its row deleted and keeps its number
+taken, so the next upload is v3 rather than a second v2. The history listed
+only what remained, so the number simply went missing, and the picker's count,
+v3/2, said the same thing the other way round.
+
+**What it is now.** A deleted version is listed where it stood, "v2 · Đã xoá"
+with when it went, and cannot be opened; the count includes it, v3/3. Nothing
+of it is shown but its number and that time: its file, comments and decisions
+stay out of reach, as before.
+
+**Judgement call.** A client is shown a deleted version only if it had reached
+them. One the team kept to itself and then deleted stays as unknown to them as
+every version they never had, so a client's history can still skip a number —
+the privacy D148 holds. The versions API the mobile app reads is unchanged.
+
+**Tested.** Against a real database: the deleted version is listed by number
+and time while only what remains can be opened; a client is told of a deleted
+version that had reached them and not of one that never did. The picker,
+rendered: the deleted version between its neighbours, marked, and not to be
+opened while the others still are; counted in the history's length; and the
+list as before on a card nothing was deleted from. Mutations — a client told
+of every deleted version or of none, deleted versions never found, one that can
+be picked, the count without it, deleted versions put last, the mark dropped —
+each turned a test red.

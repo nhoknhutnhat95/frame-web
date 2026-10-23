@@ -41,6 +41,13 @@ export interface VersionSummaryDto extends AssetDto {
   clientSubmittedAt: string | null;
 }
 
+/** A version taken off its card: where it stood in the history, and when (D152). */
+export interface DeletedVersionDto {
+  id: string;
+  versionNumber: number;
+  deletedAt: string | null;
+}
+
 export interface ClientReviewRequestSummaryDto {
   id: string;
   requestNumber: number;

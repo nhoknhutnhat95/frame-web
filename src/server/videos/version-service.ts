@@ -13,6 +13,7 @@ import {
 import { idToString } from "@/server/db/serialize";
 import { versionRefusalReason } from "@/lib/video-versioning";
 import { mediaKindOf, type MediaKind } from "@/lib/media-kind";
+import { hasReachedClient } from "@/server/workflow/transition-policy";
 
 /**
  * Version records.
@@ -166,6 +167,28 @@ export async function listVersions(videoId: ObjectId): Promise<AssetVersionDocum
     .limit(200)
     .toArray();
   return documents as AssetVersionDocument[];
+}
+
+/**
+ * The versions taken off this card, newest first (D152).
+ *
+ * For the history alone: v1 then v3 reads as a mistake, while v2 marked as
+ * deleted is what happened. Only a number and a time are shown of one — its
+ * file and everything on it stay out of reach. A client is told of one only if
+ * it had reached them: a version they never had stays unknown to them, deleted
+ * or not, as every version the team kept to itself does.
+ */
+export async function listDeletedVersions(
+  videoId: ObjectId,
+  options: { clientOnly: boolean },
+): Promise<AssetVersionDocument[]> {
+  const assets = await assetsCollection();
+  const rows = (await assets
+    .find({ videoId, status: "deleted" })
+    .sort({ _id: -1 })
+    .limit(200)
+    .toArray()) as AssetVersionDocument[];
+  return options.clientOnly ? rows.filter(hasReachedClient) : rows;
 }
 
 export async function getVersion(assetId: ObjectId): Promise<AssetVersionDocument> {

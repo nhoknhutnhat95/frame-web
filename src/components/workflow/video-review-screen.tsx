@@ -14,6 +14,7 @@ import type { CommentDto } from "@/types/dto";
 import type {
   ClientReviewRequestSummaryDto,
   DecisionSummaryDto,
+  DeletedVersionDto,
   FeedbackResolutionDto,
   ScriptSourceDto,
   VersionSummaryDto,
@@ -37,6 +38,8 @@ interface VideoReviewScreenProps {
   projectName: string;
   video: { id: string; title: string; currentVersionId: string | null };
   versions: VersionSummaryDto[];
+  /** Versions taken off the card, shown in the history where they stood. */
+  deletedVersions: DeletedVersionDto[];
   selectedVersion: VersionSummaryDto;
   comments: CommentDto[];
   sourceComments: CommentDto[];
@@ -62,6 +65,7 @@ export function VideoReviewScreen({
   projectName,
   video,
   versions,
+  deletedVersions,
   selectedVersion,
   comments,
   sourceComments,
@@ -115,7 +119,11 @@ export function VideoReviewScreen({
           </span>
         </nav>
 
-        <VersionSelector versions={versions} selectedId={selectedVersion.id} />
+        <VersionSelector
+          versions={versions}
+          deletedVersions={deletedVersions}
+          selectedId={selectedVersion.id}
+        />
 
         {/* Everything that acts on the content, as one unit, so it wraps as
             one. Below `sm` the labels give way to their icons: the second row

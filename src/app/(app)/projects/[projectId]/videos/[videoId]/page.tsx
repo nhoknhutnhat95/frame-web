@@ -8,7 +8,11 @@ import { requireVideoContext } from "@/server/permissions/permission-service";
 import { commentViewerFor } from "@/server/db/serialize";
 import { listComments } from "@/server/comments/comment-service";
 import { readableAudiences } from "@/server/comments/comment-audience";
-import { listVersions, listFeedbackResolutions } from "@/server/videos/version-service";
+import {
+  listDeletedVersions,
+  listVersions,
+  listFeedbackResolutions,
+} from "@/server/videos/version-service";
 import { serializeVersion } from "@/server/videos/video-service";
 import { listDecisions, serializeDecisions } from "@/server/workflow/decision-service";
 import { getLatestRequest, serializeReviewRequest } from "@/server/workflow/review-request-service";
@@ -82,7 +86,7 @@ export default async function VideoReviewPage({
   const viewer = commentViewerFor(context);
   const audiences = readableAudiences(context);
 
-  const [comments, decisions, request, resolutions, names, script] = await Promise.all([
+  const [comments, decisions, request, resolutions, names, script, deleted] = await Promise.all([
     listComments({ assetId: selected._id, viewer, audiences }),
     listDecisions(selected._id, {
       stages: context.isClientReviewerOnly ? ["client"] : undefined,
@@ -93,6 +97,9 @@ export default async function VideoReviewPage({
     // The words this was made from, for the panel that floats over the player.
     // Null on a script itself, and on anything that never came from one.
     scriptSourceFor(context.video, selected, { clientOnly: context.isClientReviewerOnly }),
+    // Where versions were taken off the card, so the history says so rather
+    // than skipping a number (D152).
+    listDeletedVersions(context.video._id, { clientOnly: context.isClientReviewerOnly }),
   ]);
 
   const sourceComments = selected.basedOnAssetId
@@ -134,6 +141,11 @@ export default async function VideoReviewPage({
           clientView: clientViewRef,
         }),
       )}
+      deletedVersions={deleted.map((version) => ({
+        id: version._id.toHexString(),
+        versionNumber: version.versionNumber,
+        deletedAt: version.deletedAt?.toISOString() ?? null,
+      }))}
       selectedVersion={serializeVersion(selected, context.video, {
         uploadedByName: names.get(selected.uploadedBy) ?? null,
         clientView: clientViewRef,
