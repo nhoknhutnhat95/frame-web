@@ -4935,3 +4935,82 @@ grouped by status, an address taken as typed, a link called a video — each
 turned a test red. E2E: a link added from the board's menu opens in a new tab,
 and a client on the project sees no card; the full suite ran on top, where the
 board menu's list gained its new row.
+
+## D155 — Dropping files into a project, heard on the whole window
+
+**The ask.** "Nếu đang ở trong 1 dự án rồi, thì cho phép kéo thả asset từ ngoài
+vào nhé." And then, of the dialog a dropped or picked file opens: "nó bị giật
+giật, có thể cho thêm loading, xong ok rồi hiện lên cũng được".
+
+**What D074 left.** Dropping files was removed after three versions that each
+passed their test and failed in front of the user. The drop zone was one region
+under a full-screen invitation, so a drop a few pixels off landed on nothing,
+and nothing then took the invitation down; and the test fired its events at
+that region, the one path that worked.
+
+**What it is now.** On a project's screen, files dragged in from the computer
+can be let go anywhere — the header, the tabs, the board, a card. The page
+listens on the window, so there is no region to miss. One file opens the same
+dialog the picker does, where it is named and filed under a script if it came
+from one; several go up at once, each a card of its own. Either way they land
+in the folder being looked at, which the invitation names. Files the app does
+not take are refused in one message, in Vietnamese now, and an old `.doc` gets
+the message that says how to save it as `.docx`.
+
+**The invitation cannot stick.** It shows while the browser keeps reporting
+the drag, and goes the moment the files are dropped, the moment the drag
+leaves the window, and otherwise a second after the browser last reported it —
+`dragover` comes every 350 ± 200 ms while anything is held over the page, so a
+drag called off with Escape, which tells the page nothing, ends the same way.
+It never takes a pointer event itself, so it cannot be what a drop lands on.
+
+**What it leaves alone.** A card on its way to a folder carries the board's own
+type and no files, and stays a move (D030). Behind an open dialog, or for
+somebody who may not upload, a dropped file is caught — the browser would
+otherwise open it in place of the app — and nothing more. A file input still
+takes a file dropped on it, as browsers let it.
+
+**The dialog opens once, whole.** A chosen video's header is read before
+anything opens — up to 2.5 MB, its last two megabytes searched for `moov`. That
+read used to run while the dialog was opening, which is the stutter, and its
+answer arrived after the dialog had taken its initial state, so a `.mov` or an
+HEVC file was never warned about when it came from the picker or a drop. The
+file is now read first and the dialog opens with the answer in it. And the read
+itself was the one-to-two-second wait: the search decoded every four bytes it
+passed into a string, two million times, which a browser does slowly. It
+compares bytes now — seven milliseconds where it took a quarter of a second in
+Node. After a drop, the box that invited it turns at once into "Đang đọc
+tệp…" with a spinner and the file's name, and the dialog takes its place; after
+a pick, the same box shows only for a read slow enough to notice.
+
+**On the way.** A single file chosen through the upload dialog — from the
+picker as well as from a drop — went to the top of the project even with a
+folder open, while several always went into it. New assets now go where the
+board is looking either way; a new version stays on its card, wherever that
+is filed.
+
+**Tested.** The drop, rendered: files invite the drop the moment they are over
+any element; a drag picked up over one element and let go over another is
+taken, and takes the invitation with it; leaving the window takes it at once,
+crossing from one element to another does not; it goes once the browser stops
+reporting the drag; a card's drag is left to the board; a page that takes no
+uploads, or a dialog over it, catches the file and takes nothing; a file input
+fills itself. The read: nothing opens until it is done, and then with what it
+found; a quick read says nothing, a slow one names the file until it is done,
+and a dropped file is named at once; a file that cannot be read still goes on;
+an index written last, behind three megabytes of media, is found in well under
+a tenth of a second. Mutations — a card's drag taken for
+files, the drop refused, the invitation outliving the drag, leaving the window
+unheard, every crossing taken for leaving, drops behind a dialog taken, files
+taken by a page that takes none, a file input robbed of its drop, the browser
+left to open the file, the invitation left up after the drop; the reading named
+at once or for ever, named after a quick read, a drop read in silence, an
+unreadable file stopping everything, what the read found thrown away, the
+search decoding text again — each turned a test red. E2E, in
+a browser, with real files in a real `DataTransfer`, each drag picked up over
+one part of the page and let go over another: an image dropped across the
+header, the tabs and the board goes up through the dialog; a `.mov` opens the
+dialog already saying it will be copied; two files dropped inside a folder go
+up into that folder; a drag carried out of the window, or called off, takes
+its invitation with it and uploads nothing. The card-drag guard from D030 now
+looks for this invitation and this refusal. The full suite ran on top.

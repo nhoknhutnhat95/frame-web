@@ -178,7 +178,7 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
   await expect(source).toHaveAttribute("data-dragging", "true");
   // And the upload overlay stays away: a card is not a file, even though
   // Chrome hands a dragged thumbnail over as an image.
-  await expect(admin.page.getByText("Thả vào để tạo nội dung mới")).toHaveCount(0);
+  await expect(admin.page.getByTestId("file-drop-invitation")).toHaveCount(0);
 
   expect(
     await admin.page.evaluate(() => (window as unknown as { __dragImage?: unknown }).__dragImage),
@@ -189,7 +189,7 @@ test("dragging a card into a folder moves it, and is never read as an upload", a
   await expect(admin.page.getByTestId("video-card")).toHaveCount(0, { timeout: 20_000 });
   await expect(folder).toContainText("1 mục");
   // The bug this replaced: dragging a card reported a skipped upload.
-  await expect(admin.page.getByText(/file skipped/i)).toHaveCount(0);
+  await expect(admin.page.getByText(/không tải lên được/)).toHaveCount(0);
 
   // Something that just left the screen is hard to find again, so the
   // confirmation carries the way back to it.

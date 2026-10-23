@@ -22,6 +22,9 @@ import { formatForFile } from "@/lib/media-kind";
 const HEAD_BYTES = 512 * 1024;
 const TAIL_BYTES = 2 * 1024 * 1024;
 
+/** `moov`, as the bytes the tail is searched for. */
+const MOOV = [0x6d, 0x6f, 0x6f, 0x76] as const;
+
 /**
  * MP4 sample-entry formats, and WebM codec ids, mapped to what ffprobe calls
  * them — so a refusal here and a refusal from the server read identically.
@@ -204,8 +207,18 @@ export async function readVideoCodec(file: File): Promise<string | null> {
   // Find `moov` in it and walk from there.
   const tail = new Uint8Array(await file.slice(Math.max(0, file.size - TAIL_BYTES)).arrayBuffer());
 
+  // Byte by byte rather than as text: this runs at every offset of two
+  // megabytes, and decoding four bytes into a string each time took a second
+  // or two in a browser — the wait before the upload dialog opened (D155).
   for (let i = 0; i + 8 <= tail.length; i += 1) {
-    if (fourcc(tail, i + 4) !== "moov") continue;
+    if (
+      tail[i + 4] !== MOOV[0] ||
+      tail[i + 5] !== MOOV[1] ||
+      tail[i + 6] !== MOOV[2] ||
+      tail[i + 7] !== MOOV[3]
+    ) {
+      continue;
+    }
     const format = findSampleFormat(tail, i, tail.length);
     if (format) return MP4_CODECS[format] ?? null;
   }

@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { assessCodec, describeCodec, readCodecFromBytes } from "@/lib/media-probe";
+import { assessCodec, describeCodec, readCodecFromBytes, readVideoCodec } from "@/lib/media-probe";
 import { runCommand } from "@/server/video/run-command";
 
 /**
@@ -214,5 +214,37 @@ describe("reading a codec from a container", () => {
     expect(readCodecFromBytes(nest("av01"))).toBe("av1");
     // ...and stays silent when it is not, rather than guessing.
     expect(readCodecFromBytes(nest("zzzz"))).toBeNull();
+  });
+
+  it("finds a moov written last, behind more media than the front read holds, quickly", async () => {
+    // How a file not prepared for the web is laid out: the media first, the
+    // index after it. The front read sees only media; the codec is in the last
+    // two megabytes, which are searched for `moov` at every offset — and that
+    // search is what the upload dialog waits on before it opens (D155).
+    const box = (type: string, payload: Uint8Array) => {
+      const out = new Uint8Array(8 + payload.length);
+      new DataView(out.buffer).setUint32(0, out.length);
+      out.set(new TextEncoder().encode(type), 4);
+      out.set(payload, 8);
+      return out;
+    };
+    const entry = box("hvc1", new Uint8Array(8));
+    const stsd = new Uint8Array(8 + entry.length);
+    new DataView(stsd.buffer).setUint32(4, 1);
+    stsd.set(entry, 8);
+    const moov = box("moov", box("trak", box("mdia", box("minf", box("stbl", box("stsd", stsd))))));
+    const media = box("mdat", new Uint8Array(3 * 1024 * 1024).fill(0x6d));
+    const file = new File(
+      [box("ftyp", new TextEncoder().encode("isom")), media, moov],
+      "not-for-the-web.mp4",
+      { type: "video/mp4" },
+    );
+
+    const started = performance.now();
+    expect(await readVideoCodec(file)).toBe("hevc");
+    // Generous: this takes a few milliseconds. Decoding every four bytes into
+    // text took a quarter of a second here and a second or two in a browser,
+    // which is the wait somebody saw after dropping a file.
+    expect(performance.now() - started).toBeLessThan(100);
   });
 });

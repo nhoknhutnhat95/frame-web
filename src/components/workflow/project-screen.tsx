@@ -3,12 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDropzone } from "react-dropzone";
-import { describeCodec, type CodecNotice } from "@/lib/media-probe";
+import { Loader2, Upload } from "lucide-react";
+import type { CodecNotice } from "@/lib/media-probe";
 import { toast } from "sonner";
+import { useFileDrop } from "@/hooks/use-file-drop";
+import { useFileReading } from "@/hooks/use-file-reading";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
-import { ACCEPTED_FORMATS_SENTENCE, DROPZONE_ACCEPT } from "@/lib/media-kind";
+import {
+  ACCEPTED_FORMATS_SENTENCE,
+  DROPZONE_ACCEPT,
+  isAcceptedFile,
+  LEGACY_DOC_REFUSAL,
+  looksLikeLegacyDoc,
+} from "@/lib/media-kind";
 import type {
   ActivitySummaryDto,
   FolderCrumbDto,
@@ -24,8 +33,9 @@ import type {
 /**
  * The project screen: drag-and-drop upload wrapped around the tabbed overview.
  *
- * Dropping a file starts a *new* video. Adding a version to an existing video
- * goes through the dialog, because it needs a change summary and has to be
+ * Dropping files from the computer anywhere on it starts *new* assets, in the
+ * folder being looked at (D155). Adding a version to an existing asset goes
+ * through the dialog, because it needs a change summary and has to be
  * validated against the current workflow state first.
  */
 
@@ -76,34 +86,34 @@ export function ProjectScreen(props: ProjectScreenProps) {
   const [pickedNotice, setPickedNotice] = useState<CodecNotice | null>(null);
   // The card an upload was started from, when that upload is not a revision.
   const [preselectedScript, setPreselectedScript] = useState<string | null>(null);
-
   const queue = useUploadQueue({ projectId: props.projectId });
 
-  // react-dropzone lights the overlay for any drag, including one that started
-  // on this page, so the same question is asked before drawing it.
+  // One file is read before its dialog opens, which then opens once, whole.
+  const { readingName, read } = useFileReading((chosen, notice) => {
+    setPickedFile(chosen);
+    setPickedNotice(notice);
+    setVersionFor(null);
+    setDialogOpen(true);
+  });
 
-  const onDrop = useCallback(
-    (accepted: File[], rejected: readonly { file: File }[]) => {
+  const takeFiles = useCallback(
+    (accepted: File[], rejected: readonly { file: File }[], wasDropped: boolean) => {
       if (rejected.length > 0) {
         toast.error(
-          `${rejected.length} file${rejected.length === 1 ? "" : "s"} skipped. ${ACCEPTED_FORMATS_SENTENCE}`,
+          rejected.some(({ file }) => looksLikeLegacyDoc(file))
+            ? LEGACY_DOC_REFUSAL
+            : `Bỏ qua ${rejected.length} tệp không tải lên được. ${ACCEPTED_FORMATS_SENTENCE}`,
         );
       }
 
       if (accepted.length === 0) return;
 
-      // Only the file picker reaches this now; dropping files onto the board is
-      // gone. One file goes into the dialog, which is where a title, a note and
-      // the script it came from, if any, can be given.
+      // From the picker, or dropped from the computer (D155). One file goes into
+      // the dialog, which is where a title, a note and the script it came from,
+      // if any, can be given.
       if (accepted.length === 1) {
-        const chosen = accepted[0];
-        setPickedFile(chosen);
-        setVersionFor(null);
-        setDialogOpen(true);
-        // Read here rather than in the dialog: the codec check is asynchronous
-        // and an effect that set state from it is exactly what the compiler
-        // rules forbid. This is an event handler, so it may simply wait.
-        void describeCodec(chosen).then(setPickedNotice);
+        // A drop is read in the box that invited it, from the moment it lands.
+        read(accepted[0], { atOnce: wasDropped });
         return;
       }
 
@@ -113,21 +123,40 @@ export function ProjectScreen(props: ProjectScreenProps) {
       // a script is a single-file act, through the dialog.
       queue.enqueue(accepted, { folderId: props.currentFolderId ?? undefined });
     },
-    [queue, props.currentFolderId],
+    [queue, read, props.currentFolderId],
+  );
+
+  const onDrop = useCallback(
+    (accepted: File[], rejected: readonly { file: File }[]) => takeFiles(accepted, rejected, false),
+    [takeFiles],
   );
 
   const { getInputProps, open } = useDropzone({
     onDrop,
-    // Dropping files from outside is not offered. It covered the whole viewport
-    // with an invitation while only the board beneath it could actually accept
-    // one, so a drop a few pixels off landed nowhere and left the invitation on
-    // screen. Uploading is the "New asset" dialog and the picker beside it.
+    // The picker only. Its drag handling covered one region under a full-screen
+    // invitation, so a drop a few pixels off landed nowhere and left the
+    // invitation up (D074); dropping is `useFileDrop` below, heard on the
+    // whole window instead.
     noDrag: true,
     accept: ACCEPT,
     noClick: true,
     noKeyboard: true,
     disabled: !props.canUpload,
   });
+
+  // Files from the computer, dropped anywhere on the project (D155): the same
+  // path the picker takes, sorted into what can go up and what cannot.
+  const takeDroppedFiles = useCallback(
+    (files: File[]) =>
+      takeFiles(
+        files.filter(isAcceptedFile),
+        files.filter((file) => !isAcceptedFile(file)).map((file) => ({ file })),
+        true,
+      ),
+    [takeFiles],
+  );
+  const isDraggingFiles = useFileDrop({ enabled: props.canUpload, onFiles: takeDroppedFiles });
+  const dropTarget = props.currentFolderId ? (props.folderBreadcrumb.at(-1)?.name ?? null) : null;
 
   // --- Uploading a whole directory ----------------------------------------
 
@@ -172,6 +201,38 @@ export function ProjectScreen(props: ProjectScreenProps) {
     // using assistive technology.
     <div className="flex min-h-0 flex-1 flex-col">
       <input {...getInputProps()} data-testid="upload-input" />
+
+      {/* One box, where the dialog is about to be: it invites a drop, then,
+          once something lands, says the file is being read until the dialog
+          takes its place (D155). Never in the way of the drop it invites: the
+          drag goes straight through to the page, which takes it wherever it
+          lands. */}
+      {readingName || isDraggingFiles ? (
+        <div
+          role={readingName ? "status" : undefined}
+          aria-hidden={readingName ? undefined : true}
+          data-testid={readingName ? "file-reading" : "file-drop-invitation"}
+          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-6"
+        >
+          <div className="flex w-72 max-w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-panel px-8 py-8 text-center shadow-lg">
+            {readingName ? (
+              <>
+                <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
+                <p className="text-base font-medium">Đang đọc tệp…</p>
+                <p className="w-full truncate text-sm text-muted-foreground">{readingName}</p>
+              </>
+            ) : (
+              <>
+                <Upload className="size-8 text-primary" aria-hidden />
+                <p className="text-base font-medium">Thả để tải lên</p>
+                <p className="w-full truncate text-sm text-muted-foreground">
+                  {dropTarget ? `vào thư mục “${dropTarget}”` : `vào “${props.projectName}”`}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+      ) : null}
 
       <ProjectTabs
         projectId={props.projectId}
@@ -263,7 +324,14 @@ export function ProjectScreen(props: ProjectScreenProps) {
         initialFile={pickedFile}
         initialVideoId={preselectedScript ?? undefined}
         initialCodecNotice={pickedNotice}
-        onEnqueue={(files, options) => queue.enqueue(files, options)}
+        onEnqueue={(files, options) =>
+          queue.enqueue(files, {
+            ...options,
+            // A new asset goes where the board is looking, as a batch always
+            // has; a version joins its card wherever that is filed (D155).
+            folderId: versionFor ? undefined : (props.currentFolderId ?? undefined),
+          })
+        }
       />
     </div>
   );
