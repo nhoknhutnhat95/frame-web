@@ -1,4 +1,11 @@
-import { AudioLines, Film, FileText, Image as ImageIcon, type LucideIcon } from "lucide-react";
+import {
+  AudioLines,
+  Film,
+  FileText,
+  Image as ImageIcon,
+  Link2,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { MediaKind } from "@/lib/media-kind";
 
@@ -47,28 +54,31 @@ const KIND_COLOUR: Record<MediaKind, string> = {
  * Medium on a thumbnail, where it is read over a picture at a glance; small in
  * a row, beside a title.
  */
+/** A card that is only an address (D154): no kind of file, but tagged like one. */
+const LINK_KIND = { icon: Link2, label: "Link", colour: "text-chart-5" } as const;
+
 export function KindTag({
   kind,
   size = "sm",
   className,
 }: {
-  kind: MediaKind;
+  kind: MediaKind | "link";
   size?: "sm" | "md";
   className?: string;
 }) {
-  const Icon = KIND_ICON[kind];
+  const Icon = kind === "link" ? LINK_KIND.icon : KIND_ICON[kind];
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded bg-background/85 px-1.5 py-0.5",
         "font-medium backdrop-blur-sm",
         size === "md" ? "text-xs leading-4" : "text-[10px] leading-none",
-        KIND_COLOUR[kind],
+        kind === "link" ? LINK_KIND.colour : KIND_COLOUR[kind],
         className,
       )}
     >
       <Icon className={size === "md" ? "size-3.5" : "size-3"} aria-hidden />
-      {KIND_LABEL[kind]}
+      {kind === "link" ? LINK_KIND.label : KIND_LABEL[kind]}
     </span>
   );
 }

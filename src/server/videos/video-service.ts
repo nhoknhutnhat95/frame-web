@@ -2,7 +2,8 @@ import "server-only";
 import { ObjectId, type Filter } from "mongodb";
 import { DEFAULT_ASSET_SORT, LIST_PAGE_SIZE } from "@/lib/constants";
 import { NAME_COLLATION } from "@/server/db/collation";
-import { ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
+import { conflict, ERROR_CODES, notFound, validationFailed } from "@/lib/errors";
+import { linkHost } from "@/lib/script-links";
 import { logger } from "@/lib/logger";
 import { mayUploadNewVersion } from "@/lib/video-versioning";
 import { deleteRemoves } from "@/lib/video-deletion";
@@ -150,6 +151,8 @@ export interface VideoDto {
   canStartAssets: boolean;
   /** The script this was made from, for grouping. Null on a script itself. */
   scriptVideoId: string | null;
+  /** Set on a card that is only a web address, opened in a new tab (D154). */
+  link: { url: string; host: string } | null;
   /** The average score, how many gave one, and what the viewer gave. */
   rating: RatingSummary;
   waitingOnNames: string[];
@@ -787,6 +790,7 @@ async function decorateVideos(
       acceptsVersion: acceptsVersionOf(versionsByVideo.get(video._id.toHexString()) ?? []),
       canStartAssets: canStartAssetsFrom(versionsByVideo.get(video._id.toHexString()) ?? []),
       scriptVideoId: video.scriptVideoId ? idToString(video.scriptVideoId) : null,
+      link: video.link ? { url: video.link.url, host: linkHost(video.link.url) } : null,
       rating: ratings.get(video._id.toHexString()) ?? NO_RATING,
       updatedAt: video.updatedAt.toISOString(),
       createdAt: video.createdAt.toISOString(),
@@ -808,6 +812,8 @@ export async function getVideoDto(
 export interface CreateVideoInput {
   /** The script card this was made from, when it is not a script itself. */
   scriptVideoId?: ObjectId | null;
+  /** Makes a link card: no file, only this address (D154). */
+  link?: { url: string } | null;
   project: ProjectDocument;
   folderId?: ObjectId | null;
   title: string;
@@ -852,11 +858,13 @@ export async function createVideo(input: CreateVideoInput): Promise<VideoDocumen
     tagIds: input.tagIds.slice(0, MAX_TAGS_PER_VIDEO),
     internalReviewerIds: input.internalReviewerIds,
     clientReviewerIds: input.clientReviewerIds,
-    // Filled by the first upload; a video with no version is cleaned up.
+    // Filled by the first upload; a video with no version is cleaned up —
+    // unless it is a link, which never has one (D154).
     currentAssetId: null,
     approvedAssetId: null,
     latestVersionNumber: 0,
     scriptVideoId: input.scriptVideoId ?? null,
+    link: input.link ?? null,
     createdBy: input.createdBy,
     createdAt: now,
     updatedAt: now,
@@ -881,6 +889,8 @@ export interface UpdateVideoInput {
   internalReviewerIds?: string[];
   clientReviewerIds?: string[];
   lifecycleStatus?: VideoDocument["lifecycleStatus"];
+  /** A new address for a link card; refused on any other (D154). */
+  linkUrl?: string;
 }
 
 export async function updateVideo(
@@ -918,6 +928,12 @@ export async function updateVideo(
     update.archivedAt = changes.lifecycleStatus === "archived" ? now : null;
   }
   if (changes.folderId !== undefined) update.folderId = changes.folderId;
+  if (changes.linkUrl !== undefined) {
+    // An address belongs to a link card. On a card that holds a file it would
+    // make the card both, and every screen would have to pick one.
+    if (!video.link) throw conflict(ERROR_CODES.CONFLICT, "Nội dung này không phải là link");
+    update.link = { url: changes.linkUrl };
+  }
 
   const updated = await videos.findOneAndUpdate(
     { _id: video._id },

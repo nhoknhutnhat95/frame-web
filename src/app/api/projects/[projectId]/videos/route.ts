@@ -80,6 +80,7 @@ export async function POST(
       tagIds: input.tagIds.map((id) => new ObjectId(id)),
       internalReviewerIds: input.internalReviewerIds,
       clientReviewerIds: input.clientReviewerIds,
+      link: input.linkUrl ? { url: input.linkUrl } : null,
       createdBy: context.user.id,
     });
 
@@ -90,7 +91,7 @@ export async function POST(
       action: "video.created",
       entityType: "video",
       entityId: idToString(video._id),
-      summary: `Tạo nội dung "${video.title}"`,
+      summary: video.link ? `Thêm link kịch bản "${video.title}"` : `Tạo nội dung "${video.title}"`,
     });
 
     return jsonCreated(

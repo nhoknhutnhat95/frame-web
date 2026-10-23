@@ -33,6 +33,8 @@ interface Changes {
   folderId?: unknown;
   /** Where it went, when this change moved it. Null is the top level. */
   destinationName?: string | null;
+  /** A link card's new address (D154). */
+  linkUrl?: string;
 }
 
 /** Tag names for a set of ids, in the order the ids were given. */
@@ -89,6 +91,18 @@ export async function describeVideoChange(
       // A request that sends the same tags back changes nothing, and saying so
       // beats a line claiming an edit that did not happen.
       summary: parts.length > 0 ? parts.join(" ") : `Giữ nguyên các thẻ của "${title}"`,
+    };
+  }
+
+  // Before the rename: the dialog that changes an address sends the name with
+  // it, and a new address is the thing worth saying when both moved.
+  if (changes.linkUrl !== undefined && before.link?.url !== after.link?.url) {
+    return {
+      action: "video.renamed",
+      summary:
+        before.title !== after.title
+          ? `Đổi tên "${before.title}" thành "${title}" và đổi link`
+          : `Đổi link của "${title}"`,
     };
   }
 

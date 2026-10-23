@@ -2,14 +2,11 @@ import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 import { config } from "dotenv";
 import { ObjectId } from "mongodb";
-import {
-  assetsCollection,
-  uploadSessionsCollection,
-  videosCollection,
-} from "@/server/db/collections";
+import { assetsCollection, uploadSessionsCollection } from "@/server/db/collections";
 import { ERROR_CODES } from "@/lib/errors";
 import { closeMongoClient } from "@/server/db/mongodb";
 import { getMediaStorage, storageRoot } from "@/server/storage/local-media-storage";
+import { discardAbandonedCards } from "@/server/upload/version-upload";
 
 config({ path: ".env.local", quiet: true });
 config({ path: ".env", quiet: true });
@@ -94,22 +91,9 @@ async function main() {
     },
   );
 
-  // 4. Videos whose first upload never produced a version. Only the ones with
-  // no versions at all, so a video that lost a later upload keeps its history.
-  const videos = await videosCollection();
-  const empties = await videos
-    .find({
-      currentAssetId: null,
-      createdAt: { $lte: new Date(now.getTime() - STUCK_AGE_MS) },
-    })
-    .toArray();
-
-  let discarded = 0;
-  for (const video of empties) {
-    if ((await assets.countDocuments({ videoId: video._id })) > 0) continue;
-    await videos.deleteOne({ _id: video._id, currentAssetId: null });
-    discarded += 1;
-  }
+  // 4. Cards whose first upload never produced a version — never a link card,
+  // which has none by design (D154).
+  const discarded = await discardAbandonedCards(new Date(now.getTime() - STUCK_AGE_MS));
 
   console.log(`Expired ${expired.length} upload session(s).`);
   console.log(`Removed ${orphanCount} orphaned chunk director(ies).`);

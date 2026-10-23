@@ -43,6 +43,7 @@ import {
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { CardActionList, type CardAction } from "@/components/workflow/card-actions";
 import { VideoSettingsDialog } from "@/components/workflow/video-settings-dialog";
+import { LinkDialog } from "@/components/workflow/link-dialog";
 import { NewTagForm } from "@/components/workflow/new-tag-form";
 import {
   Dialog,
@@ -180,9 +181,12 @@ export function VideoCard({
   // No version at all: the upload never got far enough to create one. Left as
   // "Processing…" this waits forever for something that is not coming.
   const isEmpty = processing == null;
+  // Or a card that is only an address (D154): nothing to process, play or
+  // review, and opened in a new tab rather than here.
+  const link = video.link;
 
-  const KindIcon = KIND_ICON[video.kind];
-  const sizeCaption = captionFor(video);
+  const KindIcon = link ? Link2 : KIND_ICON[video.kind];
+  const sizeCaption = link ? link.host : captionFor(video);
 
   const isApproved = stageProgressFor(video.workflowStatus).isComplete;
   // One kind per card, so this is one question. It used to be a list of kinds,
@@ -276,7 +280,10 @@ export function VideoCard({
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(new URL(href, window.location.origin).toString());
+      // A link card's own address: that is what anybody copying its link means.
+      await navigator.clipboard.writeText(
+        link ? link.url : new URL(href, window.location.origin).toString(),
+      );
       toast.success("Đã chép link");
     } catch {
       // Clipboard access is refused in some browsers and every insecure
@@ -336,7 +343,20 @@ export function VideoCard({
 
   // Defined once, rendered by both the ⋯ button and the right-click menu.
   const actions: CardAction[] = [
-    ...(isReady
+    // A link opens its address, and has no file to download, revise or make
+    // anything from (D154).
+    ...(link
+      ? ([
+          {
+            key: "open-link",
+            label: "Mở link",
+            icon: ExternalLink,
+            onSelect: () => window.open(link.url, "_blank", "noopener,noreferrer"),
+          },
+          { key: "copy", label: "Chép link", icon: Link2, onSelect: () => void copyLink() },
+        ] as CardAction[])
+      : []),
+    ...(isReady && !link
       ? ([
           { key: "open", label: "Mở", icon: Play, onSelect: () => router.push(href) },
           {
@@ -354,7 +374,7 @@ export function VideoCard({
     // Two different things, which used to be one row that changed its name.
     // Revising this asset is not the same act as making something new from it,
     // and a script can do the second while being closed to the first.
-    ...(onUploadVersion
+    ...(onUploadVersion && !link
       ? ([
           {
             key: "new-version",
@@ -387,9 +407,9 @@ export function VideoCard({
       ? [
           {
             key: "edit",
-            label: "Sửa thông tin",
+            label: link ? "Sửa link" : "Sửa thông tin",
             icon: Pencil,
-            separatorBefore: !onUploadVersion,
+            separatorBefore: link != null || !onUploadVersion,
             onSelect: () => setShowSettings(true),
           } as CardAction,
         ]
@@ -492,7 +512,9 @@ export function VideoCard({
 
   const media = (
     <CardMedia
-      href={isReady ? href : null}
+      href={link ? link.url : isReady ? href : null}
+      external={link != null}
+      label={link ? `Mở ${video.title} ở tab mới` : undefined}
       // Small enough that the name gets the column. The row widths that suit a
       // list of cards leave a table with pictures and no titles.
       className={isList ? "w-14 shrink-0" : undefined}
@@ -534,13 +556,16 @@ export function VideoCard({
         )}
 
         {/* In a row these facts each have a column of their own, and none of
-            them survives being drawn over a 56-pixel picture. */}
-        <span
-          hidden={isList}
-          className={cn("absolute top-1.5 left-1.5 font-mono", THUMBNAIL_BADGE)}
-        >
-          v{video.currentVersionNumber}
-        </span>
+            them survives being drawn over a 56-pixel picture. A link has no
+            version to number. */}
+        {link ? null : (
+          <span
+            hidden={isList}
+            className={cn("absolute top-1.5 left-1.5 font-mono", THUMBNAIL_BADGE)}
+          >
+            v{video.currentVersionNumber}
+          </span>
+        )}
 
         {/* What it is, and whether it is signed off, sharing a corner. The kind
             is not limited to cards without a poster: a photograph and a frame
@@ -548,7 +573,7 @@ export function VideoCard({
             that most need telling apart are exactly the ones that have one. */}
         {isList ? null : (
           <span className="absolute top-1.5 right-1.5 flex items-center gap-1">
-            <KindTag kind={video.kind} size="md" />
+            <KindTag kind={link ? "link" : video.kind} size="md" />
             {isApproved ? (
               <span
                 className="flex size-5 items-center justify-center rounded bg-success text-[var(--background)]"
@@ -599,7 +624,7 @@ export function VideoCard({
           </span>
         )}
 
-        {isReady ? null : (
+        {isReady || link ? null : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-background/70 px-3 text-center text-xs">
             {hasFailed || isEmpty ? (
               <>
@@ -649,9 +674,10 @@ export function VideoCard({
         isDragging && "opacity-40",
       )}
       data-testid="video-card"
-      data-processing={processing ?? "unknown"}
+      // A link has nothing to process: it is ready the moment it exists.
+      data-processing={link ? "ready" : (processing ?? "unknown")}
       data-playback={video.playback}
-      data-kind={video.kind}
+      data-kind={link ? "link" : video.kind}
       data-video-id={video.id}
       data-approved={isApproved ? "true" : "false"}
     >
@@ -666,7 +692,7 @@ export function VideoCard({
             </p>
             {/* Beside the name rather than on the thumbnail: the row's picture
                 is 56 pixels wide and a pill drawn over it would cover it. */}
-            <KindTag kind={video.kind} className="shrink-0 bg-transparent" />
+            <KindTag kind={link ? "link" : video.kind} className="shrink-0 bg-transparent" />
           </div>
 
           <span className="min-w-0">
@@ -697,15 +723,24 @@ export function VideoCard({
             </span>
           </span>
 
-          <span className="text-xs text-muted-foreground">{video.unresolvedFeedbackCount}</span>
+          {/* A link has no comments, no score and no size: it is somewhere else. */}
+          <span className="text-xs text-muted-foreground">
+            {link ? <NotApplicable /> : video.unresolvedFeedbackCount}
+          </span>
 
-          <RatingStars
-            rating={video.rating}
-            canRate={canRate}
-            onRate={(value) => void rate(value)}
-          />
+          {link ? (
+            <NotApplicable />
+          ) : (
+            <RatingStars
+              rating={video.rating}
+              canRate={canRate}
+              onRate={(value) => void rate(value)}
+            />
+          )}
 
-          <span className="text-xs text-muted-foreground">{formatBytes(video.byteSize)}</span>
+          <span className="text-xs text-muted-foreground">
+            {link ? <NotApplicable /> : formatBytes(video.byteSize)}
+          </span>
 
           <span className="truncate text-xs text-muted-foreground" title={video.description}>
             {video.description || <NotApplicable />}
@@ -764,13 +799,23 @@ export function VideoCard({
             ) : null}
           </div>
 
-          {showInfo ? (
+          {/* No review for a link to be at a stage of. */}
+          {showInfo && !link ? (
             <VideoStatusPanel video={video} className={isList ? "w-56 shrink-0" : "mt-auto"} />
           ) : null}
         </>
       )}
 
-      {canEdit ? (
+      {canEdit && link && showSettings ? (
+        <LinkDialog
+          onOpenChange={setShowSettings}
+          projectId={projectId}
+          folderId={video.folderId}
+          editing={{ id: video.id, title: video.title, url: link.url }}
+        />
+      ) : null}
+
+      {canEdit && !link ? (
         <VideoSettingsDialog
           open={showSettings}
           onOpenChange={setShowSettings}
@@ -810,16 +855,20 @@ export function VideoCard({
             <AlertDialogTitle>
               {confirming === "archive"
                 ? "Lưu trữ nội dung này?"
-                : removesVersion
-                  ? `Xoá v${video.currentVersionNumber}?`
-                  : "Xoá nội dung này?"}
+                : link
+                  ? "Xoá link này?"
+                  : removesVersion
+                    ? `Xoá v${video.currentVersionNumber}?`
+                    : "Xoá nội dung này?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirming === "archive"
                 ? `"${video.title}" rời khỏi danh sách đang chạy. Không mất gì cả, và quản trị có thể khôi phục.`
-                : removesVersion
-                  ? `v${video.currentVersionNumber} và các bình luận trên nó sẽ không còn truy cập được. "${video.title}" quay về bản trước đó, giữ nguyên bình luận và quyết định của bản ấy.`
-                  : `"${video.title}" cùng toàn bộ phiên bản, bình luận và quyết định sẽ không còn truy cập được. Nhật ký hoạt động vẫn giữ lại dấu vết.`}
+                : link
+                  ? `"${video.title}" rời khỏi dự án. Trang mà link trỏ tới vẫn nguyên, và nhật ký hoạt động vẫn giữ lại dấu vết.`
+                  : removesVersion
+                    ? `v${video.currentVersionNumber} và các bình luận trên nó sẽ không còn truy cập được. "${video.title}" quay về bản trước đó, giữ nguyên bình luận và quyết định của bản ấy.`
+                    : `"${video.title}" cùng toàn bộ phiên bản, bình luận và quyết định sẽ không còn truy cập được. Nhật ký hoạt động vẫn giữ lại dấu vết.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -846,7 +895,7 @@ export function VideoCard({
     <DragPreview
       ref={preview}
       posterUrl={video.posterUrl}
-      badge={`v${video.currentVersionNumber}`}
+      badge={link ? "Link" : `v${video.currentVersionNumber}`}
       caption={sizeCaption}
     />
   ) : null;
@@ -876,15 +925,43 @@ export function VideoCard({
 /** Wraps the thumbnail in a link only when there is something to open. */
 function CardMedia({
   href,
+  external = false,
+  label,
   className,
   children,
 }: {
   href: string | null;
+  /** Somewhere else on the web, opened in a tab of its own (D154). */
+  external?: boolean;
+  /** Its name, where the picture alone does not say where it goes. */
+  label?: string;
   className?: string;
   children: ReactNode;
 }) {
   if (href == null) {
     return <div className={cn("cursor-default", className)}>{children}</div>;
+  }
+
+  const classes = cn(
+    "rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none",
+    className,
+  );
+
+  if (external) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        // Nothing of this page handed to the other one: no `window.opener`
+        // to reach back through, and no address it was opened from.
+        rel="noopener noreferrer"
+        draggable={false}
+        aria-label={label}
+        className={classes}
+      >
+        {children}
+      </a>
+    );
   }
 
   return (
@@ -893,10 +970,8 @@ function CardMedia({
       // The card owns the drag. Left to itself the browser would start a link
       // drag from here, which carries a URL nobody on this page can use.
       draggable={false}
-      className={cn(
-        "rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)] focus-visible:outline-none",
-        className,
-      )}
+      aria-label={label}
+      className={classes}
     >
       {children}
     </Link>

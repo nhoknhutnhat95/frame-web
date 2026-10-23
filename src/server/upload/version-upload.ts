@@ -167,7 +167,7 @@ export async function claimAssetAsVersion(input: ClaimVersionInput): Promise<voi
   });
 }
 
-/** Removes a video that never received its first version. */
+/** Removes a video that never received its first version. Never a link (D154). */
 export async function discardEmptyVideo(videoId: ObjectId): Promise<void> {
   const videos = await videosCollection();
   const assets = await assetsCollection();
@@ -175,5 +175,30 @@ export async function discardEmptyVideo(videoId: ObjectId): Promise<void> {
   const remaining = await assets.countDocuments({ videoId, status: { $ne: "deleted" } });
   if (remaining > 0) return;
 
-  await videos.deleteOne({ _id: videoId, currentAssetId: null });
+  await videos.deleteOne({ _id: videoId, currentAssetId: null, link: null });
+}
+
+/**
+ * Removes the cards whose first upload never produced a version, made before
+ * `olderThan`. Returns how many went.
+ *
+ * Only cards with no versions at all, so one that lost a later upload keeps
+ * its history — and never a link (D154). A link has no version by design;
+ * taken for an upload that never finished, every script link on the server
+ * would go the first night the clean-up ran.
+ */
+export async function discardAbandonedCards(olderThan: Date): Promise<number> {
+  const videos = await videosCollection();
+  const assets = await assetsCollection();
+  const empties = await videos
+    .find({ currentAssetId: null, link: null, createdAt: { $lte: olderThan } })
+    .toArray();
+
+  let discarded = 0;
+  for (const video of empties) {
+    if ((await assets.countDocuments({ videoId: video._id })) > 0) continue;
+    await videos.deleteOne({ _id: video._id, currentAssetId: null, link: null });
+    discarded += 1;
+  }
+  return discarded;
 }

@@ -245,6 +245,11 @@ export interface VideoSummaryDto {
   /** The script this was made from, for grouping. Null on a script itself. */
   scriptVideoId: string | null;
   /**
+   * Set on a card that is only a web address, opened in a new tab rather than
+   * reviewed here (D154). `host` is what the card names it by.
+   */
+  link: { url: string; host: string } | null;
+  /**
    * How the team scored it. The row shows `average`; the stars highlight
    * `mine`, which is the only part the viewer can change.
    */

@@ -8,6 +8,7 @@ import {
   ChevronRight,
   FolderPlus,
   Layers,
+  Link2,
   ListFilter,
   Plus,
   Tag as TagIcon,
@@ -30,6 +31,7 @@ import { CardActionList, type CardAction } from "@/components/workflow/card-acti
 import { VideoCard } from "@/components/workflow/video-card";
 import { FolderCard } from "@/components/workflow/folder-card";
 import { FolderDialog } from "@/components/workflow/folder-dialog";
+import { LinkDialog } from "@/components/workflow/link-dialog";
 import { MoveToDialog, type MoveSelection } from "@/components/workflow/move-to-dialog";
 import { DeleteFolderDialog } from "@/components/workflow/delete-folder-dialog";
 import { formatBytes } from "@/lib/format";
@@ -157,6 +159,7 @@ export function ProjectVideosTab({
   const router = useRouter();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
+  const [isAddingLink, setIsAddingLink] = useState(false);
   const [folderDialog, setFolderDialog] = useState<{ editing: FolderSummaryDto | null } | null>(
     null,
   );
@@ -297,11 +300,18 @@ export function ProjectVideosTab({
     }
 
     if (groupBy === "status") {
-      return STATUS_OPTIONS.map((status) => ({
+      const byStatus: BoardGroup[] = STATUS_OPTIONS.map((status) => ({
         key: status,
         label: workflowStatusLabel(status),
         videos: videos.filter((video) => video.workflowStatus === status),
       })).filter((group) => group.videos.length > 0);
+      // A link has no review to be at a stage of. Left out, it would vanish from
+      // the board the moment the board was grouped this way (D154).
+      const links = videos.filter((video) => video.link != null);
+      if (links.length > 0) {
+        byStatus.push({ key: "links", label: "Link", videos: links, isCategory: true });
+      }
+      return byStatus;
     }
 
     if (groupBy === "script") {
@@ -529,8 +539,10 @@ export function ProjectVideosTab({
 
       <BoardContextMenu
         canUpload={Boolean(onUploadAsset)}
+        canAddLink={canCreate}
         canManageFolders={canManageFolders}
         onUploadAsset={onUploadAsset}
+        onNewLink={() => setIsAddingLink(true)}
         onNewFolder={() => setFolderDialog({ editing: null })}
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-10">
@@ -667,6 +679,15 @@ export function ProjectVideosTab({
         </div>
       </BoardContextMenu>
 
+      {isAddingLink ? (
+        <LinkDialog
+          onOpenChange={(open) => !open && setIsAddingLink(false)}
+          projectId={projectId}
+          folderId={currentFolderId}
+          editing={null}
+        />
+      ) : null}
+
       {folderDialog != null ? (
         <FolderDialog
           onOpenChange={(open) => !open && setFolderDialog(null)}
@@ -702,14 +723,18 @@ export function ProjectVideosTab({
  */
 function BoardContextMenu({
   canUpload,
+  canAddLink,
   canManageFolders,
   onUploadAsset,
+  onNewLink,
   onNewFolder,
   children,
 }: {
   canUpload: boolean;
+  canAddLink: boolean;
   canManageFolders: boolean;
   onUploadAsset?: () => void;
+  onNewLink: () => void;
   onNewFolder: () => void;
   children: React.ReactNode;
 }) {
@@ -721,6 +746,17 @@ function BoardContextMenu({
             label: "Tải nội dung lên",
             icon: Upload,
             onSelect: () => onUploadAsset?.(),
+          },
+        ] as CardAction[])
+      : []),
+    // A script kept somewhere else, as a card that opens it (D154).
+    ...(canAddLink
+      ? ([
+          {
+            key: "new-link",
+            label: "Link kịch bản…",
+            icon: Link2,
+            onSelect: onNewLink,
           },
         ] as CardAction[])
       : []),

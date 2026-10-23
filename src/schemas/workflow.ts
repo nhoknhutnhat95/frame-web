@@ -1,5 +1,6 @@
 import { z } from "@/schemas/zod";
 import { objectIdSchema } from "@/schemas/common";
+import { LINK_URL_MAX } from "@/lib/script-links";
 import { OVERRIDE_REASON_MAX, OVERRIDE_REASON_MIN } from "@/server/workflow/transition-policy";
 
 /**
@@ -66,6 +67,21 @@ export const reissueRequestSchema = z
 
 export const cancelRequestSchema = z.object({ reason: overrideReason }).strict();
 
+/**
+ * The address on a link card (D154). Only http and https, so a card can never
+ * put a `javascript:` or a `data:` address behind something people click.
+ */
+export const linkUrlSchema = z
+  .string()
+  .trim()
+  .max(LINK_URL_MAX, "Link này dài quá")
+  .pipe(
+    z.url({
+      protocol: /^https?$/,
+      error: "Cần một link đầy đủ, bắt đầu bằng http:// hoặc https://",
+    }),
+  );
+
 export const createVideoSchema = z
   .object({
     folderId: z.union([objectIdSchema, z.literal("root")]).nullish(),
@@ -74,6 +90,8 @@ export const createVideoSchema = z
     tagIds: z.array(objectIdSchema).max(20).default([]),
     internalReviewerIds: z.array(z.string().trim().min(1)).max(20).default([]),
     clientReviewerIds: z.array(z.string().trim().min(1)).max(20).default([]),
+    /** Makes the card a link: no file, only this address (D154). */
+    linkUrl: linkUrlSchema.optional(),
   })
   .strict();
 
@@ -93,6 +111,8 @@ export const updateVideoSchema = z
     clientReviewerIds: z.array(z.string().trim().min(1)).max(20).optional(),
     lifecycleStatus: z.enum(["active", "archived"]).optional(),
     folderId: folderTargetSchema.nullish(),
+    /** A new address for a link card; any other card refuses it. */
+    linkUrl: linkUrlSchema.optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: "Không có thay đổi nào được gửi" });

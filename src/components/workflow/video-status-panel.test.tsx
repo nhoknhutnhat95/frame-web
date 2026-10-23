@@ -55,6 +55,7 @@ function cardInClientReview(overrides: Partial<VideoSummaryDto> = {}): VideoSumm
     acceptsVersion: false,
     canStartAssets: false,
     scriptVideoId: null,
+    link: null,
     rating: { average: null, count: 0, mine: null },
     unresolvedFeedbackCount: 0,
     isAutoApproved: false,

@@ -220,7 +220,11 @@ test("the board has its own menu, and a card's menu wins on a card", async ({ br
 
   // Empty space below the cards.
   await admin.page.mouse.click(1000, 700, { button: "right" });
-  await expect(admin.page.getByRole("menuitem")).toHaveText(["Tải nội dung lên", "Thư mục mới"]);
+  await expect(admin.page.getByRole("menuitem")).toHaveText([
+    "Tải nội dung lên",
+    "Link kịch bản…",
+    "Thư mục mới",
+  ]);
   await admin.page.keyboard.press("Escape");
 
   // On a card the two menus must not both open, and the card's must be the one.
@@ -228,6 +232,7 @@ test("the board has its own menu, and a card's menu wins on a card", async ({ br
   const items = await admin.page.getByRole("menuitem").allInnerTexts();
   expect(items).toContain("Tải xuống");
   expect(items).not.toContain("Tải nội dung lên");
+  expect(items).not.toContain("Link kịch bản…");
   await expect(admin.page.locator('[data-slot="context-menu-content"]')).toHaveCount(1);
 
   // No label wraps. The menu used to be sized to whatever opened it, which for

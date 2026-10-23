@@ -4864,3 +4864,74 @@ nothing said when the reader only sees their own; every comment in the list
 tagged as its own. Mutations — tags shown to everyone, the list not passing the
 choice on, the client's thread called public, the hint dropped — each turned a
 test red.
+
+## D154 — A script link is a card that opens somewhere else
+
+**The ask.** "Link kịch bản" on the board's right-click menu, beside "Tải nội
+dung lên" and "Thư mục mới": "nó cũng giống như 1 asset bình thường nhưng chỉ
+là 1 đường link, ấn vào asset link đó thì nhảy sang tab mới".
+
+**What it is.** A card with an address and no file. It sits on the board like
+any other — in a folder, dragged between them, renamed, tagged, archived,
+deleted — tagged "Link" and captioned with the site it points at, and a click
+on it opens the address in a new tab, handing that page nothing of this one:
+no `window.opener`, no referrer. Its menu opens or copies the address and edits
+its name and address; it has nothing to download, revise, review or score, so
+none of that is offered. It is added from the board's own menu, "Link kịch
+bản…", by anybody who may add content, into the folder being looked at. An
+address typed without `https://` gets it, and a link left unnamed is named
+after its site.
+
+**How it is kept.** On the card, as `link.url`, with no versions — and having
+no versions is what keeps the rest of the app away from it. A client never
+sees one: their board and a card's own route go by versions that reached
+them, and a link has none. No review queue, dashboard count or notification
+meets one. Only http and https addresses are taken, at most 2,048 characters,
+so a card can never put a `javascript:` or a `data:` address behind something
+people click; the server checks, whatever the dialog sent.
+
+**What had to learn about it.** The clean-up of abandoned uploads deletes any
+card that has gone an hour without a version, which a link does by design: the
+first nightly run would have taken every link on the server. Both places that
+discard empty cards now leave links alone, and the script's step moved into a
+function with tests of its own. Grouping the board by status only placed cards
+that have a status; links get a "Link" group of their own rather than
+vanishing.
+
+**Judgement calls.**
+
+- A card rather than a record of its own: folders, moving, dragging, tags,
+  archiving, deleting and the client's privacy all came with it.
+- The team's only. A script link is how the team keeps its working document to
+  hand; showing one to a client would need a way of sending it, which a link
+  does not have.
+- Not in the global search, which finds work by its versions; the board's own
+  search finds a link by its name.
+- The mobile app was not changed, and will show a link as a card with nothing
+  to open.
+
+**Tested.** Through the routes, against a real database: a link is added with
+its name and its site and no version, and the log says what it is; a
+`javascript:`, a `data:` and an `ftp:` address, one with no scheme and one past
+the length limit are each refused; somebody who may not add content is refused;
+a client is shown none on their board and a 404 by its own address; a new
+address is kept and logged, and refused on a card that holds a file; whoever
+added one deletes it whole; the clean-up of abandoned uploads, and discarding a
+card by name, leave a link alone and still clear an upload that never
+finished. Rendered: the card opens its address in a new tab with neither opener
+nor referrer, says "Link" and its site, has no version number, unfinished-upload
+notice or review stage, and offers open, copy, edit, move and delete but
+nothing a file has; its menu opens the address; the dialog puts `https://` on an
+address typed without it, names a link after its site, edits a name and an
+address, and sends nothing without an address; the board's menu offers it to
+whoever may add content and to nobody else; grouping by status keeps links
+under "Link". Mutations — any scheme or any length taken, the address never
+stored, an address put on a file's card, a new one never kept, either clean-up
+taking links, the board never told, the log calling it content, a new address
+not logged, the card opening in the same tab or handing over its opener, no way
+to open it from the menu, a link offered a new version, a review stage drawn on
+it, the board never offering it or offering it to anybody, links dropped when
+grouped by status, an address taken as typed, a link called a video — each
+turned a test red. E2E: a link added from the board's menu opens in a new tab,
+and a client on the project sees no card; the full suite ran on top, where the
+board menu's list gained its new row.

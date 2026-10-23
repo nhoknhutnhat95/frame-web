@@ -381,6 +381,15 @@ export interface VideoDocument {
    */
   scriptVideoId?: ObjectId | null;
 
+  /**
+   * A card that is only a web address — a script kept in Google Docs, say —
+   * opened in a new tab rather than reviewed here (D154). It has no versions,
+   * so it never reaches a client or a review, and it must never be taken for
+   * an upload that did not finish. Optional because cards made before links
+   * never wrote it; missing and null read alike.
+   */
+  link?: { url: string } | null;
+
   createdBy: string;
   createdAt: Date;
   updatedAt: Date;
