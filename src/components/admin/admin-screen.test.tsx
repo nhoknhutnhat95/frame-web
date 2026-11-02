@@ -29,6 +29,7 @@ function user(id: string, overrides: Partial<AdminUser> = {}): AdminUser {
     name: `Tên ${id}`,
     username: id,
     isAdmin: false,
+    isClient: false,
     createdAt: "2026-10-23T00:00:00.000Z",
     memberships: [],
     ...overrides,
@@ -126,5 +127,60 @@ describe("restoring an account (D158)", () => {
     screenFor();
 
     expect(screen.queryByTestId("deleted-users")).toBeNull();
+  });
+});
+
+describe("marking a client's account (D160)", () => {
+  it("marks one from its row", async () => {
+    apiFetch.mockResolvedValue({ ok: true });
+    screenFor();
+
+    expect(within(rowOf("Tên lan")).queryByText("Khách hàng", { exact: true })).toBeNull();
+    await userEvent.click(
+      within(rowOf("Tên lan")).getByRole("button", { name: "Đánh dấu khách hàng" }),
+    );
+    expect(apiFetch).toHaveBeenCalledWith("/api/admin/users/lan", {
+      method: "PATCH",
+      body: { isClient: true },
+    });
+  });
+
+  it("labels one as a client's, and unmarks it from its row", async () => {
+    apiFetch.mockResolvedValue({ ok: true });
+    render(
+      <AdminScreen
+        users={[user("quantri", { isAdmin: true }), user("ha", { isClient: true })]}
+        activity={[]}
+        viewerId="quantri"
+      />,
+    );
+
+    const row = rowOf("Tên ha");
+    expect(within(row).getByText("Khách hàng", { exact: true })).toBeTruthy();
+    await userEvent.click(within(row).getByRole("button", { name: "Bỏ đánh dấu khách hàng" }));
+    expect(apiFetch).toHaveBeenCalledWith("/api/admin/users/ha", {
+      method: "PATCH",
+      body: { isClient: false },
+    });
+  });
+
+  it("makes a client's account as it is created, when ticked", async () => {
+    apiFetch.mockResolvedValue({});
+    screenFor();
+
+    await userEvent.click(screen.getByRole("button", { name: "Người dùng mới" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Họ tên"), "Hà");
+    await userEvent.type(within(dialog).getByLabelText("Tên đăng nhập"), "ha");
+    await userEvent.type(within(dialog).getByLabelText("Mật khẩu"), "1");
+    await userEvent.click(
+      within(dialog).getByRole("checkbox", { name: "Đây là tài khoản khách hàng" }),
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Tạo" }));
+
+    expect(apiFetch).toHaveBeenCalledWith("/api/admin/users", {
+      method: "POST",
+      body: { name: "Hà", username: "ha", password: "1", isAdmin: false, isClient: true },
+    });
   });
 });

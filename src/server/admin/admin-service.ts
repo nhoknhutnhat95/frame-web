@@ -28,6 +28,8 @@ export interface AdminUser {
   /** What they sign in with. */
   username: string;
   isAdmin: boolean;
+  /** A client's account: what it starts is open to everybody else (D160). */
+  isClient: boolean;
   createdAt: string | null;
   /** Which projects they are in, and as what. */
   memberships: Array<{ projectId: string; roles: string[]; status: string }>;
@@ -63,6 +65,7 @@ export async function listUsers(): Promise<AdminUser[]> {
     name: record.name ?? "Unnamed",
     username: record.username ?? "",
     isAdmin: record.isAdmin === true,
+    isClient: record.isClient === true,
     createdAt: record.createdAt?.toISOString() ?? null,
     memberships: byUser.get(idOf(record)) ?? [],
   }));
@@ -106,6 +109,8 @@ export interface CreateUserInput {
   username: string;
   password: string;
   isAdmin: boolean;
+  /** Made as a client's account (D160). */
+  isClient?: boolean;
   createdBy: string;
 }
 
@@ -150,6 +155,10 @@ export async function createUser(input: CreateUserInput): Promise<AdminUser> {
   });
 
   if (input.isAdmin) await setAdmin(userId, true, input.createdBy);
+  // Said once, in the line below, rather than as a second line of its own.
+  if (input.isClient) {
+    await users.updateOne(userFilter(userId), { $set: { isClient: true } });
+  }
 
   logger.info({ action: "admin.user.create", resourceId: userId, userId: input.createdBy });
   await recordActivity({
@@ -158,7 +167,9 @@ export async function createUser(input: CreateUserInput): Promise<AdminUser> {
     action: "user.created",
     entityType: "member",
     entityId: userId,
-    summary: `Tạo tài khoản ${username}${input.isAdmin ? " với quyền quản trị" : ""}`,
+    summary: `Tạo tài khoản ${input.isClient ? "khách hàng " : ""}${username}${
+      input.isAdmin ? " với quyền quản trị" : ""
+    }`,
   });
 
   return {
@@ -166,6 +177,7 @@ export async function createUser(input: CreateUserInput): Promise<AdminUser> {
     name,
     username,
     isAdmin: input.isAdmin,
+    isClient: input.isClient === true,
     createdAt: new Date().toISOString(),
     memberships: [],
   };
@@ -215,6 +227,43 @@ export async function setAdmin(userId: string, next: boolean, actorId: string): 
     summary: next
       ? `Cho ${record.username ?? userId} quyền quản trị`
       : `Gỡ quyền quản trị của ${record.username ?? userId}`,
+  });
+}
+
+/**
+ * Marks an account as a client's, or stops it being one (D160).
+ *
+ * What it changes is whose projects these are: everything the account has
+ * started, before the mark as well as after, opens to every account that is
+ * not a client's — and closes again when the mark comes off. A deleted account
+ * can be marked too, since what it started is still there.
+ *
+ * Nothing is written, nor logged, when the account already is what was asked:
+ * a second click is not a second thing to answer for.
+ */
+export async function setClient(userId: string, next: boolean, actorId: string): Promise<void> {
+  const users = await authUsersCollection();
+  const filter = userFilter(userId);
+  const record = await users.findOne(filter);
+  if (!record) throw notFound(ERROR_CODES.NOT_FOUND, "Không có người dùng đó");
+  if ((record.isClient === true) === next) return;
+
+  await users.updateOne(filter, { $set: { isClient: next, updatedAt: new Date() } });
+  logger.info({
+    action: "admin.user.client",
+    resourceId: userId,
+    userId: actorId,
+    resultCode: next ? "marked" : "unmarked",
+  });
+  await recordActivity({
+    projectId: null,
+    actor: { type: "user", userId: actorId },
+    action: "user.client_changed",
+    entityType: "member",
+    entityId: userId,
+    summary: next
+      ? `Đánh dấu ${record.username ?? userId} là khách hàng`
+      : `Bỏ đánh dấu khách hàng của ${record.username ?? userId}`,
   });
 }
 

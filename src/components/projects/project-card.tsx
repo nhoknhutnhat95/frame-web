@@ -56,9 +56,22 @@ export function ProjectCard({ project, ...handlers }: ProjectCardProps) {
               <h3 className="truncate text-sm font-semibold text-white">{project.name}</h3>
             </div>
 
-            {isArchived ? (
-              <span className="absolute top-2 left-2 rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
-                Đã lưu trữ
+            {isArchived || project.isClientProject ? (
+              <span className="absolute top-2 left-2 flex gap-1">
+                {isArchived ? (
+                  <span className="rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    Đã lưu trữ
+                  </span>
+                ) : null}
+                {/* Why somebody who was never invited sees it (D160). */}
+                {project.isClientProject ? (
+                  <span
+                    className="rounded-md bg-background/85 px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+                    title="Do tài khoản khách hàng tạo: mọi tài khoản không phải khách hàng đều xem và tải về được"
+                  >
+                    Khách hàng
+                  </span>
+                ) : null}
               </span>
             ) : null}
           </div>

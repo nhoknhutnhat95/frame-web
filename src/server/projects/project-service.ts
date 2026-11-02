@@ -24,6 +24,7 @@ import {
   type CursorField,
 } from "@/server/db/cursor";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
+import { clientAccountIds, isClientAccount } from "@/server/db/users";
 import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
 import type { ProjectSort, ProjectStatus } from "@/schemas/project";
 import type { PaginatedDto, ProjectDto } from "@/types/dto";
@@ -90,6 +91,8 @@ async function decorateProjects(
     .toArray();
 
   const statById = new Map(stats.map((stat) => [stat._id.toHexString(), stat]));
+  // Whose projects these are, which says who else may open them (D160).
+  const clients = new Set(await clientAccountIds());
 
   // What this person may do here. It is a per-project answer: the workspace
   // role that used to settle it for every project at once is gone, so a single
@@ -116,6 +119,7 @@ async function decorateProjects(
       coverAssetId: project.coverAssetId ?? stat?.coverId ?? null,
       canEdit: may?.edit ?? false,
       canDelete: may?.remove ?? false,
+      isClientProject: clients.has(project.createdBy),
     });
   });
 }
@@ -214,7 +218,10 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectD
     userId: input.createdBy,
   });
 
-  return serializeProject(document, { assetCount: 0 });
+  return serializeProject(document, {
+    assetCount: 0,
+    isClientProject: await isClientAccount(input.createdBy),
+  });
 }
 
 export interface UpdateProjectInput {

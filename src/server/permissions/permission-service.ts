@@ -13,6 +13,7 @@ import {
 } from "@/server/db/collections";
 import { requireSession, type SessionUser } from "@/server/auth/session";
 import { isAdmin as administersInstallation } from "@/server/admin/admin-role";
+import { clientAccountIds, isClientAccount } from "@/server/db/users";
 import {
   isClientOnly,
   unionProjectCapabilities,
@@ -21,7 +22,8 @@ import {
 import { hasReachedClient } from "@/server/workflow/transition-policy";
 
 /**
- * Resolves what a user may do, from stored membership only.
+ * Resolves what a user may do, from stored membership, the administrator flag,
+ * and whose project it is (D160).
  *
  * Every entry point re-derives the workspace and project from the record being
  * acted on rather than trusting ids in the request, which is what stops one
@@ -55,6 +57,32 @@ async function loadProjectRoles(projectId: ObjectId, userId: string): Promise<Pr
 }
 
 /**
+ * Projects a client account started, among those somebody may open as a viewer
+ * without being in them (D160).
+ *
+ * What a client starts holds what they send in, and the whole team needs it:
+ * every account that is not a client's may watch and download it, with nobody
+ * invited. Clients do not see each other's. Read live from the flag, so marking
+ * an account opens what it started before, and unmarking closes it again.
+ *
+ * `among` narrows the answer to the projects being asked about.
+ */
+async function openProjectIds(userId: string, among?: readonly ObjectId[]): Promise<Set<string>> {
+  if (among?.length === 0 || (await isClientAccount(userId))) return new Set();
+  const creators = await clientAccountIds();
+  if (creators.length === 0) return new Set();
+
+  const projects = await projectsCollection();
+  const open = await projects
+    .find(
+      { createdBy: { $in: creators }, ...(among ? { _id: { $in: [...among] } } : {}) },
+      { projection: { _id: 1 } },
+    )
+    .toArray();
+  return new Set(open.map((project) => project._id.toHexString()));
+}
+
+/**
  * The roles somebody holds in a project, as every check reads them.
  *
  * An administrator of the installation runs every project in it, without
@@ -62,6 +90,10 @@ async function loadProjectRoles(projectId: ObjectId, userId: string): Promise<Pr
  * they hold there, member or not. That is the one tier above a project role,
  * and it is what makes creating an account and then putting somebody into a
  * project a thing anybody can do at all.
+ *
+ * A project a client started is open to everybody else as its viewer (D160),
+ * added the same way: on top of what they hold, so being in it never gives
+ * somebody less than not being in it would.
  *
  * Written once. The single-project answer and every list below come through
  * here, so a list cannot offer less than the project itself allows — the
@@ -71,10 +103,12 @@ async function loadProjectRoles(projectId: ObjectId, userId: string): Promise<Pr
 function effectiveRoles(
   projectRoles: readonly ProjectRole[],
   administersEverything: boolean,
+  openToThem = false,
 ): ProjectRole[] {
-  return administersEverything
-    ? [...new Set<ProjectRole>([...projectRoles, "project_admin"])]
-    : [...projectRoles];
+  const roles = new Set<ProjectRole>(projectRoles);
+  if (openToThem) roles.add("viewer");
+  if (administersEverything) roles.add("project_admin");
+  return [...roles];
 }
 
 /**
@@ -88,8 +122,15 @@ export async function projectRolesOf(
   projectId: ObjectId,
   userId: string,
 ): Promise<{ roles: ProjectRole[]; isProjectAdmin: boolean }> {
-  const projectRoles = await loadProjectRoles(projectId, userId);
-  const roles = effectiveRoles(projectRoles, await administersInstallation(userId));
+  const [projectRoles, administersEverything] = await Promise.all([
+    loadProjectRoles(projectId, userId),
+    administersInstallation(userId),
+  ]);
+  // An administrator holds the project already; nothing to open for them.
+  const open =
+    !administersEverything &&
+    (await openProjectIds(userId, [projectId])).has(projectId.toHexString());
+  const roles = effectiveRoles(projectRoles, administersEverything, open);
   return { roles, isProjectAdmin: roles.includes("project_admin") };
 }
 
@@ -116,11 +157,12 @@ export async function projectRolesIn(
   const own = new Map(
     memberships.map((membership) => [membership.projectId.toHexString(), membership.roles]),
   );
+  const open = administersEverything ? new Set<string>() : await openProjectIds(userId, projectIds);
 
   return new Map(
     projectIds.map((projectId) => {
       const key = projectId.toHexString();
-      return [key, effectiveRoles(own.get(key) ?? [], administersEverything)];
+      return [key, effectiveRoles(own.get(key) ?? [], administersEverything, open.has(key))];
     }),
   );
 }
@@ -128,10 +170,12 @@ export async function projectRolesIn(
 /**
  * Builds the effective capability set for a project.
  *
- * Membership of the project is the whole of it. There used to be a workspace
+ * Membership of the project is most of it. There used to be a workspace
  * above this, whose admins were granted every project inside it without
  * appearing in `project_members`; with the project as the top of the tree, a
- * person either belongs to it or cannot see it.
+ * person belongs to it or cannot see it — unless they administer the
+ * installation (D147), or a client started it and they are not a client
+ * (D160).
  */
 export async function requireProjectContext(projectId: string | ObjectId): Promise<ProjectContext> {
   const user = await requireSession();
@@ -143,7 +187,7 @@ export async function requireProjectContext(projectId: string | ObjectId): Promi
 
   const { roles, isProjectAdmin: isAdmin } = await projectRolesOf(id, user.id);
 
-  // Not a member, so it reads exactly like a project that is not there.
+  // Nothing here for them, so it reads exactly like a project that is not there.
   if (roles.length === 0) {
     throw notFound(ERROR_CODES.PROJECT_NOT_FOUND, "Không tìm thấy dự án");
   }
@@ -258,10 +302,21 @@ export async function listAccessibleProjectIds(userId: string): Promise<ObjectId
   }
 
   const members = await projectMembersCollection();
-  const memberships = await members
-    .find({ userId, status: "active" }, { projection: { projectId: 1 } })
-    .toArray();
-  return memberships.map((membership) => membership.projectId);
+  const [memberships, open] = await Promise.all([
+    members.find({ userId, status: "active" }, { projection: { projectId: 1 } }).toArray(),
+    openProjectIds(userId),
+  ]);
+  return withOpen(
+    memberships.map((membership) => membership.projectId),
+    open,
+  );
+}
+
+/** Ids, and the open projects (D160) not among them yet, each once. */
+function withOpen(ids: readonly ObjectId[], open: ReadonlySet<string>): ObjectId[] {
+  const all = new Map(ids.map((id) => [id.toHexString(), id]));
+  for (const key of open) if (!all.has(key)) all.set(key, ObjectId.createFromHexString(key));
+  return [...all.values()];
 }
 
 /**
@@ -286,20 +341,26 @@ export async function listProjectIdsWithCapability(
   const own = new Map(
     memberships.map((membership) => [membership.projectId.toHexString(), membership.roles]),
   );
+  const open = administersEverything ? new Set<string>() : await openProjectIds(userId);
 
   // Every project for an administrator of the installation, member or not:
-  // they hold the project's admin role in each (D147).
+  // they hold the project's admin role in each (D147). Anybody else, the ones
+  // they are in and the ones a client opened to them (D160).
   const candidates = administersEverything
     ? (await (await projectsCollection()).find({}, { projection: { _id: 1 } }).toArray()).map(
         (project) => project._id,
       )
-    : memberships.map((membership) => membership.projectId);
+    : withOpen(
+        memberships.map((membership) => membership.projectId),
+        open,
+      );
 
-  return candidates.filter((projectId) =>
-    unionProjectCapabilities(
-      effectiveRoles(own.get(projectId.toHexString()) ?? [], administersEverything),
-    ).has(capability),
-  );
+  return candidates.filter((projectId) => {
+    const key = projectId.toHexString();
+    return unionProjectCapabilities(
+      effectiveRoles(own.get(key) ?? [], administersEverything, open.has(key)),
+    ).has(capability);
+  });
 }
 
 /**
@@ -308,7 +369,8 @@ export async function listProjectIdsWithCapability(
  * Membership rows only, so an administrator of the installation is not counted
  * here. They can act in every project without being written into any of them,
  * and a notification to every admin about every submission in every project is
- * not what that tier is for.
+ * not what that tier is for. Nor is anybody who only views a project because a
+ * client opened it (D160).
  */
 export async function listMemberIdsWithCapability(
   projectId: ObjectId,
@@ -351,9 +413,24 @@ export async function listClientOnlyProjectIds(userId: string): Promise<Set<stri
 
   // Never an administrator of the installation, whatever they were added as:
   // the project's admin role they hold everywhere is not a client's (D147).
+  // Nor anybody a client's project is open to (D160), who views it whole.
+  const open = administersEverything
+    ? new Set<string>()
+    : await openProjectIds(
+        userId,
+        memberships.map((membership) => membership.projectId),
+      );
   return new Set(
     memberships
-      .filter((membership) => isClientOnly(effectiveRoles(membership.roles, administersEverything)))
+      .filter((membership) =>
+        isClientOnly(
+          effectiveRoles(
+            membership.roles,
+            administersEverything,
+            open.has(membership.projectId.toHexString()),
+          ),
+        ),
+      )
       .map((membership) => membership.projectId.toHexString()),
   );
 }

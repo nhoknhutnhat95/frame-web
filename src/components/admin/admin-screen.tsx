@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Loader2, Plus, RotateCcw, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import {
+  Handshake,
+  KeyRound,
+  Loader2,
+  Plus,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -117,6 +126,27 @@ export function AdminScreen({
     }
   }
 
+  /** Marks a client's account, whose projects open to everybody else (D160). */
+  async function toggleClient(user: AdminUser) {
+    setBusyId(user.id);
+    try {
+      await apiFetch(`/api/admin/users/${user.id}`, {
+        method: "PATCH",
+        body: { isClient: !user.isClient },
+      });
+      toast.success(
+        user.isClient
+          ? `${user.name} không còn là tài khoản khách hàng`
+          : `${user.name} đã là tài khoản khách hàng`,
+      );
+      router.refresh();
+    } catch (error) {
+      toast.error(messageFor(error, "Không đổi được việc đó"));
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="admin-screen">
       <div className="flex flex-wrap items-center gap-3 px-6 pt-6 pb-4">
@@ -171,6 +201,12 @@ export function AdminScreen({
                           Quản trị
                         </span>
                       ) : null}
+                      {user.isClient ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded bg-warning/15 px-1.5 py-0.5 text-[11px] font-medium text-warning">
+                          <Handshake className="size-3" aria-hidden />
+                          Khách hàng
+                        </span>
+                      ) : null}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {user.username}
@@ -205,6 +241,22 @@ export function AdminScreen({
                     }
                   >
                     {user.isAdmin ? "Gỡ quyền quản trị" : "Cho quyền quản trị"}
+                  </Button>
+
+                  {/* Whose projects these are (D160): what a client's account
+                    starts opens to everybody who is not a client. */}
+                  <Button
+                    variant={user.isClient ? "outline" : "ghost"}
+                    size="sm"
+                    disabled={busyId === user.id}
+                    onClick={() => void toggleClient(user)}
+                    title={
+                      user.isClient
+                        ? undefined
+                        : "Dự án tài khoản này tạo sẽ mở cho mọi tài khoản không phải khách hàng xem và tải về"
+                    }
+                  >
+                    {user.isClient ? "Bỏ đánh dấu khách hàng" : "Đánh dấu khách hàng"}
                   </Button>
 
                   {/* Not on your own row: deleting the account in use would end
@@ -356,6 +408,7 @@ function CreateUserDialog({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [makeAdmin, setMakeAdmin] = useState(false);
+  const [makeClient, setMakeClient] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -364,6 +417,7 @@ function CreateUserDialog({
     setUsername("");
     setPassword("");
     setMakeAdmin(false);
+    setMakeClient(false);
     setError(null);
     onOpenChange(false);
   }
@@ -374,7 +428,7 @@ function CreateUserDialog({
     try {
       await apiFetch("/api/admin/users", {
         method: "POST",
-        body: { name, username, password, isAdmin: makeAdmin },
+        body: { name, username, password, isAdmin: makeAdmin, isClient: makeClient },
       });
       toast.success(`${username.trim().toLowerCase()} đã đăng nhập được`);
       close();
@@ -444,6 +498,20 @@ function CreateUserDialog({
             />
             Cho họ quyền quản trị
           </label>
+
+          <div className="flex flex-col gap-1">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={makeClient}
+                onCheckedChange={(next) => setMakeClient(next === true)}
+                aria-label="Đây là tài khoản khách hàng"
+              />
+              Đây là tài khoản khách hàng
+            </label>
+            <p className="pl-6 text-xs text-muted-foreground">
+              Dự án họ tạo sẽ mở cho mọi tài khoản không phải khách hàng xem và tải về.
+            </p>
+          </div>
 
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
         </div>

@@ -24,6 +24,11 @@ export interface ProjectDto {
    */
   canEdit: boolean;
   canDelete: boolean;
+  /**
+   * A client's account started it, so every account that is not a client's
+   * may open it to watch and download (D160).
+   */
+  isClientProject: boolean;
   coverPosterUrl: string | null;
   /** Reviewers a new video inherits when the upload form leaves them blank. */
   defaultInternalReviewerIds: string[];

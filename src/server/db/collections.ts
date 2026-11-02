@@ -264,6 +264,14 @@ export interface AuthUserDocument {
    */
   isAdmin?: boolean;
   /**
+   * A client's account, as an administrator marked it (D160).
+   *
+   * Nothing a project role says: it is about whose projects these are. What a
+   * client account starts is open to every account that is not a client's, to
+   * watch and download, without anybody being invited.
+   */
+  isClient?: boolean;
+  /**
    * When an administrator deleted the account (D157). Nothing is erased: the
    * account stops signing in and drops out of every list of people, while
    * what it did — its comments, its uploads, the log — keeps its name.

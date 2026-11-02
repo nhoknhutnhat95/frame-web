@@ -26,6 +26,8 @@ const createUserSchema = z.object({
   // built for wanted short ones.
   password: z.string().min(1).max(200),
   isAdmin: z.boolean().default(false),
+  // A client's account: what it starts opens to everybody else (D160).
+  isClient: z.boolean().default(false),
 });
 
 export async function POST(request: Request) {

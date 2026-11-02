@@ -65,6 +65,15 @@ export function ProjectListRow({ project, ...handlers }: ProjectListRowProps) {
                   Đã lưu trữ
                 </Badge>
               ) : null}
+              {project.isClientProject ? (
+                <Badge
+                  variant="outline"
+                  className="text-[10px]"
+                  title="Do tài khoản khách hàng tạo: mọi tài khoản không phải khách hàng đều xem và tải về được"
+                >
+                  Khách hàng
+                </Badge>
+              ) : null}
             </span>
             {project.description ? (
               <span className="block truncate text-xs text-muted-foreground">

@@ -29,6 +29,7 @@ export function serializeProject(
     coverAssetId?: ObjectId | null;
     canEdit?: boolean;
     canDelete?: boolean;
+    isClientProject?: boolean;
   } = {},
 ): ProjectDto {
   const coverId = extra.coverAssetId ?? project.coverAssetId;
@@ -43,6 +44,7 @@ export function serializeProject(
     // accidentally offer the edit and delete controls to everyone.
     canEdit: extra.canEdit ?? false,
     canDelete: extra.canDelete ?? false,
+    isClientProject: extra.isClientProject ?? false,
     coverPosterUrl: coverId ? `/api/assets/${idToString(coverId)}/poster` : null,
     defaultInternalReviewerIds: project.defaultInternalReviewerIds ?? [],
     defaultClientReviewerIds: project.defaultClientReviewerIds ?? [],

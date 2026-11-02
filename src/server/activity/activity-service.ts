@@ -29,6 +29,8 @@ export type ActivityAction =
   // them: the ordinary feed is scoped to projects and skips them entirely.
   | "user.created"
   | "user.role_changed"
+  // Marked as a client's account, or no longer (D160).
+  | "user.client_changed"
   | "user.password_reset"
   | "user.deleted"
   | "user.restored"

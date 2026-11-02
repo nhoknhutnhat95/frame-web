@@ -27,6 +27,7 @@ function project(overrides: Partial<ProjectDto> = {}): ProjectDto {
     coverPosterUrl: null,
     defaultInternalReviewerIds: [],
     defaultClientReviewerIds: [],
+    isClientProject: false,
     createdAt: "2026-08-01T00:00:00.000Z",
     updatedAt: "2026-08-01T00:00:00.000Z",
     archivedAt: null,
@@ -123,5 +124,28 @@ describe.each([
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Thao tác với/ })).toBeNull();
+  });
+});
+
+describe("a project a client's account started (D160)", () => {
+  it("says so on its card and on its row, for whoever was never invited", () => {
+    const { unmount } = render(
+      <ProjectCard project={project({ isClientProject: true })} {...handlers()} />,
+    );
+    expect(screen.getByText("Khách hàng")).toHaveAttribute(
+      "title",
+      expect.stringContaining("xem và tải về"),
+    );
+    unmount();
+
+    render(<ProjectListRow project={project({ isClientProject: true })} {...handlers()} />);
+    expect(screen.getByText("Khách hàng")).toBeTruthy();
+  });
+
+  it("says nothing of the kind on the team's own", () => {
+    render(<ProjectCard project={project()} {...handlers()} />);
+    render(<ProjectListRow project={project()} {...handlers()} />);
+
+    expect(screen.queryByText("Khách hàng")).toBeNull();
   });
 });

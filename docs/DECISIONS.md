@@ -5188,3 +5188,80 @@ drawn under somebody's hands, a drag not waited for, the first ask never
 skipped, no ask on coming back — each turned a test red. In a browser, once: a
 card one person added appeared on another's open board fifteen seconds later,
 with no reload (at the first interval of fifteen).
+
+## D160 — A client's account opens what it starts to the team
+
+**The ask.** "giờ tài khoản có thêm 1 cái đó là admin có thể đánh dấu đâu là tk
+khách hàng, mọi dự án mà khách hàng tạo thì mọi người đều có thể xem được và
+tải về được nhé" — and, asked who "mọi người" is, every account but the other
+clients'.
+
+**What it does.** An administrator marks an account as a client's: ticking
+"Đây là tài khoản khách hàng" as it is made, or "Đánh dấu khách hàng" on its
+row afterwards, and "Bỏ đánh dấu khách hàng" to take the mark off. The row
+says "Khách hàng", and each change is a line in the audit log. Every project a
+client's account starts is then open to every account that is not a client's:
+on their projects page with a "Khách hàng" label, open to watch, and every file
+in it downloadable — with nobody invited. Other clients see none of it: it is
+not listed for them, and asked for by id it is a 404, unless they are invited
+like anybody else.
+
+**How.** In one place. `effectiveRoles` in the permission service adds the
+project's viewer role ("Người xem") for somebody a client's project is open
+to, the way it already adds the project's admin role for an administrator of
+the installation (D147). The single-project answer and every list — the
+projects somebody can open, those where they may do one thing, those where
+they are only a client — come through it, so the projects page, search,
+activity, the project and video pages, the stream and the download agree
+without each being told.
+
+**Judgement calls.**
+
+- "Mọi người" is every account that is not a client's — asked, and answered:
+  clients do not see each other's projects.
+- Watching and downloading is the viewer role that already existed, not a new
+  one: it sees every version and the activity, and cannot comment, upload,
+  review or change anything — except putting tags on, which every role that
+  opens a project may (`BASE_VIEW`). The card menu offers no upload to it.
+- On top of what somebody holds there, never instead: an account that is not
+  a client's and was added as a client reviewer views the project whole, as
+  the rest of the team does, rather than less for having been invited.
+- Live from the mark rather than stamped on the project: marking an account
+  opens what it started before as well, and taking the mark off closes all of
+  it again; the project's own members keep their places either way.
+- A client's account that is deleted (D157) leaves its projects open: what it
+  sent in is still the team's to use.
+- Opened to, not a member of: nobody is notified about it, put on its roster,
+  offered as a reviewer or given its queue for being able to open it — as an
+  administrator of the installation is not counted either.
+- The mark and the administrator flag are independent; an administrator holds
+  every project already and is given nothing more.
+- Not the account holder's to set. Better Auth takes only the fields it is told
+  of, and it is not told of this one, so sign-up and update-user drop it.
+- The mobile app was not touched.
+
+**Tested.** Against a real database: a client's project is open to an account
+that is not a client's, as its viewer; closed to another client, as a 404;
+its creator and an administrator get what they had and nothing more; the
+team's own projects stay closed. The viewer may watch and download — the
+check the stream and the download make — and may not comment, upload, review
+or change it. It is listed on their projects page, labelled a client's, and
+counted where they may watch but not where they may upload. Somebody added to
+it is never given less than somebody who was not. The mark is followed live,
+for projects started before it too, and a deleted client's projects stay
+open. Marking: at creation and afterwards, each a line in the log, a repeated
+ask writing nothing, an unknown account refused, through the routes only by an
+administrator, and never by sign-up or update-user. The screen: the label and
+the toggle on the rows, the tick in the new-account dialog, the label on
+project cards and list rows. Mutations — nothing ever open, open to other
+clients too, openness never becoming a role, a page of projects or a list
+ignoring it, a member given less than a non-member, an administrator given the
+viewer too, a deleted client's projects closing, never labelled, asked twice
+and logged twice, the log saying the opposite, made without the mark, an
+unknown account marked silently, either route forgetting the mark, the row or
+the dialog sending the wrong thing, a label missing or on every card — each
+turned a test red. E2E: an administrator makes a client's account; it starts a
+project and uploads a file; somebody on the team who was never invited finds
+it labelled, opens it, is offered no upload and downloads the file; another
+client finds nothing and is refused by id; with the mark taken off, the
+teammate is refused and the client still has it. The full suite ran on top.

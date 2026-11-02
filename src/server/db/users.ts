@@ -70,6 +70,27 @@ export async function isAccountDeleted(userId: string): Promise<boolean> {
   return record?.deletedAt != null;
 }
 
+/** Whether an administrator marked this account as a client's (D160). */
+export async function isClientAccount(userId: string): Promise<boolean> {
+  const users = await authUsersCollection();
+  const record = await users.findOne(accountFilter(userId), { projection: { isClient: 1 } });
+  return record?.isClient === true;
+}
+
+/**
+ * Every client account, by each id a project may have recorded as its creator.
+ *
+ * Both of an account's ids, because a project stores whichever one the session
+ * that made it carried (see `accountFilter`).
+ */
+export async function clientAccountIds(): Promise<string[]> {
+  const users = await authUsersCollection();
+  const records = await users.find({ isClient: true }, { projection: { id: 1, _id: 1 } }).toArray();
+  return [
+    ...new Set(records.flatMap((record) => [record.id, String(record._id)].filter(Boolean))),
+  ] as string[];
+}
+
 /**
  * The account id behind a login name, if one exists.
  *
