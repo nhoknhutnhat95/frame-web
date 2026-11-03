@@ -48,6 +48,8 @@ export default defineConfig({
       // the copies off for a small server marked every playable upload "done"
       // on arrival — the quality spec failed on a machine, not on the code.
       LIGHTER_COPIES: "true",
+      // Likewise transcoding itself, which a small server may switch off too.
+      TRANSCODE: "true",
       // The suite signs up well over a hundred accounts inside the limiter's
       // five-minute window, and the whole run takes about that long — so as the
       // suite grew, late tests started failing at sign-up with "We could not

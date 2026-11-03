@@ -187,8 +187,15 @@ describe("planning renditions", () => {
     });
 
     it("tells the worker page which of the two it is running", () => {
-      expect(renditionRules(true)).toEqual({ ladder: LADDER.join(", ") });
-      expect(renditionRules(false).ladder).not.toBe(renditionRules(true).ladder);
+      expect(renditionRules(true, true)).toEqual({ ladder: LADDER.join(", ") });
+      expect(renditionRules(false, true).ladder).not.toBe(renditionRules(true, true).ladder);
+    });
+
+    it("tells it a third thing with transcoding off, whatever the ladder says (D162)", () => {
+      const off = renditionRules(true, false);
+      expect(renditionRules(false, false)).toEqual(off);
+      expect(off.ladder).not.toBe(renditionRules(true, true).ladder);
+      expect(off.ladder).not.toBe(renditionRules(false, true).ladder);
     });
   });
 });

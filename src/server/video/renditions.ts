@@ -130,11 +130,13 @@ function playableCopy(sourceHeight: number, sourceWidth: number | null): Renditi
  * What the worker makes, as the admin worker page compares it.
  *
  * Reported by the worker in its heartbeat and computed again by the web
- * process, each from its own `LIGHTER_COPIES`. Change the setting and restart
- * only one of them, and the page says they disagree — which is the failure it
- * exists to catch.
+ * process, each from its own `TRANSCODE` and `LIGHTER_COPIES`. Change either
+ * and restart only one of them, and the page says they disagree — which is the
+ * failure it exists to catch. One rule rather than two, because with
+ * transcoding off the ladder has nothing left to say.
  */
-export function renditionRules(lighterCopies: boolean): Record<string, string> {
+export function renditionRules(lighterCopies: boolean, transcode: boolean): Record<string, string> {
+  if (!transcode) return { ladder: "Tắt transcode, phát tệp gốc" };
   return { ladder: lighterCopies ? LADDER.join(", ") : "Tắt, chỉ dựng bản phát được" };
 }
 

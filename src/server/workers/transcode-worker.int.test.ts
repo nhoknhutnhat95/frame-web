@@ -420,12 +420,95 @@ describe("the transcode queue", () => {
     }, 120_000);
 
     it("says in its heartbeat which rules it ran, so a mismatch shows", async () => {
-      await runTranscodePass(1, { lighterCopies: false });
+      await runTranscodePass(1, { lighterCopies: false, transcode: true });
       const heartbeats = await workerHeartbeatsCollection();
-      expect((await heartbeats.findOne({ _id: WORKER_ID }))?.rules).toEqual(renditionRules(false));
+      expect((await heartbeats.findOne({ _id: WORKER_ID }))?.rules).toEqual(
+        renditionRules(false, true),
+      );
 
-      await runTranscodePass(1, { lighterCopies: true });
-      expect((await heartbeats.findOne({ _id: WORKER_ID }))?.rules).toEqual(renditionRules(true));
+      await runTranscodePass(1, { lighterCopies: true, transcode: true });
+      expect((await heartbeats.findOne({ _id: WORKER_ID }))?.rules).toEqual(
+        renditionRules(true, true),
+      );
+    });
+  });
+
+  /**
+   * `TRANSCODE=false` (D162), asked for directly like the lighter copies. In
+   * every case the source file does not exist, so an ffmpeg run would end in
+   * "error": "done" is the proof that none was made.
+   */
+  describe("with transcoding off", () => {
+    const off = { transcode: false } as const;
+
+    it("streams a master no browser is trusted with as it was uploaded", async () => {
+      const id = await makeQueued({ originalPlayable: false, videoCodec: "hevc" });
+
+      const result = await runTranscodePass(1, off);
+
+      expect(result).toMatchObject({ claimed: 1, skipped: 1, encoded: 0, failed: 0 });
+      const after = await reload(id);
+      expect(after?.renditionStatus).toBe("done");
+      expect(after?.renditionClaimedAt).toBeNull();
+      expect(after?.originalPlayable).toBe(true);
+      expect(after?.renditions).toEqual([]);
+    });
+
+    it("finishes a playable master's lighter copies without making them", async () => {
+      const id = await makeQueued({ originalPlayable: true });
+
+      const result = await runTranscodePass(1, { ...off, lighterCopies: true });
+
+      expect(result).toMatchObject({ claimed: 1, skipped: 1, encoded: 0, failed: 0 });
+      const after = await reload(id);
+      expect(after?.renditionStatus).toBe("done");
+      expect(after?.originalPlayable).toBe(true);
+    });
+
+    it("leaves a master with a copy already playing that copy", async () => {
+      const copy = { height: 720, width: 1280, byteSize: 10, storageKey: "copy/720.mp4" };
+      const id = await makeQueued({ originalPlayable: false, renditions: [copy] });
+
+      await runTranscodePass(1, off);
+
+      const after = await reload(id);
+      expect(after?.renditionStatus).toBe("done");
+      expect(after?.originalPlayable).toBe(false);
+      expect(after?.renditions).toEqual([copy]);
+    });
+
+    it("takes back a claim a dead worker left, the same way", async () => {
+      const id = await makeQueued({
+        originalPlayable: false,
+        renditionStatus: "running",
+        renditionClaimedAt: new Date(Date.now() - 2 * 60 * 60_000),
+      });
+
+      await runTranscodePass(1, off);
+
+      const after = await reload(id);
+      expect(after?.renditionStatus).toBe("done");
+      expect(after?.originalPlayable).toBe(true);
+    });
+
+    it("leaves a copy that failed as it was", async () => {
+      // Its original is what ffmpeg could not read; the way out is still a
+      // re-export, and the screen already says so.
+      const id = await makeQueued({ originalPlayable: false, renditionStatus: "error" });
+
+      expect(await runTranscodePass(1, off)).toMatchObject({ claimed: 0 });
+      const after = await reload(id);
+      expect(after?.renditionStatus).toBe("error");
+      expect(after?.originalPlayable).toBe(false);
+    });
+
+    it("says in its heartbeat that it is off, so a worker left on shows", async () => {
+      await runTranscodePass(1, off);
+      const heartbeats = await workerHeartbeatsCollection();
+      const reported = (await heartbeats.findOne({ _id: WORKER_ID }))?.rules;
+
+      expect(reported).toEqual(renditionRules(true, false));
+      expect(reported).not.toEqual(renditionRules(true, true));
     });
   });
 });

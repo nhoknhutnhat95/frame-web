@@ -95,9 +95,15 @@ const KNOWN: KnownWorker[] = [
   {
     id: TRANSCODE_WORKER_ID,
     title: "Tạo bản nhẹ",
-    description:
-      "Dựng bản MP4 phát được cho video trình duyệt không phát được, và các bản độ phân giải thấp hơn khi chúng được bật.",
-    rules: () => renditionRules(env().LIGHTER_COPIES),
+    // Read as the page is drawn, like the rules: with transcoding off the
+    // worker's job is a different one, and the page should not describe the
+    // old one (D162).
+    get description() {
+      return env().TRANSCODE
+        ? "Dựng bản MP4 phát được cho video trình duyệt không phát được, và các bản độ phân giải thấp hơn khi chúng được bật."
+        : "Transcode đang tắt (TRANSCODE=false): không dựng bản nào, mọi video phát từ tệp gốc. Worker chỉ dọn những video còn chờ trong hàng đợi.";
+    },
+    rules: () => renditionRules(env().LIGHTER_COPIES, env().TRANSCODE),
   },
 ];
 

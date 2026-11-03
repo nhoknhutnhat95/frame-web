@@ -306,12 +306,14 @@ export function VideoStage({
           </p>
           <p className="max-w-md text-sm text-muted-foreground">
             {asset.errorMessage ??
-              // An original in a codec that is copied now but was streamed as it
-              // was when this version arrived — AV1, VP9, VP8 before D138. This
-              // device cannot decode it, and uploading it again is what gets it
-              // a copy that plays everywhere.
+              // An original in a codec that is copied when transcoding is on
+              // but was streamed as it was when this version arrived — AV1,
+              // VP9, VP8 before D138, or anything while transcoding was off
+              // (D162). This device cannot decode it. Uploading it again gets
+              // it a copy only while transcoding is on, which this screen
+              // cannot know, so the advice is what works either way.
               (asset.originalPlayable && assessCodec(asset.videoCodec) === "transcode"
-                ? `Video này là ${asset.videoCodec?.toUpperCase()}, trình duyệt này không phát được. Tải lại tệp làm phiên bản mới thì sẽ có bản H.264 phát được trên mọi máy.`
+                ? `Video này là ${asset.videoCodec?.toUpperCase()}, trình duyệt này không phát được. Hãy tải tệp về để xem, hoặc xuất lại thành MP4 (H.264) rồi tải lên làm phiên bản mới.`
                 : "Tệp có thể đã bị xoá khỏi máy chủ, hoặc trình duyệt này không hỗ trợ định dạng đó.")}
           </p>
         </div>

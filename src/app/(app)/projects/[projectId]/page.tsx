@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { env } from "@/lib/env";
 import { ProjectScreen } from "@/components/workflow/project-screen";
 import type { ProjectTabKey } from "@/components/workflow/project-tabs";
 import { requireProjectContext } from "@/server/permissions/permission-service";
@@ -167,6 +168,7 @@ export default async function ProjectPage({
       canAdministerVideos={context.capabilities.has("video.archive")}
       canDeleteOwnDraft={context.capabilities.has("video.deleteOwnDraft")}
       canRate={context.capabilities.has("video.rate")}
+      transcode={env().TRANSCODE}
     />
   );
 }

@@ -241,6 +241,10 @@ export interface CodecNotice {
 const COPY_WAIT =
   "Cứ tải lên: bản gốc được giữ nguyên và một bản MP4 H.264 sẽ được dựng để phát. Video càng dài càng phải chờ lâu.";
 
+/** What happens instead while transcoding is off: nothing is copied (D162). */
+const AS_UPLOADED =
+  "Máy chủ đang tắt transcode, nên tệp gốc sẽ được phát nguyên trạng: trình duyệt nào không đọc được định dạng này sẽ không phát được, nhưng vẫn tải về được.";
+
 /**
  * What to say about a file's codec, or nothing if there is nothing to say.
  *
@@ -248,8 +252,16 @@ const COPY_WAIT =
  * server would refuse is not learned after a multi-gigabyte upload. Shared
  * because a file can be chosen in two places — the dialog's own picker and a
  * drop on the board — and both have to say the same thing about it.
+ *
+ * `transcode` is the server's `TRANSCODE`, which decides what happens to a
+ * file that would be copied: with it off, nobody waits for a copy, and the
+ * person is told the original is what plays.
  */
-export async function describeCodec(file: File): Promise<CodecNotice | null> {
+export async function describeCodec(
+  file: File,
+  options: { transcode?: boolean } = {},
+): Promise<CodecNotice | null> {
+  const next = options.transcode === false ? AS_UPLOADED : COPY_WAIT;
   // Only video has a codec this can read, and only video can be refused for
   // one. Sound and pictures fall through to the server, which is the authority
   // anyway — reading half a megabyte of a JPEG to learn nothing is just a
@@ -274,19 +286,19 @@ export async function describeCodec(file: File): Promise<CodecNotice | null> {
     if (extension === "mov") {
       return {
         verdict: "transcode",
-        message: `Tệp QuickTime (.mov) không phát ổn định trên mọi trình duyệt. ${COPY_WAIT}`,
+        message: `Tệp QuickTime (.mov) không phát ổn định trên mọi trình duyệt. ${next}`,
       };
     }
     if (extension === "webm") {
       return {
         verdict: "transcode",
-        message: `Tệp WebM không phát được trên mọi trình duyệt và điện thoại. ${COPY_WAIT}`,
+        message: `Tệp WebM không phát được trên mọi trình duyệt và điện thoại. ${next}`,
       };
     }
     if (verdict === "transcode") {
       return {
         verdict,
-        message: `Tệp này là ${codec!.toUpperCase()}, không phát được trên mọi trình duyệt và điện thoại. ${COPY_WAIT}`,
+        message: `Tệp này là ${codec!.toUpperCase()}, không phát được trên mọi trình duyệt và điện thoại. ${next}`,
       };
     }
     return null;

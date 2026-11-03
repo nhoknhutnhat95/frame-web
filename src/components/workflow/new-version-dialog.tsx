@@ -69,6 +69,8 @@ interface NewVersionDialogProps {
   initialVideoId?: string;
   /** What was already read off that file, so it is not read twice. */
   initialCodecNotice?: CodecNotice | null;
+  /** The server's `TRANSCODE`, which decides what a file to be copied is told (D162). */
+  transcode: boolean;
   onEnqueue: (files: File[], options: UploadOptions) => void;
 }
 
@@ -96,6 +98,7 @@ export function NewVersionDialog({
   initialFile,
   initialVideoId,
   initialCodecNotice,
+  transcode,
   onEnqueue,
 }: NewVersionDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -114,7 +117,7 @@ export function NewVersionDialog({
   const [codecNotice, setCodecNotice] = useState<CodecNotice | null>(initialCodecNotice ?? null);
 
   async function inspect(chosen: File) {
-    setCodecNotice(await describeCodec(chosen));
+    setCodecNotice(await describeCodec(chosen, { transcode }));
   }
 
   const pickedKind = file ? (formatForFile(file)?.kind ?? null) : null;

@@ -51,7 +51,19 @@ const serverEnvSchema = z.object({
   FFPROBE_PATH: z.string().min(1).default("ffprobe"),
 
   /**
-   * Whether the transcode worker makes the lighter copies at all.
+   * Whether anything is transcoded at all (D162).
+   *
+   * On, the worker makes what `LIGHTER_COPIES` asks for. Off, it makes
+   * nothing, and every video is streamed as it was uploaded: an H.264 MP4 as it
+   * always was, and a MOV, a WebM, HEVC or AV1 wherever the browser decodes it
+   * — downloaded where it does not. A version that has a copy already goes on
+   * playing it.
+   */
+  TRANSCODE: z.stringbool().default(true),
+
+  /**
+   * Whether the transcode worker makes the lighter copies at all. Read only
+   * while `TRANSCODE` is on.
    *
    * On, every video gets the ladder of smaller copies below its own size. Off,
    * the worker makes one copy and only when it has to: for a master no browser

@@ -85,7 +85,7 @@ async function claimNext(): Promise<AssetDocument | null> {
  */
 async function writeHeartbeat(
   result: TranscodePassResult,
-  lighterCopies: boolean,
+  rules: Record<string, string>,
   state?: "paused",
 ): Promise<void> {
   await recordHeartbeat({
@@ -93,7 +93,7 @@ async function writeHeartbeat(
     now: new Date(),
     result: state ?? (result.failed > 0 ? "partial" : "ok"),
     counters: { ...result },
-    rules: renditionRules(lighterCopies),
+    rules,
     intervalSeconds: Number(process.env.TRANSCODE_INTERVAL_SECONDS ?? 15),
   });
 }
@@ -135,25 +135,29 @@ export function keepEncodeAlive(
 /**
  * Encodes up to `limit` assets. One pass; the script decides how often to run.
  *
- * `lighterCopies` defaults to `LIGHTER_COPIES`, `timeoutFor` to
- * `encodeTimeoutMs`, and `keepAliveMs` to `CLAIM_KEEPALIVE_MS`. They are
- * parameters only so the tests can ask for another answer in one process.
+ * `lighterCopies` defaults to `LIGHTER_COPIES`, `transcode` to `TRANSCODE`,
+ * `timeoutFor` to `encodeTimeoutMs`, and `keepAliveMs` to
+ * `CLAIM_KEEPALIVE_MS`. They are parameters only so the tests can ask for
+ * another answer in one process.
  */
 export async function runTranscodePass(
   limit = 1,
   options: {
     lighterCopies?: boolean;
+    transcode?: boolean;
     timeoutFor?: (durationMs: number | null) => number;
     keepAliveMs?: number;
   } = {},
 ): Promise<TranscodePassResult> {
   const result: TranscodePassResult = { claimed: 0, encoded: 0, failed: 0, skipped: 0 };
   const lighterCopies = options.lighterCopies ?? env().LIGHTER_COPIES;
+  const transcode = options.transcode ?? env().TRANSCODE;
+  const rules = renditionRules(lighterCopies, transcode);
 
   // Before anything is claimed: a paused worker that had already taken an asset
   // would hold the claim until the stale window let somebody else have it.
   if (await isPaused(WORKER_ID)) {
-    await writeHeartbeat(result, lighterCopies, "paused");
+    await writeHeartbeat(result, rules, "paused");
     return result;
   }
 
@@ -164,6 +168,26 @@ export async function runTranscodePass(
     const asset = await claimNext();
     if (!asset) break;
     result.claimed += 1;
+
+    if (!transcode) {
+      // Transcoding is off (D162), so nothing is made, and what was queued
+      // before it was turned off is finished here without ffmpeg. A master that
+      // plays was waiting only for its lighter copies. One that does not is
+      // streamed as it was uploaded from now on, as an upload is while the
+      // switch is off — unless it has a copy already, which goes on playing.
+      await assets.updateOne(
+        { _id: asset._id },
+        {
+          $set: {
+            renditionStatus: "done",
+            renditionClaimedAt: null,
+            ...((asset.renditions ?? []).length === 0 ? { originalPlayable: true } : {}),
+          },
+        },
+      );
+      result.skipped += 1;
+      continue;
+    }
 
     const assetId = idToString(asset._id);
     // Absent on rows from before the field existed, all of which were refused
@@ -192,7 +216,7 @@ export async function runTranscodePass(
     const keyFor = (height: number) => renditionKey(idToString(asset.projectId), assetId, height);
     const stopKeepingAlive = keepEncodeAlive(
       asset._id,
-      () => writeHeartbeat(result, lighterCopies),
+      () => writeHeartbeat(result, rules),
       options.keepAliveMs,
     );
 
@@ -254,6 +278,6 @@ export async function runTranscodePass(
     }
   }
 
-  await writeHeartbeat(result, lighterCopies);
+  await writeHeartbeat(result, rules);
   return result;
 }

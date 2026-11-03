@@ -140,6 +140,27 @@ describe("reading a codec from a container", () => {
     expect(notice?.message).toContain("WebM");
   });
 
+  it("tells the person the original is what plays while transcoding is off (D162)", async () => {
+    for (const [fixture, name, type] of [
+      ["sample-av1.mp4", "clip.mp4", "video/mp4"],
+      ["sample-vp9.webm", "clip.webm", "video/webm"],
+      ["sample-h264.mov", "clip.mov", "video/quicktime"],
+    ] as const) {
+      const notice = await describeCodec(await picked(fixture, name, type), { transcode: false });
+
+      // Still let through, and still told why it may not play everywhere.
+      expect(notice?.verdict, name).toBe("transcode");
+      expect(notice?.message, name).toContain("tắt transcode");
+      expect(notice?.message, name).not.toContain("sẽ được dựng");
+    }
+
+    // On, the wait is promised as before.
+    const on = await describeCodec(await picked("sample-av1.mp4", "clip.mp4", "video/mp4"), {
+      transcode: true,
+    });
+    expect(on?.message).toContain("sẽ được dựng");
+  });
+
   it("agrees with the server about what is accepted", () => {
     // The dialog refuses in advance only what the server would refuse on
     // arrival, so the two must not drift apart.

@@ -189,7 +189,9 @@ Next's, for the web server, and dotenv, for the workers:
 the worker makes a copy only of what is not H.264 in an MP4 — a MOV, a WebM,
 HEVC, AV1, VP9 — and only one, at the master's own size with the short side at
 most 1080; an H.264 MP4 is left alone and nothing is queued for it.
-`.env.example` has the details.
+`TRANSCODE=false` goes further and makes nothing at all: every video is
+streamed as it was uploaded, and a MOV, WebM, HEVC or AV1 plays only where the
+viewer's browser decodes it. `.env.example` has the details.
 
 **5. Build.**
 

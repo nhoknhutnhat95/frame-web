@@ -5302,3 +5302,75 @@ nobody, when nobody says who looks, hidden from its creator alone, given on
 starting a project, a client known by one of its ids only — each turned a test
 red. No E2E for a label; the D160 spec's check that the team sees it is
 unchanged, and was not run again.
+
+## D162 — Transcoding can be switched off
+
+**The ask.** "thêm vào trong env 1 biến để bật tắt transcode nhé, t đang muốn
+tắt transcode đi" — and, asked what then becomes of a video that is not H.264
+in an MP4, which until now played only from the copy the worker made: stream
+the original as it is.
+
+**The switch.** `TRANSCODE`, on by default so no other installation changes
+under it. Off, nothing is transcoded and every video is streamed as it was
+uploaded. An H.264 MP4 plays everywhere, as it always did. A MOV, a WebM, HEVC,
+AV1 or VP9 plays wherever the viewer's browser decodes it — Chrome, Edge and
+Safari take most MOV and WebM files; HEVC and AV1 depend on the browser and the
+machine — and can be downloaded where it does not. `LIGHTER_COPIES` is read
+only while it is on.
+
+**How.** Decided where a version is written rather than where it is read, as
+the lighter copies are (D135). An upload made while it is off is finished on
+arrival with nothing queued, and marked as streamed from its original: the
+shape a version uploaded before D138 already has, which the player, both
+stream routes, the cards and the mobile app all play without being told
+anything new. The worker, with it off, runs no ffmpeg; what was queued before
+the switch is finished the same way when it comes round, so nothing waits for
+a copy that will not come.
+
+**Judgement calls.**
+
+- Streamed, not refused — asked, and answered. The other way was to accept
+  only H.264 MP4 while it is off.
+- A version that has a copy already keeps playing it rather than its
+  original: the copy plays everywhere, and it was paid for.
+- A copy that failed before the switch stays failed and says so: its original
+  is what ffmpeg could not read, and the way out is still a re-export.
+- Turned back on, what was uploaded meanwhile is not queued by itself, or the
+  worker would take on all of it at once and each version would stop playing
+  until its copy was made. `pnpm backfill:playable-copies` queues them when
+  wanted, and refuses to run while the switch is off, when the worker would
+  only put each one back.
+- Posters, waveforms and the read of a file's codec are not transcoding, and go
+  on as before.
+- Said wherever it shows. The upload dialog no longer promises an H.264 copy
+  while it is off, but says the original is what plays and where it may not.
+  The admin worker page says the worker is off and only clears its queue, and
+  flags a worker still running the other setting. The player's message for an
+  original this browser cannot decode now advises downloading it or exporting
+  an H.264 MP4, which is right either way; it used to promise a copy on a
+  second upload.
+- The E2E server and the worker it starts are pinned to it on, as they are to
+  the lighter copies, so a developer's `.env` with it off does not fail the
+  suite.
+- The mobile app was not touched; it plays what the server says is streamed
+  from its original.
+
+**Tested.** Through the environment, in a file of its own: an H.264 MP4 and an
+HEVC file and a QuickTime file are each finished on arrival with nothing
+queued, streamed from their originals — what both stream routes serve is the
+original itself; a version queued before the switch is finished by the worker
+with nothing made, though its source would encode; the admin page describes
+the worker as off and finds it agreeing. The worker asked directly: a master
+no browser is trusted with is streamed as uploaded, a playable one's lighter
+copies are dropped, one with a copy keeps it, an abandoned claim is taken back
+the same way, a failed copy is left alone, and the heartbeat says it is off.
+The rules, and the upload dialog's words for both settings, read in the
+server's terms by the board's reader and by the dialog's own picker.
+Mutations — the upload queueing, waiting for a copy, or never reading the
+switch; the worker transcoding, draining without streaming the original,
+dropping a copy it had, or never reading the switch; the heartbeat, the rules
+or the admin page ignoring it, or the page describing the old job; the notice,
+the reader or the dialog ignoring it, or the reader keeping the first answer
+it saw — each turned a test red. The three lines carrying it from the page to
+the board and its dialog are checked only by the type checker: each survived
+its mutation. E2E with the default, unchanged.

@@ -1,4 +1,5 @@
 import { config } from "dotenv";
+import { env } from "@/lib/env";
 import { getDb, closeMongoClient } from "@/server/db/mongodb";
 import { queuePlayableCopies } from "@/server/migrations/queue-playable-copies";
 
@@ -14,8 +15,21 @@ config({ path: ".env", quiet: true });
  *
  *   pnpm backfill:playable-copies            # every version that needs one
  *   pnpm backfill:playable-copies --limit 5  # a first batch, to see the cost
+ *
+ * Also what gives their copies to the versions uploaded while transcoding was
+ * off (D162), once it is on again.
  */
 async function main() {
+  // Nothing would make the copies, and a worker with transcoding off puts each
+  // version queued here straight back to its original.
+  if (!env().TRANSCODE) {
+    console.error(
+      "TRANSCODE is off, so nothing would make these copies. Turn it on, restart the web process and the transcode worker, then run this again.",
+    );
+    process.exitCode = 1;
+    return;
+  }
+
   const limitFlag = process.argv.indexOf("--limit");
   const limit = limitFlag > -1 ? Number(process.argv[limitFlag + 1]) : undefined;
 

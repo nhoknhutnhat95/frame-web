@@ -251,7 +251,8 @@ exists, it is still chosen by the planner, and it quietly stops doing its job.
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | Uploads fail immediately, nothing in the app's logs    | `client_max_body_size` below `UPLOAD_CHUNK_BYTES`                                                                                              |
 | Reviews never auto-approve, countdown sits at zero     | Deadline worker not running                                                                                                                    |
-| Videos play but never at a lower resolution            | Transcode worker not running, or `ffmpeg` missing — or `LIGHTER_COPIES=false`, which asks for exactly that                                     |
+| Videos play but never at a lower resolution            | Transcode worker not running, or `ffmpeg` missing — or `LIGHTER_COPIES=false` or `TRANSCODE=false`, which ask for exactly that                 |
+| A MOV or HEVC upload plays in one browser, not another | `TRANSCODE=false`: nothing makes the H.264 copy that plays everywhere, so the original is streamed as it is                                    |
 | Duplicate tags and folders can be created              | `pnpm db:indexes` never ran                                                                                                                    |
 | Names sort with capitals first, accents last           | Same — the collated indexes are missing                                                                                                        |
 | Sign-in refused on a second domain                     | That name is not in `PUBLIC_APP_URL` or `EXTRA_TRUSTED_ORIGINS`                                                                                |

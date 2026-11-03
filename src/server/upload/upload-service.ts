@@ -550,6 +550,11 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
       })
     : null;
 
+  // With transcoding off nothing is made (D162). A master not every browser
+  // plays is then streamed as it was uploaded, for whichever browsers decode
+  // it, rather than waiting for a copy no worker will make.
+  const transcode = env().TRANSCODE;
+
   const ready = await assets.findOneAndUpdate(
     { _id: session.assetId },
     {
@@ -568,8 +573,10 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
         // An unplayable original changes the plan, not the mechanism: it is
         // always queued, and the plan reaches its own height so that there is
         // at least one copy to play. With the lighter copies off, that copy is
-        // the only reason anything is queued at all.
+        // the only reason anything is queued at all; with transcoding off,
+        // nothing is.
         renditionStatus:
+          transcode &&
           capabilities.hasRenditions &&
           planRenditions(metadata.height, {
             originalPlayable: compatibility.playable,
@@ -578,7 +585,7 @@ export async function completeUpload(uploadId: string, userId: string): Promise<
           }).length > 0
             ? "pending"
             : "done",
-        originalPlayable: compatibility.playable,
+        originalPlayable: compatibility.playable || !transcode,
         renditionQueuedAt: new Date(),
         renditions: [],
         status: "ready",

@@ -132,6 +132,10 @@ export interface AssetDocument {
    * original is kept and the copies the worker makes are what gets played.
    * Absent on anything uploaded before this existed, all of which was refused
    * unless playable, so absent reads as true.
+   *
+   * True as well for anything uploaded, or left waiting, while transcoding was
+   * off (D162): it is streamed as it is, being the only file there is.
+   * `backfill:playable-copies` queues their copies once it is on again.
    */
   originalPlayable?: boolean | null;
 

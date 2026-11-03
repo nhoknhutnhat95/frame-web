@@ -100,7 +100,8 @@ export interface AssetDto {
   /**
    * Whether the master itself plays in a browser. False for HEVC and the like:
    * the player then never offers "Gốc" and waits for a rendition before it
-   * mounts a video element at all.
+   * mounts a video element at all. True for anything uploaded while
+   * transcoding was off, which has no copy to wait for (D162).
    */
   originalPlayable: boolean;
 

@@ -73,6 +73,8 @@ interface ProjectScreenProps {
   canDeleteOwnDraft: boolean;
   canRate: boolean;
   viewerId: string | null;
+  /** The server's `TRANSCODE`, for what an upload is told about its file (D162). */
+  transcode: boolean;
 }
 
 export function ProjectScreen(props: ProjectScreenProps) {
@@ -95,7 +97,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
     setPickedNotice(notice);
     setVersionFor(null);
     setDialogOpen(true);
-  });
+  }, props.transcode);
 
   const takeFiles = useCallback(
     (accepted: File[], rejected: readonly { file: File }[], wasDropped: boolean) => {
@@ -328,6 +330,7 @@ export function ProjectScreen(props: ProjectScreenProps) {
         initialFile={pickedFile}
         initialVideoId={preselectedScript ?? undefined}
         initialCodecNotice={pickedNotice}
+        transcode={props.transcode}
         onEnqueue={(files, options) =>
           queue.enqueue(files, {
             ...options,

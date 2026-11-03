@@ -21,8 +21,14 @@ afterEach(() => {
 const file = new File(["x"], "cut.mov", { type: "video/quicktime" });
 const notice: CodecNotice = { verdict: "transcode", message: "Tệp QuickTime (.mov)…" };
 
-function Reader({ onRead }: { onRead: (file: File, notice: CodecNotice | null) => void }) {
-  const { readingName, read } = useFileReading(onRead);
+function Reader({
+  onRead,
+  transcode = true,
+}: {
+  onRead: (file: File, notice: CodecNotice | null) => void;
+  transcode?: boolean;
+}) {
+  const { readingName, read } = useFileReading(onRead, transcode);
   return (
     <div>
       <button type="button" onClick={() => read(file)}>
@@ -119,5 +125,19 @@ describe("reading a chosen file", () => {
     await read.fail(new Error("unreadable"));
 
     expect(onRead).toHaveBeenCalledWith(file, null);
+  });
+
+  it("reads it in the server's terms, so the notice says what will happen (D162)", async () => {
+    const read = slowRead();
+    const { rerender } = render(<Reader onRead={vi.fn()} transcode={false} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Chọn" }));
+    expect(describeCodec).toHaveBeenLastCalledWith(file, { transcode: false });
+    await read.finish(null);
+
+    rerender(<Reader onRead={vi.fn()} transcode />);
+    fireEvent.click(screen.getByRole("button", { name: "Chọn" }));
+    expect(describeCodec).toHaveBeenLastCalledWith(file, { transcode: true });
+    await read.finish(null);
   });
 });

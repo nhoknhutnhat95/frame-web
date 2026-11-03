@@ -98,6 +98,7 @@ export async function runTranscodeOnce(batch = 5): Promise<void> {
         // The same default the suite's server is pinned to; the worker would
         // otherwise read a developer's `.env`, which may turn the copies off.
         LIGHTER_COPIES: "true",
+        TRANSCODE: "true",
       },
       shell: process.platform === "win32",
       timeout: 300_000,
