@@ -26,7 +26,9 @@ export interface ProjectDto {
   canDelete: boolean;
   /**
    * A client's account started it, so every account that is not a client's
-   * may open it to watch and download (D160).
+   * may open it to watch and download (D160). Said to the team only: false
+   * for a client looking, at their own projects or anyone's (D161), and when
+   * the server was not told who is looking.
    */
   isClientProject: boolean;
   coverPosterUrl: string | null;

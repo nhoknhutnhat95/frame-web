@@ -24,7 +24,7 @@ import {
   type CursorField,
 } from "@/server/db/cursor";
 import { getMediaStorage } from "@/server/storage/local-media-storage";
-import { clientAccountIds, isClientAccount } from "@/server/db/users";
+import { clientAccountIds } from "@/server/db/users";
 import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment";
 import type { ProjectSort, ProjectStatus } from "@/schemas/project";
 import type { PaginatedDto, ProjectDto } from "@/types/dto";
@@ -91,8 +91,13 @@ async function decorateProjects(
     .toArray();
 
   const statById = new Map(stats.map((stat) => [stat._id.toHexString(), stat]));
-  // Whose projects these are, which says who else may open them (D160).
-  const clients = new Set(await clientAccountIds());
+  // Whose projects these are, which says who else may open them (D160). The
+  // label saying so is for the team, who would otherwise wonder why they can
+  // see it: a client is not shown it, on their own projects or on another
+  // client's they were invited to (D161). That turns on who is looking, so a
+  // caller that does not say gets no label, as it gets no edit or delete.
+  const clients = new Set(viewerId ? await clientAccountIds() : []);
+  const toTheTeam = viewerId ? !clients.has(viewerId) : false;
 
   // What this person may do here. It is a per-project answer: the workspace
   // role that used to settle it for every project at once is gone, so a single
@@ -119,7 +124,7 @@ async function decorateProjects(
       coverAssetId: project.coverAssetId ?? stat?.coverId ?? null,
       canEdit: may?.edit ?? false,
       canDelete: may?.remove ?? false,
-      isClientProject: clients.has(project.createdBy),
+      isClientProject: toTheTeam && clients.has(project.createdBy),
     });
   });
 }
@@ -218,10 +223,10 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectD
     userId: input.createdBy,
   });
 
-  return serializeProject(document, {
-    assetCount: 0,
-    isClientProject: await isClientAccount(input.createdBy),
-  });
+  // Never labelled a client's (D161): the one reading this made it, and is
+  // either a client, who is not shown the label, or somebody whose project is
+  // not a client's.
+  return serializeProject(document, { assetCount: 0 });
 }
 
 export interface UpdateProjectInput {

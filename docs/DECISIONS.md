@@ -5265,3 +5265,40 @@ project and uploads a file; somebody on the team who was never invited finds
 it labelled, opens it, is offered no upload and downloads the file; another
 client finds nothing and is refused by id; with the mark taken off, the
 teammate is refused and the client still has it. The full suite ran on top.
+
+## D161 — The client label is for the team
+
+**The ask.** "nếu khách xem thì ko cần thấy tag này … còn mọi người khác thì vẫn
+thấy nhé" — about the "Khách hàng" label on a project's card.
+
+**What it does.** The label says why somebody who was never invited can see a
+project (D160), which only the team needs to know. An account marked as a
+client's no longer sees it: not on the projects it started, nor on another
+client's it was invited to, in the grid or in the list. Everybody else sees it
+as before, its tooltip included.
+
+**How.** The server decides it for whoever is looking, as it already decides
+what they may do to each project: the projects page and the rows "Tải thêm dự
+án" brings in say who is looking, and a client is given no label. A caller
+that does not say who is looking gets none either, as it gets no edit or
+delete — the project's own route is one, and nothing it feeds shows the label.
+Starting a project answers with no label too: the one reading the answer made
+it, and is either a client or somebody whose project is not a client's.
+
+**Judgement calls.**
+
+- A client is an account an administrator marked as one (D160). Somebody who is
+  not marked and was invited as a client reviewer is the team here, as in D160,
+  and sees the label.
+- Only the label changes: who may open what, and what a client may do there,
+  are as D160 left them.
+
+**Tested.** Against a real database: the team and an administrator are shown the
+label; the client that started the project, another client invited to it and a
+client whose session carries Better Auth's id are not; nor is anybody when the
+server is not told who is looking; starting a project answers with no label,
+while the team sees one on it. Mutations — the label for whoever looks, for
+nobody, when nobody says who looks, hidden from its creator alone, given on
+starting a project, a client known by one of its ids only — each turned a test
+red. No E2E for a label; the D160 spec's check that the team sees it is
+unchanged, and was not run again.

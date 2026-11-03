@@ -14,7 +14,7 @@ import {
   requireProjectContext,
 } from "@/server/permissions/permission-service";
 import { requireAssetAccess } from "@/server/permissions/access";
-import { listProjects } from "@/server/projects/project-service";
+import { createProject, listProjects } from "@/server/projects/project-service";
 
 /**
  * What a client's account starts is open to everybody who is not a client
@@ -161,6 +161,51 @@ describe("a project a client's account started", () => {
       ["Tư liệu của khách", true],
     ]);
     expect(page.items[0]).toMatchObject({ canEdit: false, canDelete: false });
+  });
+
+  it("is labelled a client's for the team, and never for a client (D161)", async () => {
+    // Invited, another client opens it too, and is still not told.
+    await addProjectMember(project, ["client_reviewer"], otherClient);
+    const admin = await account("Quan tri", { isAdmin: true });
+    // A client whose session carries the id Better Auth wrote (see `accountFilter`).
+    const users = await authUsersCollection();
+    await users.insertOne({
+      _id: new ObjectId(),
+      id: "khach-better-auth",
+      name: "Khach BA",
+      username: "khachba",
+      isClient: true,
+    } as never);
+
+    const labelled = async (viewerId?: string) =>
+      (await listProjects({ visibleProjectIds: [project._id], viewerId })).items.map(
+        (item) => item.isClientProject,
+      );
+
+    expect(await labelled(staff)).toEqual([true]);
+    expect(await labelled(admin)).toEqual([true]);
+    expect(await labelled(client)).toEqual([false]);
+    expect(await labelled(otherClient)).toEqual([false]);
+    expect(await labelled("khach-better-auth")).toEqual([false]);
+    // Not told who is looking, it says nothing.
+    expect(await labelled()).toEqual([false]);
+  });
+
+  it("is not labelled to the client who starts it (D161)", async () => {
+    const created = await createProject({
+      name: "Gửi cho đội",
+      description: "",
+      accent: "violet",
+      createdBy: client,
+    });
+    expect(created.isClientProject).toBe(false);
+
+    // The team is told, as before.
+    const page = await listProjects({
+      visibleProjectIds: [ObjectId.createFromHexString(created.id)],
+      viewerId: staff,
+    });
+    expect(page.items.map((item) => item.isClientProject)).toEqual([true]);
   });
 
   it("counts among where they may watch, and not where they may upload", async () => {
