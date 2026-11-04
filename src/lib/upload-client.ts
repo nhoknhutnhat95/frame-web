@@ -21,6 +21,12 @@ export interface UploadProgress {
   totalBytes: number;
   error: string | null;
   asset: AssetDto | null;
+  /**
+   * The card this upload fills, once the server has said which — a new card is
+   * made when the session opens — so the card can show how far it has got
+   * (D163).
+   */
+  videoId: string | null;
 }
 
 export interface UploadHandle {
@@ -222,6 +228,9 @@ export function startUpload({
 }: StartUploadOptions): UploadHandle {
   const controller = new AbortController();
   const totalBytes = file.size;
+  // Known from the start for a new version; for a new card, once the session
+  // that makes it is open. Carried on every report from then on.
+  let videoId: string | null = options?.videoId ?? null;
 
   const report = (partial: Partial<UploadProgress> & { phase: UploadPhase }) =>
     onProgress({
@@ -229,6 +238,7 @@ export function startUpload({
       totalBytes,
       error: null,
       asset: null,
+      videoId,
       ...partial,
     });
 
@@ -255,6 +265,7 @@ export function startUpload({
         },
         signal: controller.signal,
       });
+      videoId = session.videoId ?? videoId;
 
       // Resume: skip anything the server already has.
       const alreadyHave = new Set(session.receivedChunks);

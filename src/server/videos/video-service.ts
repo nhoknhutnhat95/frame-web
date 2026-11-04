@@ -17,6 +17,7 @@ import {
   reviewRequestsCollection,
   shareLinksCollection,
   tagsCollection,
+  uploadSessionsCollection,
   videosCollection,
   type AssetDocument,
   type AssetStatus,
@@ -40,6 +41,7 @@ import { assertReviewersAreMembers } from "@/server/projects/reviewer-assignment
 import { getMediaStorage } from "@/server/storage/local-media-storage";
 import { clientViewOf, hasReachedClient } from "@/server/workflow/transition-policy";
 import { NO_RATING, ratingsFor, type RatingSummary } from "@/server/videos/rating-service";
+import { uploadStateOf, type UploadState } from "@/server/upload/upload-state";
 import type { AssetDto } from "@/types/dto";
 
 /**
@@ -106,6 +108,8 @@ export interface VideoDto {
   processingError: string | null;
   /** Whether it can be watched right now; the DTO says why this is its own word. */
   playback: "ready" | "preparing" | "unplayable";
+  /** How the upload that makes its first version is going, while it has none (D163). */
+  uploadState: UploadState | null;
   createdByName: string | null;
   /** Who uploaded it, so the delete rule can ask whether it is theirs. */
   createdById: string;
@@ -206,14 +210,21 @@ export interface ListVideosInput {
  * for a master no browser plays. Until that rendition exists the answer is
  * "preparing", and a card that said it could not be played during that minute
  * would be telling somebody their upload had failed when it had not.
+ *
+ * So is a card with no version at all while its upload is still on its way
+ * (D163). Only one whose upload stopped has nothing coming.
  */
 function playbackOf(
   current:
     | Pick<AssetDocument, "status" | "originalPlayable" | "renditions" | "renditionStatus">
     | null
     | undefined,
+  uploadState: UploadState | null = null,
 ): VideoDto["playback"] {
-  if (!current || current.status === "error") return "unplayable";
+  if (!current) {
+    return uploadState === "uploading" || uploadState === "processing" ? "preparing" : "unplayable";
+  }
+  if (current.status === "error") return "unplayable";
   if (current.status !== "ready") return "preparing";
   if (current.originalPlayable !== false) return "ready";
   if ((current.renditions ?? []).length > 0) return "ready";
@@ -720,6 +731,29 @@ async function decorateVideos(
   ]);
   const now = new Date();
 
+  // How the upload of each card still without a version is going, so one on
+  // its way reads as a wait rather than a failure (D163). The newest session
+  // per card. No index for it: sessions expire a day after they open, so the
+  // collection holds a day of uploads at most.
+  const emptyIds = visibleVideos
+    .filter((video) => shown.get(video._id.toHexString()) == null)
+    .map((video) => video._id);
+  const uploads = await uploadSessionsCollection();
+  const sessionDocs = emptyIds.length
+    ? await uploads
+        .find(
+          { videoId: { $in: emptyIds } },
+          { projection: { videoId: 1, status: 1, updatedAt: 1, expiresAt: 1, createdAt: 1 } },
+        )
+        .sort({ createdAt: -1 })
+        .toArray()
+    : [];
+  const sessionByVideo = new Map<string, (typeof sessionDocs)[number]>();
+  for (const session of sessionDocs) {
+    const key = session.videoId?.toHexString();
+    if (key && !sessionByVideo.has(key)) sessionByVideo.set(key, session);
+  }
+
   return visibleVideos.map((video) => {
     const view = shown.get(video._id.toHexString()) ?? null;
     const current = view ? versionById.get(view.id.toHexString()) : undefined;
@@ -729,6 +763,8 @@ async function decorateVideos(
 
     const status = current?.workflowStatus ?? null;
     const request = current ? requestByAsset.get(current._id.toHexString()) : undefined;
+    // Only a card without a version had its sessions read, and a link has none.
+    const uploadState = uploadStateOf(sessionByVideo.get(video._id.toHexString()), now);
 
     const waitingOnIds = waitingOn(video, status);
 
@@ -770,7 +806,8 @@ async function decorateVideos(
       // The reason lives in the database and was never shown anywhere, so a
       // rejected codec looked exactly like a slow upload.
       processingError: processingErrorOf(current),
-      playback: playbackOf(current),
+      playback: playbackOf(current, uploadState),
+      uploadState,
       createdByName: names.get(video.createdBy) ?? null,
       createdById: video.createdBy,
       // Every version on the line, not the filtered list above: one still

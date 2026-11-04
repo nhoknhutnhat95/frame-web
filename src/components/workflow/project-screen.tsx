@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDropzone } from "react-dropzone";
 import { Loader2, Upload } from "lucide-react";
@@ -11,6 +11,7 @@ import { useFileReading } from "@/hooks/use-file-reading";
 import { useProjectRefresh } from "@/hooks/use-project-refresh";
 import { ProjectTabs, type ProjectTabKey } from "@/components/workflow/project-tabs";
 import { UploadQueuePanel, useUploadQueue } from "@/components/upload/upload-queue";
+import { UploadsHereProvider, uploadsHereFrom } from "@/components/upload/uploads-here";
 import { NewVersionDialog } from "@/components/workflow/new-version-dialog";
 import {
   ACCEPTED_FORMATS_SENTENCE,
@@ -198,148 +199,154 @@ export function ProjectScreen(props: ProjectScreenProps) {
   // And what everybody else does in the project, without a reload (D159).
   useProjectRefresh();
 
-  return (
-    // No root props any more. With nothing to drop on, react-dropzone is only
-    // here for its file input and the `open()` that triggers it — and the root
-    // was a liability: react-dropzone answers `disabled` by putting
-    // `aria-disabled="true"` on it, and on a root this size that announced
-    // every button, link and menu inside the project as disabled to anyone
-    // using assistive technology.
-    <div className="flex min-h-0 flex-1 flex-col">
-      <input {...getInputProps()} data-testid="upload-input" />
+  // How far this browser has got with each card it is filling, for the card
+  // itself to say — to this person only (D163).
+  const uploadsHere = useMemo(() => uploadsHereFrom(queue.items), [queue.items]);
 
-      {/* One box, where the dialog is about to be: it invites a drop, then,
+  return (
+    <UploadsHereProvider value={uploadsHere}>
+      {/* No root props any more. With nothing to drop on, react-dropzone is
+          only here for its file input and the `open()` that triggers it — and
+          the root was a liability: react-dropzone answers `disabled` by putting
+          `aria-disabled="true"` on it, and on a root this size that announced
+          every button, link and menu inside the project as disabled to anyone
+          using assistive technology. */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        <input {...getInputProps()} data-testid="upload-input" />
+
+        {/* One box, where the dialog is about to be: it invites a drop, then,
           once something lands, says the file is being read until the dialog
           takes its place (D155). Never in the way of the drop it invites: the
           drag goes straight through to the page, which takes it wherever it
           lands. */}
-      {readingName || isDraggingFiles ? (
-        <div
-          role={readingName ? "status" : undefined}
-          aria-hidden={readingName ? undefined : true}
-          data-testid={readingName ? "file-reading" : "file-drop-invitation"}
-          className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-6"
-        >
-          <div className="flex w-72 max-w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-panel px-8 py-8 text-center shadow-lg">
-            {readingName ? (
-              <>
-                <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
-                <p className="text-base font-medium">Đang đọc tệp…</p>
-                <p className="w-full truncate text-sm text-muted-foreground">{readingName}</p>
-              </>
-            ) : (
-              <>
-                <Upload className="size-8 text-primary" aria-hidden />
-                <p className="text-base font-medium">Thả để tải lên</p>
-                <p className="w-full truncate text-sm text-muted-foreground">
-                  {dropTarget ? `vào thư mục “${dropTarget}”` : `vào “${props.projectName}”`}
-                </p>
-              </>
-            )}
+        {readingName || isDraggingFiles ? (
+          <div
+            role={readingName ? "status" : undefined}
+            aria-hidden={readingName ? undefined : true}
+            data-testid={readingName ? "file-reading" : "file-drop-invitation"}
+            className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/70 p-6"
+          >
+            <div className="flex w-72 max-w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary bg-panel px-8 py-8 text-center shadow-lg">
+              {readingName ? (
+                <>
+                  <Loader2 className="size-8 animate-spin text-primary" aria-hidden />
+                  <p className="text-base font-medium">Đang đọc tệp…</p>
+                  <p className="w-full truncate text-sm text-muted-foreground">{readingName}</p>
+                </>
+              ) : (
+                <>
+                  <Upload className="size-8 text-primary" aria-hidden />
+                  <p className="text-base font-medium">Thả để tải lên</p>
+                  <p className="w-full truncate text-sm text-muted-foreground">
+                    {dropTarget ? `vào thư mục “${dropTarget}”` : `vào “${props.projectName}”`}
+                  </p>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-      ) : null}
+        ) : null}
 
-      <ProjectTabs
-        projectId={props.projectId}
-        projectName={props.projectName}
-        activeTab={props.activeTab}
-        videos={props.videos}
-        tags={props.tags}
-        members={props.members}
-        invitations={props.invitations}
-        activity={props.activity}
-        activityCursor={props.activityCursor}
-        canViewMembers={props.canViewMembers}
-        canManageMembers={props.canManageMembers}
-        viewerRoles={props.viewerRoles}
-        canManageTags={props.canManageTags}
-        isProjectArchived={props.isProjectArchived}
-        projectAssetCount={props.projectAssetCount}
-        canArchiveProject={props.canArchiveProject}
-        canDeleteProject={props.canDeleteProject}
-        canCreateVideo={props.canUpload}
-        viewerId={props.viewerId}
-        folders={props.folders}
-        folderBreadcrumb={props.folderBreadcrumb}
-        folderOptions={props.folderOptions}
-        currentFolderId={props.currentFolderId}
-        canManageFolders={props.canManageFolders}
-        canAssignTags={props.canAssignTags}
-        canEditVideos={props.canEditVideos}
-        canAdministerVideos={props.canAdministerVideos}
-        canDeleteOwnDraft={props.canDeleteOwnDraft}
-        canRate={props.canRate}
-        onCreateVideo={() => {
-          setVersionFor(null);
-          setDialogOpen(true);
-        }}
-        // Gated on the capability, not merely on the handler existing: an
-        // internal reviewer may open a card's menu but may not upload at all,
-        // and the server refuses them either way.
-        onUploadVersion={
-          props.canUpload
-            ? (video) => {
-                setVersionFor(video);
-                setPreselectedScript(null);
-                setDialogOpen(true);
-              }
-            : undefined
-        }
-        // Making something from a script is a different act from revising it:
-        // the ordinary upload form opens with that script already chosen, and
-        // what it produces is an asset of its own.
-        onStartAsset={
-          props.canUpload
-            ? (video) => {
-                setVersionFor(null);
-                setPreselectedScript(video.id);
-                setDialogOpen(true);
-              }
-            : undefined
-        }
-        onUploadAsset={open}
-      />
-
-      <UploadQueuePanel
-        items={queue.items}
-        onCancel={queue.cancel}
-        onRetry={queue.retry}
-        onDismiss={queue.dismiss}
-        onClearFinished={queue.clearFinished}
-      />
-
-      <NewVersionDialog
-        // Remounts when a different file is handed in, which is how the dialog
-        // takes its initial state from props without an effect that sets it.
-        key={`${pickedFile ? `${pickedFile.name}:${pickedFile.size}` : "picked-here"}:${preselectedScript ?? ""}`}
-        open={dialogOpen}
-        tags={props.tags}
-        onOpenChange={(open) => {
-          setDialogOpen(open);
-          if (!open) {
+        <ProjectTabs
+          projectId={props.projectId}
+          projectName={props.projectName}
+          activeTab={props.activeTab}
+          videos={props.videos}
+          tags={props.tags}
+          members={props.members}
+          invitations={props.invitations}
+          activity={props.activity}
+          activityCursor={props.activityCursor}
+          canViewMembers={props.canViewMembers}
+          canManageMembers={props.canManageMembers}
+          viewerRoles={props.viewerRoles}
+          canManageTags={props.canManageTags}
+          isProjectArchived={props.isProjectArchived}
+          projectAssetCount={props.projectAssetCount}
+          canArchiveProject={props.canArchiveProject}
+          canDeleteProject={props.canDeleteProject}
+          canCreateVideo={props.canUpload}
+          viewerId={props.viewerId}
+          folders={props.folders}
+          folderBreadcrumb={props.folderBreadcrumb}
+          folderOptions={props.folderOptions}
+          currentFolderId={props.currentFolderId}
+          canManageFolders={props.canManageFolders}
+          canAssignTags={props.canAssignTags}
+          canEditVideos={props.canEditVideos}
+          canAdministerVideos={props.canAdministerVideos}
+          canDeleteOwnDraft={props.canDeleteOwnDraft}
+          canRate={props.canRate}
+          onCreateVideo={() => {
             setVersionFor(null);
-            setPickedFile(null);
-            setPickedNotice(null);
-            setPreselectedScript(null);
+            setDialogOpen(true);
+          }}
+          // Gated on the capability, not merely on the handler existing: an
+          // internal reviewer may open a card's menu but may not upload at all,
+          // and the server refuses them either way.
+          onUploadVersion={
+            props.canUpload
+              ? (video) => {
+                  setVersionFor(video);
+                  setPreselectedScript(null);
+                  setDialogOpen(true);
+                }
+              : undefined
           }
-        }}
-        projectId={props.projectId}
-        videos={props.videos}
-        forVideo={versionFor}
-        initialFile={pickedFile}
-        initialVideoId={preselectedScript ?? undefined}
-        initialCodecNotice={pickedNotice}
-        transcode={props.transcode}
-        onEnqueue={(files, options) =>
-          queue.enqueue(files, {
-            ...options,
-            // A new asset goes where the board is looking, as a batch always
-            // has; a version joins its card wherever that is filed (D155).
-            folderId: versionFor ? undefined : (props.currentFolderId ?? undefined),
-          })
-        }
-      />
-    </div>
+          // Making something from a script is a different act from revising it:
+          // the ordinary upload form opens with that script already chosen, and
+          // what it produces is an asset of its own.
+          onStartAsset={
+            props.canUpload
+              ? (video) => {
+                  setVersionFor(null);
+                  setPreselectedScript(video.id);
+                  setDialogOpen(true);
+                }
+              : undefined
+          }
+          onUploadAsset={open}
+        />
+
+        <UploadQueuePanel
+          items={queue.items}
+          onCancel={queue.cancel}
+          onRetry={queue.retry}
+          onDismiss={queue.dismiss}
+          onClearFinished={queue.clearFinished}
+        />
+
+        <NewVersionDialog
+          // Remounts when a different file is handed in, which is how the dialog
+          // takes its initial state from props without an effect that sets it.
+          key={`${pickedFile ? `${pickedFile.name}:${pickedFile.size}` : "picked-here"}:${preselectedScript ?? ""}`}
+          open={dialogOpen}
+          tags={props.tags}
+          onOpenChange={(open) => {
+            setDialogOpen(open);
+            if (!open) {
+              setVersionFor(null);
+              setPickedFile(null);
+              setPickedNotice(null);
+              setPreselectedScript(null);
+            }
+          }}
+          projectId={props.projectId}
+          videos={props.videos}
+          forVideo={versionFor}
+          initialFile={pickedFile}
+          initialVideoId={preselectedScript ?? undefined}
+          initialCodecNotice={pickedNotice}
+          transcode={props.transcode}
+          onEnqueue={(files, options) =>
+            queue.enqueue(files, {
+              ...options,
+              // A new asset goes where the board is looking, as a batch always
+              // has; a version joins its card wherever that is filed (D155).
+              folderId: versionFor ? undefined : (props.currentFolderId ?? undefined),
+            })
+          }
+        />
+      </div>
+    </UploadsHereProvider>
   );
 }

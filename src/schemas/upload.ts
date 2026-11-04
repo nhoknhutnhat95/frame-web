@@ -51,4 +51,9 @@ export interface UploadSessionResponse {
   receivedBytes: number;
   status: UploadSessionStatus;
   expiresAt: string;
+  /**
+   * The card the upload fills. Sent when the session is opened, which is when
+   * a new card is made.
+   */
+  videoId?: string;
 }

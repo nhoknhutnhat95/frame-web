@@ -52,6 +52,7 @@ function video(id: string, overrides: Partial<VideoSummaryDto> = {}): VideoSumma
     processingStatus: "ready",
     processingError: null,
     playback: "ready",
+    uploadState: null,
     createdByName: "Chris Creator",
     createdById: "user-1",
     deleteRemoves: "asset",

@@ -3,12 +3,15 @@
 import {
   AlarmClock,
   Check,
+  CloudOff,
+  Loader2,
   MessageSquare,
   Sparkles,
   TriangleAlert,
   User,
   Wrench,
 } from "lucide-react";
+import { useCardUpload, type CardUpload } from "@/components/upload/uploads-here";
 import { WorkflowStageTrack } from "@/components/workflow/workflow-stage-track";
 import { WorkflowStatusBadge } from "@/components/workflow/workflow-status-badge";
 import { useNow } from "@/hooks/use-now";
@@ -107,8 +110,15 @@ interface VideoStatusPanelProps {
 export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
   const status = video.workflowStatus;
   const progress = stageProgressFor(status);
+  const upload = useCardUpload(video);
 
   const isWaitingOnViewer = video.isWaitingOnViewer;
+
+  // No version yet: how its upload is going, which is a wait while it goes and
+  // never a failure (D163).
+  if (video.processingStatus == null) {
+    return <FirstUploadPanel upload={upload} className={className} />;
+  }
 
   // A version that cannot be played has no workflow to report, and the reason
   // it failed is the only thing worth the space. Judged by playback rather than
@@ -126,11 +136,10 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
       >
         <p className="flex items-center gap-1.5 text-[11px] font-medium text-destructive">
           <TriangleAlert className="size-3 shrink-0" aria-hidden />
-          {video.processingStatus == null ? "Tải lên chưa xong" : "Không phát được"}
+          Không phát được
         </p>
         <p className="text-[11px] text-muted-foreground">
-          {video.processingError ??
-            "Chưa có phiên bản nào được lưu cho nội dung này. Tải lại, hoặc xoá nó đi."}
+          {video.processingError ?? "Tệp này không phát được. Hãy tải lại làm phiên bản mới."}
         </p>
       </div>
     );
@@ -186,6 +195,66 @@ export function VideoStatusPanel({ video, className }: VideoStatusPanelProps) {
           isWaitingOnViewer={isWaitingOnViewer}
           isComplete={progress.isComplete}
         />
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A card with no version yet, under its picture (D163).
+ *
+ * Calm in every case. While the upload goes it is a wait, the same grey as any
+ * other; the percentage stays on the picture, for the person sending it. One
+ * that stopped is amber rather than red: nothing is wrong with the file, it
+ * just never all arrived, and the card says how to go on.
+ */
+function FirstUploadPanel({
+  upload,
+  className,
+}: {
+  upload: CardUpload | null;
+  className?: string;
+}) {
+  const state = upload?.state ?? "interrupted";
+
+  if (state !== "interrupted") {
+    return (
+      <div
+        className={cn(
+          "flex flex-col gap-1 rounded-lg border border-border bg-panel px-2.5 py-2",
+          className,
+        )}
+        data-testid="video-status-panel"
+        data-status={state}
+      >
+        <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+          <Loader2 className="size-3 shrink-0 animate-spin" aria-hidden />
+          {state === "uploading" ? "Đang tải lên…" : "Đang xử lý tệp…"}
+        </p>
+        <p className="text-[11px] text-muted-foreground">
+          {state === "uploading"
+            ? "Thẻ dùng được ngay khi tệp lên xong."
+            : "Tệp đã lên xong và đang được đọc."}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        "flex flex-col gap-1.5 rounded-lg border border-warning/40 bg-warning/5 px-2.5 py-2",
+        className,
+      )}
+      data-testid="video-status-panel"
+      data-status="interrupted"
+    >
+      <p className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+        <CloudOff className="size-3 shrink-0" aria-hidden />
+        {upload ? "Tải lên bị gián đoạn" : "Chưa có tệp"}
+      </p>
+      <p className="text-[11px] text-muted-foreground">
+        Chưa có phiên bản nào được lưu cho nội dung này. Tải lại, hoặc xoá nó đi.
       </p>
     </div>
   );

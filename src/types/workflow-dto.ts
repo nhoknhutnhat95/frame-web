@@ -219,6 +219,14 @@ export interface VideoSummaryDto {
    * got that way.
    */
   playback: "ready" | "preparing" | "unplayable";
+  /**
+   * How the upload that makes this card's first version is going, while it
+   * has none (D163): still on its way, being read on the server, or stopped
+   * before it finished. Null once there is a version, for a link, and once the
+   * upload has been forgotten. A state and not a percentage: how far it has got
+   * is shown only to the person uploading, from their own browser.
+   */
+  uploadState: "uploading" | "processing" | "interrupted" | null;
   createdByName: string | null;
   /** Who uploaded it, so the delete rule can ask whether it is theirs. */
   createdById: string;

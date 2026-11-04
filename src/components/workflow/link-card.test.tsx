@@ -60,6 +60,7 @@ function card(id: string, overrides: Partial<VideoSummaryDto> = {}): VideoSummar
     processingStatus: null,
     processingError: null,
     playback: "unplayable",
+    uploadState: null,
     createdByName: "Minh",
     createdById: "user-1",
     deleteRemoves: "asset",

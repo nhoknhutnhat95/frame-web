@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { finishUpload } from "@/lib/upload-client";
+import { finishUpload, startUpload, type UploadProgress } from "@/lib/upload-client";
 
 /**
  * Finishing an upload when the answer may not come back.
@@ -141,5 +141,48 @@ describe("finishing an upload", () => {
     setTimeout(() => controller.abort(), 10);
 
     await expect(finishing).rejects.toMatchObject({ name: "CancelledError" });
+  });
+});
+
+/**
+ * Which card an upload fills (D163). A new card is only made when the session
+ * opens, so the upload learns it from the answer and says it on every report
+ * after, for the card to show how far it has got.
+ */
+describe("an upload that makes a new card", () => {
+  it("says which card it fills from the moment the server made it", async () => {
+    script([
+      {
+        expect: "POST /api/uploads",
+        respond: () =>
+          json(201, {
+            uploadId: "u1",
+            assetId: "asset-1",
+            chunkSize: 4,
+            totalChunks: 1,
+            receivedChunks: [],
+            receivedBytes: 0,
+            status: "created",
+            expiresAt: "2026-11-05T00:00:00.000Z",
+            videoId: "card-1",
+          }),
+      },
+      { expect: "PUT /api/uploads/u1/chunks/0", respond: () => json(200, {}) },
+      { expect: COMPLETE, respond: () => json(200, asset) },
+    ]);
+    const reports: UploadProgress[] = [];
+
+    const handle = startUpload({
+      file: new File(["abc"], "cut.mp4", { type: "video/mp4" }),
+      projectId: "project-1",
+      options: { videoTitle: "Cut" },
+      onProgress: (progress) => reports.push(progress),
+    });
+    await handle.promise;
+
+    expect(reports[0]).toMatchObject({ phase: "preparing", videoId: null });
+    const afterOpening = reports.slice(1);
+    expect(afterOpening.map((report) => report.phase)).toContain("uploading");
+    expect(afterOpening.every((report) => report.videoId === "card-1")).toBe(true);
   });
 });

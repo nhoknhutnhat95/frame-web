@@ -8,6 +8,7 @@ import {
   AlertTriangle,
   Archive,
   Check,
+  CloudOff,
   Download,
   ExternalLink,
   Link2,
@@ -53,6 +54,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { VideoStatusPanel } from "@/components/workflow/video-status-panel";
+import { useCardUpload } from "@/components/upload/uploads-here";
 import { DragPreview } from "@/components/workflow/drag-preview";
 import { apiFetch, messageFor } from "@/lib/api-client";
 import { formatAbsoluteDate, formatBytes, formatDuration, initialsOf } from "@/lib/format";
@@ -178,9 +180,13 @@ export function VideoCard({
   const isReady = video.playback === "ready";
   const hasFailed = video.playback === "unplayable";
   const isMakingCopies = video.playback === "preparing" && processing === "ready";
-  // No version at all: the upload never got far enough to create one. Left as
-  // "Processing…" this waits forever for something that is not coming.
+  // No version yet. While its upload is on its way that is a wait, said as one
+  // — with how far it has got to the person sending it — and not the failed
+  // upload it used to look like (D163). Only an upload that stopped leaves the
+  // card empty for good, and even that is no fault in the file.
   const isEmpty = processing == null;
+  const upload = useCardUpload(video);
+  const isStopped = isEmpty && (upload == null || upload.state === "interrupted");
   // Or a card that is only an address (D154): nothing to process, play or
   // review, and opened in a new tab rather than here.
   const link = video.link;
@@ -626,21 +632,46 @@ export function VideoCard({
 
         {isReady || link ? null : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-background/70 px-3 text-center text-xs">
-            {hasFailed || isEmpty ? (
+            {isStopped ? (
+              <>
+                <CloudOff className="size-5 text-warning" aria-hidden />
+                <span className="font-medium text-muted-foreground">
+                  {upload ? "Tải lên bị gián đoạn" : "Chưa có tệp"}
+                </span>
+              </>
+            ) : hasFailed && !isEmpty ? (
               <>
                 <AlertTriangle className="size-5 text-destructive" aria-hidden />
-                <span className="font-medium text-destructive">
-                  {isEmpty ? "Tải lên chưa xong" : "Không phát được"}
-                </span>
+                <span className="font-medium text-destructive">Không phát được</span>
               </>
             ) : (
               <>
                 <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
                 <span className="font-medium text-muted-foreground">
-                  {isMakingCopies ? "Đang dựng bản phát được…" : "Đang xử lý…"}
+                  {upload?.state === "uploading"
+                    ? upload.percent != null
+                      ? `Đang tải lên ${upload.percent}%`
+                      : "Đang tải lên…"
+                    : isMakingCopies
+                      ? "Đang dựng bản phát được…"
+                      : "Đang xử lý…"}
                 </span>
               </>
             )}
+
+            {/* How far it has got, to the person sending it and nobody else. */}
+            {upload?.state === "uploading" && upload.percent != null ? (
+              <span
+                className="absolute inset-x-0 bottom-0 h-1 bg-border"
+                data-testid="card-upload-progress"
+                aria-hidden
+              >
+                <span
+                  className="block h-full bg-primary transition-[width] duration-300"
+                  style={{ width: `${upload.percent}%` }}
+                />
+              </span>
+            ) : null}
           </div>
         )}
       </div>
@@ -677,6 +708,7 @@ export function VideoCard({
       // A link has nothing to process: it is ready the moment it exists.
       data-processing={link ? "ready" : (processing ?? "unknown")}
       data-playback={video.playback}
+      data-upload={upload?.state}
       data-kind={link ? "link" : video.kind}
       data-video-id={video.id}
       data-approved={isApproved ? "true" : "false"}

@@ -5374,3 +5374,75 @@ the reader or the dialog ignoring it, or the reader keeping the first answer
 it saw — each turned a test red. The three lines carrying it from the page to
 the board and its dialog are checked only by the type checker: each survived
 its mutation. E2E with the default, unchanged.
+
+## D163 — A card being uploaded says so, and only its sender sees how far
+
+**The ask.** A card whose upload had not finished was drawn red — "Tải lên
+chưa xong", and underneath that no version had been saved — "trạng thái kiểu
+này dễ gây hiểu nhầm là lỗi, sửa lại cho t", "lúc đang tải mà hiển kiểu này thì
+chết dở". Then: "chỉ cần hiện % ở người tải lên thôi, người khác thì hiện đang
+tải lên là được".
+
+**Why it looked like that.** A card is made the moment its upload starts, and
+given its version only once the last byte is in and the file has been read. In
+between it had no version, and a card with none was listed as unplayable — the
+failed state — for exactly as long as the upload was going well. The board
+redraws itself every few seconds (D159), so everybody in the project saw it.
+
+**What it does.** While the file goes up the card says "Đang tải lên…", in the
+grey of any other wait. The person sending it sees how far it has got —
+"Đang tải lên 37%", and a bar along the foot of the picture — from their own
+browser, which knows to the byte. Everybody else sees only that it is on its
+way. With every byte in it says "Đang xử lý…" until the version appears. An
+upload that stopped — cancelled, refused, or gone quiet — says "Tải lên bị gián
+đoạn" in amber rather than red, with the way on: upload into the card again,
+or delete it. A card whose upload is long forgotten says "Chưa có tệp". A
+version that cannot be played is still red: that is a fault in the file.
+
+**How.** The server lists each card without a version with the state of its
+newest upload session — uploading, processing or interrupted — and never a
+percentage, so nobody but the sender can show one. The sender's browser tells
+the board how far each of its own uploads has got, by card, through a context
+the cards read; the upload learns which card it fills from the answer that
+opens its session, since that is when a new card is made.
+
+**Judgement calls.**
+
+- Gone quiet is stopped. A closed browser leaves its session reading
+  "uploading" until it expires a day later, so one that no chunk has reached
+  for ten minutes is called interrupted. Ten and not two: a chunk is several
+  megabytes with three in flight, and calling a slow upload stopped is the
+  mistake this undoes. A server reading a finished upload is given thirty.
+- The sender's own word beats the server's: their browser knows to the byte,
+  and a board drawn a few seconds ago may not. A send that fails shows as
+  stopped on the sender's card at once, as their upload panel already says.
+- Amber, not red, for a stopped upload: nothing is wrong with the file, it
+  never all arrived.
+- No index for the lookup: sessions expire a day after they open, so the
+  collection holds a day of uploads at most.
+- A new version on its way changes nothing on a card that already plays.
+- The mobile app was not touched; it reads the card as a wait now rather than
+  a failure, and ignores the new field.
+
+**Tested.** The state from a session: going however slowly, gone quiet,
+expired, being read, finished, read for too long, cancelled or expired or
+refused, and none. Against a real database: a card being uploaded is a wait;
+it has stopped once quiet too long, or cancelled; it is being read once every
+byte is in; it goes by its newest upload; it says nothing once it has a
+version; it has nothing coming with no session; and a link has no upload. The
+card: the sender sees the percentage and the bar, everybody else only the
+words; the sender's word beats an older one from the server; being read;
+stopped, in amber, with the way on; no file; stopped at once when the send
+fails there; a version that cannot play still red on the picture and under it,
+and one still processing still a wait. The upload says which card it fills
+from the moment the server made it. Mutations — a quiet upload never
+stopping, an expired one going on, reading never stopping, a finished upload
+read as stopped, a cancelled one as going, the board never asking or calling a
+stopped upload a wait, the oldest upload winning, the sender's or the
+server's word ignored, a failed send read as going, everybody shown the
+percentage or the bar, a stopped upload in red on the picture or under it, a
+failed version shown as a stopped upload, the panel forgetting the first
+upload, the upload never learning its card — each turned a test red. The line
+that hands the sender's uploads to the board is checked only by the type
+checker, and survived its mutation. No E2E, being a change to what a card
+says.

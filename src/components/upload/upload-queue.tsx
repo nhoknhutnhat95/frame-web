@@ -74,6 +74,7 @@ export function useUploadQueue({ projectId, onCompleted }: UseUploadQueueOptions
         totalBytes: file.size,
         error: null,
         asset: null,
+        videoId: options?.videoId ?? null,
       }));
 
       setItems((current) => [...current, ...created]);
