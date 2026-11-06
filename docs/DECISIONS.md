@@ -5446,3 +5446,55 @@ upload, the upload never learning its card — each turned a test red. The line
 that hands the sender's uploads to the board is checked only by the type
 checker, and survived its mutation. No E2E, being a change to what a card
 says.
+
+## D164 — Media is streamed without `Readable.toWeb`
+
+**The report.** The production log, over and over: `TypeError: Invalid state:
+Controller is already closed`, code `ERR_INVALID_STATE`, each one followed by
+the same error as an `uncaughtException`.
+
+**Why.** Every file the app serves — a video or its copies, a sound, a poster,
+a waveform, a download — went out through `Readable.toWeb`, Node's adapter from
+a file stream to a response body. That adapter hands on each chunk the file
+stream emits without asking whether the response is still open. A video player
+abandons requests constantly — a seek, a change of quality, a closed tab — and
+when a chunk is already on its way as it does, the adapter enqueues it into a
+stream that is closed. The enqueue throws, from inside a stream event, where
+nothing can catch it. It is a known bug in Node (nodejs/node#62773, still open;
+the other half of it, #54205, was fixed), and the adapter in the Node this was
+checked on, 24.18, has no guard against it.
+
+**What it does.** The file is turned into a response body by a few lines of
+our own: a chunk is handed on only while the response is open, the file stops
+being read the moment the client goes away or the response is cancelled, no
+more than one chunk is read ahead of the client, and a file that fails or stops
+short fails the response instead of leaving it hanging.
+
+**Judgement calls.**
+
+- Our own lines rather than waiting for Node: the fix upstream is not released,
+  and the server runs whatever Node is installed.
+- Guarded twice. A chunk after the end is dropped, and should an enqueue throw
+  anyway it is caught and the file closed. Either alone would do today.
+- Read-ahead stays where it was: one chunk, which for a file stream is the
+  sixty-four kilobytes Node's adapter allowed, so memory per open response does
+  not change.
+- Not reproduced against the build here, by two hundred abandoned requests and
+  a hundred and twenty slowed or stalled ones on Node 24.18; reproduced exactly
+  against the adapter itself, with a chunk arriving while the stream closes. So
+  whether production was on another Node or simply saw the timing the loopback
+  never gives, the cause is the same and is gone.
+
+**Tested.** A body that hands on every byte in order and ends, and a real file
+whole; a chunk arriving after the client has gone, and one coming out while the
+file closes, both dropped rather than thrown; the file destroyed the moment the
+client leaves; reading paused one chunk ahead and resumed when the client
+takes it; a read error and a file cut short each failing the response.
+Mutations — `Readable.toWeb` back, a late chunk enqueued regardless, no
+backpressure, the client leaving ignored, a read error taken for the end, a
+file cut short left hanging, a cancel that reads on, settling only after
+closing the file — each turned a test red. The full E2E ran on top (130),
+with no such error in the server's log. Against the build: two hundred
+abandoned requests and four hundred and eighty slowed or stalled ones, no error
+logged, no handle left open (344 before, 342 after), and a whole thirty-megabyte
+file still served byte for byte.

@@ -1,5 +1,5 @@
 import "server-only";
-import { Readable } from "node:stream";
+import type { Readable } from "node:stream";
 import { ERROR_CODES, AppError } from "@/lib/errors";
 import {
   contentRangeHeader,
@@ -60,14 +60,77 @@ export function contentTypeForExtension(extension: string): string {
   return mimeForExtension(extension) ?? "application/octet-stream";
 }
 
-function toWebStream(range: ByteRange | undefined, storageKey: string, signal: AbortSignal) {
-  const nodeStream = getMediaStorage().createReadStream(storageKey, range);
+/**
+ * A Node read stream as a web stream, for a response body.
+ *
+ * Written out rather than `Readable.toWeb`, whose adapter enqueues every chunk
+ * the Node stream emits without asking whether the web stream is still open.
+ * A chunk already on its way when the browser goes away — and a video player
+ * abandons requests all the time: every seek, every quality switch, every
+ * closed tab — throws ERR_INVALID_STATE, "Controller is already closed", from
+ * inside a stream event where nothing can catch it, and production logged an
+ * uncaughtException for each (nodejs/node#62773). Here nothing is handed on
+ * once the stream is finished, whichever side finished it.
+ */
+export function webStreamFrom(source: Readable, signal?: AbortSignal): ReadableStream<Uint8Array> {
+  let finished = false;
 
+  const settle = () => {
+    finished = true;
+    signal?.removeEventListener("abort", stop);
+  };
   // Stop reading as soon as the client goes away, rather than paying for the
   // rest of the window.
-  signal.addEventListener("abort", () => nodeStream.destroy(), { once: true });
+  function stop() {
+    settle();
+    source.destroy();
+  }
+  signal?.addEventListener("abort", stop, { once: true });
 
-  return Readable.toWeb(nodeStream) as ReadableStream<Uint8Array>;
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      source.on("data", (chunk: Buffer) => {
+        if (finished) return;
+        try {
+          // A copy: the chunk may be a view into memory the stream reuses.
+          controller.enqueue(new Uint8Array(chunk));
+        } catch {
+          // Closed some other way after all; nobody is reading any more.
+          stop();
+          return;
+        }
+        // No further ahead of the client than the chunk it has not taken yet.
+        if ((controller.desiredSize ?? 0) <= 0) source.pause();
+      });
+      source.once("end", () => {
+        if (finished) return;
+        settle();
+        controller.close();
+      });
+      // Not `once`: a stream may report a second error, and one nobody listens
+      // for is thrown.
+      source.on("error", (error) => {
+        if (finished) return;
+        settle();
+        controller.error(error);
+      });
+      source.once("close", () => {
+        if (finished) return;
+        settle();
+        controller.error(new Error("Tệp ngừng được đọc khi chưa tới cuối"));
+      });
+    },
+    pull() {
+      source.resume();
+    },
+    cancel() {
+      stop();
+    },
+  });
+}
+
+function toWebStream(range: ByteRange | undefined, storageKey: string, signal: AbortSignal) {
+  return webStreamFrom(getMediaStorage().createReadStream(storageKey, range), signal);
 }
 
 export async function streamMedia(options: StreamOptions): Promise<Response> {
